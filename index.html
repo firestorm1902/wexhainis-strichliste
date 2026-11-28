@@ -16,7 +16,8 @@
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+<noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" /></noscript>
 <title>WexStrichliste</title>
 <script>
 /* ZXing (Barcode-Erkennung): erst lokal, dann CDN */
@@ -30,11 +31,13 @@
     s.onload = () => res(); s.onerror = () => { s.remove(); rej(); };
     document.head.appendChild(s);
   });
-  window.__zxReady = (async () => {
+  // v2.15.0: nicht mehr beim Start laden (336 kB) – erst beim ersten Scannen/QR, sonst im Leerlauf ein paar Sekunden nach dem Start
+  window.__zxLoad = () => window.__zxReady || (window.__zxReady = (async () => {
     for (const src of local) { try { await inject(src); if (ok()) return true; } catch (e) {} }
     try { await inject(cdn); } catch (e) {}
     return ok();
-  })();
+  })());
+  addEventListener('load', () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => window.__zxLoad(), { timeout: 4000 }), 3000));
 })();
 /* Nachtmodus: auto = dunkel bei dunklem Handy-Design oder in der Nachtzeit (Standard 19–7 Uhr).
    Der Super-Admin stellt die Nachtzeit ein und kann den Nachtmodus in dieser Zeit für alle erzwingen.
@@ -364,6 +367,7 @@ html.txedit.txpause [data-tx],html.txedit.txpause .txc{outline-color:rgba(245,19
 .note.ok{background:#e1efe4;border-color:var(--pet)}
 .last{border-color:var(--pet);background:#e1efe4}
 .last.unk{border-color:var(--amb);background:var(--wy2)}
+.last.err{border-color:var(--pen);background:rgba(198,40,40,.12)}.last.err b{color:var(--pen)}
 .prod{border-color:var(--ink)}
 .tag.act{color:var(--ink);background:var(--wy);border-color:var(--ink)}
 .dr .cnt{font-weight:700}
@@ -980,7 +984,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.14.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.16.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1086,6 +1090,20 @@ window.addEventListener('offline', () => { S.online = false; renderNet(); });
 /* =========================================================
    Firebase
    ========================================================= */
+/* v2.15.0: statt einer Abfrage pro Eintrag (N+1) eine Abfrage pro 30 Einträge (Firestore „in“ erlaubt bis zu 30 Werte).
+   byField: alle Dokumente einer Collection, deren Feld einen der Werte hat; byIds: Dokumente nach ID. Ergebnis: Liste der Daten. */
+const chunk30 = a => { const out = []; for (let i = 0; i < a.length; i += 30) out.push(a.slice(i, i + 30)); return out; };
+async function byField(c, field, vals) {
+  vals = [...new Set(vals)].filter(v => v != null && v !== ''); if (!vals.length) return [];
+  const parts = await Promise.all(chunk30(vals).map(v => F.getDocs(F.query(col(c), F.where(field, 'in', v)))));
+  return [].concat(...parts.map(s => s.docs.map(d => Object.assign({ _id: d.id }, d.data()))));
+}
+async function byIds(c, ids) {
+  ids = [...new Set(ids)].filter(Boolean); if (!ids.length) return [];
+  const parts = await Promise.all(chunk30(ids).map(v => F.getDocs(F.query(col(c), F.where(F.documentId(), 'in', v)))));
+  return [].concat(...parts.map(s => s.docs.map(d => Object.assign({ _id: d.id }, d.data()))));
+}
+const groupBy = (list, key) => { const m = {}; list.forEach(x => { (m[x[key]] = m[x[key]] || []).push(x); }); return m; };
 let F = {}, db, auth;
 async function initFirebase() {
   const [appM, authM, fsM] = await Promise.all([
@@ -1153,7 +1171,7 @@ function startUserListeners() {
   stop('ustats'); stop('live'); S.ustats = null;
   unsub.ustats = F.onSnapshot(dref('ustats', u.uid), snap => { S.ustats = snap.exists() ? snap.data() : { all: 0, beer: 0 }; }, err => console.warn('ustats', err));
   stop('cfgGroups'); stop('album');
-  unsub.cfgGroups = F.onSnapshot(dref('config', 'groups'), snap => {
+  unsub.cfgGroups = F.onSnapshot(dref('config', 'groups'), snap => { pubCachePut('groups', snap.exists() ? snap.data() : null);
     const d = snap.exists() ? snap.data() : null;
     S.groups = d && Array.isArray(d.list) ? d.list : null; renderAll();
   }, err => console.warn('groups', err));
@@ -1162,13 +1180,13 @@ function startUserListeners() {
   listenMyReqs(); listenMyMsgs(); listenMyAsks();
   unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (extraTab && !canSee(extraTab) && extraTab !== 'konto') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => console.warn('features', err));
   stop('cfgTheme'); unsub.cfgTheme = F.onSnapshot(dref('config', 'theme'), snap => { S.theme = snap.exists() ? snap.data() : null; setThemeCfg(S.theme); if (S.isSuper) renderAdmin(); }, err => console.warn('theme', err));
-  unsub.cfgContact = F.onSnapshot(dref('config', 'contact'), snap => { S.contact = snap.exists() ? snap.data() : null; renderAll(); }, err => console.warn('contact', err));
+  unsub.cfgContact = F.onSnapshot(dref('config', 'contact'), snap => { pubCachePut('contact', snap.exists() ? snap.data() : null); S.contact = snap.exists() ? snap.data() : null; renderAll(); }, err => console.warn('contact', err));
   stop('cfgParty'); unsub.cfgParty = F.onSnapshot(dref('config', 'party'), snap => { S.party = snap.exists() ? snap.data() : null; renderParty(); if (S.isAdmin) renderAdmin(); }, err => console.warn('party', err));
   stop('cfgCats'); unsub.cfgCats = F.onSnapshot(dref('config', 'eggcats'), snap => { S.eggCats = snap.exists() ? (snap.data().c || {}) : {}; renderAdmin(); if (extraTab === 'album') renderExtra(); }, err => console.warn('eggcats', err));
-  stop('cfgPriv'); unsub.cfgPriv = F.onSnapshot(dref('config', 'privacy'), snap => { S.privacy = snap.exists() ? snap.data() : null; renderDs(); renderAdmin(); }, err => console.warn('privacy', err));
-  stop('cfgTexts'); unsub.cfgTexts = F.onSnapshot(dref('config', 'texts'), snap => setTexts(snap.exists() ? (snap.data().t || {}) : {}, snap.exists() ? (snap.data().g || []) : []), err => console.warn('texts', err));
+  stop('cfgPriv'); unsub.cfgPriv = F.onSnapshot(dref('config', 'privacy'), snap => { pubCachePut('privacy', snap.exists() ? snap.data() : null); S.privacy = snap.exists() ? snap.data() : null; renderDs(); renderAdmin(); }, err => console.warn('privacy', err));
+  stop('cfgTexts'); unsub.cfgTexts = F.onSnapshot(dref('config', 'texts'), snap => (pubCachePut('texts', snap.exists() ? snap.data() : null), setTexts(snap.exists() ? (snap.data().t || {}) : {}, snap.exists() ? (snap.data().g || []) : [])), err => console.warn('texts', err));
   bcListen();
-  stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
+  stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgPack'); unsub.cfgPack = F.onSnapshot(dref('config', 'packlist'), snap => { S.packlist = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('packlist', err));
   stop('cfgPerms'); unsub.cfgPerms = F.onSnapshot(dref('config', 'perms'), snap => { S.perms = snap.exists() ? snap.data() : {}; renderAdmin(); tdApplySoon(); }, err => console.warn('perms', err));
   stop('cfgSecs'); unsub.cfgSecs = F.onSnapshot(dref('config', 'sections'), snap => { S.secTitles = snap.exists() ? (snap.data().titles || {}) : {}; S.secCfg = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('sections', err));
@@ -1410,7 +1428,7 @@ async function openStream() {
 async function camStart(box, handler) {
   camStop();
   cam.handler = handler; cam.box = box;
-  await window.__zxReady;
+  await window.__zxLoad();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return await camHelp({ name: 'NoMedia' });
   cam.zx = buildReader(); cam.nat = null;
   if (!IS_IOS && 'BarcodeDetector' in window) { try { cam.nat = new BarcodeDetector(); } catch (e) {} }
@@ -1616,17 +1634,30 @@ $('aBtn').addEventListener('click', async () => {
 
 // Gruppenliste und Datenschutz-Angaben schon vor der Anmeldung laden (Regeln erlauben das Lesen)
 let publicLoaded = 0;
+/* v2.15.0: Zwischenspeicher für die öffentlichen Einstellungen (Anmeldeseite) – wie ein Cache mit Ablaufzeit:
+   gespeicherten Stand sofort zeigen, erst nach 6 Stunden neu vom Server lesen. Wer angemeldet ist, hält ihn über die Listener aktuell. */
+const PUB_KEY = 'strichliste_pubcfg', PUB_TTL = 6 * 3600e3, PUB_IDS = ['groups', 'contact', 'privacy', 'texts', 'applinks'];
+function pubCacheGet() { try { return JSON.parse(localStorage.getItem(PUB_KEY) || 'null'); } catch (e) { return null; } }
+function pubCachePut(id, data) { try { const c = pubCacheGet() || { t: 0, d: {} }; c.d[id] = data || null; localStorage.setItem(PUB_KEY, JSON.stringify(c)); } catch (e) {} }
+function pubApply(d) {
+  if (d.applinks) { S.appLinks = d.applinks; renderAppLinks(); }
+  if (d.texts) setTexts(d.texts.t || {}, d.texts.g || []);
+  if (d.groups && Array.isArray(d.groups.list)) S.groups = d.groups.list;
+  if (d.contact) S.contact = d.contact;
+  if (d.privacy) S.privacy = d.privacy;
+  fillGrpSelect();
+}
 async function loadPublicCfg() {
   if (!db || Date.now() - publicLoaded < 60000) return;
   publicLoaded = Date.now();
+  const c = pubCacheGet();
+  if (c && c.d) pubApply(c.d);
+  if (c && Date.now() - (c.t || 0) < PUB_TTL) return; // noch frisch: keine Lesevorgänge
   try {
-    const [g, c, pv, tt, al] = await Promise.all(['groups', 'contact', 'privacy', 'texts', 'applinks'].map(id => F.getDoc(dref('config', id)).catch(() => null)));
-    if (al && al.exists()) { S.appLinks = al.data(); renderAppLinks(); }
-    if (tt && tt.exists()) setTexts(tt.data().t || {}, tt.data().g || []);
-    if (g && g.exists() && Array.isArray(g.data().list)) S.groups = g.data().list;
-    if (c && c.exists()) S.contact = c.data();
-    if (pv && pv.exists()) S.privacy = pv.data();
-    fillGrpSelect();
+    const docs = await Promise.all(PUB_IDS.map(id => F.getDoc(dref('config', id)).catch(() => null)));
+    const d = {}; PUB_IDS.forEach((id, i) => { d[id] = docs[i] && docs[i].exists() ? docs[i].data() : null; });
+    pubApply(d);
+    try { localStorage.setItem(PUB_KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
   } catch (e) { console.warn('public config', e); }
 }
 function fillGrpSelect() {
@@ -3084,16 +3115,23 @@ function initials(name) { const p = String(name || '?').trim().split(/\s+/); ret
 function avatarHTML(uid, name, size) {
   if (uid && !avAsked.has(uid)) ensureAvatar(uid);
   const v = uid && AV[uid];
-  return '<span class="av" style="--s:' + (size || 38) + 'px" aria-hidden="true">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="">' : esc(initials(name))) + '</span>';
+  return '<span class="av" style="--s:' + (size || 38) + 'px" aria-hidden="true">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="" width="' + (size || 38) + '" height="' + (size || 38) + '" loading="lazy" decoding="async">' : esc(initials(name))) + '</span>';
 }
 // einmal pro Sitzung frisch laden, bis dahin den gespeicherten Stand zeigen
+let avQueue = new Set(), avQTimer = null;
 function ensureAvatar(uid) {
   if (!uid || avAsked.has(uid) || !db || !S.user) return;
   avAsked.add(uid);
-  F.getDoc(dref('avatars', uid)).then(snap => {
-    const v = snap.exists() ? snap.data() : null, old = AV[uid];
-    if ((old && old.t) !== (v && v.t)) { setAvatarCache(uid, v); avatarsChanged(); }
-  }).catch(() => {});
+  if (unsub.avatars) return; // Admins: Listener auf alle Profilbilder läuft schon
+  avQueue.add(uid); clearTimeout(avQTimer); avQTimer = setTimeout(avFlush, 60); // kurz sammeln, dann in Paketen zu 30 laden
+}
+function avFlush() {
+  const ids = [...avQueue]; avQueue = new Set(); if (!ids.length) return;
+  byIds('avatars', ids).then(list => {
+    const got = {}; list.forEach(v => { got[v._id] = v; }); let ch = false;
+    ids.forEach(uid => { const v = got[uid] ? { img: got[uid].img, t: got[uid].t } : null, old = AV[uid]; if ((old && old.t) !== (v && v.t)) { setAvatarCache(uid, v); ch = true; } });
+    if (ch) avatarsChanged();
+  }).catch(() => { ids.forEach(uid => avAsked.delete(uid)); });
 }
 let avTimer = null;
 function avatarsChanged() { clearTimeout(avTimer); avTimer = setTimeout(() => { renderHist(); renderMe(); renderAdmin(); if (!$('egg').hidden && curEgg) $('eggAv').innerHTML = avatarHTML(curEgg.uid, curEgg.name, 104); }, 50); }
@@ -3110,8 +3148,11 @@ async function makeAvatar(file) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 160;
     const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 160, 160);
     cx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 160, 160);
-    let q = .82, data = cv.toDataURL('image/jpeg', q);
-    while (data.length > 55000 && q > .4) { q -= .12; data = cv.toDataURL('image/jpeg', q); }
+    // WebP (ca. 30 % kleiner), wo das Handy es kann – sonst JPEG
+    const enc = (type, q) => { const d = cv.toDataURL(type, q); return d.startsWith('data:' + type) ? d : null; };
+    let q = .8, data = enc('image/webp', q) || cv.toDataURL('image/jpeg', .82);
+    const type = data.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+    while (data.length > 55000 && q > .4) { q -= .12; data = cv.toDataURL(type, q); }
     return data;
   } finally { URL.revokeObjectURL(url); }
 }
@@ -3205,7 +3246,8 @@ async function loadMine() {
     const list = (await F.getDocs(F.query(col('scans'), F.where('uid', '==', S.user.uid)))).docs.map(d => d.data());
     S.dayInfo = S.dayInfo || {};
     const need = [...new Set(list.map(x => x.day))].filter(id => !S.dayInfo[id]);
-    await Promise.all(need.map(async id => { try { const d = await F.getDoc(dref('days', id)); S.dayInfo[id] = d.exists() ? Object.assign({ id }, d.data()) : { id, date: '', place: '' }; } catch (e) { S.dayInfo[id] = { id, date: '', place: '' }; } }));
+    try { const got = groupBy(await byIds('days', need), '_id'); need.forEach(id => { S.dayInfo[id] = got[id] ? Object.assign({ id }, got[id][0]) : { id, date: '', place: '' }; }); }
+    catch (e) { need.forEach(id => { S.dayInfo[id] = { id, date: '', place: '' }; }); }
     S.myAll = list.sort((a, b) => a.t - b.t); S.myAllT = Date.now();
   } catch (err) { toast('Dafür wird Internet benötigt'); }
   S.mineLoading = false; renderExtra();
@@ -3758,7 +3800,8 @@ async function book(pid, src) {
   const id = newId('scans');
   const data = { uid: S.user.uid, day: day.id, p: pid, src, t: Date.now(), at: F.serverTimestamp(), who: S.me };
   bookAt[day.id + '|' + pid] = data.t;
-  fire(F.setDoc(dref('scans', id), data), 'Buchung');
+  // optimistisch: sofort als gebucht zeigen; lehnt der Server ab, alles zurückrollen (Zähler, Sperre, Easter Eggs, Meldung)
+  F.setDoc(dref('scans', id), data).catch(err => { console.error('Buchung', err); bookRollback(day.id, pid, id, err); });
   usedInc(day.id, pid, 1);
   eggsAfterBook(pid, id).catch(err => console.warn('Easter Egg', err));
   const p = P(pid), notLoaded = !((day.load || {})[pid] > 0);
@@ -3767,6 +3810,15 @@ async function book(pid, src) {
     (notLoaded ? 'Heute nicht als mitgenommen eingetragen – bitte dem Admin Bescheid geben.' : (S.online ? 'Gespeichert.' : 'Offline gespeichert, wird später gesendet.')) +
     (uc.on ? '' : ' Vertippt? Unten „Korrektur beantragen“.') +
     '</span></div>' + (uc.on ? '<div class="last-r"><button class="b sm" data-undo="' + id + '" data-up="' + pid + '" data-bt="' + data.t + '">Rückgängig</button><small class="last-cd"></small></div>' : '<small class="last-cd"></small>'), uc.on ? uc.secs : 6);
+}
+function bookRollback(dayId, pid, sid, err) {
+  delete bookAt[dayId + '|' + pid];
+  usedInc(dayId, pid, -1);
+  try { eggsAfterUndo(pid); } catch (e) {}
+  { const uid = S.user && S.user.uid; setTimeout(() => eggsRevoke(uid, dayId, [sid]), 2500); }
+  const why = err && err.code === 'permission-denied' ? 'Der Server hat die Buchung abgelehnt – z. B. Grenze erreicht, Jugendschutz oder Konto gesperrt. Bitte beim Getränke-Admin melden.' : 'Speichern hat nicht geklappt – bitte nochmal versuchen.';
+  showLast('last err', '<div><b>' + esc(pname(pid)) + ' wurde NICHT gebucht</b><span>' + why + '</span></div>', 14);
+  try { buzz([90, 60, 90]); } catch (e) {}
 }
 function onMainCode(code) {
   if (/^WEXBUS:/.test(code)) { busCheckin(code); return; }
@@ -3888,9 +3940,9 @@ async function checkMissing() {
   if (missBusy) return; missBusy = true; renderAdmin();
   try {
     const list = [];
-    for (const d of S.days) {
+    await Promise.all(S.days.map(async d => { // v2.15.0: alle Tage gleichzeitig (vorher nacheinander)
       const cnt = d.count || {}, load = d.load || {}, ids = Object.keys(cnt).filter(k => cnt[k] != null);
-      if (!ids.length) continue;
+      if (!ids.length) return;
       const items = [];
       await Promise.all(ids.map(async pid => {
         const u = d.id === S.selDay && S.dayScansFor === S.selDay ? S.dayScans.filter(x => x.p === pid).length
@@ -3898,13 +3950,14 @@ async function checkMissing() {
         const diff = cnt[pid] - ((load[pid] || 0) - u);
         if (diff) items.push({ pid, l: load[pid] || 0, u, c: cnt[pid], diff });
       }));
-      if (!items.length) continue;
+      if (!items.length) return;
       const miss = items.filter(x => x.diff < 0);
       let undos = [];
       if (miss.length) { try { undos = (await F.getDocs(F.query(col('undos'), F.where('day', '==', d.id)))).docs.map(x => x.data()).filter(u => miss.some(m => m.pid === u.p)).sort((a, b) => a.t - b.t); } catch (e) {} }
       list.push({ day: d, undos, items: items.sort((a, b) => a.diff - b.diff), miss: miss.reduce((a, x) => a - x.diff, 0), over: items.filter(x => x.diff > 0).reduce((a, x) => a + x.diff, 0),
         val: miss.reduce((a, x) => a - x.diff * ((P(x.pid) || {}).price || 0), 0), all: ids.length >= Object.keys(load).filter(k => load[k] > 0).length });
-    }
+    }));
+    list.sort((a, b) => (b.day.date || '').localeCompare(a.day.date || ''));
     missInfo = { t: Date.now(), list, n: S.days.filter(d => Object.keys(d.count || {}).some(k => d.count[k] != null)).length };
   } catch (err) { console.warn('miss', err); toast('Prüfen braucht Internet'); }
   missBusy = false; renderAdmin();
@@ -4326,7 +4379,7 @@ async function busRotate(dayId, until) {
   busCode = { day: dayId, code: busRand() };
   fire(F.setDoc(dref('buscode', dayId), { open: true, code: busCode.code, prev, until, t: Date.now() }), 'Bus-Code');
   if ($('busCodeTxt')) $('busCodeTxt').textContent = busFmt(busCode.code);
-  await window.__zxReady;
+  await window.__zxLoad();
   const box = $('busQr'); if (!box) return;
   const day = S.days.find(d => d.id === dayId), lb = myLeadBus(day);
   try { const svg = new ZXing.BrowserQRCodeSvgWriter().write('WEXBUS:' + dayId + ':' + busCode.code + (lb ? ':' + lb : ''), 300, 300); if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('width', '100%'); svg.removeAttribute('height'); box.innerHTML = ''; box.appendChild(svg); }
@@ -4383,11 +4436,11 @@ async function anwLoad() {
   if (anwBusy) return; anwBusy = true; renderAdmin();
   try {
     const days = anwDays();
-    const bus = await Promise.all(days.map(d => F.getDocs(F.query(col('checkins'), F.where('day', '==', d.id))).then(x => x.docs.map(y => y.data())).catch(() => [])));
-    const busByDay = {}; days.forEach((d, i) => { busByDay[d.id] = bus[i].sort((a, b) => a.t - b.t); });
+    const bg = groupBy(await byField('checkins', 'day', days.map(d => d.id)).catch(() => []), 'day');
+    const busByDay = {}; days.forEach(d => { busByDay[d.id] = (bg[d.id] || []).sort((a, b) => a.t - b.t); });
     const withBus = days.filter(d => busByDay[d.id].length);
-    const sc = await Promise.all(withBus.map(d => F.getDocs(F.query(col('scans'), F.where('day', '==', d.id))).then(x => x.docs.map(y => y.data()))));
-    const scansByDay = {}; withBus.forEach((d, i) => { scansByDay[d.id] = sc[i]; });
+    const sg = groupBy(await byField('scans', 'day', withBus.map(d => d.id)), 'day');
+    const scansByDay = {}; withBus.forEach(d => { scansByDay[d.id] = sg[d.id] || []; });
     anw = Object.assign(anwCalc(days, scansByDay, busByDay), { t: Date.now(), per: anwPer, busByDay, scansByDay, all: days });
   } catch (err) { console.warn('anw', err); toast('Laden braucht Internet'); }
   anwBusy = false; renderAdmin();
@@ -5056,7 +5109,7 @@ const shopScans = {};
    Bestand pro Getränk (products.stock, Flaschen) mit Buchungen: Wareneingang, Entnahme, Inventur,
    und pro Tag: Mitgenommenes abbuchen (days.stockOut) bzw. „Übrig“ zurück ins Lager (days.stockBack).
    Jede Bewegung steht in stockmv. Mindestbestand (products.min) → Nachkaufliste. */
-let lgType = 'in', lgLog = null, lgBusy = false;
+let lgType = 'in', lgLog = null, lgBusy = false, lgCursor = null, lgMore = false;
 const LG_TYPES = [['in', 'Wareneingang'], ['out', 'Entnahme'], ['inv', 'Inventur (Ist-Bestand)']];
 const LG_LABEL = { in: 'Wareneingang', out: 'Entnahme', inv: 'Inventur', 'tag-out': 'Für Tag abgebucht', 'tag-back': 'Vom Tag zurück' };
 const stockOf = p => p.stock || 0;
@@ -5121,7 +5174,7 @@ function lagerSection() {
   // Verlauf
   h += '<details class="pc" data-k="lgLog"><summary><b>Verlauf</b><small>letzte Lagerbewegungen</small></summary>' +
     (lgLog ? (lgLog.length ? lgLog.map(m => '<div class="rw"><span>' + esc(new Date(m.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span><span>' + esc(pname(m.p)) + '<br><small>' + esc(LG_LABEL[m.type] || m.type) + (m.note ? ' · ' + esc(m.note) : '') + ' · ' + esc(m.byName || '') + '</small></span><b style="color:' + (m.n < 0 ? 'var(--pen)' : 'var(--pet)') + '">' + (m.n > 0 ? '+' : '') + m.n + '</b></div>').join('') : '<div class="empty">Noch keine Lagerbewegungen.</div>') : '') +
-    '<div class="row"><button class="b sm" data-lg="log"' + (lgBusy ? ' disabled' : '') + '>' + (lgLog ? 'Neu laden' : 'Verlauf laden') + '</button></div></details>';
+    '<div class="row"><button class="b sm" data-lg="log"' + (lgBusy ? ' disabled' : '') + '>' + (lgLog ? 'Neu laden' : 'Verlauf laden') + '</button>' + (lgLog && lgMore ? '<button class="b sm" data-lg="logMore"' + (lgBusy ? ' disabled' : '') + '>Ältere laden (' + lgLog.length + ' geladen)</button>' : '') + '</div></details>';
   return h + '</section>';
 }
 /* Lager pro Tag: was noch abzubuchen (mitgenommen) bzw. zurückzubuchen (übrig) ist – nur Getränke mit geführtem Bestand */
@@ -5174,7 +5227,12 @@ $('adminBody').addEventListener('click', async e => {
   const a = b.dataset.lg;
   if (a === 'log') {
     lgBusy = true; renderAdmin();
-    try { lgLog = (await F.getDocs(F.query(col('stockmv'), F.orderBy('t', 'desc'), F.limit(40)))).docs.map(d => d.data()); } catch (err) { toast('Verlauf braucht Internet'); }
+    try { const snap = await F.getDocs(F.query(col('stockmv'), F.orderBy('t', 'desc'), F.limit(40))); lgLog = snap.docs.map(d => d.data()); lgCursor = snap.docs[snap.docs.length - 1] || null; lgMore = snap.docs.length === 40; } catch (err) { toast('Verlauf braucht Internet'); }
+    lgBusy = false; renderAdmin(); return;
+  }
+  if (a === 'logMore' && lgCursor) { // nächste Seite ab dem letzten geladenen Eintrag (Cursor statt alles auf einmal)
+    lgBusy = true; renderAdmin();
+    try { const snap = await F.getDocs(F.query(col('stockmv'), F.orderBy('t', 'desc'), F.startAfter(lgCursor), F.limit(40))); lgLog = (lgLog || []).concat(snap.docs.map(d => d.data())); lgCursor = snap.docs[snap.docs.length - 1] || lgCursor; lgMore = snap.docs.length === 40; } catch (err) { toast('Verlauf braucht Internet'); }
     lgBusy = false; renderAdmin(); return;
   }
   if (a === 'book') {
@@ -5210,7 +5268,7 @@ async function shopCalc() {
   const days = S.days.filter(d => d.date <= todayISO()).filter(d => Object.values(d.load || {}).some(v => v > 0) || d.id === S.active).slice(0, shopCfg.base);
   if (!days.length) { toast('Noch keine Ausflüge mit eingeladenen Getränken'); return; }
   toast('Berechne …');
-  try { await Promise.all(days.map(async d => { if (!shopScans[d.id] || d.id === S.active) shopScans[d.id] = (await F.getDocs(F.query(col('scans'), F.where('day', '==', d.id)))).docs.map(x => x.data().p); })); }
+  try { const need = days.filter(d => !shopScans[d.id] || d.id === S.active).map(d => d.id), g = groupBy(await byField('scans', 'day', need), 'day'); need.forEach(id => { shopScans[id] = (g[id] || []).map(x => x.p); }); }
   catch (e) { toast('Dafür wird Internet benötigt'); return; }
   const rows = S.products.map(p => {
     let sum = 0, n = 0;
@@ -6140,12 +6198,12 @@ function renderInstall() {
   const askBadge = window.__isStandalone && !noBadge && !!S.user && !!S.me && 'setAppBadge' in navigator && 'Notification' in window && Notification.permission === 'default' && !$('v-scan').hidden;
   if (!show && askBadge) {
     el.hidden = false;
-    el.innerHTML = '<img src="./icons/icon-192.png" alt="" width="44" height="44"><span><b>Zahl am App-Symbol</b><br><small>Zeigt neue Antworten und Anträge direkt am Wespen-Symbol.</small></span>' +
+    el.innerHTML = '<img src="./icons/icon-96.webp" srcset="./icons/icon-96.webp 96w, ./icons/icon-192.webp 192w" sizes="44px" alt="" width="44" height="44"><span><b>Zahl am App-Symbol</b><br><small>Zeigt neue Antworten und Anträge direkt am Wespen-Symbol.</small></span>' +
       '<span class="ibtns"><button class="b sm pri" data-inst="badge">Erlauben</button><button class="linkbtn" data-inst="nobadge">Später</button></span>';
     return;
   }
   el.hidden = !show; if (!show) return;
-  el.innerHTML = '<img src="./icons/icon-192.png" alt="" width="44" height="44"><span><b>Als App installieren</b><br><small>Startet vom Startbildschirm, im Vollbild und offline.</small></span>' +
+  el.innerHTML = '<img src="./icons/icon-96.webp" srcset="./icons/icon-96.webp 96w, ./icons/icon-192.webp 192w" sizes="44px" alt="" width="44" height="44"><span><b>Als App installieren</b><br><small>Startet vom Startbildschirm, im Vollbild und offline.</small></span>' +
     '<span class="ibtns"><button class="b sm pri" data-inst="go">' + (window.__installEvt ? 'Installieren' : 'So geht’s') + '</button><button class="linkbtn" data-inst="later">Später</button></span>';
 }
 $('installNote').addEventListener('click', e => {
@@ -6615,7 +6673,8 @@ const XL = {
 async function buildReport(from, to) {
   const days = S.days.filter(d => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
   if (!days.length) throw new Error('Im gewählten Zeitraum gibt es keine Tage.');
-  const lists = await Promise.all(days.map(d => F.getDocs(F.query(col('scans'), F.where('day', '==', d.id))).then(s => s.docs.map(x => x.data()))));
+  const sgr = groupBy(await byField('scans', 'day', days.map(d => d.id)), 'day');
+  const lists = days.map(d => sgr[d.id] || []);
   const byDay = {}; days.forEach((d, i) => { byDay[d.id] = lists[i].sort((a, b) => a.t - b.t); });
   const all = [].concat(...lists);
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), D = iso => ({ v: XL.date(iso), s: 5 });
@@ -6663,8 +6722,8 @@ async function buildReport(from, to) {
   days.forEach(d => byDay[d.id].forEach(s => bk.push([D(d.date), { v: XL.time(s.t), s: 6 }, d.place || '', nameOf(s), pname(s.p), CAT_ONE[catOf(P(s.p))] || '', E(price(s.p)), SRC[s.src] || s.src || ''])));
 
   // Bus-Check-in
-  const bus = await Promise.all(days.map(d => F.getDocs(F.query(col('checkins'), F.where('day', '==', d.id))).then(s => s.docs.map(x => x.data())).catch(() => [])));
-  const busByDay = {}; days.forEach((d, i) => { busByDay[d.id] = bus[i].sort((a, b) => a.t - b.t); });
+  const bgr = groupBy(await byField('checkins', 'day', days.map(d => d.id)).catch(() => []), 'day');
+  const busByDay = {}; days.forEach(d => { busByDay[d.id] = (bgr[d.id] || []).sort((a, b) => a.t - b.t); });
   const bc = [[H('Datum'), H('Ziel'), H('Bus'), H('Name'), H('Uhrzeit'), H('Art'), H('Hat gebucht')]];
   days.forEach(d => {
     const bookedU = new Set(byDay[d.id].map(s => s.uid)), inU = new Set(busByDay[d.id].map(x => x.uid));
@@ -7520,6 +7579,7 @@ async function alImage(file) { // quadratisch zuschneiden, 192 px, PNG (Transpar
     const cv = document.createElement('canvas'); cv.width = cv.height = N;
     cv.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, N, N);
     let data = cv.toDataURL('image/png');
+    { const w = cv.toDataURL('image/webp', .85); if (w.startsWith('data:image/webp') && w.length < data.length) data = w; } // WebP behält Transparenz und ist meist viel kleiner
     if (data.length > 60000) { const c2 = document.createElement('canvas'); c2.width = c2.height = N; const x = c2.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.drawImage(cv, 0, 0); let q = .85; data = c2.toDataURL('image/jpeg', q); while (data.length > 60000 && q > .4) { q -= .1; data = c2.toDataURL('image/jpeg', q); } }
     return data;
   } finally { URL.revokeObjectURL(url); }
@@ -7635,7 +7695,7 @@ const TD_DEFAULT = ['people', 'reset', 'days', 'drinks', 'settings'];
 const TD_ALL = { k: 'all', t: 'Admin-Bereich', d: 'Alles, was im Admin-Bereich etwas speichert oder ändert – nur noch ansehen' };
 const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord]', '[data-admmini]', '[data-admmore]', '[data-admq]', '#admQ', '#admQRes *',
   '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-ibf]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
-  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]',
+  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]',
   ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
 const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-set]';
 const tdLocks = () => { const l = S.features && S.features.tdLock; return Array.isArray(l) ? l : TD_DEFAULT; };
@@ -7774,6 +7834,14 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.16.0', d: '2026-11-28', i: [
+    ['m', 'Buchen: Lehnt der Server eine Buchung ab (z. B. Grenze erreicht), steht sofort „NICHT gebucht“, und Zähler, Sperre und Easter Eggs werden zurückgenommen.'],
+    ['m', 'Kleinere Bilder: Profilbilder und App-Symbole werden als WebP gespeichert (wo das Handy es kann), App-Icons sind etwa halb so groß.'],
+    ['a', 'Lagerverlauf: „Ältere laden“ holt die nächsten 40 Einträge.'] ] },
+  { v: '2.15.0', d: '2026-11-28', i: [
+    ['m', 'Schnellerer Start: Die Barcode-Bibliothek wird erst geladen, wenn sie gebraucht wird (bzw. kurz nach dem Start im Hintergrund); die Schrift blockiert das erste Bild nicht mehr.'],
+    ['m', 'Weniger Abfragen: Profilbilder, Tage in „Mein Konto“, Excel-Auswertung, Anwesenheit und Bedarf laden gesammelt statt einzeln; „Zu wenig gebucht“ prüft alle Tage gleichzeitig.'],
+    ['m', 'Die Anmeldeseite merkt sich Gruppen, Texte, Kontakt, Datenschutz und App-Links 6 Stunden.'] ] },
   { v: '2.14.1', d: '2026-11-27', i: [
     ['a', 'Abgleich, Einladen und Zählen: Die Eingabetaste der Handy-Tastatur springt jetzt zuverlässig ins Feld darunter (statt quer durch die Seite).'] ] },
   { v: '2.14.0', d: '2026-11-27', i: [
