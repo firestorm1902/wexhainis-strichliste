@@ -408,7 +408,9 @@ Admin → ⚙️ Einstellungen → Daten → roter Block → **Zurücksetzen / W
 | Statistiken & Easter-Egg-Zähler (vorausgewählt) | Zähler (Gruppe und Personen), Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach lösen alle Easter Eggs neu aus |
 | Buchungen und Tage | alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll, Rückfragen; Bus-Check-ins werden dabei immer mitgelöscht |
 | Bus-Check-ins | alle Check-ins mit Standorten und Codes |
-| Getränke und Lager | alle Getränke (Preise, Barcodes), Lagerbewegungen, Packliste |
+| Getränke | alle Getränke (Preise, Barcodes, Bestand), Packliste – setzt automatisch auch den Lagerbestand zurück |
+| Lagerbestand | Bestand aller Getränke auf 0 (Getränke, Preise und Mindestbestand bleiben) |
+| Lagerverlauf | alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht) |
 | Korrekturanträge und Posteingang | alle Anträge und Nachrichten |
 | Eigene Easter Eggs und Fasnets-Titel | selbst angelegte Easter Eggs, Kategorien, Titel, Bestenlisten-Einstellungen |
 | Einstellungen auf Standard | Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung |
@@ -548,14 +550,14 @@ Hinweise:
 
 ## Update der App
 
-Aktuell ist **Version v2.17.1**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
+Aktuell ist **Version v2.17.2**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
 - **Fehler** hochzählen (v2.0.0 → v2.0.1) bei kleinen Korrekturen,
 - **Neben** hochzählen (v2.0.1 → v2.1.0) bei neuen Funktionen,
 - **Haupt** hochzählen (v2.1.0 → v3.0.0) bei großen Umbauten.
 
 Nach Änderungen an zwei Stellen gleich ändern:
-- in `index.html`: `const APP_VERSION = '2.17.1';`
-- in `sw.js`: `const VERSION = 'strichliste-v2.17.1';`
+- in `index.html`: `const APP_VERSION = '2.17.2';`
+- in `sw.js`: `const VERSION = 'strichliste-v2.17.2';`
 
 Dazu oben in der Liste `CHANGELOG` (in `index.html`) einen Eintrag ergänzen: `{ v: '2.0.1', d: 'JJJJ-MM-TT', i: [['m', 'Text für alle'], ['a', 'Text nur für Admins']] }`. Rollen: `m` alle Mitglieder, `b` Vorstand, `a` Admins, `s` Super-Admin.
 
@@ -588,7 +590,7 @@ Unten auf **„Version v…“** tippen → Versionsverlauf. Jeder sieht nur, wa
 
 Seit Version 56 gibt es neue Regeln (`dused` für die Buchungsgrenze; vorher Backup, `dsum` und `theme`). Falls noch nicht geschehen: `firestore.rules` neu in die Firebase-Konsole einfügen und veröffentlichen.
 
-Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.17.1“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
+Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.17.2“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
 
 ## Daten aus der Offline-Version übernehmen
 

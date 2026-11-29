@@ -1012,7 +1012,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.17.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.17.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2947,7 +2947,9 @@ const RESET_PARTS = [
   { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
   { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
-  { k: 'prod', t: 'Getränke und Lager', d: 'alle Getränke mit Preisen und Barcodes, Lagerbewegungen, Packliste', cols: ['products', 'stockmv'], cfg: ['packlist'] },
+  { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
+  { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0 setzen – Getränke, Preise und Mindestbestand bleiben', fn: 'stock' },
+  { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
   { k: 'msgs', t: 'Korrekturanträge, Posteingang, Nachrichten', d: 'alle Anträge, der Posteingang und alle Nachrichten an Mitglieder mit Lesebestätigungen', cols: ['reqs', 'msgs', 'bcmsg', 'bcread'], cfg: ['broadcast'] },
   { k: 'eggs', t: 'Eigene Easter Eggs und Fasnets-Titel', d: 'selbst angelegte Easter Eggs, Kategorien, Titel und Bestenlisten-Einstellungen (zurück auf Standard)', cfg: ['eggs', 'eggcats', 'titles', 'best'] },
   { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung, Links zu anderen Apps', cfg: ['texts', 'sections', 'contact', 'privacy', 'theme', 'undo', 'features', 'party', 'backup', 'applinks'] },
@@ -2975,7 +2977,10 @@ async function resetWipe(K) {
   const order = [...cols].sort((x, y) => (y === 'log') - (x === 'log')), found = {};
   prog.set('Zähle, was gelöscht wird …', 0, 0);
   for (const c of order) { try { found[c] = (await F.getDocs(col(c))).docs; } catch (err) { found[c] = err; } }
-  const total = order.reduce((a, c) => a + (Array.isArray(found[c]) ? found[c].length : 0), 0) + cfg.size;
+  // Lagerbestand auf 0 (nur Getränke mit geführtem Bestand; entfällt, wenn die Getränke ohnehin gelöscht werden)
+  let stockDocs = [];
+  if (K.has('stock') && !K.has('prod')) { try { stockDocs = (await F.getDocs(col('products'))).docs.filter(d => typeof d.data().stock === 'number' && d.data().stock !== 0); } catch (err) { console.warn('stock', err); } }
+  const total = order.reduce((a, c) => a + (Array.isArray(found[c]) ? found[c].length : 0), 0) + cfg.size + stockDocs.length;
   const label = c => (BACKUP_COLS.find(x => x[0] === c) || [c, ({ gstats: 'Zähler', gboard: 'Bestenliste', live: 'Gruppen-Meldungen', dsum: 'Tagesprüfung', dused: 'Buchungsgrenze', busgeo: 'Standorte', busloc: 'Standorte', buscode: 'Bus-Codes', bcread: 'Lesebestätigungen' })[c] || c])[1];
   prog.set('Lösche …', 0, total);
   // Historie zuerst: fehlen die neuen Regeln, bricht es ab, bevor etwas anderes gelöscht ist
@@ -2987,6 +2992,7 @@ async function resetWipe(K) {
     }
     catch (err) { console.warn(c, err); if (err && err.code === 'permission-denied' && c === 'log') throw new Error('Historie: keine Berechtigung – sind die neuen Firebase-Regeln (v101) veröffentlicht?'); if (!(err && err.code === 'permission-denied' && ['busloc', 'buscode'].includes(c))) throw err; }
   }
+  if (stockDocs.length) { const base = n; prog.set('Setze Lagerbestand auf 0 …', n, total); await commitInChunks(stockDocs.map(d => ({ ref: d.ref, upd: { stock: 0 } })), k => prog.set(null, base + k, total)); n += stockDocs.length; }
   if (cfg.size) { prog.set('Lösche Einstellungen …', n, total); await commitInChunks([...cfg].map(id => ({ ref: dref('config', id), del: true }))); n += cfg.size; prog.set(null, n, total); }
   const upd = { dirty: F.deleteField(), recountFull: F.deleteField() };
   if (K.has('stats')) upd.epoch = Date.now();
@@ -6982,7 +6988,7 @@ async function commitInChunks(ops, onStep) {
   const N = onStep ? 100 : 400; // mit Fortschritt in kleineren Schritten, damit der Balken sichtbar läuft
   for (let i = 0; i < ops.length; i += N) {
     const b = F.writeBatch(db);
-    ops.slice(i, i + N).forEach(o => o.del ? b.delete(o.ref) : b.set(o.ref, o.data));
+    ops.slice(i, i + N).forEach(o => o.del ? b.delete(o.ref) : o.upd ? b.set(o.ref, o.upd, { merge: true }) : b.set(o.ref, o.data));
     await b.commit();
     if (onStep) onStep(Math.min(ops.length, i + N));
   }
@@ -7961,6 +7967,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.17.2', d: '2026-11-29', i: [
+    ['s', 'Zurücksetzen: „Lagerbestand“ (alle Bestände auf 0) und „Lagerverlauf“ lassen sich jetzt getrennt von den Getränken auswählen.'] ] },
   { v: '2.17.1', d: '2026-11-29', i: [
     ['a', 'Tagesmodus: Übrig zählen geht jetzt direkt im Abgleich – mit Mit, Gebucht, Soll und Abweichung je Getränk.'] ] },
   { v: '2.17.0', d: '2026-11-29', i: [
