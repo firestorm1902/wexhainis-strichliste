@@ -1012,7 +1012,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.17.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.17.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3388,11 +3388,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden)
 $('extra').addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('[data-xa=badge]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); badgeInfo(b.dataset.id); } });
 // Hilfe für alle (ohne Easter Eggs)
 $('helpBtn').addEventListener('click', () => {
-  const c = S.contact || {};
+  const c = S.contact || {}, uc = undoCfg();
   openModal('<h2>So funktioniert die Strichliste</h2>' +
     '<p>Die <b>Wexhainis Getränke-Strichliste</b> ersetzt die Strichliste auf Papier. Wenn wir mit dem Verein unterwegs sind, buchst du jedes Getränk, das du dir nimmst, mit deinem Handy. So weiß der Verein am Ende, wer was getrunken hat, und ob alles, was mitgenommen wurde, auch gebucht ist.</p>' +
     '<h3 class="sub3">1. Einmal anmelden</h3><p>Mit <b>Registrieren</b> legst du ein Konto mit deinem Vor- und Nachnamen, deiner E-Mail und einem Passwort an. Dein Name lässt sich danach nicht mehr ändern. Bevor du buchen kannst, muss ' + esc(contactName()) + ' dein Konto <b>freischalten</b>.</p>' +
-    '<h3 class="sub3">2. Getränk buchen</h3><ul><li><b>Kamera starten</b> und den Barcode der Flasche in den gelben Rahmen halten – fertig.</li><li>Kein Barcode lesbar? In der Liste „Deine Getränke heute“ beim Getränk auf <b>+1</b> tippen.</li><li>Vertippt? Die Meldung „… gebucht“ bleibt 10 Sekunden stehen – dort auf <b>Rückgängig</b> tippen.</li><li>Dasselbe Getränk lässt sich erst wieder buchen, wenn diese Zeit abgelaufen ist (oder du Rückgängig getippt hast). Andere Getränke kannst du sofort buchen.</li></ul>' +
+    '<h3 class="sub3">2. Getränk buchen</h3><ul><li><b>Kamera starten</b> und den Barcode der Flasche in den gelben Rahmen halten – fertig.</li><li>Kein Barcode lesbar? In der Liste „Deine Getränke heute“ beim Getränk auf <b>+1</b> tippen.</li>' + (uc.on ? '<li>Vertippt? Die Meldung „… gebucht“ bleibt ' + uc.secs + ' Sekunden stehen (die Restzeit steht daneben) – dort auf <b>Rückgängig</b> tippen.</li><li>Dasselbe Getränk lässt sich erst wieder buchen, wenn diese Zeit abgelaufen ist (oder du Rückgängig getippt hast). Andere Getränke kannst du sofort buchen.</li>' : '<li>Vertippt? Über <b>„Korrektur beantragen“</b> stornieren lassen.</li><li>Dasselbe Getränk lässt sich erst nach ' + cooldownSecs() + ' Sekunden wieder buchen. Andere Getränke kannst du sofort buchen.</li>') + '</ul>' +
     '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>Mein Konto</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
     '<h3 class="sub3">Ohne Netz?</h3><p>Kein Problem. Buchungen werden auf dem Handy gespeichert und gesendet, sobald wieder Netz da ist („offline · 3 warten“ oben). Dabei nicht abmelden.</p>' +
     '<h3 class="sub3">Als App installieren</h3><p>' + (window.__isStandalone ? 'Du nutzt die Strichliste schon als App. 👍' : 'Am bequemsten startest du die Strichliste wie eine App vom Startbildschirm. <button class="linkbtn" id="installHelp" style="font-size:inherit">So geht’s</button>') + '</p>' +
@@ -7979,6 +7979,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.17.4', d: '2026-11-29', i: [
+    ['m', 'Die Hilfe „So funktioniert die Strichliste“ nennt jetzt die tatsächlich eingestellte Zeit für „Rückgängig“ statt fest 10 Sekunden.'] ] },
   { v: '2.17.3', d: '2026-11-29', i: [
     ['a', 'Der Admin-Bereich öffnet jetzt zuerst den einfachen Tagesmodus. Offene Aufgaben stehen oben als „📥 Aufgaben (n)“. Wer lieber gleich alle Funktionen sieht, nimmt das Häkchen „beim Öffnen zuerst zeigen“ heraus.'] ] },
   { v: '2.17.2', d: '2026-11-29', i: [
