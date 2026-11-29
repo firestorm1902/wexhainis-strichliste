@@ -792,6 +792,9 @@ section.coll>h2:first-child:active{opacity:.6}
 .wzday{font-size:.9rem;margin-bottom:10px;color:var(--mu)}.wzday b{color:var(--ink)}
 .wz .b.go.big{display:block;width:100%;font-size:1.15rem;padding:16px;margin-top:14px;border-radius:14px}
 .wz .chkmode{display:none!important}
+.wztab{width:100%;border-collapse:collapse;font-size:.9rem}.wztab th{font-size:.74rem;color:var(--mu);text-align:right;padding:4px 3px}.wztab th:first-child,.wztab td:first-child{text-align:left}
+.wztab td{padding:6px 3px;border-top:1px solid var(--line);text-align:right}.wztab input.n{width:4.2em;text-align:right;font-size:1.05rem;padding:8px 6px}
+.wztab td.good{color:var(--go)}.wztab td.bad{color:var(--pen);font-weight:700}.wztab td.warn{color:var(--amb);font-weight:700}.wztab tfoot td{font-weight:700}
 .wzback{margin-top:10px;font-size:.85rem}
 .wzdone{text-align:center;padding:10px 0}.wzdone b{font-size:1.3rem;display:block;margin-bottom:6px}
 /* ---------- v2.11.0: Einfache Ansicht ---------- */
@@ -1009,7 +1012,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.17.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.17.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4598,9 +4601,16 @@ function renderWizard(el) {
     h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
       big('deactivate', 'Scannen beenden');
   } else if (st === 4) {
-    chkMode = 'count';
-    h += '<h3>5 · Übrig zählen</h3><div class="wzsub">Pro Getränk eintragen, was übrig ist. Leere Felder zählen als 0. Beim Weiter wird der Rest automatisch zurück ins Lager gebucht.</div>' +
-      chkBlock(d) + big('wzCountDone', 'Fertig gezählt');
+    // Zählen direkt im Abgleich: Mit, Gebucht, Soll sehen und „Übrig“ eintippen (Eingabetaste springt ins Feld darunter)
+    const rows = dayRows(d, scans);
+    h += '<h3>5 · Übrig zählen – Abgleich</h3><div class="wzsub">Bei „Übrig“ eintragen, was noch da ist. „Soll“ ist, was übrig sein müsste. Leere Felder zählen als 0. Beim Weiter wird der Rest automatisch zurück ins Lager gebucht.</div>' +
+      (rows.length ? '<div class="tw"><table class="wztab"><thead><tr><th>Getränk</th><th>Mit</th><th>Gebucht</th><th>Soll</th><th>Übrig</th><th>Diff.</th></tr></thead><tbody>' +
+        rows.map((r, ri) => '<tr><td>' + esc(r.p.name) + '</td><td>' + r.l + '</td><td>' + r.u + '</td><td><b>' + r.s + '</b></td>' +
+          '<td><input class="n" inputmode="numeric" enterkeyhint="enter" tabindex="' + (100 + ri) + '" data-cnt="' + r.p.id + '" value="' + (r.c == null ? '' : r.c) + '" placeholder="–" aria-label="Übrig ' + esc(r.p.name) + '"></td>' +
+          '<td class="' + (r.diff == null ? '' : r.diff === 0 ? 'good' : r.diff < 0 ? 'bad' : 'warn') + '">' + (r.diff == null ? '–' : r.diff === 0 ? 'passt' : r.diff < 0 ? 'fehlt ' + (-r.diff) : r.diff + ' zu viel') + '</td></tr>').join('') +
+        '</tbody><tfoot><tr><td>Summe</td><td>' + rows.reduce((a, r) => a + r.l, 0) + '</td><td>' + rows.reduce((a, r) => a + r.u, 0) + '</td><td>' + rows.reduce((a, r) => a + r.s, 0) + '</td><td>' + rows.reduce((a, r) => a + (r.c || 0), 0) + '</td><td></td></tr></tfoot></table></div>'
+        : '<div class="empty">Für diesen Tag ist nichts eingeladen.</div>') +
+      big('wzCountDone', 'Fertig gezählt');
   } else {
     const rows = dayRows(d, scans);
     h += '<h3>6 · Tag abschließen</h3><div class="wzsub">Kurz prüfen, dann abschließen.</div>' + summary(rows).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
@@ -7951,6 +7961,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.17.1', d: '2026-11-29', i: [
+    ['a', 'Tagesmodus: Übrig zählen geht jetzt direkt im Abgleich – mit Mit, Gebucht, Soll und Abweichung je Getränk.'] ] },
   { v: '2.17.0', d: '2026-11-29', i: [
     ['a', 'Klarere Farben im Admin-Bereich: Nur der Knopf für den nächsten Schritt ist grün gefüllt (mit ▶), Wegweiser dorthin sind grün umrandet, alles andere neutral.'],
     ['a', 'Neu: „🧭 Einfacher Tagesmodus“ – nur die Tagesaufgaben Schritt für Schritt: Tag anlegen, Einladen (automatisch aus dem Lager), Freigeben, Scannen beenden, Zählen (Rest automatisch zurück ins Lager), Abschließen.'] ] },
