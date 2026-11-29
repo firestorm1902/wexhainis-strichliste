@@ -1012,7 +1012,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.17.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.17.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1907,6 +1907,7 @@ async function askRemove(ids) {
 }
 function admGoto(sec, dayId) {
   closeModal(); setView('admin');
+  wzOn = false; // Sprung zu einem Bereich (Glocke, Suche, Hinweis) → alle Admin-Funktionen
   const name = secTitle(sec) || sec;
   // Der Tag der Meldung muss es noch geben, sonst zeigt der Admin-Bereich keinen Abgleich
   if (dayId) {
@@ -4563,7 +4564,10 @@ $('adminBody').addEventListener('focusin', e => {
    Nur die Tagesaufgaben, einer nach dem anderen, mit genau einem grünen Knopf:
    Tag anlegen → Einladen (bucht automatisch aus dem Lager ab) → Zum Scannen freigeben → Scannen beenden
    → Übrig zählen (bucht den Rest automatisch zurück ins Lager) → Tag abschließen. Pro Handy gemerkt. */
-let wzOn = (() => { try { return localStorage.getItem('strichliste_wz') === '1'; } catch (e) { return false; } })();
+// v2.17.3: Beim Öffnen des Admin-Bereichs ist der Tagesmodus die erste Ansicht (abschaltbar pro Handy: strichliste_wz = '0').
+// „Alle Admin-Funktionen“ gilt bis zum Verlassen des Admin-Bereichs.
+const wzDefault = () => { try { return localStorage.getItem('strichliste_wz') !== '0'; } catch (e) { return true; } };
+let wzOn = wzDefault();
 const WZ_STEPS = ['Tag anlegen', 'Einladen', 'Freigeben', 'Scannen beenden', 'Zählen', 'Abschließen'];
 function wzDay() {
   let d = selDayObj();
@@ -4585,7 +4589,8 @@ let wzJustClosed = null;
 function renderWizard(el) {
   const d = wzDay(), st = wzStep(d), scans = d && S.dayScansFor === d.id ? S.dayScans : [];
   const big = (act, label, extra) => '<button class="b go big" data-act="' + act + '"' + (extra || '') + '>▶ ' + label + '</button>';
-  let h = '<section class="wz"><div class="wzhead"><b>🧭 Tagesmodus</b><button class="b sm" data-wz="off">Alle Admin-Funktionen</button></div>' +
+  const todo = bellItems().filter(x => x.sec && tabOf(x.sec) === 'todo').length;
+  let h = '<section class="wz"><div class="wzhead"><b>🧭 Tagesmodus</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + (todo ? '<button class="b sm nav" data-wztodo>📥 Aufgaben (' + todo + ')</button>' : '') + '<button class="b sm" data-wz="off">Alle Admin-Funktionen</button></span></div>' +
     '<div class="wzsteps">' + WZ_STEPS.map((t, i) => '<i class="' + (i < st ? 'done' : i === st ? 'cur' : '') + '">' + (i < st ? '✓ ' : (i + 1) + ' ') + t + '</i>').join('') + '</div>';
   if (wzJustClosed && st === 0) h += '<div class="note ok wzdone"><b>🎉 Tag abgeschlossen</b>' + esc(wzJustClosed) + ' ist fertig. Lager ist gebucht.</div>';
   if (d) h += '<div class="wzday">Tag: <b>' + esc(dayLabel(d)) + '</b>' + (d.id === S.active && !d.closed ? ' · <span class="tag live">● läuft</span>' : '') + '</div>';
@@ -4625,9 +4630,15 @@ function renderWizard(el) {
   h += '</div></section>';
   keepState(el, h); tdApplySoon();
 }
+document.addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('[data-wzdef]'); if (!c) return;
+  try { localStorage.setItem('strichliste_wz', c.checked ? '1' : '0'); } catch (x) {}
+  toast(c.checked ? 'Admin-Bereich startet mit dem Tagesmodus' : 'Admin-Bereich startet mit allen Funktionen');
+});
 document.addEventListener('click', async e => {
   const w = e.target.closest('[data-wz]');
-  if (w) { wzOn = w.dataset.wz === 'on'; try { localStorage.setItem('strichliste_wz', wzOn ? '1' : '0'); } catch (x) {} wzJustClosed = null; window.scrollTo(0, 0); renderAdmin(); return; }
+  if (w) { wzOn = w.dataset.wz === 'on'; wzJustClosed = null; window.scrollTo(0, 0); renderAdmin(); return; }
+  if (e.target.closest('[data-wztodo]')) { wzOn = false; setAdmTab('todo'); window.scrollTo(0, 0); renderAdmin(); return; }
   const bk = e.target.closest('[data-wzback]'); if (bk && S.isAdmin) {
     const d = wzDay(); if (!d) return;
     const f = bk.dataset.wzback === 'load' ? 'loadDone' : 'countDone';
@@ -4891,6 +4902,7 @@ let newDraft = { name: '', codes: '', price: '', packs: 'Kasten 20; Kasten 24' }
 function setView(v) {
   if (cam.box === boxMain) camStop();
   if (v === 'admin' && $('v-admin').hidden && typeof admTabAuto !== 'undefined') admTabAuto = true; // beim Öffnen: Aufgaben oder Tag
+  if (v === 'admin' && $('v-admin').hidden && typeof wzDefault === 'function') { wzOn = wzDefault(); wzJustClosed = null; } // erste Ansicht: Tagesmodus
   $('v-scan').hidden = v !== 'scan'; $('v-admin').hidden = v !== 'admin';
   $('backBtn').hidden = v !== 'admin';
   if (v === 'admin') renderAdmin(); else renderScan();
@@ -5037,7 +5049,7 @@ function renderAdmin() {
   const day = selDayObj(), scans = S.dayScansFor === S.selDay ? S.dayScans : [];
   const RO = !S.isAdmin; // Vorstand: nur lesen
   let h = backupReminder();
-  if (!RO) h += '<div class="wzbar"><button class="b sm nav" data-wz="on">🧭 Einfacher Tagesmodus</button><span>nur die Tagesaufgaben, Schritt für Schritt</span></div>';
+  if (!RO) h += '<div class="wzbar"><button class="b sm nav" data-wz="on">🧭 Einfacher Tagesmodus</button><label class="chk" style="margin:0"><input type="checkbox" data-wzdef' + (wzDefault() ? ' checked' : '') + '> beim Öffnen zuerst zeigen</label></div>';
   if (S.isSuper) {
     const dr = Object.keys(S.users).filter(k => S.users[k].delreq && !goneSL(S.users[k]));
     if (dr.length) h += '<section><h2>Löschanträge (' + dr.length + ')</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Diese Personen möchten ihr Konto löschen lassen. Gelöscht werden Konten nur in <b>WexSuperAdmin</b> – vorher hier offene Beträge abrechnen.</div>' +
@@ -7828,7 +7840,7 @@ const TD_DEFAULT = ['people', 'reset', 'days', 'drinks', 'settings'];
 const TD_ALL = { k: 'all', t: 'Admin-Bereich', d: 'Alles, was im Admin-Bereich etwas speichert oder ändert – nur noch ansehen' };
 const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord]', '[data-admmini]', '[data-admmore]', '[data-admq]', '#admQ', '#admQRes *',
   '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-ibf]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
-  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]',
+  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]', '[data-wzdef]', '[data-wztodo]',
   ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
 const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-set]';
 const tdLocks = () => { const l = S.features && S.features.tdLock; return Array.isArray(l) ? l : TD_DEFAULT; };
@@ -7967,6 +7979,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.17.3', d: '2026-11-29', i: [
+    ['a', 'Der Admin-Bereich öffnet jetzt zuerst den einfachen Tagesmodus. Offene Aufgaben stehen oben als „📥 Aufgaben (n)“. Wer lieber gleich alle Funktionen sieht, nimmt das Häkchen „beim Öffnen zuerst zeigen“ heraus.'] ] },
   { v: '2.17.2', d: '2026-11-29', i: [
     ['s', 'Zurücksetzen: „Lagerbestand“ (alle Bestände auf 0) und „Lagerverlauf“ lassen sich jetzt getrennt von den Getränken auswählen.'] ] },
   { v: '2.17.1', d: '2026-11-29', i: [
