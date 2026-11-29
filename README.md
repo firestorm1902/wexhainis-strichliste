@@ -459,6 +459,21 @@ Die Rechte prüfen die Firebase-Regeln, nicht nur die App.
 - Bei älteren Konten fehlt die E-Mail in der Liste noch. Sie wird automatisch ergänzt, sobald die Person die App das nächste Mal öffnet.
 - Wer mit einer zweiten E-Mail-Adresse ein weiteres Konto anlegt, taucht in der Personenliste als eigener Eintrag auf.
 
+## Einfacher Tagesmodus (Getränke-Admins, ab v2.17.0)
+
+Oben im Admin-Bereich **„🧭 Einfacher Tagesmodus“** – zeigt nur die Tagesaufgaben, immer eine nach der anderen, mit genau einem grünen Knopf (wird pro Handy gemerkt, zurück über „Alle Admin-Funktionen“):
+
+1. **Tag anlegen** (Datum, Ziel; optional Rest vom Vortag übernehmen). Gibt es schon einen offenen Tag, geht es mit ihm weiter.
+2. **In den Bus einladen** (−/+, Kasten oder eintippen) → „Fertig eingeladen“ bucht das Mitgenommene **automatisch aus dem Lager** ab.
+3. **Zum Scannen freigeben.**
+4. **Scannen beenden**, wenn alle zurück sind (zeigt nebenbei, wie viel gebucht ist).
+5. **Übrig zählen** → „Fertig gezählt“: leere Felder zählen als 0, der Rest wird **automatisch zurück ins Lager** gebucht.
+6. **Tag abschließen** (mit kurzer Prüfung der Abweichungen).
+
+Korrigieren geht jederzeit: „Doch noch etwas einladen“ bzw. „Zählung korrigieren“ – gebucht wird dann nur die Differenz.
+
+**Farben im Admin-Bereich:** Grün gefüllt mit ▶ ist immer nur der eine Knopf, der jetzt dran ist. Grün umrandet sind Wegweiser dorthin („Los →“, „Weiter …“). Alle anderen Knöpfe sind neutral.
+
 ## Ablauf an einem Tag
 
 1. **Vorher (Admin):**
@@ -533,14 +548,14 @@ Hinweise:
 
 ## Update der App
 
-Aktuell ist **Version v2.16.0**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
+Aktuell ist **Version v2.17.0**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
 - **Fehler** hochzählen (v2.0.0 → v2.0.1) bei kleinen Korrekturen,
 - **Neben** hochzählen (v2.0.1 → v2.1.0) bei neuen Funktionen,
 - **Haupt** hochzählen (v2.1.0 → v3.0.0) bei großen Umbauten.
 
 Nach Änderungen an zwei Stellen gleich ändern:
-- in `index.html`: `const APP_VERSION = '2.16.0';`
-- in `sw.js`: `const VERSION = 'strichliste-v2.16.0';`
+- in `index.html`: `const APP_VERSION = '2.17.0';`
+- in `sw.js`: `const VERSION = 'strichliste-v2.17.0';`
 
 Dazu oben in der Liste `CHANGELOG` (in `index.html`) einen Eintrag ergänzen: `{ v: '2.0.1', d: 'JJJJ-MM-TT', i: [['m', 'Text für alle'], ['a', 'Text nur für Admins']] }`. Rollen: `m` alle Mitglieder, `b` Vorstand, `a` Admins, `s` Super-Admin.
 
@@ -573,7 +588,7 @@ Unten auf **„Version v…“** tippen → Versionsverlauf. Jeder sieht nur, wa
 
 Seit Version 56 gibt es neue Regeln (`dused` für die Buchungsgrenze; vorher Backup, `dsum` und `theme`). Falls noch nicht geschehen: `firestore.rules` neu in die Firebase-Konsole einfügen und veröffentlichen.
 
-Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.16.0“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
+Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.17.0“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
 
 ## Daten aus der Offline-Version übernehmen
 

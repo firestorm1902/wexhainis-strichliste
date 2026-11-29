@@ -266,7 +266,7 @@ input.n{min-width:3em}
 .flowstep .fi{font-size:1.05rem;line-height:1}
 .flowstep .fn{width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;background:var(--line);font-weight:800;font-size:.8rem}
 .flowstep.done .fn{background:#2e7d32;color:#fff}.flowstep.done{opacity:.8}
-.flowstep.next{border-color:var(--wy);box-shadow:0 0 0 2px var(--wy)}.flowstep.next .fn{background:var(--wy);color:#141414}
+.flowstep.next{border-color:var(--go,#2e7d32);box-shadow:0 0 0 2px var(--go,#2e7d32)}.flowstep.next .fn{background:var(--go,#2e7d32);color:#fff}
 .flowarr{display:none}
 .flownext{font-size:.82rem;color:var(--mu);margin-bottom:6px}
 .flownext.hot{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(245,192,0,.14);border:1.5px solid var(--wy);border-radius:12px;padding:8px 10px;color:var(--ink);font-size:.9rem}
@@ -769,6 +769,31 @@ section.coll>h2:first-child::after{width:10px;height:10px}
 section.coll.closed>h2:first-child{opacity:.92}
 section.coll>h2:first-child:active{opacity:.6}
 .bell.dnd{opacity:.75}
+/* v2.17.0: Farbregel im Admin-Bereich – GRÜN gefüllt = das, was jetzt zu tun ist (immer nur ein Knopf), GRÜN umrandet = Wegweiser dorthin,
+   alles andere neutral. Gelb ist nur noch Marke/Kopf. */
+:root{--go:#2e7d32}:root[data-theme=dark]{--go:#3fae4f}
+#adminBody .b.pri:not(.go){background:var(--white);border-color:var(--ink);color:var(--ink);font-weight:700}
+#adminBody .b.hl{background:var(--white);border-color:var(--ink);color:var(--ink);animation:none;font-weight:700}
+.b.go,#adminBody .b.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:800;animation:goPulse 1.8s ease-in-out infinite}
+.b.nav{background:transparent;border:2px solid var(--go);color:var(--go);font-weight:700}
+.tag.live{color:var(--go);border:1.5px solid var(--go);background:transparent;font-weight:700}
+.flownext.hot{background:transparent;border:1.5px solid var(--line);border-left:5px solid var(--go)}
+@keyframes goPulse{0%,100%{box-shadow:0 0 0 0 rgba(46,125,50,.55)}50%{box-shadow:0 0 0 8px rgba(46,125,50,0)}}
+/* ---------- v2.17.0: Einfacher Tagesmodus ---------- */
+.wzbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1.5px dashed var(--line);border-radius:12px;font-size:.84rem;color:var(--mu)}
+.wz{border-top:0;padding-top:0}
+.wzhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.wzhead b{font-size:1.15rem}
+.wzsteps{display:flex;gap:4px;margin:0 0 14px}
+.wzsteps i{flex:1;font-style:normal;text-align:center;font-size:.66rem;color:var(--mu);border-top:5px solid var(--line);padding-top:4px;line-height:1.15}
+.wzsteps i.done{border-color:var(--go);color:var(--go)}.wzsteps i.cur{border-color:var(--go);color:var(--ink);font-weight:800}
+.wzcard{border:2px solid var(--go);border-radius:16px;padding:14px;background:var(--white)}
+.wzcard h3{font-size:1.25rem;margin:0 0 4px}.wzcard .wzsub{color:var(--mu);font-size:.9rem;margin-bottom:12px}
+.wzday{font-size:.9rem;margin-bottom:10px;color:var(--mu)}.wzday b{color:var(--ink)}
+.wz .b.go.big{display:block;width:100%;font-size:1.15rem;padding:16px;margin-top:14px;border-radius:14px}
+.wz .chkmode{display:none!important}
+.wzback{margin-top:10px;font-size:.85rem}
+.wzdone{text-align:center;padding:10px 0}.wzdone b{font-size:1.3rem;display:block;margin-bottom:6px}
 /* ---------- v2.11.0: Einfache Ansicht ---------- */
 html.simple #extraTabs [data-x=best],html.simple #extraTabs [data-x=album],html.simple #extraTabs [data-x=wrap],html.simple #wrapBanner,html.simple #tabHint{display:none!important}
 html.simple #eggPrefBtn{display:none!important}
@@ -984,7 +1009,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.16.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.17.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4525,18 +4550,107 @@ $('adminBody').addEventListener('focusin', e => {
   // Handy springt mit „Weiter“ selbst (Übrig → „Mit“ der nächsten Zeile): stattdessen ins nächste Übrig-Feld
   if (prev.hasAttribute('data-cnt') && t.hasAttribute('data-load')) { const want = nextFieldAfter(prev); if (want) setTimeout(() => { want.focus(); try { want.select(); } catch (x) {} }, 0); }
 });
+/* ---------- v2.17.0: Einfacher Tagesmodus für Getränke-Admins ----------
+   Nur die Tagesaufgaben, einer nach dem anderen, mit genau einem grünen Knopf:
+   Tag anlegen → Einladen (bucht automatisch aus dem Lager ab) → Zum Scannen freigeben → Scannen beenden
+   → Übrig zählen (bucht den Rest automatisch zurück ins Lager) → Tag abschließen. Pro Handy gemerkt. */
+let wzOn = (() => { try { return localStorage.getItem('strichliste_wz') === '1'; } catch (e) { return false; } })();
+const WZ_STEPS = ['Tag anlegen', 'Einladen', 'Freigeben', 'Scannen beenden', 'Zählen', 'Abschließen'];
+function wzDay() {
+  let d = selDayObj();
+  if (d && !d.closed) return d;
+  d = S.days.filter(x => !x.closed).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || null;
+  if (d && d.id !== S.selDay) { S.selDay = d.id; listenDayScans(); }
+  return d;
+}
+function wzStep(d) {
+  if (!d) return 0;
+  const act = d.id === S.active && !d.closed;
+  if (!(d.loadDone || Object.keys(d.stockOut || {}).length || act || d.ended)) return 1;
+  if (!(act || d.ended)) return 2;
+  if (act) return 3;
+  if (!d.countDone) return 4;
+  return 5;
+}
+let wzJustClosed = null;
+function renderWizard(el) {
+  const d = wzDay(), st = wzStep(d), scans = d && S.dayScansFor === d.id ? S.dayScans : [];
+  const big = (act, label, extra) => '<button class="b go big" data-act="' + act + '"' + (extra || '') + '>▶ ' + label + '</button>';
+  let h = '<section class="wz"><div class="wzhead"><b>🧭 Tagesmodus</b><button class="b sm" data-wz="off">Alle Admin-Funktionen</button></div>' +
+    '<div class="wzsteps">' + WZ_STEPS.map((t, i) => '<i class="' + (i < st ? 'done' : i === st ? 'cur' : '') + '">' + (i < st ? '✓ ' : (i + 1) + ' ') + t + '</i>').join('') + '</div>';
+  if (wzJustClosed && st === 0) h += '<div class="note ok wzdone"><b>🎉 Tag abgeschlossen</b>' + esc(wzJustClosed) + ' ist fertig. Lager ist gebucht.</div>';
+  if (d) h += '<div class="wzday">Tag: <b>' + esc(dayLabel(d)) + '</b>' + (d.id === S.active && !d.closed ? ' · <span class="tag live">● läuft</span>' : '') + '</div>';
+  h += '<div class="wzcard">';
+  if (st === 0) {
+    const pv = S.days.find(x => x.date <= todayISO());
+    h += '<h3>1 · Tag anlegen</h3><div class="wzsub">Datum und Ziel eintragen.</div><div class="grid2"><label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
+      '<label class="f">Ziel / Ort<input id="ndPlace" placeholder="z. B. Umzug Rottenburg"></label>' +
+      (pv ? '<label class="chk full"><input type="checkbox" id="ndCarry"> Rest vom ' + esc(dayLabel(pv)) + ' als mitgenommen übernehmen</label>' : '') + '</div>' + big('createDay', 'Tag anlegen');
+  } else if (st === 1) {
+    chkMode = 'load';
+    h += '<h3>2 · In den Bus einladen</h3><div class="wzsub">Pro Getränk eintragen, was mitkommt (−/+ oder Kasten). Beim Weiter wird das automatisch aus dem Lager abgebucht.</div>' +
+      mustBlock(d) + chkBlock(d) + big('wzLoadDone', 'Fertig eingeladen');
+  } else if (st === 2) {
+    const load = d.load || {}, n = Object.keys(load).reduce((a, k) => a + (load[k] || 0), 0);
+    h += '<h3>3 · Zum Scannen freigeben</h3><div class="wzsub">' + n + ' Flaschen eingeladen' + (Object.keys(d.stockOut || {}).length ? ' und aus dem Lager abgebucht ✓' : '') + '. Ab jetzt können alle buchen.</div>' +
+      big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="linkbtn" data-wzback="load">◀ Doch noch etwas einladen</button></div>';
+  } else if (st === 3) {
+    h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
+      big('deactivate', 'Scannen beenden');
+  } else if (st === 4) {
+    chkMode = 'count';
+    h += '<h3>5 · Übrig zählen</h3><div class="wzsub">Pro Getränk eintragen, was übrig ist. Leere Felder zählen als 0. Beim Weiter wird der Rest automatisch zurück ins Lager gebucht.</div>' +
+      chkBlock(d) + big('wzCountDone', 'Fertig gezählt');
+  } else {
+    const rows = dayRows(d, scans);
+    h += '<h3>6 · Tag abschließen</h3><div class="wzsub">Kurz prüfen, dann abschließen.</div>' + summary(rows).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
+      big('close', 'Tag abschließen') + '<div class="wzback"><button class="linkbtn" data-wzback="count">◀ Zählung korrigieren</button></div>';
+  }
+  h += '</div></section>';
+  keepState(el, h); tdApplySoon();
+}
+document.addEventListener('click', async e => {
+  const w = e.target.closest('[data-wz]');
+  if (w) { wzOn = w.dataset.wz === 'on'; try { localStorage.setItem('strichliste_wz', wzOn ? '1' : '0'); } catch (x) {} wzJustClosed = null; window.scrollTo(0, 0); renderAdmin(); return; }
+  const bk = e.target.closest('[data-wzback]'); if (bk && S.isAdmin) {
+    const d = wzDay(); if (!d) return;
+    const f = bk.dataset.wzback === 'load' ? 'loadDone' : 'countDone';
+    fire(F.updateDoc(dref('days', d.id), { [f]: F.deleteField() }), 'Tag'); d[f] = false; renderAdmin(); return;
+  }
+});
+$('adminBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act=wzLoadDone],[data-act=wzCountDone]'); if (!b || !S.isAdmin) return;
+  const d = wzDay(); if (!d) return;
+  if (b.dataset.act === 'wzLoadDone') {
+    if (!Object.values(d.load || {}).some(v => v > 0)) { toast('Erst Getränke einladen'); return; }
+    if (!(await mustCheck(d, 'Es fehlt noch:'))) return;
+    const pd = lagerDayPending(d), booked = pd.out.length;
+    if (booked) lagerDayBook(d, { out: pd.out, back: [] }); // automatisch aus dem Lager
+    fire(F.updateDoc(dref('days', d.id), { loadDone: true }), 'Tag'); d.loadDone = true;
+    logEv('einladen', 'Tagesmodus: Einladen fertig' + (booked ? ' – aus dem Lager abgebucht' : ''), d.id);
+    toast(booked ? 'Eingeladen – aus dem Lager abgebucht' : 'Eingeladen'); window.scrollTo(0, 0); renderAdmin();
+  } else {
+    const cnt = Object.assign({}, d.count || {}), upd = { countDone: true };
+    Object.keys(d.load || {}).forEach(pid => { if ((d.load[pid] || 0) > 0 && cnt[pid] == null) { cnt[pid] = 0; upd['count.' + pid] = 0; } });
+    const tmp = Object.assign({}, d, { count: cnt }), pd = lagerDayPending(tmp);
+    if (pd.out.length || pd.back.length) lagerDayBook(tmp, pd); // Rest automatisch zurück ins Lager
+    fire(F.updateDoc(dref('days', d.id), upd), 'Zählung speichern'); d.countDone = true; d.count = cnt;
+    logEv('einladen', 'Tagesmodus: Zählen fertig' + (pd.back.length ? ' – Rest zurück ins Lager' : ''), d.id);
+    toast(pd.back.length ? 'Gezählt – Rest zurück ins Lager gebucht' : 'Gezählt'); window.scrollTo(0, 0); renderAdmin();
+  }
+});
 function flowGoBtn(day, from) {
   if (!S.isAdmin || !day) return '';
   const { st, next } = dayFlowSteps(day);
   if (next < 0 || next <= from || !st[from] || !st[from].done) return '';
   const n = st[next];
-  return '<div class="flowgo"><span>✓ <b>' + st[from].t + '</b> erledigt</span><button type="button" class="b sm hl" data-flowsec="' + esc(n.k) + '"' + (n.mode ? ' data-flowmode="' + n.mode + '"' : '') + '>Weiter: ' + n.ic + ' ' + n.t + ' →</button></div>';
+  return '<div class="flowgo"><span>✓ <b>' + st[from].t + '</b> erledigt</span><button type="button" class="b sm nav" data-flowsec="' + esc(n.k) + '"' + (n.mode ? ' data-flowmode="' + n.mode + '"' : '') + '>Weiter: ' + n.ic + ' ' + n.t + ' →</button></div>';
 }
 function dayFlow(day) {
   const { st, next } = dayFlowSteps(day), warn = st.filter(x => x.warn);
   return '<div class="flow" role="list">' + st.map((x, i) => '<button type="button" role="listitem" class="flowstep' + (x.done ? ' done' : '') + (x.warn ? ' warn' : '') + (i === next ? ' next' : '') + '" data-flow="' + i + '" data-flowsec="' + esc(x.k) + '"' + (x.mode ? ' data-flowmode="' + x.mode + '"' : '') + '>' +
     '<span class="fn">' + (x.done ? '✓' : x.warn ? '!' : i + 1) + '</span><span class="fi" aria-hidden="true">' + x.ic + '</span><b>' + x.t + '</b><small>' + esc(x.info) + '</small></button>').join('<i class="flowarr">›</i>') + '</div>' +
-    (next >= 0 ? '<div class="flownext hot"><span>Als Nächstes: <b>' + st[next].t + '</b><small>' + esc(st[next].hint) + '</small></span>' + (!S.isAdmin ? '' : '<button type="button" class="b sm hl" data-flowsec="' + esc(st[next].k) + '"' + (st[next].mode ? ' data-flowmode="' + st[next].mode + '"' : '') + '>Los →</button>') + '</div>'
+    (next >= 0 ? '<div class="flownext hot"><span>Als Nächstes: <b>' + st[next].t + '</b><small>' + esc(st[next].hint) + '</small></span>' + (!S.isAdmin ? '' : '<button type="button" class="b sm nav" data-flowsec="' + esc(st[next].k) + '"' + (st[next].mode ? ' data-flowmode="' + st[next].mode + '"' : '') + '>Los →</button>') + '</div>'
       : '<div class="flownext done">Alles erledigt 👍</div>') +
     (warn.length ? '<div class="flownext warnl">Noch offen: ' + warn.map(x => '<b>' + x.t + '</b> (' + esc(x.info) + ')').join(', ') + '</div>' : '');
 }
@@ -4810,10 +4924,10 @@ if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListen
 
 // Hinweis als Knopf: springt in den passenden Bereich
 const noteGo = (cls, html, sec, label, mode) => '<button type="button" class="note notego ' + cls + '" data-flowsec="' + sec + '"' + (mode ? ' data-flowmode="' + mode + '"' : '') + '><span>' + html + '</span><span class="go">' + label + ' ›</span></button>';
-function summary(rows) {
-  return '<div class="daynote">' + summaryInner(rows) + '</div>';
+function summary(rows, day) {
+  return '<div class="daynote">' + summaryInner(rows, !!(day && day.id === S.active && !day.closed)) + '</div>';
 }
-function summaryInner(rows) {
+function summaryInner(rows, running) {
   if (!rows.length) return noteGo('', 'Noch nichts eingetragen. Getränke einladen – mit −/+ oder „Einladen per Scan“.', 'Mitnehmen und zurückzählen', 'Einladen', 'load');
   const drunk = rows.reduce((a, r) => a + r.u, 0), value = rows.reduce((a, r) => a + r.u * (r.p.price || 0), 0);
   const open = rows.filter(r => r.c == null).length, bad = rows.filter(r => r.diff !== null && r.diff !== 0);
@@ -4830,8 +4944,8 @@ function summaryInner(rows) {
   else {
     let t = '';
     if (bad.length) t += '<b>' + bad.length + ' Abweichung' + (bad.length > 1 ? 'en' : '') + ':</b> ' + (missing ? missing + ' Flaschen nicht gescannt' + (cost ? ' (' + money(cost) + ')' : '') : '') + (missing && extra ? ', ' : '') + (extra ? extra + ' Flaschen mehr zurück als erwartet' : '') + '. ';
-    if (open) t += open + ' von ' + rows.length + ' Getränken fehlt noch „Übrig“.';
-    h += noteGo(missing ? 'bad' : bad.length ? 'warn' : '', t, 'Abgleich', bad.length ? 'Prüfen' : 'Zählen', bad.length ? '' : 'count');
+    if (open && !running) t += open + ' von ' + rows.length + ' Getränken fehlt noch „Übrig“.'; // während der Tag läuft, wird noch nicht gezählt
+    if (t) h += noteGo(missing ? 'bad' : bad.length ? 'warn' : '', t, 'Abgleich', bad.length ? 'Prüfen' : 'Zählen', bad.length ? '' : 'count');
   }
   return h;
 }
@@ -4903,9 +5017,11 @@ function renderAdmin() {
       '<details class="setup"><summary style="cursor:pointer">Für die Einrichtung: Nutzer-ID</summary><span style="font-size:.86rem">Admins ernennt der Super-Admin unter „Personen“. Soll dieses Konto Super-Admin sein, diese ID in <code>firestore.rules</code> bei <code>superUids</code> eintragen und die Regeln veröffentlichen.</span><div class="uid">' + esc(S.user.uid) + '</div></details></section>';
     return;
   }
+  if (wzOn && S.isAdmin) { renderWizard(el); return; }
   const day = selDayObj(), scans = S.dayScansFor === S.selDay ? S.dayScans : [];
   const RO = !S.isAdmin; // Vorstand: nur lesen
   let h = backupReminder();
+  if (!RO) h += '<div class="wzbar"><button class="b sm nav" data-wz="on">🧭 Einfacher Tagesmodus</button><span>nur die Tagesaufgaben, Schritt für Schritt</span></div>';
   if (S.isSuper) {
     const dr = Object.keys(S.users).filter(k => S.users[k].delreq && !goneSL(S.users[k]));
     if (dr.length) h += '<section><h2>Löschanträge (' + dr.length + ')</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Diese Personen möchten ihr Konto löschen lassen. Gelöscht werden Konten nur in <b>WexSuperAdmin</b> – vorher hier offene Beträge abrechnen.</div>' +
@@ -4934,16 +5050,16 @@ function renderAdmin() {
     const fNext = dayFlowSteps(day).next;
     h += '<div class="grid2" style="margin-top:10px"><label class="f">Datum<input type="date" data-day="date" value="' + esc(day.date) + '"></label><label class="f">Ziel / Ort<input data-day="place" value="' + esc(day.place) + '"></label></div>' +
       '<div class="row">' + (day.id === S.active && !day.closed
-        ? '<span class="tag act" style="align-self:center">Zum Scannen freigegeben</span><button class="b' + (fNext === 2 ? ' hl' : '') + '" data-act="deactivate">⏹ Scannen beenden</button>'
-        : '<button class="b pri' + (fNext === 1 ? ' hl' : '') + '" data-act="activate">' + (day.closed ? 'Wieder öffnen und zum Scannen freigeben' : 'Zum Scannen freigeben') + '</button>') +
-      (day.closed ? (day.id === S.active ? '' : '<button class="b" data-act="reopen">Wieder öffnen</button>') : '<button class="b' + (fNext === 4 ? ' go' : '') + '" data-act="close">🏁 Tag abschließen</button>') + '</div>' +
+        ? '<span class="tag live" style="align-self:center">● läuft – Scannen offen</span><button class="b' + (fNext === 2 ? ' go' : '') + '" data-act="deactivate">' + (fNext === 2 ? '▶ ' : '') + '⏹ Scannen beenden</button>'
+        : '<button class="b' + (fNext === 1 ? ' go' : '') + '" data-act="activate">' + (fNext === 1 ? '▶ ' : '') + (day.closed ? 'Wieder öffnen und zum Scannen freigeben' : 'Zum Scannen freigeben') + '</button>') +
+      (day.closed ? (day.id === S.active ? '' : '<button class="b" data-act="reopen">Wieder öffnen</button>') : '<button class="b' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? ' go' : '') + '" data-act="close">' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? '▶ ' : '') + '🏁 Tag abschließen</button>') + '</div>' +
       '<div style="font-size:.8rem;color:var(--mu);margin-top:6px">' + (day.id === S.active && !day.closed ? 'Mitglieder buchen beim Scannen auf diesen Tag.' : S.active && S.active !== day.id ? 'Freigegeben ist gerade ein anderer Tag. Beim Freigeben wird dieser beendet.' : 'Gerade ist kein Tag zum Scannen freigegeben – Mitglieder können nicht buchen.') + '</div>' + (flowGoBtn(day, 2) || (fNext === 2 ? '' : flowGoBtn(day, 1)));
   }
   h += '</section>';
 
   if (day) {
     const rows = dayRows(day, scans);
-    h += summary(rows);
+    h += summary(rows, day);
     h += overSection(day, scans);
     if ((S.dayDrivers || []).length) h += '<div class="note">Fahrer heute: <b>' + S.dayDrivers.map(x => esc(uname(x.uid) !== '(Person)' ? uname(x.uid) : x.name || '')).join(', ') + '</b></div>';
     if (!RO && canSee('eggs')) h += eggPreview(day, scans);
@@ -4991,7 +5107,7 @@ function renderAdmin() {
     }
 
     const recent = scans.slice(-30).reverse();
-    const fl = dayFlowSteps(day), zGo = !RO && fl.next === 2 && day.id === S.active && !day.closed ? '<div class="flowgo"><span>Alle zurück?</span><button type="button" class="b sm hl" data-act="deactivate">⏹ Scannen beenden</button></div>' : '';
+    const fl = dayFlowSteps(day), zGo = !RO && fl.next === 2 && day.id === S.active && !day.closed ? '<div class="flowgo"><span>Alle zurück? Scannen beenden – oben im Bereich „Tag“.</span><button type="button" class="b sm nav" data-flowsec="Tag">Zum Knopf ›</button></div>' : '';
     h += '<section><h2>Buchungen dieses Tages (' + scans.length + ')</h2>' + zGo + (recent.map(s => '<div class="rw"><span>' + fmtTime(s.t) + '</span><span>' + esc((P(s.p) || {}).name || '(gelöscht)') + '</span><small>' + esc(nameOf(s)) + (s.src === 'manuell' ? ' · ohne Scan' : s.src === 'nachgetragen' ? ' · nachgetragen' : '') + '</small><button class="b sm" data-act="storno" data-id="' + s.id + '">Stornieren</button></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</section>';
   }
 
@@ -5208,9 +5324,9 @@ function dayFinishBox(day, rows) {
   const booked = Object.keys(day.stockOut || {}).length || Object.keys(day.stockBack || {}).length;
   let h = '<div class="finbox' + (day.closed && !lt.length ? ' ok' : '') + '"><b class="fint">🏁 Tagesabschluss</b>';
   h += open ? '<div class="finrow warn">⬇️ Bei ' + open + ' Getränk' + (open > 1 ? 'en' : '') + ' fehlt noch „Übrig“ – oben eintragen oder „Leere Felder = 0“.</div>' : '<div class="finrow ok">✓ Alles gezählt</div>';
-  if (lt.length) h += '<div class="finrow hot">📦 Lager noch nicht gebucht:' + lt.map(x => '<small>' + esc(x) + '</small>').join('') + '</div><button class="b hl" data-act="lagerDay">📦 Lager jetzt buchen</button>';
+  if (lt.length) h += '<div class="finrow hot">📦 Lager noch nicht gebucht:' + lt.map(x => '<small>' + esc(x) + '</small>').join('') + '</div><button class="b go" data-act="lagerDay">▶ 📦 Lager jetzt buchen</button>';
   else if (booked) h += '<div class="finrow ok">✓ Lager gebucht</div>';
-  h += day.closed ? '<div class="finrow ok">✓ Tag abgeschlossen</div>' : '<button class="b' + (!open && !lt.length ? ' go' : '') + '" data-act="close">🏁 Tag abschließen</button>';
+  h += day.closed ? '<div class="finrow ok">✓ Tag abgeschlossen</div>' : '<button class="b" data-act="close">🏁 Tag abschließen</button>';
   return h + '</div>';
 }
 function lagerMove(pid, n, type, extra) {
@@ -7042,7 +7158,7 @@ adminBody.addEventListener('click', async e => {
     if (!await ask('Scannen für „' + dayLabel(day) + '“ beenden? Danach kann niemand mehr buchen, bis wieder ein Tag freigegeben ist.', { ok: 'Scannen beenden' })) return;
     fire(F.setDoc(dref('meta', 'state'), { active: null }, { merge: true }), 'Scannen beenden'); toast('Scannen beendet – weiter zum Abgleich'); logEv('tag', 'beendet das Scannen für ' + dayLabel(day), day.id);
     fire(F.updateDoc(dref('days', day.id), { ended: Date.now() }), 'Tag');
-    day.ended = Date.now(); chkMode = 'count'; setTimeout(() => admGoto('Abgleich', day.id), 150); setTimeout(() => admGoto('Abgleich', day.id), 900);
+    day.ended = Date.now(); chkMode = 'count'; if (!(wzOn && S.isAdmin)) { setTimeout(() => admGoto('Abgleich', day.id), 150); setTimeout(() => admGoto('Abgleich', day.id), 900); } else { window.scrollTo(0, 0); renderAdmin(); }
   }
   else if (a === 'close' && day) {
     const open = dayRows(day, S.dayScans).filter(r => r.c == null).length, act = day.id === S.active;
@@ -7054,6 +7170,7 @@ adminBody.addEventListener('click', async e => {
     fire(F.updateDoc(dref('days', day.id), { closed: true }), 'Tag abschließen');
     if (act) fire(F.setDoc(dref('meta', 'state'), { active: null }, { merge: true }), 'Scannen beenden');
     toast('Tag abgeschlossen' + (act ? ', Scannen beendet' : '')); logEv('tag', 'schließt ' + dayLabel(day) + ' ab', day.id);
+    if (wzOn && S.isAdmin) { wzJustClosed = dayLabel(day); day.closed = true; window.scrollTo(0, 0); renderAdmin(); }
   }
   else if (a === 'reopen' && day) { fire(F.updateDoc(dref('days', day.id), { closed: false }), 'Tag öffnen'); logEv('tag', 'öffnet ' + dayLabel(day) + ' wieder', day.id); }
   else if (a === 'sheetLoad' && day) openSheet({ mode: 'load', dayId: day.id });
@@ -7650,7 +7767,7 @@ document.addEventListener('click', async e => {
    Der Super-Admin schränkt ein: Getränke-Admins pro Bereich „ändern“ (Standard), „nur ansehen“ oder „ausgeblendet“,
    den Vorstand „ansehen“ (Standard) oder „ausgeblendet“. Schreiben prüfen auch die Firestore-Regeln (adminCan), Ausblenden nur die App. */
 const PERM_AREAS = [
-  { k: 'days', t: 'Tage, Einladen und Zählen', d: 'Tag anlegen, freigeben, beenden, abschließen, Datum/Ort; Mit und Übrig; Packliste', secs: ['Tag', 'Mitnehmen und zurückzählen', 'Abgleich'] },
+  { k: 'days', t: 'Tage, Einladen und Zählen', d: 'Tag anlegen, freigeben, beenden, abschließen, Datum/Ort; Mit und Übrig; Packliste', secs: ['Tag', 'Mitnehmen und zurückzählen', 'Abgleich'], sel: '.wz [data-act],.wz [data-chk],.wz [data-chkset],.wz [data-wzback]' },
   { k: 'bus', t: 'Bus-Check-in', d: 'Busse und Leiter einrichten, Code/QR, Personen ein- und austragen', secs: ['Bus-Check-in'], sel: '[data-act=busStart],[data-act=busStop],[data-act=busDel],[data-act=busPlus],[data-act=busMinus],[data-busrm],[data-busn],[data-busl]' },
   { k: 'bookings', t: 'Buchungen und Anträge', d: 'stornieren, nachtragen, Fehlendes nachbuchen, Korrekturanträge entscheiden, Rückfragen', secs: ['Buchungen dieses Tages', 'Buchung nachtragen', 'Korrekturanträge', 'Zu viel gescannt', 'Zurückgenommene Buchungen', 'Zu wenig gebucht'], sel: '[data-act=storno],[data-act=nbMinus],[data-act=askNew],[data-act=askBook],[data-act=askDel],[data-act=missFix],[data-act=undoAllLoad],[data-act=addBooking],[data-rq],[data-askrm]' },
   { k: 'drinks', t: 'Getränke und Preise', d: 'anlegen, ändern, löschen; Preise, Barcodes, Grenzen, Gebinde, U18', secs: ['Getränke'] },
@@ -7695,7 +7812,7 @@ const TD_DEFAULT = ['people', 'reset', 'days', 'drinks', 'settings'];
 const TD_ALL = { k: 'all', t: 'Admin-Bereich', d: 'Alles, was im Admin-Bereich etwas speichert oder ändert – nur noch ansehen' };
 const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord]', '[data-admmini]', '[data-admmore]', '[data-admq]', '#admQ', '#admQRes *',
   '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-ibf]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
-  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]',
+  '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]',
   ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
 const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-set]';
 const tdLocks = () => { const l = S.features && S.features.tdLock; return Array.isArray(l) ? l : TD_DEFAULT; };
@@ -7834,6 +7951,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.17.0', d: '2026-11-29', i: [
+    ['a', 'Klarere Farben im Admin-Bereich: Nur der Knopf für den nächsten Schritt ist grün gefüllt (mit ▶), Wegweiser dorthin sind grün umrandet, alles andere neutral.'],
+    ['a', 'Neu: „🧭 Einfacher Tagesmodus“ – nur die Tagesaufgaben Schritt für Schritt: Tag anlegen, Einladen (automatisch aus dem Lager), Freigeben, Scannen beenden, Zählen (Rest automatisch zurück ins Lager), Abschließen.'] ] },
   { v: '2.16.0', d: '2026-11-28', i: [
     ['m', 'Buchen: Lehnt der Server eine Buchung ab (z. B. Grenze erreicht), steht sofort „NICHT gebucht“, und Zähler, Sperre und Easter Eggs werden zurückgenommen.'],
     ['m', 'Kleinere Bilder: Profilbilder und App-Symbole werden als WebP gespeichert (wo das Handy es kann), App-Icons sind etwa halb so groß.'],
