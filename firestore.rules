@@ -21,6 +21,9 @@ rules_version = '2';
 //   blocked = true sperrt dagegen beide Apps. slBlock und stdBlock setzt nur der Super-Admin (WexSuperAdmin).
 //   Getrennt von der Strichliste: role (Getränke-Admin) gibt hier keine Rechte, sr gibt dort keine.
 //   Der Super-Admin sieht, ändert und löscht alle Stunden und verwaltet die Konten.
+//
+// Datenschutz: Personenbezogene Daten (Profilbilder, Bestenliste, Zähler, Easter-Egg-Meldungen, Bus-Check-ins)
+//   lesen nur freigeschaltete, nicht gesperrte Konten (isActive). Ein frisch registriertes, wartendes Konto sieht sie nicht.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -46,6 +49,8 @@ service cloud.firestore {
         && profile().get('blocked', false) != true
         && profile().get('deleted', false) != true;
     }
+    // Personenbezogene Daten lesen: nur freigeschaltete Konten (und der Super-Admin)
+    function canSee() { return isSuper() || isActive(); }
     // Jugendschutz: alkoholische Sorten
     function alcCats() { return ['bier', 'radler', 'wein', 'schnaps']; }
     // für Jugendliche gesperrt: pro Getränk einstellbar (u18), sonst alle alkoholischen Sorten
@@ -70,7 +75,7 @@ service cloud.firestore {
     function isStdStaff() { return isSuper() || isStdAdmin(); }
     function stdAll()     { return isStdStaff() || isStdBoard(); }
     function stundeOk(d) {
-      return d.keys().hasOnly(['uid', 'name', 'datum', 'taetigkeit', 'stunden', 'notiz', 't', 'status', 'okBy', 'okByName', 'okAt', 'grund'])
+      return d.keys().hasOnly(['uid', 'name', 'datum', 'taetigkeit', 'stunden', 'notiz', 't', 'status', 'okBy', 'okByName', 'okAt', 'grund', 'eins'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
         && d.datum is string && d.datum.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.taetigkeit is string && d.taetigkeit.size() <= 200
@@ -78,7 +83,66 @@ service cloud.firestore {
         && d.stunden is number && d.stunden > 0 && d.stunden <= 24
         && d.t is number
         && d.get('status', 'offen') in ['offen', 'ok', 'abgelehnt']
-        && d.get('grund', '') is string && d.get('grund', '').size() <= 300;
+        && d.get('grund', '') is string && d.get('grund', '').size() <= 300
+        && d.get('eins', '') is string;
+    }
+    // ---- Stundentracker: Einsätze / Schichtplanung ----
+    // Anlegen, planen, abrechnen: Super-Admin, Stunden-Admins und Vorstand (sr = 'vorstand')
+    function einsStaff() { return isSuper() || isStdAdmin() || isStdBoard(); }
+    function einsDoc(eid) { return get(/databases/$(database)/documents/einsaetze/$(eid)).data; }
+    // Anmeldung offen: nicht geschlossen, Plan nicht veröffentlicht, Anmeldeschluss nicht erreicht
+    function einsOpen(eid) {
+      let e = einsDoc(eid);
+      return e.get('closed', false) != true && e.get('planPub', false) != true && e.get('done', false) != true
+        && request.time.toMillis() < e.get('dl', 0);
+    }
+    function einsOk(d) {
+      return d.keys().hasOnly(['title', 'date', 'place', 'desc', 'dl', 'shifts', 'showNames', 'prefNeed', 'closed', 'plan', 'planPub',
+                               'planNames', 'planAt', 'planBy', 'att', 'done', 'by', 'byName', 't', 'tu', 'guests', 'fcfs'])
+        && d.get('guests', {}) is map && d.get('guests', {}).size() <= 100
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.shifts is list && d.shifts.size() >= 1 && d.shifts.size() <= 60
+        && d.dl is number;
+    }
+    // Private Meldung eines Mitglieds (Dokument-ID = Einsatz-ID + "_" + Nutzer-ID)
+    function meldOk(d) {
+      return d.keys().hasOnly(['eid', 'uid', 'name', 's', 'max', 'note', 't', 'tu', 'nach', 'ab'])
+        && d.get('nach', {}) is map && d.get('nach', {}).size() <= 60
+        && d.get('ab', {}) is map && d.get('ab', {}).size() <= 60
+        && d.s is map && d.s.size() <= 60
+        && d.max is int && d.max >= 0 && d.max <= 20
+        && d.note is string && d.note.size() <= 300;
+    }
+    // Nachmelden: Plan veröffentlicht, Einsatz nicht abgeschlossen – Mitglied meldet sich für offene Schichten (Feld nach)
+    // oder gibt eine eingeteilte Schicht ab (Feld ab, Tauschbörse); seine übrigen Angaben bleiben unverändert; die Planer tragen ein
+    function einsLate(eid) {
+      let e = einsDoc(eid);
+      return e.get('planPub', false) == true && e.get('done', false) != true;
+    }
+    function meldLateOk() {
+      return resource == null
+        ? request.resource.data.s.size() == 0
+        : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nach', 'ab', 'tu']);
+    }
+    // Übersicht zum Zählen: ein Mitglied ändert nur seinen eigenen Eintrag m.{uid}; Name nur, wenn der Einsatz Namen zeigt
+    function einsBoardSelf(eid) {
+      let me = request.auth.uid;
+      let o = resource.data.get('m', {});
+      let n = request.resource.data.get('m', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m'])
+        && n.diff(o).affectedKeys().hasOnly([me])
+        && (!(me in n) || (n[me].keys().hasOnly(['s', 'n']) && n[me].s is map && n[me].s.size() <= 60
+            && (!('n' in n[me]) || (n[me].n == profile().get('name', '') && einsDoc(eid).get('showNames', false) == true))));
+    }
+    // Tauschbörse: ein Mitglied trägt in der Übersicht nur seine eigene Abgabe ab.{uid} ein (für alle sichtbar)
+    function einsBoardAb() {
+      let me = request.auth.uid;
+      let o = resource.data.get('ab', {});
+      let n = request.resource.data.get('ab', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ab'])
+        && n.diff(o).affectedKeys().hasOnly([me])
+        && (!(me in n) || (n[me] is map && n[me].size() <= 60));
     }
     // Vom Mitglied gesendet: wartet auf Genehmigung, ohne Vermerk
     function stundeOffen(d) { return d.get('status', '') == 'offen' && !d.keys().hasAny(['okBy', 'okByName', 'okAt', 'grund']); }
@@ -151,7 +215,7 @@ service cloud.firestore {
 
     // Personen: Name einmal selbst festlegen, danach ändern nur Admins
     match /users/{uid} {
-      allow read: if isReader() || isStdAdmin() || (signedIn() && request.auth.uid == uid);
+      allow read: if isReader() || isStdAdmin() || isStdBoard() || (signedIn() && request.auth.uid == uid);
 
       // neue Konten warten auf Freischaltung (pending = true)
       // Super-Admin: auch beim Wiederherstellen eines Backups
@@ -195,7 +259,7 @@ service cloud.firestore {
 
     // Easter Eggs: Zähler für die Gruppe (pro Tag und gesamt) – alle Mitglieder zählen mit
     match /gstats/{id} {
-      allow read: if signedIn();
+      allow read: if canSee();
       allow write: if isAdmin() || (slActive()
         && request.resource.data.keys().hasOnly(counterKeys())
         && countersOk(oldData(), request.resource.data));
@@ -209,7 +273,7 @@ service cloud.firestore {
     }
     // Easter Eggs: Gruppen-Meldungen, die alle Handys anzeigen (eine pro Meilenstein)
     match /live/{id} {
-      allow read: if signedIn();
+      allow read: if canSee();
       // löschen: Admins; der Auslöser selbst, wenn er die Buchung zurücknimmt
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if slActive()
@@ -231,10 +295,11 @@ service cloud.firestore {
         && request.resource.data.items is list && request.resource.data.items.size() <= 200);
     }
 
-    // Profilbilder: kleines JPEG als Text, alle dürfen sehen, nur man selbst ändern; Admins dürfen entfernen
+    // Profilbilder: kleines JPEG als Text, freigeschaltete Mitglieder dürfen sehen, nur man selbst ändern; Admins dürfen entfernen
+    // Gemeinsam für Strichliste und Stundentracker: ändern darf, wer in einer der beiden Apps aktiv ist
     match /avatars/{uid} {
-      allow read: if signedIn();
-      allow create, update: if isSuper() || (slActive() && request.auth.uid == uid
+      allow read: if canSee();
+      allow create, update: if isSuper() || ((slActive() || stdActive()) && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['img', 't'])
         && request.resource.data.img is string
         && request.resource.data.img.size() < 60000
@@ -244,7 +309,7 @@ service cloud.firestore {
 
     // Bestenliste (Personen und Gruppen, pro Tag und gesamt)
     match /gboard/{id} {
-      allow read: if signedIn();
+      allow read: if canSee();
       allow write: if isAdmin() || (slActive() && request.resource.data.keys().hasOnly(['g', 'p'])
         && boardOk(oldData(), request.resource.data));
     }
@@ -274,7 +339,7 @@ service cloud.firestore {
 
     // Gebucht pro Getränk am Tag (für die Buchungsgrenze): Mitglieder zählen ihr Getränk um genau 1 hoch oder runter
     match /dused/{id} {
-      allow read: if signedIn();
+      allow read: if canSee();
       allow write: if isAdmin() || (slActive() && request.resource.data.get('last', null) is string
         && request.resource.data.diff(oldData()).affectedKeys().hasOnly([request.resource.data.last, 'last'])
         && step1(oldData(), request.resource.data, request.resource.data.last));
@@ -363,8 +428,8 @@ service cloud.firestore {
         && geoNear(request.resource.data, get(/databases/$(database)/documents/busloc/$(request.resource.data.day + '_' + request.resource.data.bus)).data);
     }
     match /checkins/{id} {
-      // Anwesenheit sehen alle Mitglieder (ohne Standort)
-      allow read: if signedIn();
+      // Anwesenheit sehen alle freigeschalteten Mitglieder (ohne Standort)
+      allow read: if canSee();
       allow create: if adminCan('bus')
         // QR-Code
         || (slActive() && request.resource.data.day is string
@@ -476,7 +541,16 @@ service cloud.firestore {
       allow read: if isSuper() || isStdAdmin() || isStdBoard() || (stdActive() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (stdActive() && stundeOk(request.resource.data) && stundeOffen(request.resource.data)
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.name == profile().get('name', ''));
+        && request.resource.data.name == profile().get('name', ''))
+        // Einsatz-Gutschrift: Planer schreiben anderen geleistete Schichten als genehmigt gut (eigene schreibt ein anderer Planer gut)
+        || (einsStaff() && request.resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
+            && request.resource.data.get('status', '') == 'ok'
+            && request.resource.data.get('eins', '').size() > 0
+            && exists(/databases/$(database)/documents/einsaetze/$(request.resource.data.eins))
+            && request.resource.data.okBy == request.auth.uid
+            && request.resource.data.okByName == profile().get('name', '')
+            && request.resource.data.okAt is number
+            && request.resource.data.name == get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('name', ''));
       allow update: if isSuper()
         // Stunden-Admin: fremde Einträge ändern, genehmigen oder ablehnen; Person und Name bleiben gleich
         || (isStdAdmin() && resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
@@ -498,9 +572,45 @@ service cloud.firestore {
     // Stundentracker: Einstellungen (Soll, Betrag je fehlender Stunde, Frist, Rechnungsangaben)
     match /stdcfg/{id} {
       allow read: if isSuper() || stdActive();
-      allow create, update: if isStdStaff()
-        && request.resource.data.keys().hasOnly(['soll', 'rate', 'days', 'name', 'addr', 'iban', 'bic', 'bank', 'note', 't', 'by']);
+      allow create, update: if isStdStaff() && (id == 'contacts'
+        // Liste der Stunden-Admins für „Nachricht an …“ (Mitglieder dürfen users nicht lesen)
+        ? request.resource.data.keys().hasOnly(['list', 't']) && request.resource.data.list is list && request.resource.data.list.size() <= 50
+        : request.resource.data.keys().hasOnly(['soll', 'rate', 'days', 'name', 'addr', 'iban', 'bic', 'bank', 'note', 't', 'by']));
       allow delete: if isSuper();
+    }
+    // Stundentracker – „zuletzt aktiv“ / „gerade online“: jedes Mitglied schreibt nur sein eigenes Dokument (Uhrzeit vom Server),
+    // nur der Super-Admin liest die Liste und löscht
+    match /stdseen/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['open', 'on', 'login', 'v'])
+        && request.resource.data.open == request.time
+        && (!('on' in request.resource.data) || request.resource.data.on is bool)
+        && (!('login' in request.resource.data) || request.resource.data.login is int)
+        && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20));
+      allow delete: if isSuper();
+    }
+    // Stundentracker: Nachrichten an Stunden-Admins (an den Super-Admin gehen sie in msgs, den gemeinsamen Posteingang).
+    // Absender liest eigene, Empfänger (Stunden-Admin) liest, antwortet, erledigt und löscht; der Super-Admin sieht alle.
+    match /stdmsgs/{id} {
+      allow read: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid) || (isStdAdmin() && resource.data.to == request.auth.uid);
+      allow create: if stdActive()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'to', 'toName', 'kind', 'text', 'info', 't', 'read', 'status'])
+        && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.get('sr', '') == 'admin'
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 40
+        && request.resource.data.kind in ['msg', 'bug', 'idea']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+        && request.resource.data.info is string && request.resource.data.info.size() <= 600
+        && request.resource.data.read == false && request.resource.data.status == 'open';
+      allow update: if isSuper() || (isStdAdmin() && resource.data.to == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'status', 'reply', 'replyAt', 'replyBy'])
+        && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 1000
+        && request.resource.data.get('replyBy', '') is string && request.resource.data.get('replyBy', '').size() <= 40
+        && request.resource.data.get('status', 'open') in ['open', 'done']);
+      allow delete: if isSuper() || (isStdAdmin() && resource.data.to == request.auth.uid);
     }
     // Stundentracker: individuelles Soll pro Mitglied und Jahr (Dokument-ID = Nutzer-ID + "_" + Jahr)
     match /stdsoll/{id} {
@@ -511,6 +621,11 @@ service cloud.firestore {
     match /stdrem/{id} {
       allow read: if stdAll() || (stdActive() && resource.data.uid == request.auth.uid);
       allow create, delete: if isStdStaff();
+      // Einsatz-Erinnerungen (Feld eid) dürfen auch die Planer (Vorstand) senden
+      allow create: if einsStaff() && request.resource.data.get('eid', '') is string && request.resource.data.get('eid', '').size() > 0
+        && exists(/databases/$(database)/documents/einsaetze/$(request.resource.data.eid));
+      // … und beim Löschen eines Einsatzes dessen Nachrichten mit löschen
+      allow delete: if einsStaff() && resource.data.get('eid', '') is string && resource.data.get('eid', '').size() > 0;
       allow update: if isStdStaff() || (stdActive() && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen']));
     }
@@ -520,6 +635,30 @@ service cloud.firestore {
       allow create, delete: if isStdStaff();
       allow update: if isStdStaff() || (stdActive() && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen']));
+    }
+
+    // Stundentracker: Einsätze (Schichtplanung) – alle Freigegebenen lesen, Planer schreiben
+    match /einsaetze/{id} {
+      allow read: if isSuper() || stdActive();
+      allow create, update: if einsStaff() && einsOk(request.resource.data);
+      allow delete: if einsStaff();
+    }
+    // Stundentracker: Zählübersicht je Einsatz (Dokument-ID = Einsatz-ID)
+    match /einsatzBoard/{eid} {
+      allow read: if isSuper() || stdActive();
+      allow create, delete: if einsStaff();
+      allow update: if einsStaff() || (stdActive() && einsOpen(eid) && einsBoardSelf(eid))
+        || (stdActive() && einsLate(eid) && einsBoardAb());
+    }
+    // Stundentracker: Meldungen (Wunsch/Ausweichschicht, Höchstzahl, Kommentar) – nur das Mitglied selbst und die Planer
+    match /einsatzMeld/{id} {
+      allow read: if einsStaff() || (stdActive() && resource.data.uid == request.auth.uid);
+      allow create, update: if einsStaff() || (stdActive() && meldOk(request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.eid + '_' + request.auth.uid
+        && request.resource.data.name == profile().get('name', '')
+        && (einsOpen(request.resource.data.eid) || (einsLate(request.resource.data.eid) && meldLateOk())));
+      allow delete: if einsStaff() || (stdActive() && resource.data.uid == request.auth.uid && einsOpen(resource.data.eid));
     }
 
     // Buchungen
