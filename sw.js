@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.18.1';
+const VERSION = 'strichliste-v2.19.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -67,7 +67,7 @@ self.addEventListener('fetch', event => {
   // Seite selbst: erst Netz (für Updates), sonst Cache
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res; })
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
         // App-Verknüpfungen wie ./?scan=1 offline ebenfalls auf die gecachte Seite

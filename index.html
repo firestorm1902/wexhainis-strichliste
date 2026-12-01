@@ -994,7 +994,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
   </div>
 </div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="modal-in"><button class="modal-x" id="modalX" aria-label="Schließen">×</button><div id="modalBody"></div></div></div>
-<div class="updbar" id="updBar" hidden role="status"><span><b>Neue Version da.</b> Kurz neu laden, um sie zu nutzen.</span><button class="b sm pri" id="updGo">Neu laden</button></div>
+<div class="updbar" id="updBar" hidden role="status"><span><b>Neue Version da.</b> Lädt automatisch, sobald du gerade nichts machst.</span><button class="b sm pri" id="updGo">Jetzt laden</button></div>
 <div class="dlg" id="dlg" hidden role="alertdialog" aria-modal="true"><div class="dlg-in"><div id="dlgBody"></div><div class="dlg-btns"><button class="b" id="dlgNo">Abbrechen</button><button class="b pri" id="dlgOk">OK</button></div></div></div>
 <div class="partyfx" id="partyFx" hidden aria-hidden="true"><i></i><b></b></div>
 <button class="partychip" id="partyChip" hidden>🪩 Party</button>
@@ -1017,7 +1017,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.18.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.19.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1243,6 +1243,7 @@ function startUserListeners() {
     if (Array.isArray(o) && JSON.stringify(o) !== JSON.stringify(admOrder)) { admOrder = o; admOrderMine = o; try { localStorage.setItem(ORD_KEY, JSON.stringify(o)); } catch (e) {} ch = true; }
     if (Array.isArray(hd) && JSON.stringify(hd) !== JSON.stringify(admHidden)) { admHidden = hd; try { localStorage.setItem(HID_KEY, JSON.stringify(hd)); } catch (e) {} ch = true; }
     if (ch) renderAdmin(); }, err => console.warn('prefs', err));
+  stop('cfgApp'); unsub.cfgApp = F.onSnapshot(dref('config', 'app'), snap => { S.appCfg = snap.exists() ? snap.data() : null; forceUpdate(S.appCfg); if (S.isSuper) renderAdmin(); }, err => console.warn('app', err));
   stop('cfgUndo'); unsub.cfgUndo = F.onSnapshot(dref('config', 'undo'), snap => { S.undoCfg = snap.exists() ? snap.data() : null; if (S.isSuper) renderAdmin(); }, err => console.warn('undo', err));
   stop('cfgBackup'); unsub.cfgBackup = F.onSnapshot(dref('config', 'backup'), snap => {
     S.backupCfg = snap.exists() ? snap.data() : null; renderAdmin();
@@ -5723,6 +5724,12 @@ function settingsSection() {
     '<div class="grid2"><label class="chk full"><input type="checkbox" id="unOn"' + (uc.on ? ' checked' : '') + '> Rückgängig erlauben</label>' +
     '<label class="f">Zeit dafür (Sekunden, 3–120)<input class="n" id="unSecs" inputmode="numeric" value="' + uc.secs + '" style="width:80px"></label>' +
     '<div class="full"><button class="b pri sm" data-set="undoSave">Rückgängig speichern</button></div></div>';
+  if (S.isSuper) {
+    const ac = S.appCfg || {};
+    h += '<h3 class="sub3">App-Update an alle</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach dem Hochladen einer neuen Version (GitHub Pages braucht bis zu ca. 10 Minuten): Alle gerade offenen Handys mit älterer Version holen sich <b>v' + esc(APP_VERSION) + '</b> und laden neu – jeweils erst, wenn dort gerade niemand etwas macht. Neue Versionen laden auch ohne diesen Knopf automatisch, nur später.</div>' +
+      (ac.force ? '<div style="font-size:.82rem;margin-bottom:6px">Zuletzt: v' + esc(ac.v || '?') + ' am ' + esc(new Date(ac.force).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) + (ac.byName ? ' von ' + esc(ac.byName) : '') + '</div>' : '') +
+      '<div class="row"><button class="b sm pri" data-set="forceUpd">⬆️ Alle Handys aktualisieren</button></div>';
+  }
   const tc = themeCfg();
   h += '<h3 class="sub3">Nachtmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">In dieser Zeit wird die App bei „Auto“ dunkel (außerdem, wenn das Handy auf dunkel steht). Mit „Erzwingen“ ist sie in der Zeit für alle dunkel – auch für alle, die „Hell“ gewählt haben.' + (inNight(tc) ? ' <b>Gerade ist Nachtzeit.</b>' : '') + '</div>' +
     '<div class="grid2"><label class="f">Dunkel ab<input type="time" id="thFrom" value="' + esc(tc.from) + '"></label>' +
@@ -5758,6 +5765,13 @@ $('adminBody').addEventListener('click', e => {
     S.privacy = pv; fire(F.setDoc(dref('config', 'privacy'), pv), 'Datenschutz speichern'); logEv('system', 'ändert den Datenschutzhinweis'); toast('Datenschutzhinweis gespeichert');
   }
   if (b.dataset.set === 'privacyShow') openModal(privacyHTML());
+  if (b.dataset.set === 'forceUpd' && S.isSuper) {
+    ask('Alle Handys auf v' + APP_VERSION + ' aktualisieren? Handys mit älterer Version laden neu, sobald dort gerade niemand etwas macht.', { title: 'App-Update an alle', ok: 'Aktualisieren' }).then(ok => {
+      if (!ok) return;
+      S.appCfg = { force: Date.now(), v: APP_VERSION, by: S.user.uid, byName: myName() };
+      fire(F.setDoc(dref('config', 'app'), S.appCfg), 'Update auslösen'); logEv('system', 'löst App-Update auf v' + APP_VERSION + ' für alle aus'); toast('Update an alle ausgelöst'); renderAdmin();
+    });
+  }
   if (b.dataset.set === 'undoSave') {
     const on = $('unOn').checked, secs = parseInt($('unSecs').value);
     if (!(secs >= 3 && secs <= 120)) { toast('Zeit: 3 bis 120 Sekunden'); return; }
@@ -6382,7 +6396,39 @@ $('installNote').addEventListener('click', e => {
 $('modalBody').addEventListener('click', e => { if (e.target.id === 'installGo') { closeModal(); doInstall(); } if (e.target.id === 'installHelp') openModal(installHelpHTML()); });
 addEventListener('installable', renderInstall);
 addEventListener('appinstalled', () => { window.__installEvt = null; toast('App installiert – starte sie vom Startbildschirm'); renderInstall(); });
-addEventListener('appupdate', () => { window.__updAt = Date.now(); $('updBar').hidden = false; renderBell(); });
+addEventListener('appupdate', () => { window.__updAt = Date.now(); $('updBar').hidden = false; renderBell(); updWhenIdle(); });
+/* ---------- Neue Version: automatisch neu laden, aber nur wenn gerade niemand etwas macht ----------
+   Wartet, solange getippt wird, ein Feld/Dialog/Popup offen ist, die Kamera läuft oder in den letzten 20 Sekunden bedient wurde. */
+let lastAct = Date.now(), updIdleTimer = null;
+['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+function appBusy() {
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (!$('modal').hidden || !$('dlg').hidden || ($('sheet') && !$('sheet').hidden) || ($('bcOv') && !$('bcOv').hidden)) return true;
+  if (cam.on || eggShowing) return true;
+  return !document.hidden && Date.now() - lastAct < 20000;
+}
+function updWhenIdle() {
+  if (updIdleTimer) return;
+  updIdleTimer = setInterval(() => { if (!appBusy()) { clearInterval(updIdleTimer); updIdleTimer = null; location.reload(); } }, 2000);
+}
+/* „Alle Handys aktualisieren“ (Super-Admin, config/app): Handys mit älterer Version holen sich die neue und laden neu, sobald niemand etwas macht.
+   Höchstens 3 Versuche je Auslösung (falls GitHub Pages die neue Version noch nicht ausliefert), mindestens 1 Minute Abstand. */
+const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+let forceWait = null;
+function forceUpdate(c) {
+  if (!c || !c.force || !c.v || !verLess(APP_VERSION, c.v)) return;
+  let st = {}; try { st = JSON.parse(localStorage.getItem('strichliste_force') || '{}'); } catch (e) {}
+  if (st.t !== c.force) st = { t: c.force, n: 0, at: 0 };
+  if (st.n >= 3) return;
+  const wait = Math.max(0, (st.at || 0) + 60000 - Date.now());
+  clearTimeout(forceWait);
+  forceWait = setTimeout(() => {
+    st.n++; st.at = Date.now(); try { localStorage.setItem('strichliste_force', JSON.stringify(st)); } catch (e) {}
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    $('updBar').hidden = false; updWhenIdle();
+  }, wait);
+}
 $('updGo').addEventListener('click', () => location.reload());
 // Schnellstart „Getränk buchen“ (App-Verknüpfung): Kamera direkt starten
 // Schnellzugriffe (langes Drücken aufs App-Symbol): ?scan=1, ?go=konto|req|msg|admin
@@ -8003,6 +8049,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.19.0', d: '2026-12-01', i: [
+    ['m', 'Neue Versionen laden jetzt automatisch – aber erst, wenn du gerade nichts machst (nicht beim Tippen, Scannen oder in einem Dialog).'],
+    ['s', 'Einstellungen → „App-Update an alle“: Alle offenen Handys mit älterer Version holen sich sofort die neue Version und laden neu, sobald dort niemand etwas macht.'] ] },
   { v: '2.18.1', d: '2026-12-01', i: [
     ['a', 'Tagesmodus: „Doch noch etwas einladen“ und „Zählung korrigieren“ sind jetzt richtige Knöpfe und funktionieren auch, wenn schon aus dem Lager abgebucht wurde. Beim erneuten „Einladen fertig“ wird nur die Differenz gebucht.'] ] },
   { v: '2.18.0', d: '2026-12-01', i: [
