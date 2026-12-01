@@ -129,7 +129,7 @@ Admin → 📅 Tag → **Bus-Check-in**: Busse anlegen (z. B. „Bus 1“, „Bu
 - Braucht die neuen Regeln (`buscode`, `busloc`, `busgeo`, `checkins`) – siehe `firestore.rules` im Stundentracker-Repo.
 
 ### Ein- und Auschecken per Knopf
-Admin → Tag → **Mitnehmen und zurückzählen**: Umschalter **⬆️ Einladen** / **⬇️ Übrig zählen**, darunter jedes Getränk mit **−Kasten**, **−1**, einem Zahlenfeld zum direkten **Eintippen**, **+1** und **+Kasten** (je Gebinde) (z. B. „+Kasten 20“). Die Zahl zeigt den aktuellen Stand; Getränke unter dem Mindestbestand sind rot. Scannen (📷 Einladen / Rest zählen per Scan) geht weiterhin, ist aber nur noch die Alternative.
+Admin → Tag → **Mitnehmen und zurückzählen**: Umschalter **⬆️ Einladen** / **⬇️ Rest zählen**, darunter jedes Getränk mit **−Kasten**, **−1**, einem Zahlenfeld zum direkten **Eintippen**, **+1** und **+Kasten** (je Gebinde) (z. B. „+Kasten 20“). Die Zahl zeigt den aktuellen Stand; Getränke unter dem Mindestbestand sind rot. Scannen (📷 Einladen / Rest zählen per Scan) geht weiterhin, ist aber nur noch die Alternative.
 
 ### Mindestens mitnehmen
 Admin → **Getränke** → bei jedem Getränk **„Mindestens mitnehmen (Flaschen)“**. Admin → **Mitnehmen und zurückzählen** → **Packliste bearbeiten**: Dinge, die immer mit müssen (Flaschenöffner, Becher, Kasse …), pro Tag zum Abhaken. Fehlt etwas, steht es rot im Bereich „Mitnehmen“, und die App fragt nach – beim Schließen des Einlade-Scanners und beim Freigeben des Tags.
@@ -166,6 +166,7 @@ Der Admin-Bereich ist in Reiter aufgeteilt: **📥 Aufgaben** (oben der gewählt
 - **Der Tag als Ablauf:** Im Bereich „Tag“ steht der Ablauf ① Einladen → ② Freigeben → ③ Läuft (x gebucht) → ④ Zählen → ⑤ Abschluss. Erledigte Schritte haben einen Haken, der nächste fällige ist gelb umrandet und steht darunter als gelber Hinweis mit **„Los →“**. Übersprungene Schritte (z. B. Einladen mit fehlender Mindestmenge, obwohl der Tag schon weiter ist) sind orange mit „!“ markiert. Antippen springt zum passenden Bereich – **Zählen** und **Abschluss** direkt zum **Abgleich**. Ist ein Schritt dran, leuchten **„Zum Scannen freigeben“** (gelb) bzw. **„Tag abschließen“** (grün). Ist ein Schritt erledigt, steht im passenden Bereich ein grüner Kasten „✓ … erledigt“ mit **„Weiter: … →“** zum nächsten Schritt (z. B. nach dem Einladen zu „Freigeben“). **„Läuft“** endet mit **„⏹ Scannen beenden“**: Der Knopf leuchtet, solange der Tag läuft, und steht auch bei den Buchungen („Alle zurück?“). Nach dem Beenden springt die App direkt zum **Abgleich** zum Zählen.
 - **Schnell eintippen:** In den Zahlenfeldern im Abgleich (Mit, Übrig) und beim Einladen/Zählen springt die **Eingabetaste** der Handy-Tastatur (↵) ins Feld darunter (nächstes Feld derselben Spalte; die Taste zeigt bewusst ↵ statt „→|“, weil Android bei „Weiter“ selbst in Seitenreihenfolge springt); beim letzten Feld schließt sich die Tastatur. Gespeichert wird beim Verlassen des Feldes.
 - **Hinweise antippen:** Die Tages-Hinweise oben („x Abweichungen“, „Leer / Geht zu Ende“, „fehlt noch Übrig“, „Noch nichts eingetragen“) sind Knöpfe und springen direkt zum Abgleich bzw. zum Einladen. Sie stehen nur bei „Aufgaben“ und „Tag“.
+- **Abgleich verständlich:** Über der Tabelle steht, was gezählt wird: die **vollen Flaschen, die noch da sind**. Die Spalte dafür heißt **„Noch voll da“** (in Auswertungen und Exporten weiter „Übrig“). Ungezählte Felder sind gelb und zeigen „zählen“. Bei Abweichungen steht dabei, was sie bedeuten („fehlt 40 – weder gebucht noch da“). Der Knopf **„Rest ist leer (alles weg) = 0“** setzt leere Felder auf 0. Ist dann überall 0 gezählt, obwohl Flaschen fehlen, fragt die App vorher nach (auch beim Abschließen und im Tagesmodus).
 - **Tagesabschluss im Abgleich:** Unter der Abgleich-Tabelle steht ein Kasten mit dem, was noch fehlt („Übrig“ nicht eingetragen), dem noch nicht gebuchten **Lager** (Mitgenommenes abbuchen, Übriges zurückbuchen) mit dem Knopf **„📦 Lager jetzt buchen“** und **„🏁 Tag abschließen“**. Gebucht wird erst nach einer Bestätigung. Beim **Freigeben** fragt die App, ob das Mitgenommene gleich aus dem Lager abgebucht werden soll („Später“ geht auch); beim **Abschließen**, ob das Lager gleich mitgebucht werden soll. Berücksichtigt werden nur Getränke mit geführtem Lagerbestand.
 - **Mehr …:** Selten Gebrauchtes (Partymodus, Fasnets-Titel, Easter Eggs verwalten) ist im Reiter „Einstellungen“ unter „Mehr …“ eingeklappt. Die Suche findet es trotzdem.
 - **Vorsicht-Block:** „Backup importieren“, „Diesen Tag löschen“ und „Zurücksetzen / Werkszustand …“ stehen nur für den Super-Admin ganz unten unter „Daten“ in einem rot umrandeten Block.
@@ -469,7 +470,7 @@ Der Admin-Bereich öffnet **standardmäßig mit dem Tagesmodus** (ab v2.17.3). E
 2. **In den Bus einladen** (−/+, Kasten oder eintippen) → „Fertig eingeladen“ bucht das Mitgenommene **automatisch aus dem Lager** ab.
 3. **Zum Scannen freigeben.**
 4. **Scannen beenden**, wenn alle zurück sind (zeigt nebenbei, wie viel gebucht ist).
-5. **Übrig zählen** direkt im **Abgleich** (Mit, Gebucht, Soll, Übrig, Diff.) → „Fertig gezählt“: leere Felder zählen als 0, der Rest wird **automatisch zurück ins Lager** gebucht.
+5. **Rest zählen** direkt im **Abgleich** (Mitgenommen, Gebucht, Soll, **Noch voll da**, Diff.) → „Fertig gezählt“: leere Felder zählen als 0, der Rest wird **automatisch zurück ins Lager** gebucht. Ist überall 0 gezählt, aber es fehlen Flaschen, fragt die App „Wirklich alles leer?“.
 6. **Tag abschließen** (mit kurzer Prüfung der Abweichungen).
 
 Korrigieren geht jederzeit: „Doch noch etwas einladen“ bzw. „Zählung korrigieren“ – gebucht wird dann nur die Differenz.
@@ -484,7 +485,7 @@ Korrigieren geht jederzeit: „Doch noch etwas einladen“ bzw. „Zählung korr
    - **Einladen per Scan:** Flasche oder Kasten scannen und „+1 Kasten“ bzw. „+1 Flasche“ antippen.
 2. **Unterwegs (alle):** Getränk nehmen, Barcode scannen.
 3. **Danach (Admin):**
-   - **Rest zählen per Scan** oder in der Spalte **Übrig** direkt eintippen, wie viele Flaschen übrig sind.
+   - **Rest zählen per Scan** oder in der Spalte **Noch voll da** direkt eintippen, wie viele Flaschen übrig sind.
    - Die Spalte **Diff.** zeigt, was nicht gescannt wurde.
    - Mit **Nach Person als CSV** gibt es die Abrechnung pro Mitglied.
    - Im Kasten **Tagesabschluss** das **Lager buchen** und den **Tag abschließen** (fragt auch selbst nach dem Lager).
@@ -550,14 +551,14 @@ Hinweise:
 
 ## Update der App
 
-Aktuell ist **Version v2.17.4**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
+Aktuell ist **Version v2.18.0**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
 - **Fehler** hochzählen (v2.0.0 → v2.0.1) bei kleinen Korrekturen,
 - **Neben** hochzählen (v2.0.1 → v2.1.0) bei neuen Funktionen,
 - **Haupt** hochzählen (v2.1.0 → v3.0.0) bei großen Umbauten.
 
 Nach Änderungen an zwei Stellen gleich ändern:
-- in `index.html`: `const APP_VERSION = '2.17.4';`
-- in `sw.js`: `const VERSION = 'strichliste-v2.17.4';`
+- in `index.html`: `const APP_VERSION = '2.18.0';`
+- in `sw.js`: `const VERSION = 'strichliste-v2.18.0';`
 
 Dazu oben in der Liste `CHANGELOG` (in `index.html`) einen Eintrag ergänzen: `{ v: '2.0.1', d: 'JJJJ-MM-TT', i: [['m', 'Text für alle'], ['a', 'Text nur für Admins']] }`. Rollen: `m` alle Mitglieder, `b` Vorstand, `a` Admins, `s` Super-Admin.
 
@@ -590,7 +591,7 @@ Unten auf **„Version v…“** tippen → Versionsverlauf. Jeder sieht nur, wa
 
 Seit Version 56 gibt es neue Regeln (`dused` für die Buchungsgrenze; vorher Backup, `dsum` und `theme`). Falls noch nicht geschehen: `firestore.rules` neu in die Firebase-Konsole einfügen und veröffentlichen.
 
-Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.17.4“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
+Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.18.0“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
 
 ## Daten aus der Offline-Version übernehmen
 
