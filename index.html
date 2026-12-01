@@ -255,7 +255,7 @@ input.n{min-width:3em}
 .alph{display:grid;place-items:center;font:700 1.5rem/1 "Oswald","Arial Narrow",sans-serif;color:var(--wy)}
 .altxt{display:flex;flex-direction:column;min-width:0;flex:1}.altxt b{font-size:1.02rem}.altxt small{color:var(--mu);font-size:.82rem;line-height:1.3}
 .algo{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--wy);color:#141414;font-weight:800}
-#appLinksA{margin-top:4px}.alpv{margin:4px 0 0}
+#appLinksA{margin-top:4px}.alsoon{opacity:.75;border-style:dashed;box-shadow:none;cursor:default}.alsoon:hover{transform:none;box-shadow:none;border-color:var(--line)}.alsoon .alimg{filter:grayscale(.6)}.alsoontag{flex:none;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:4px 8px;border-radius:999px;border:1.5px solid var(--wy);color:var(--wy);white-space:nowrap}.alpv{margin:4px 0 0}
 .aledit{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.alprev{display:flex;flex-direction:column;align-items:center;gap:6px}
 .fbuse{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;font-size:.88rem}.fbuse small{grid-column:2;color:var(--mu);margin-top:-2px}
 .fbbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.fbbar i{display:block;height:100%;border-radius:99px}
@@ -1019,7 +1019,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.19.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.19.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7761,7 +7761,7 @@ async function bcSend() {
 }
 
 /* ---------- Links zu anderen Apps (Super-Admin legt fest; auf der Anmeldeseite und/oder der Startseite) ----------
-   config/applinks = { login: bool, home: bool, title, items: [{ name, desc, url, img }] }  – img: kleines Bild als data-URL oder https-Link.
+   config/applinks = { login: bool, home: bool, title, items: [{ name, desc, url, img, soon }] }  – soon: „Coming soon“, nicht antippbar, Link optional  – img: kleines Bild als data-URL oder https-Link.
    Vor der Anmeldung lesbar (Regeln: config 'applinks' öffentlich), ändern nur der Super-Admin. */
 const AL_PRESETS = [{ name: 'WexStrichliste', desc: 'Getränke per Scan buchen', url: 'https://firestorm1902.github.io/wexhainis-strichliste/', img: 'https://firestorm1902.github.io/wexhainis-strichliste/icons/icon-192.png' }, { name: 'WexStunden', desc: 'Arbeitsstunden für den Verein erfassen', url: 'https://firestorm1902.github.io/wexhainis-stundentracker/', img: 'https://firestorm1902.github.io/wexhainis-stundentracker/icon-192.png' }];
 let alDraft = null, alDirty = false;
@@ -7777,9 +7777,10 @@ function alIcon(it, size) {
     : '<span class="alimg alph" style="width:' + size + 'px;height:' + size + 'px">' + esc(n.slice(0, 1).toUpperCase()) + '</span>';
 }
 function appLinksHTML(c) {
-  const L = (c.items || []).filter(x => x.name && alOkUrl(x.url) && !alIsSelf(x.url)); if (!L.length) return '';
-  return '<div class="alhead">' + esc(c.title || 'Weitere Apps vom Verein') + '</div><div class="algrid">' + L.map(x =>
-    '<a class="alcard" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + alIcon(x, 52) + '<span class="altxt"><b>' + esc(x.name) + '</b>' + (x.desc ? '<small>' + esc(x.desc) + '</small>' : '') + '</span><span class="algo" aria-hidden="true">↗</span></a>').join('') + '</div>';
+  const L = (c.items || []).filter(x => x.name && (x.soon || alOkUrl(x.url)) && !(x.url && alIsSelf(x.url))); if (!L.length) return '';
+  return '<div class="alhead">' + esc(c.title || 'Weitere Apps vom Verein') + '</div><div class="algrid">' + L.map(x => x.soon
+    ? '<div class="alcard alsoon" aria-disabled="true">' + alIcon(x, 52) + '<span class="altxt"><b>' + esc(x.name) + '</b>' + (x.desc ? '<small>' + esc(x.desc) + '</small>' : '') + '</span><span class="alsoontag">Coming soon</span></div>'
+    : '<a class="alcard" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + alIcon(x, 52) + '<span class="altxt"><b>' + esc(x.name) + '</b>' + (x.desc ? '<small>' + esc(x.desc) + '</small>' : '') + '</span><span class="algo" aria-hidden="true">↗</span></a>').join('') + '</div>';
 }
 function renderAppLinks() {
   const c = alCfg(), a = $('appLinksA'), m = $('appLinksM'); if (!a || !m) return;
@@ -7811,6 +7812,7 @@ function appLinksSection() {
   h += (d.items || []).map((x, i) => '<div class="aledit" data-ali="' + i + '"><div class="alprev">' + alIcon(x, 56) + '<div class="row" style="margin:0;flex-direction:column;gap:4px"><button class="b sm" data-al="img">🖼 Bild …</button>' + (x.img ? '<button class="b sm" data-al="noimg">Bild weg</button>' : '') + '</div></div>' +
     '<div class="grid2" style="flex:1"><label class="f">Name<input data-alf="name" maxlength="30" value="' + esc(x.name || '') + '"></label><label class="f">Kurzbeschreibung<input data-alf="desc" maxlength="60" value="' + esc(x.desc || '') + '"></label>' +
     '<label class="f full">Link (https://…)<input data-alf="url" inputmode="url" autocapitalize="off" value="' + esc(x.url || '') + '"' + (x.url && !alOkUrl(x.url) ? ' style="border-color:var(--pen)"' : '') + '></label>' +
+    '<label class="chk full" style="margin:0"><input type="checkbox" data-alsoon' + (x.soon ? ' checked' : '') + '> Coming soon (noch nicht antippbar, Link optional)</label>' +
     (alIsSelf(x.url) ? '<div class="full" style="font-size:.78rem;color:var(--mu)">Das ist diese App – hier wird der Link ausgeblendet, in WexStunden aber angezeigt.</div>' : '') +
     '<div class="full row" style="margin-top:0"><button class="b sm" data-al="up"' + (i ? '' : ' disabled') + '>↑</button><button class="b sm" data-al="down"' + (i < d.items.length - 1 ? '' : ' disabled') + '>↓</button><button class="b sm dng" data-al="del">Entfernen</button></div></div></div>').join('');
   const missing = AL_PRESETS.filter(p => !(d.items || []).some(x => x.url === p.url));
@@ -7833,6 +7835,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!alDraft) return;
   if (t.id === 'alLogin') { alDraft.login = t.checked; alTouch(); }
   if (t.id === 'alHome') { alDraft.home = t.checked; alTouch(); }
+  if (t.hasAttribute && t.hasAttribute('data-alsoon')) { alDraft.items[+t.closest('[data-ali]').dataset.ali].soon = t.checked; alTouch(); }
   if (t.id === 'alFile') {
     const file = t.files && t.files[0]; t.value = ''; if (!file || alImgFor < 0) return;
     alImage(file).then(img => { alDraft.items[alImgFor].img = img; alTouch(); }).catch(err => toast(err.message));
@@ -7850,9 +7853,9 @@ document.addEventListener('click', async e => {
   else if (a === 'noimg') { L[i].img = ''; alTouch(); }
   else if (a === 'reset') { alDraft = null; alDirty = false; renderAdmin(); }
   else if (a === 'save') {
-    const bad = L.find(x => !x.name || !alOkUrl(x.url));
-    if (bad) { toast('Bitte bei jeder App Name und einen Link mit https:// eintragen'); return; }
-    const v = { login: !!alDraft.login, home: !!alDraft.home, title: (alDraft.title || '').trim(), items: L.map(x => ({ name: x.name, desc: x.desc || '', url: x.url, img: alImgOk(x.img) ? x.img : '' })), t: Date.now() };
+    const bad = L.find(x => !x.name || (!x.soon && !alOkUrl(x.url)) || (x.soon && x.url && x.url !== 'https://' && !alOkUrl(x.url)));
+    if (bad) { toast('Bitte bei jeder App Name und einen Link mit https:// eintragen (bei „Coming soon“ darf der Link leer sein)'); return; }
+    const v = { login: !!alDraft.login, home: !!alDraft.home, title: (alDraft.title || '').trim(), items: L.map(x => Object.assign({ name: x.name, desc: x.desc || '', url: alOkUrl(x.url) ? x.url : '', img: alImgOk(x.img) ? x.img : '' }, x.soon ? { soon: true } : {})), t: Date.now() };
     if (JSON.stringify(v).length > 900000) { toast('Zu groß – bitte kleinere Bilder verwenden'); return; }
     S.appLinks = v; alDirty = false; alDraft = null;
     fire(F.setDoc(dref('config', 'applinks'), v), 'Links speichern'); logEv('system', 'ändert die Links zu anderen Apps (' + v.items.map(x => x.name).join(', ') + ')');
@@ -8051,6 +8054,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.19.2', d: '2026-12-01', i: [
+    ['s', 'Links zu anderen Apps: Eine App lässt sich als „Coming soon“ markieren – sie erscheint ausgegraut mit Hinweis und ist noch nicht antippbar. Der Link darf dann leer sein.'] ] },
   { v: '2.19.1', d: '2026-12-01', i: [
     ['m', '„Kontakt & Feedback“ ist unten jetzt ein großer Knopf statt eines kleinen Links.'] ] },
   { v: '2.19.0', d: '2026-12-01', i: [
