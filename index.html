@@ -800,7 +800,7 @@ section.coll>h2:first-child:active{opacity:.6}
 .wztab{width:100%;border-collapse:collapse;font-size:.9rem}.wztab th{font-size:.74rem;color:var(--mu);text-align:right;padding:4px 3px}.wztab th:first-child,.wztab td:first-child{text-align:left}
 .wztab td{padding:6px 3px;border-top:1px solid var(--line);text-align:right}.wztab input.n{width:4.2em;text-align:right;font-size:1.05rem;padding:8px 6px}
 .wztab td.good{color:var(--go)}.wztab td.bad{color:var(--pen);font-weight:700}.wztab td.warn{color:var(--amb);font-weight:700}.wztab tfoot td{font-weight:700}
-.wzback{margin-top:10px;font-size:.85rem}
+.wzback{margin-top:12px}.wzback .b{width:100%;min-height:48px}
 .wzdone{text-align:center;padding:10px 0}.wzdone b{font-size:1.3rem;display:block;margin-bottom:6px}
 /* ---------- v2.11.0: Einfache Ansicht ---------- */
 html.simple #extraTabs [data-x=best],html.simple #extraTabs [data-x=album],html.simple #extraTabs [data-x=wrap],html.simple #wrapBanner,html.simple #tabHint{display:none!important}
@@ -1017,7 +1017,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.18.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.18.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4599,7 +4599,8 @@ function wzDay() {
 function wzStep(d) {
   if (!d) return 0;
   const act = d.id === S.active && !d.closed;
-  if (!(d.loadDone || Object.keys(d.stockOut || {}).length || act || d.ended)) return 1;
+  // loadDone === false: bewusst zurück zum Einladen (auch wenn schon aus dem Lager abgebucht wurde)
+  if (!(d.loadDone || act || d.ended || (d.loadDone !== false && Object.keys(d.stockOut || {}).length))) return 1;
   if (!(act || d.ended)) return 2;
   if (act) return 3;
   if (!d.countDone) return 4;
@@ -4627,7 +4628,7 @@ function renderWizard(el) {
   } else if (st === 2) {
     const load = d.load || {}, n = Object.keys(load).reduce((a, k) => a + (load[k] || 0), 0);
     h += '<h3>3 · Zum Scannen freigeben</h3><div class="wzsub">' + n + ' Flaschen eingeladen' + (Object.keys(d.stockOut || {}).length ? ' und aus dem Lager abgebucht ✓' : '') + '. Ab jetzt können alle buchen.</div>' +
-      big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="linkbtn" data-wzback="load">◀ Doch noch etwas einladen</button></div>';
+      big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="b" data-wzback="load">◀ Doch noch etwas einladen</button></div>';
   } else if (st === 3) {
     h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
       big('deactivate', 'Scannen beenden');
@@ -4645,7 +4646,7 @@ function renderWizard(el) {
   } else {
     const rows = dayRows(d, scans);
     h += '<h3>6 · Tag abschließen</h3><div class="wzsub">Kurz prüfen, dann abschließen.</div>' + summary(rows).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
-      big('close', 'Tag abschließen') + '<div class="wzback"><button class="linkbtn" data-wzback="count">◀ Zählung korrigieren</button></div>';
+      big('close', 'Tag abschließen') + '<div class="wzback"><button class="b" data-wzback="count">◀ Zählung korrigieren</button></div>';
   }
   h += '</div></section>';
   keepState(el, h); tdApplySoon();
@@ -4662,7 +4663,7 @@ document.addEventListener('click', async e => {
   const bk = e.target.closest('[data-wzback]'); if (bk && S.isAdmin) {
     const d = wzDay(); if (!d) return;
     const f = bk.dataset.wzback === 'load' ? 'loadDone' : 'countDone';
-    fire(F.updateDoc(dref('days', d.id), { [f]: F.deleteField() }), 'Tag'); d[f] = false; renderAdmin(); return;
+    fire(F.updateDoc(dref('days', d.id), { [f]: f === 'loadDone' ? false : F.deleteField() }), 'Tag'); d[f] = false; window.scrollTo(0, 0); renderAdmin(); return;
   }
 });
 $('adminBody').addEventListener('click', async e => {
@@ -8002,6 +8003,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.18.1', d: '2026-12-01', i: [
+    ['a', 'Tagesmodus: „Doch noch etwas einladen“ und „Zählung korrigieren“ sind jetzt richtige Knöpfe und funktionieren auch, wenn schon aus dem Lager abgebucht wurde. Beim erneuten „Einladen fertig“ wird nur die Differenz gebucht.'] ] },
   { v: '2.18.0', d: '2026-12-01', i: [
     ['a', 'Abgleich verständlicher: Die Spalte heißt jetzt „Noch voll da“, darüber steht kurz, was gezählt wird. Ungezählte Felder sind gelb und zeigen „zählen“.'],
     ['a', 'Abweichungen erklären sich selbst, z. B. „fehlt 40 – weder gebucht noch da“. Der Knopf für leere Felder heißt jetzt „Rest ist leer (alles weg) = 0“.'],
