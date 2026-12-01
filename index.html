@@ -182,6 +182,8 @@ label.f{font-size:.78rem;color:var(--mu);display:flex;flex-direction:column;gap:
 input[data-cnt]:placeholder-shown{border-color:#f5c400;background:rgba(245,196,0,.12)}
 input[data-cnt]::placeholder{color:#b08a00;font-size:.72rem}
 small.dsub{display:block;font-size:.68rem;font-weight:400;opacity:.8;line-height:1.2}
+.fbbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;max-width:420px;margin:0 auto 14px;padding:12px 16px;font-size:1rem;font-weight:600}
+.fbbtn small{font-size:.8rem;font-weight:400;color:var(--mu)}
 </style>
 <style>
 /* ---- Wexhainer Narrenzunft: Wespe in Schwarz und Gelb ---- */
@@ -1017,7 +1019,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.19.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.19.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7619,7 +7621,7 @@ function renderVersion() {
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) txt += ' · offline verfügbar';
   const nr = typeof unreadReplies === 'function' ? unreadReplies() : 0;
   const vt = 'Version v' + APP_VERSION, clNew = clVisible() && clSeen() !== APP_VERSION;
-  $('ver').innerHTML = (clVisible() ? '<button class="linkbtn" id="verBtn" title="Versionsverlauf">' + esc(vt) + (clNew ? ' <b class="nbadge">neu</b>' : '') + '</button>' : esc(vt)) + esc(txt) + ' · <button class="linkbtn" id="dsLink">Datenschutz</button>' + (S.user && S.meDoc ? ' · <button class="linkbtn" data-msg="' + (nr ? 'mine' : 'new') + '">Kontakt & Feedback' + (nr ? ' <b class="nbadge">' + nr + ' neu</b>' : '') + '</button>' : '');
+  $('ver').innerHTML = (S.user && S.meDoc ? '<button class="b fbbtn" data-msg="' + (nr ? 'mine' : 'new') + '">💬 Kontakt & Feedback' + (nr ? ' <b class="nbadge">' + nr + ' neu</b>' : '') + '<small>Frage, Fehler oder Idee? Schreib uns.</small></button>' : '') + '<div>' + (clVisible() ? '<button class="linkbtn" id="verBtn" title="Versionsverlauf">' + esc(vt) + (clNew ? ' <b class="nbadge">neu</b>' : '') + '</button>' : esc(vt)) + esc(txt) + ' · <button class="linkbtn" id="dsLink">Datenschutz</button></div>';
   $('dsLink').onclick = () => openModal(privacyHTML());
   if ($('verBtn')) $('verBtn').onclick = openChangelog;
 }
@@ -8049,6 +8051,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.19.1', d: '2026-12-01', i: [
+    ['m', '„Kontakt & Feedback“ ist unten jetzt ein großer Knopf statt eines kleinen Links.'] ] },
   { v: '2.19.0', d: '2026-12-01', i: [
     ['m', 'Neue Versionen laden jetzt automatisch – aber erst, wenn du gerade nichts machst (nicht beim Tippen, Scannen oder in einem Dialog).'],
     ['s', 'Einstellungen → „App-Update an alle“: Alle offenen Handys mit älterer Version holen sich sofort die neue Version und laden neu, sobald dort niemand etwas macht.'] ] },
