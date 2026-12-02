@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="WexStrichliste" />
+<meta name="apple-mobile-web-app-title" content="WexGetränke" />
 <meta name="theme-color" content="#141414" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<meta name="application-name" content="WexStrichliste" />
+<meta name="application-name" content="WexGetränke" />
 <meta name="format-detection" content="telephone=no" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" /></noscript>
-<title>WexStrichliste</title>
+<title>WexGetränke</title>
 <script>
 /* ZXing (Barcode-Erkennung): erst lokal, dann CDN */
 (function () {
@@ -1019,7 +1019,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.19.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.19.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7764,7 +7764,7 @@ async function bcSend() {
 /* ---------- Links zu anderen Apps (Super-Admin legt fest; auf der Anmeldeseite und/oder der Startseite) ----------
    config/applinks = { login: bool, home: bool, title, items: [{ name, desc, url, img, soon }] }  – soon: „Coming soon“, nicht antippbar, Link optional  – img: kleines Bild als data-URL oder https-Link.
    Vor der Anmeldung lesbar (Regeln: config 'applinks' öffentlich), ändern nur der Super-Admin. */
-const AL_PRESETS = [{ name: 'WexStrichliste', desc: 'Getränke per Scan buchen', url: 'https://firestorm1902.github.io/wexhainis-strichliste/', img: 'https://firestorm1902.github.io/wexhainis-strichliste/icons/icon-192.png' }, { name: 'WexStunden', desc: 'Arbeitsstunden für den Verein erfassen', url: 'https://firestorm1902.github.io/wexhainis-stundentracker/', img: 'https://firestorm1902.github.io/wexhainis-stundentracker/icon-192.png' }];
+const AL_PRESETS = [{ name: 'WexGetränke', desc: 'Getränke per Scan buchen', url: 'https://firestorm1902.github.io/wexhainis-strichliste/', img: 'https://firestorm1902.github.io/wexhainis-strichliste/icons/icon-192.png' }, { name: 'WexStunden', desc: 'Arbeitsstunden für den Verein erfassen', url: 'https://firestorm1902.github.io/wexhainis-stundentracker/', img: 'https://firestorm1902.github.io/wexhainis-stundentracker/icon-192.png' }];
 let alDraft = null, alDirty = false;
 const alCfg = () => Object.assign({ login: true, home: true, title: 'Weitere Apps vom Verein', items: [] }, S.appLinks || {});
 const alOkUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ''));
@@ -8055,6 +8055,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.19.4', d: '2026-12-02', i: [
+    ['m', 'Die App heißt auf dem Startbildschirm jetzt „WexGetränke“ (statt „WexStrichliste“). Bei schon installierter App übernimmt Android den neuen Namen automatisch nach einiger Zeit; sofort geht es, wenn man das Symbol entfernt und die App neu hinzufügt.'] ] },
   { v: '2.19.3', d: '2026-12-02', i: [
     ['s', 'Posteingang bleibt sichtbar, wenn alle Nachrichten gelesen sind. Der Super-Admin bekommt beim Springen nicht mehr fälschlich „vom Super-Admin ausgeblendet“ angezeigt.'] ] },
   { v: '2.19.2', d: '2026-12-01', i: [
