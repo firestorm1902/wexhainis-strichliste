@@ -1019,7 +1019,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.19.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.19.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1950,7 +1950,8 @@ function admGoto(sec, dayId) {
     if (!h) { const t = secTitle(sec); if (t) h = [...document.querySelectorAll('#adminBody > section > h2')].find(x => x.textContent.replace(/\s*\(\d+\)\s*$/, '').trim() === t) || null; } // Überschrift umbenannt
     if (h) { h.parentElement.classList.remove('closed'); const t = document.querySelector('header.top'), nv = document.querySelector('#adminBody .admnav'), off = (t && !t.classList.contains('nostick') ? t.offsetHeight : 0) + (nv ? nv.offsetHeight : 0) + 10; window.scrollTo({ top: h.parentElement.getBoundingClientRect().top + scrollY - off, behavior: 'instant' }); return; }
     if (++tries < 12) { setTimeout(find, 150); return; } // Daten des Tages laden noch
-    toast(secAllHidden().includes(sec) || secBoardHidden().includes(sec) ? 'Bereich „' + name + '“ ist für dich vom Super-Admin ausgeblendet' : 'Bereich „' + name + '“ gerade nicht vorhanden');
+    const hidForMe = !S.isSuper && ((S.isAdmin ? secAllHidden() : secBoardHidden()).includes(sec) || permHiddenSecs().includes(sec));
+    toast(hidForMe ? 'Bereich „' + name + '“ ist für dich vom Super-Admin ausgeblendet' : 'Bereich „' + name + '“ ist gerade leer – nichts zu tun');
   };
   setTimeout(find, 80);
 }
@@ -6085,7 +6086,7 @@ function inboxSection() {
   const F_ = { open: m => m.status !== 'done', bug: m => m.kind === 'bug', idea: m => m.kind === 'idea', all: () => true };
   const show = L.filter(F_[inboxFilter] || F_.open);
   const cnt = f => L.filter(F_[f]).length;
-  return '<section><h2>Posteingang (' + unread + ')</h2>' +
+  return '<section><h2>Posteingang' + (unread ? ' (' + unread + ')' : '') + '</h2>' +
     '<div class="mode" style="display:flex;margin-bottom:8px">' + [['open', 'Offen'], ['bug', 'Fehler'], ['idea', 'Feedback'], ['all', 'Alle']].map(([f, l]) => '<button data-ibf="' + f + '" class="' + (inboxFilter === f ? 'on' : '') + '" style="flex:1;padding:8px 2px">' + l + ' (' + cnt(f) + ')</button>').join('') + '</div>' +
     (show.length ? show.map(m => '<details class="pc msg' + (m.read ? '' : ' unread') + '" data-k="m' + m.id + '" data-mid="' + m.id + '"><summary><span style="display:flex;align-items:center;min-width:0">' + avatarHTML(m.uid, m.name, 32) +
       '<span style="min-width:0"><b>' + esc(m.name || '') + '</b> <span class="tag ' + (m.kind === 'bug' ? 'bug' : 'cls') + '">' + MSG_LABEL[m.kind] + '</span><br><small class="snip">' + esc(m.text.slice(0, 70)) + (m.text.length > 70 ? ' …' : '') + '</small></span></span>' +
@@ -8054,6 +8055,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.19.3', d: '2026-12-02', i: [
+    ['s', 'Posteingang bleibt sichtbar, wenn alle Nachrichten gelesen sind. Der Super-Admin bekommt beim Springen nicht mehr fälschlich „vom Super-Admin ausgeblendet“ angezeigt.'] ] },
   { v: '2.19.2', d: '2026-12-01', i: [
     ['s', 'Links zu anderen Apps: Eine App lässt sich als „Coming soon“ markieren – sie erscheint ausgegraut mit Hinweis und ist noch nicht antippbar. Der Link darf dann leer sein.'] ] },
   { v: '2.19.1', d: '2026-12-01', i: [
