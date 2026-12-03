@@ -1019,7 +1019,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.19.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.20.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4600,6 +4600,9 @@ function wzDay() {
   if (d && d.id !== S.selDay) { S.selDay = d.id; listenDayScans(); }
   return d;
 }
+// Tag verwerfen: nur solange er nie freigegeben wurde (nicht aktiv, nicht beendet, nicht abgeschlossen, keine Buchungen)
+const dayDiscardable = d => !!d && S.isAdmin && adminCanA('days') && !d.closed && !d.ended && S.active !== d.id && !(S.dayScansFor === d.id && S.dayScans.length);
+const discardBtn = d => dayDiscardable(d) ? '<button class="b dng" data-act="discardDay">🗑 Tag verwerfen</button>' : '';
 function wzStep(d) {
   if (!d) return 0;
   const act = d.id === S.active && !d.closed;
@@ -4628,11 +4631,11 @@ function renderWizard(el) {
   } else if (st === 1) {
     chkMode = 'load';
     h += '<h3>2 · In den Bus einladen</h3><div class="wzsub">Pro Getränk eintragen, was mitkommt (−/+ oder Kasten). Beim Weiter wird das automatisch aus dem Lager abgebucht.</div>' +
-      mustBlock(d) + chkBlock(d) + big('wzLoadDone', 'Fertig eingeladen');
+      mustBlock(d) + chkBlock(d) + big('wzLoadDone', 'Fertig eingeladen') + (dayDiscardable(d) ? '<div class="wzback">' + discardBtn(d) + '</div>' : '');
   } else if (st === 2) {
     const load = d.load || {}, n = Object.keys(load).reduce((a, k) => a + (load[k] || 0), 0);
     h += '<h3>3 · Zum Scannen freigeben</h3><div class="wzsub">' + n + ' Flaschen eingeladen' + (Object.keys(d.stockOut || {}).length ? ' und aus dem Lager abgebucht ✓' : '') + '. Ab jetzt können alle buchen.</div>' +
-      big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="b" data-wzback="load">◀ Doch noch etwas einladen</button></div>';
+      big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="b" data-wzback="load">◀ Doch noch etwas einladen</button>' + discardBtn(d) + '</div>';
   } else if (st === 3) {
     h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
       big('deactivate', 'Scannen beenden');
@@ -5106,7 +5109,7 @@ function renderAdmin() {
       '<div class="row">' + (day.id === S.active && !day.closed
         ? '<span class="tag live" style="align-self:center">● läuft – Scannen offen</span><button class="b' + (fNext === 2 ? ' go' : '') + '" data-act="deactivate">' + (fNext === 2 ? '▶ ' : '') + '⏹ Scannen beenden</button>'
         : '<button class="b' + (fNext === 1 ? ' go' : '') + '" data-act="activate">' + (fNext === 1 ? '▶ ' : '') + (day.closed ? 'Wieder öffnen und zum Scannen freigeben' : 'Zum Scannen freigeben') + '</button>') +
-      (day.closed ? (day.id === S.active ? '' : '<button class="b" data-act="reopen">Wieder öffnen</button>') : '<button class="b' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? ' go' : '') + '" data-act="close">' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? '▶ ' : '') + '🏁 Tag abschließen</button>') + '</div>' +
+      discardBtn(day) + (day.closed ? (day.id === S.active ? '' : '<button class="b" data-act="reopen">Wieder öffnen</button>') : '<button class="b' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? ' go' : '') + '" data-act="close">' + (fNext === 4 && !lagerDayText(lagerDayPending(day)).length ? '▶ ' : '') + '🏁 Tag abschließen</button>') + '</div>' +
       '<div style="font-size:.8rem;color:var(--mu);margin-top:6px">' + (day.id === S.active && !day.closed ? 'Mitglieder buchen beim Scannen auf diesen Tag.' : S.active && S.active !== day.id ? 'Freigegeben ist gerade ein anderer Tag. Beim Freigeben wird dieser beendet.' : 'Gerade ist kein Tag zum Scannen freigegeben – Mitglieder können nicht buchen.') + '</div>' + (flowGoBtn(day, 2) || (fNext === 2 ? '' : flowGoBtn(day, 1)));
   }
   h += '</section>';
@@ -5281,7 +5284,7 @@ const shopScans = {};
    Jede Bewegung steht in stockmv. Mindestbestand (products.min) → Nachkaufliste. */
 let lgType = 'in', lgLog = null, lgBusy = false, lgCursor = null, lgMore = false;
 const LG_TYPES = [['in', 'Wareneingang'], ['out', 'Entnahme'], ['inv', 'Inventur (Ist-Bestand)']];
-const LG_LABEL = { in: 'Wareneingang', out: 'Entnahme', inv: 'Inventur', 'tag-out': 'Für Tag abgebucht', 'tag-back': 'Vom Tag zurück' };
+const LG_LABEL = { in: 'Wareneingang', out: 'Entnahme', inv: 'Inventur', 'tag-out': 'Für Tag abgebucht', 'tag-out-undo': 'Tag verworfen – zurückgebucht', 'tag-back': 'Vom Tag zurück' };
 const stockOf = p => p.stock || 0;
 function packTxt(p, n) {
   const pk = (p.packs || []).filter(k => k.n > 1).sort((a, b) => b.n - a.n)[0];
@@ -7373,6 +7376,21 @@ adminBody.addEventListener('click', async e => {
     fire(F.deleteDoc(dref('scans', id)), 'Stornieren'); toast('Buchung storniert');
     if (sc) { adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
   }
+  else if (a === 'discardDay' && day) {
+    if (!dayDiscardable(day)) { toast('Dieser Tag lässt sich nicht mehr verwerfen'); return; }
+    const so = day.stockOut || {}, back = Object.keys(so).filter(pid => so[pid] > 0 && P(pid));
+    if (back.length && !adminCanA('lager')) { toast('Es war schon Lager abgebucht – dafür fehlt dir das Recht „Lager“'); return; }
+    let hasScans = false;
+    try { hasScans = (await F.getDocs(F.query(col('scans'), F.where('day', '==', day.id), F.limit(1)))).docs.length > 0; } catch (err) { toast('Prüfung braucht Internet'); return; }
+    if (hasScans) { toast('Für diesen Tag gibt es schon Buchungen – er kann nicht verworfen werden'); return; }
+    const txt = '„' + dayLabel(day) + '“ verwerfen? Der Tag wird gelöscht.' + (back.length ? '\n\nAus dem Lager zurückgebucht wird: ' + back.map(pid => so[pid] + '× ' + pname(pid)).join(', ') + '.' : '');
+    if (!await ask(txt, { title: 'Tag verwerfen?', ok: 'Ja, verwerfen', cancel: 'Behalten', danger: true })) return;
+    back.forEach(pid => lagerMove(pid, so[pid], 'tag-out-undo', { day: day.id }));
+    fire(F.deleteDoc(dref('days', day.id)), 'Tag verwerfen');
+    S.days = S.days.filter(x => x.id !== day.id); if (S.selDay === day.id) S.selDay = null; markDirty(day.id);
+    logEv('tag', 'verwirft ' + dayLabel(day) + (back.length ? ' – Lager zurückgebucht: ' + back.map(pid => so[pid] + '× ' + pname(pid)).join(', ') : ''), day.id);
+    toast('Tag verworfen' + (back.length ? ' – Lager zurückgebucht' : '')); window.scrollTo(0, 0); renderAdmin();
+  }
   else if (a === 'delDay' && day && S.isSuper) {
     if (!await ask('„' + dayLabel(day) + '“ mit allen ' + S.dayScans.length + ' Buchungen löschen?')) return;
     if (!await superGuard('Tag „' + dayLabel(day) + '“ mit ' + S.dayScans.length + ' Buchungen löschen')) return;
@@ -8055,6 +8073,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.20.0', d: '2026-12-03', i: [
+    ['a', 'Neu: „Tag verwerfen“. Ein angelegter Tag lässt sich abbrechen, solange er noch nicht zum Scannen freigegeben wurde (im Tagesmodus bei „Einladen“ und „Zum Scannen freigeben“, sonst im Bereich Tag). Was schon aus dem Lager abgebucht war, wird automatisch zurückgebucht und im Lager-Verlauf vermerkt.'],
+    ['a', 'Ab „Zum Scannen freigeben“ gibt es den Knopf nicht mehr; ein Tag mit Buchungen kann nur der Super-Admin löschen.'],
+    ['s', 'Firestore-Regeln: Getränke-Admins mit Recht „Tage“ dürfen einen Tag löschen, der nie freigegeben wurde. Die Datei firestore.rules muss neu veröffentlicht werden.'] ] },
   { v: '2.19.4', d: '2026-12-02', i: [
     ['m', 'Die App heißt auf dem Startbildschirm jetzt „WexGetränke“ (statt „WexStrichliste“). Bei schon installierter App übernimmt Android den neuen Namen automatisch nach einiger Zeit; sofort geht es, wenn man das Symbol entfernt und die App neu hinzufügt.'] ] },
   { v: '2.19.3', d: '2026-12-02', i: [

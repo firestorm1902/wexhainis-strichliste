@@ -185,6 +185,7 @@ service cloud.firestore {
     }
 
     // Getränke, Tage und „aktiver Tag“: alle lesen, nur Admins ändern
+    function metaStatePath() { return /databases/$(database)/documents/meta/state; }
     match /products/{id} {
       allow read: if signedIn();
       allow create, delete: if adminCan('drinks');
@@ -198,7 +199,10 @@ service cloud.firestore {
       allow update: if adminCan('days')
         || (adminCan('lager') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockOut', 'stockBack']))
         || (adminCan('bus') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bus']));
-      allow delete: if isSuper();
+      // löschen: Super-Admin immer; Getränke-Admin mit Recht „Tage“ nur einen Tag, der nie freigegeben wurde
+      // (nicht abgeschlossen, nicht beendet, nicht der aktive Tag) – „Tag verwerfen“ in der App
+      allow delete: if isSuper() || (adminCan('days') && resource.data.get('closed', false) != true && !('ended' in resource.data)
+        && (!exists(metaStatePath()) || get(metaStatePath()).data.get('active', null) != id));
     }
     // aktiver Tag: Admins; Easter Eggs an/aus und Zurücksetzen (eggs, epoch): nur Super-Admins
     match /meta/{id} {
