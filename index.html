@@ -879,6 +879,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
   <section id="authSec" hidden style="border-top:0;padding-top:0">
     <div class="mode" id="authTabs" style="display:inline-flex;margin-bottom:12px"><button data-a="login" class="on">Anmelden</button><button data-a="reg">Registrieren</button></div>
     <p id="aIntro" style="font-size:.9rem;color:var(--mu);margin-bottom:10px">Melde dich an, um Getränke zu buchen. Beim ersten Mal bitte „Registrieren“ wählen.</p>
+    <p style="margin-bottom:10px"><button type="button" class="b sm" data-tutor="pick">🎓 Erst mal ausprobieren (Übungsmodus)</button></p>
     <div class="grid2">
       <label class="f full" id="fName" hidden>Vor- und Nachname<input id="aName" autocomplete="name" maxlength="40" placeholder="z. B. Lena Müller"></label>
       <label class="f full">E-Mail<input id="aMail" type="email" autocomplete="email" inputmode="email" autocapitalize="off"></label>
@@ -1037,7 +1038,7 @@ const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.21.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.22.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3438,7 +3439,7 @@ const tuSum = o => Object.keys(o || {}).reduce((a, k) => a + (o[k] || 0), 0);
 const tuBtn = (a, label, cls, dis) => '<button type="button" class="b ' + (cls || '') + '" data-tu="' + a + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
 function tuNew(track) {
   TU.track = track; TU.i = 0;
-  TU.st = track === 'admin' ? { stock: { bier: 60, radler: 40, spezi: 30, wasser: 30 }, load: {}, cnt: {}, place: 'Umzug Rottenburg' } : { n: {} };
+  TU.st = track === 'lager' ? { stock: { bier: 60, radler: 40, spezi: 8, wasser: 30 }, min: { bier: 40, radler: 30, spezi: 20, wasser: 10 }, mv: [] } : (track === 'membus' || track === 'adminbus') ? {} : track === 'admin' ? { stock: { bier: 60, radler: 40, spezi: 30, wasser: 30 }, load: {}, cnt: {}, place: 'Umzug Rottenburg' } : { n: {} };
 }
 // Buchungen am Übungstag: höchstens so viel, wie eingeladen wurde
 const tuBooked = st => { const o = {}; TU_DR.forEach(d => { o[d.id] = Math.min(TU_PLAN[d.id], (st.load || {})[d.id] || 0); }); return o; };
@@ -3449,6 +3450,7 @@ function tuDrinkList(st, plus) { // „Deine Getränke heute“
   const rows = TU_DR.map(d => { const c = n[d.id] || 0; sum += c * d.p; return '<tr><td>' + d.n + '</td><td>' + '|'.repeat(c) + '</td><td><b>' + c + '</b></td><td>' + tuEur(c * d.p) + '</td>' + (plus ? '<td><button type="button" class="b sm" data-tu="plus:' + d.id + '">+1</button></td>' : '') + '</tr>'; }).join('');
   return '<h3 class="sub3">Deine Getränke heute</h3><div class="tw"><table class="wztab tutab"><tbody>' + rows + '</tbody><tfoot><tr><td>Summe</td><td></td><td><b>' + tuSum(n) + '</b></td><td>' + tuEur(sum) + '</td>' + (plus ? '<td></td>' : '') + '</tr></tfoot></table></div>';
 }
+const tuLagerTab = s => '<div class="tw"><table class="wztab tutab"><thead><tr><th>Getränk</th><th>Bestand</th><th>Min.</th><th></th></tr></thead><tbody>' + TU_DR.map(d => '<tr><td>' + d.n + '</td><td><b>' + s.stock[d.id] + '</b></td><td>' + s.min[d.id] + '</td><td>' + (s.stock[d.id] < s.min[d.id] ? '<span class="tag" style="color:var(--pen)">⚠ nachkaufen</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>';
 const TU_TRACKS = {
   member: { title: '👤 Für Mitglieder', sub: 'Registrieren, Getränke buchen, Fehler korrigieren, Konto ansehen – ca. 5 Minuten', steps: [
     { t: 'Konto anlegen', say: 'Beim ersten Mal tippst du auf <b>Registrieren</b> und trägst Vor- und Nachname, E-Mail und Passwort ein. Danach muss ein Admin dich <b>freischalten</b>, vorher kannst du noch nicht buchen. Tippe auf <b>Registrieren</b>.',
@@ -3467,7 +3469,7 @@ const TU_TRACKS = {
     { t: 'Etwas vergessen?', say: 'Du hast ein Getränk getrunken, aber nicht gebucht? Stelle einen <b>Antrag auf Nachbuchung</b> – ein Admin prüft ihn. Wähle ein Getränk und sende den Antrag. (Fragen und Fehler schreibst du über „Kontakt & Feedback“ ganz unten.)',
       ui: s => !s.req ? '<label class="f">Getränk<select id="tuReqDr">' + TU_DR.map(d => '<option value="' + d.id + '">' + d.n + '</option>').join('') + '</select></label><label class="f">Anmerkung<input value="Nach dem Umzug vergessen" readonly></label>' + tuBtn('rq', 'Antrag senden', 'pri go') : '<div class="note ok"><b>Antrag gesendet.</b> Sobald ein Admin entschieden hat, siehst du es in der Glocke 🔔 oben.</div>', ok: s => s.req }
   ] },
-  admin: { title: '🛠 Für Admins – ein kompletter Tag', sub: 'Tag anlegen, einladen, freigeben, buchen lassen, zählen, abschließen – ca. 10 Minuten', steps: [
+  admin: { title: '🛠 Für Admins – ein kompletter Tag', sub: 'Tag anlegen, einladen, freigeben, buchen lassen, zählen, abschließen – ca. 10 Minuten', adm: true, end: ' Ein Tag lässt sich vor dem Freigeben jederzeit mit „Tag verwerfen“ abbrechen.', steps: [
     { t: 'Tag anlegen', say: 'Jeder Ausflug ist ein <b>Tag</b>. Trage Datum und Ziel ein und tippe auf <b>Tag anlegen</b>.',
       ui: s => !s.day ? '<div class="grid2"><label class="f">Datum<input value="' + new Date().toLocaleDateString('de-DE') + '" readonly></label><label class="f">Ziel / Ort<input id="tuPlace" value="' + esc(s.place) + '"></label></div>' + tuBtn('mk', 'Tag anlegen', 'pri go') : '<div class="note ok"><b>Tag angelegt:</b> ' + esc(s.place) + '</div>', ok: s => s.day },
     { t: 'Einladen', say: 'Trage pro Getränk ein, was <b>in den Bus kommt</b> (−/+ oder ganzer Kasten). Mehr als im Lager geht nicht. Mit <b>Fertig eingeladen</b> wird alles <b>automatisch aus dem Lager abgebucht</b>. Lade mindestens 10 Flaschen Bier ein und ein paar andere Getränke.',
@@ -3488,25 +3490,56 @@ const TU_TRACKS = {
         (miss.length ? '<div class="note bad" style="margin-top:8px"><b>Abweichung:</b> ' + miss.map(d => d.n + ' fehlt ' + (((s.load[d.id] || 0) - b[d.id]) - s.cnt[d.id]) + '×').join(', ') + '</div>' + (s.asked ? '<div class="note ok" style="margin-top:8px">Rückfrage an ' + TU_NAMES[0] + ', ' + TU_NAMES[1] + ' und ' + TU_NAMES[2] + ' gesendet. Antworten kommen in die Glocke 🔔.</div>' : '<div class="row" style="margin-top:8px">' + tuBtn('ask', 'Rückfrage an die Mitglieder senden', 'go') + '</div>') : '<div class="note ok" style="margin-top:8px">Alles stimmt – nichts fehlt. 👍</div>'); }, ok: s => { const b = tuBooked(s); return !TU_DR.some(d => s.cnt[d.id] - ((s.load[d.id] || 0) - b[d.id]) < 0) || s.asked; } },
     { t: 'Tag abschließen', say: 'Zum Schluss <b>Tag abschließen</b>. Dann ist der Tag fertig und fließt in die Abrechnung. Gebucht wurden heute:',
       ui: s => { const b = tuBooked(s); return '<div class="note"><b>' + tuSum(b) + ' Getränke</b> · ' + tuEur(TU_DR.reduce((a, d) => a + b[d.id] * d.p, 0)) + '</div>' + (!s.closed ? '<div class="row" style="margin-top:8px">' + tuBtn('fin', '🏁 Tag abschließen', 'go') + '</div>' : '<div class="note ok" style="margin-top:8px">✓ Tag abgeschlossen. Super gemacht!</div>'); }, ok: s => s.closed }
+  ] }  ,
+  membus: { title: '🚌 Mitglieder: Bus-Check-in', sub: 'Im Bus einchecken – per Standort oder Code, als Bus-Leiter auch für andere – ca. 3 Minuten', end: ' Beim echten Check-in hilft dir der Admin im Bus.', steps: [
+    { t: 'Per Standort einchecken', say: 'Vor der Abfahrt startet der Admin den <b>Bus-Check-in</b>. Dann erscheint oben auf der Startseite ein Kasten. Tippe auf <b>Ich bin im Bus</b>: Die App prüft einmal deinen Standort, nur ob du nahe beim Bus-Leiter bist. Er wird nicht gespeichert.',
+      ui: s => '<div class="note"><b>🚌 Bus-Check-in läuft</b><br><span class="tu-small">Tippe auf „Ich bin im Bus“.</span></div>' + (!s.geo ? tuBtn('geo', '📍 Ich bin im Bus', 'pri go') : s.geo === 1 ? '<div class="note">📍 Prüfe Standort … (Versuch 1/3)</div>' + tuBtn('geo2', 'Standort gefunden (Simulation)', 'go') : '<div class="note ok"><b>✓ Eingecheckt in Bus 1</b> per Standort</div>'), ok: s => s.geo === 2 },
+    { t: 'Geht nicht? Code eingeben', say: 'Klappt der Standort nicht (Ortung aus oder der Bus-Leiter hat die App zu), gibt es den <b>Code</b>: Beim Admin steht ein 6-stelliger Code unter dem QR-Code. Er wechselt alle 20 Sekunden, also zügig tippen. Gib den Code <b>482193</b> ein.',
+      ui: s => '<div class="tu-cam"><small>Beim Admin angezeigter Code</small><b style="font-size:1.8rem;letter-spacing:3px">482 193</b></div><label class="f">Code eingeben<input id="tuCode" inputmode="numeric" maxlength="7" placeholder="123 456" value="' + esc(s.code || '') + '"' + (s.chk ? ' disabled' : '') + '></label>' + (s.chk ? '<div class="note ok"><b>✓ Eingecheckt</b> per Code</div>' : tuBtn('chk', 'Einchecken', (s.code || '').replace(/\D/g, '') === '482193' ? 'pri go' : '', (s.code || '').replace(/\D/g, '') !== '482193')), ok: s => s.chk },
+    { t: 'Als Bus-Leiter', say: 'Bist du <b>Bus-Leiter</b>, trägst du Personen ohne Handy selbst ein und siehst, wer schon im Bus ist. Dein Standort wird dafür geteilt, solange die App offen ist. Trage <b>Opa Karl</b> und <b>Oma Gerda</b> ein.',
+      ui: s => '<div class="note busnote"><b>🚌 Du bist Bus-Leiter: Bus 1</b></div><div class="tw"><table class="wztab tutab"><tbody>' + [['karl', 'Opa Karl'], ['gerda', 'Oma Gerda']].map(x => '<tr><td>' + x[1] + '</td><td>' + (s[x[0]] ? '<span class="tag live">✓ im Bus</span>' : '') + '</td><td>' + (s[x[0]] ? '' : '<button type="button" class="b sm" data-tu="lead:' + x[0] + '">Eintragen</button>') + '</td></tr>').join('') + '</tbody></table></div>', ok: s => s.karl && s.gerda }
+  ] },
+  adminbus: { title: '🛠 Admin: Bus-Check-in', sub: 'Busse einrichten, Check-in starten, QR-Code zeigen, Liste prüfen – ca. 4 Minuten', adm: true, end: ' Tipp: Wer in der Liste fehlt, kann sich noch einchecken oder du trägst die Person selbst ein.', steps: [
+    { t: 'Bus und Bus-Leiter', say: 'Im Bereich <b>Bus-Check-in</b> legst du pro Bus einen <b>Bus-Leiter</b> fest (auch ohne Admin-Rechte). Wähle für Bus 1 den Bus-Leiter und tippe auf <b>Speichern</b>.',
+      ui: s => '<div class="grid2"><label class="f">Bus<input value="Bus 1" readonly></label><label class="f">Bus-Leiter<select id="tuLead"><option value="">– wählen –</option><option value="Max"' + (s.leader === 'Max' ? ' selected' : '') + '>Max</option><option value="Lena"' + (s.leader === 'Lena' ? ' selected' : '') + '>Lena</option><option value="Tom"' + (s.leader === 'Tom' ? ' selected' : '') + '>Tom</option></select></label></div>' + (s.busset ? '<div class="note ok">✓ Bus 1: Bus-Leiter ' + esc(s.leader) + '</div>' : tuBtn('busset', 'Speichern', s.leader ? 'pri go' : '', !s.leader)), ok: s => s.busset },
+    { t: 'Check-in starten', say: 'Starte den Check-in kurz vor der Abfahrt. Alle Mitglieder sehen dann den Kasten „Ich bin im Bus“.',
+      ui: s => !s.started ? tuBtn('busstart', '🚌 Check-in starten', 'go') : '<div class="note ok"><b>🚌 Check-in läuft</b> – Mitglieder können sich jetzt einchecken.</div>', ok: s => s.started },
+    { t: 'QR-Code zeigen', say: 'Zusätzlich zum Standort zeigst du im Bus einen <b>QR-Code</b>, den Mitglieder mit der Kamera in der App scannen. Er wechselt alle 20 Sekunden, damit niemand ihn weitergeben kann. Tippe auf <b>QR-Code zeigen</b>.',
+      ui: s => !s.qr ? tuBtn('qr', '📱 QR-Code zeigen', 'go') : '<div class="tu-cam" style="background:#fff;color:#000"><span>▦</span><b style="font-size:1.6rem;letter-spacing:3px">482 193</b><small>wechselt in 20 s</small></div><p class="tu-small">Wer den Code nicht scannen kann, tippt die 6 Ziffern ein.</p>', ok: s => s.qr },
+    { t: 'Wer ist im Bus?', say: 'Die Liste zeigt, <b>wer</b> eingecheckt ist und <b>wie</b> (Standort, QR-Code, vom Bus-Leiter). Tippe auf <b>Mitglieder checken ein</b> und trage danach <b>Sophie</b> selbst ein, die ihr Handy vergessen hat.',
+      ui: s => !s.simbus ? tuBtn('simbus', 'Mitglieder checken ein', 'go') : '<div class="tw"><table class="wztab tutab"><tbody>' + [['Lena', 'Standort'], ['Max', 'Standort (Bus-Leiter)'], ['Tom', 'QR-Code'], ['Opa Karl', 'vom Bus-Leiter']].map(x => '<tr><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') + (s.sophie ? '<tr><td>Sophie</td><td>vom Admin</td></tr>' : '') + '</tbody></table></div>' + (s.sophie ? '<div class="note ok">✓ Alle sind im Bus.</div>' : '<div class="note"><b>Fehlt noch:</b> Sophie</div>' + tuBtn('sophie', 'Sophie selbst eintragen', 'go')), ok: s => s.sophie },
+    { t: 'Check-in beenden', say: 'Wenn alle drin sind, tippe auf <b>Beenden</b>. Die Liste bleibt für den Tag erhalten.',
+      ui: s => !s.stopped ? tuBtn('busstop', 'Beenden', 'go') : '<div class="note ok">✓ Check-in beendet. Gute Fahrt! 🚌</div>', ok: s => s.stopped }
+  ] },
+  lager: { title: '📦 Admin: Lager', sub: 'Bestand, Wareneingang, Entnahme, Inventur, Verlauf – ca. 5 Minuten', adm: true, end: ' Tipp: Beim Tag werden Einladen und Rest automatisch gebucht – hier buchst du nur, was außerhalb eines Tages passiert.', steps: [
+    { t: 'Bestand und Nachkaufen', say: 'Im Bereich <b>Lager</b> siehst du pro Getränk den Bestand. Liegt er unter dem <b>Mindestbestand</b>, ist er markiert und kommt in die <b>Nachkaufen-Liste</b>. Tippe auf <b>Nachkaufen-Liste zeigen</b>.',
+      ui: s => tuLagerTab(s) + (!s.need ? '<div class="row">' + tuBtn('need', '🛒 Nachkaufen-Liste zeigen', 'go') + '</div>' : '<div class="note"><b>🛒 Nachkaufen (Lager Wexhainis)</b><br>' + TU_DR.filter(d => s.stock[d.id] < s.min[d.id]).map(d => '• ' + d.n + ': ' + (s.min[d.id] - s.stock[d.id]) + ' Fl.').join('<br>') + '<br><span class="tu-small">Den Text kannst du kopieren und in WhatsApp teilen.</span></div>'), ok: s => s.need },
+    { t: 'Wareneingang', say: 'Ihr habt Spezi gekauft. Buche den Wareneingang: <b>1 Kasten (12 Flaschen) Spezi</b>.',
+      ui: s => tuLagerTab(s) + '<div class="row">' + tuBtn('lin', '➕ 1 Kasten Spezi (12) einbuchen', s.stock.spezi < 20 ? 'go' : '', s.stock.spezi >= 20) + '</div>', ok: s => s.stock.spezi >= 20 },
+    { t: 'Entnahme', say: 'Für ein Vereinsfest nimmt jemand <b>10 Flaschen Radler</b> aus dem Lager. Das buchst du als <b>Entnahme</b>, damit der Bestand stimmt.',
+      ui: s => tuLagerTab(s) + '<div class="row">' + tuBtn('lout', '➖ 10 Radler entnehmen', !s.lo ? 'go' : '', !!s.lo) + '</div>', ok: s => s.lo },
+    { t: 'Inventur', say: 'Ab und zu zählst du nach. Stimmt der Bestand nicht, setzt die <b>Inventur</b> ihn neu. Du zählst im Lager <b>27 Flaschen Wasser</b> (die App führt 30). Trage 27 ein.',
+      ui: s => tuLagerTab(s) + '<label class="f">Wasser gezählt<input id="tuInv" inputmode="numeric" maxlength="3" value="' + esc(s.invv == null ? '' : s.invv) + '"' + (s.inv ? ' disabled' : '') + '></label>' + (s.inv ? '<div class="note ok">✓ Bestand auf 27 gesetzt (−3)</div>' : tuBtn('inv', 'Bestand setzen', +s.invv === 27 ? 'pri go' : '', +s.invv !== 27)), ok: s => s.inv },
+    { t: 'Verlauf', say: 'Jede Bewegung steht im <b>Verlauf</b>: wer, wann, was. So lässt sich später nachvollziehen, wohin etwas gegangen ist. Tippe auf <b>Verlauf anzeigen</b>.',
+      ui: s => !s.log ? tuBtn('log', 'Verlauf anzeigen', 'go') : '<div class="tw"><table class="wztab tutab"><tbody>' + s.mv.slice().reverse().map(m => '<tr><td>' + m[0] + '</td><td>' + m[1] + '</td><td><b>' + m[2] + '</b></td></tr>').join('') + '</tbody></table></div>', ok: s => s.log }
   ] }
 };
 function tuRender() {
   const body = $('tuBody'); if (!body) return;
-  const tr = TU_TRACKS[TU.track], keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.tuc : null;
+  const tr = TU_TRACKS[TU.track], ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.tuc ? '[data-tuc="' + ae.dataset.tuc + '"]' : ae && /^tu(Code|Inv)$/.test(ae.id || '') ? '#' + ae.id : null;
   let h;
   if (!tr) {
     h = '<h2>Übungsmodus</h2><p class="tu-small">Hier probierst du alles an einem Beispiel aus. Es wird <b>nichts gespeichert</b> und niemand sieht etwas.</p><div class="tu-cards">' +
-      '<button type="button" class="tu-card" data-tu="start:member"><b>' + TU_TRACKS.member.title + '</b><small>' + TU_TRACKS.member.sub + '</small></button>' +
-      (S.isAdmin ? '<button type="button" class="tu-card" data-tu="start:admin"><b>' + TU_TRACKS.admin.title + '</b><small>' + TU_TRACKS.admin.sub + '</small></button>' : '') + '</div>';
+      Object.keys(TU_TRACKS).filter(k => !TU_TRACKS[k].adm || S.isAdmin).map(k => '<button type="button" class="tu-card" data-tu="start:' + k + '"><b>' + TU_TRACKS[k].title + '</b><small>' + TU_TRACKS[k].sub + '</small></button>').join('') + '</div>';
   } else if (TU.i >= tr.steps.length) {
-    h = '<div class="note ok"><b>🎉 Geschafft!</b> Du hast die Übung „' + tr.title.replace(/^\S+\s/, '') + '“ durchgespielt.</div><p>Jetzt bist du bereit für den Ernstfall.' + (TU.track === 'member' ? ' Bei Fragen hilft dir der Vorstand über „Kontakt & Feedback“.' : ' Ein Tag lässt sich vor dem Freigeben jederzeit mit „Tag verwerfen“ abbrechen.') + '</p><div class="row">' + tuBtn('pick', 'Andere Übung', '') + tuBtn('close', 'Beenden', 'pri') + '</div>';
+    h = '<div class="note ok"><b>🎉 Geschafft!</b> Du hast die Übung „' + tr.title.replace(/^\S+\s/, '') + '“ durchgespielt.</div><p>Jetzt bist du bereit für den Ernstfall.' + (tr.end || '') + '</p><div class="row">' + tuBtn('pick', 'Andere Übung', '') + tuBtn('close', 'Beenden', 'pri') + '</div>';
   } else {
     const st = tr.steps[TU.i], ok = !!st.ok(TU.st);
     h = '<div class="tu-prog">' + tr.steps.map((x, k) => '<i class="' + (k < TU.i ? 'done' : k === TU.i ? 'cur' : '') + '"></i>').join('') + '</div><div class="tu-step">Schritt ' + (TU.i + 1) + ' von ' + tr.steps.length + '</div><h2>' + st.t + '</h2><div class="tu-say">' + (typeof st.say === 'function' ? st.say() : st.say) + '</div><div class="tu-ui">' + st.ui(TU.st) + '</div>' +
       '<div class="row tu-nav">' + tuBtn('prev', '◀ Zurück', '', TU.i === 0) + tuBtn('next', TU.i === tr.steps.length - 1 ? 'Fertig ▶' : 'Weiter ▶', ok ? 'pri go' : '', !ok) + '</div>';
   }
   body.innerHTML = h;
-  if (keep) { const e = body.querySelector('[data-tuc="' + keep + '"]'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) {} } }
+  if (keep) { const e = body.querySelector(keep); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) {} } }
 }
 function tuOpen(track) {
   closeModal(); TU.open = true; if (track) tuNew(track); else { TU.track = null; TU.st = {}; }
@@ -3540,6 +3573,21 @@ function tuAct(a) {
   else if (k === 'zero') { TU_DR.forEach(d => { if (s.cnt[d.id] == null) s.cnt[d.id] = 0; }); }
   else if (k === 'cdone') { TU_DR.forEach(d => { s.stock[d.id] += s.cnt[d.id] || 0; }); s.counted = true; }
   else if (k === 'ask') s.asked = true;
+  else if (k === 'geo') s.geo = 1;
+  else if (k === 'geo2') s.geo = 2;
+  else if (k === 'chk') s.chk = true;
+  else if (k === 'lead') s[x] = true;
+  else if (k === 'busset') s.busset = true;
+  else if (k === 'busstart') s.started = true;
+  else if (k === 'qr') s.qr = true;
+  else if (k === 'simbus') s.simbus = true;
+  else if (k === 'sophie') s.sophie = true;
+  else if (k === 'busstop') s.stopped = true;
+  else if (k === 'need') s.need = true;
+  else if (k === 'lin') { s.stock.spezi += 12; s.mv.push(['Wareneingang', 'Spezi', '+12']); }
+  else if (k === 'lout') { s.stock.radler -= 10; s.lo = true; s.mv.push(['Entnahme', 'Radler', '−10']); }
+  else if (k === 'inv') { s.stock.wasser = 27; s.inv = true; s.mv.push(['Inventur', 'Wasser', '−3']); }
+  else if (k === 'log') s.log = true;
   else if (k === 'fin') s.closed = true;
   tuRender();
 }
@@ -3550,10 +3598,13 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (!TU.open) return;
   if (e.target.id === 'tuPlace') { TU.st.place = e.target.value.slice(0, 40); return; }
+  if (e.target.id === 'tuCode') { TU.st.code = e.target.value.slice(0, 7); return tuRender(); }
+  if (e.target.id === 'tuInv') { TU.st.invv = e.target.value.replace(/\D/g, '').slice(0, 3); return tuRender(); }
   const c = e.target.dataset && e.target.dataset.tuc; if (!c) return;
   const v = e.target.value.replace(/\D/g, '').slice(0, 3); TU.st.cnt[c] = v === '' ? undefined : +v; tuRender();
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && TU.open) tuClose(); });
+document.addEventListener('change', e => { if (TU.open && e.target.id === 'tuLead') { TU.st.leader = e.target.value; tuRender(); } });
 
 // Hilfe für alle (ohne Easter Eggs)
 $('helpBtn').addEventListener('click', () => {
@@ -8219,6 +8270,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.22.0', d: '2026-12-05', i: [
+    ['m', 'Der Übungsmodus ist jetzt schon auf der Anmeldeseite erreichbar („Erst mal ausprobieren“), also noch vor der Registrierung.'],
+    ['m', 'Neue Übung für Mitglieder: Bus-Check-in (per Standort, per Code, als Bus-Leiter für andere).'],
+    ['a', 'Neue Übungen für Admins: Bus-Check-in (Bus-Leiter festlegen, starten, QR-Code, Liste, beenden) und Lager (Bestand und Nachkaufen, Wareneingang, Entnahme, Inventur, Verlauf).'] ] },
   { v: '2.21.0', d: '2026-12-05', i: [
     ['m', 'Neu: Übungsmodus. Unter „?“ (Hilfe) findest du „Übungsmodus starten“: Du spielst Schritt für Schritt an einem Beispiel durch, wie man sich registriert, Getränke bucht, Fehler zurücknimmt, das Konto ansieht, ohne Netz bucht und etwas nachbuchen lässt. Es wird nichts gespeichert.'],
     ['a', 'Für Admins gibt es zusätzlich die Übung „Ein kompletter Tag“: anlegen, einladen (mit Lager), freigeben, Buchungen, Scannen beenden, Rest zählen, Abweichung und Rückfrage, Tag abschließen, dazu „Tag verwerfen“. Zu finden in der Hilfe und im Tagesmodus („🎓 Üben“).'] ] },
