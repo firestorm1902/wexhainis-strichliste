@@ -19,7 +19,7 @@ document.addEventListener('click', e => { ['[data-act=busShow]', '[data-lg=log]'
 const shown = e => !!e && (e.checkVisibility ? e.checkVisibility() : e.offsetHeight > 0);
 const vis = sel => shown($(sel));
 const chip = name => () => [...document.querySelectorAll('#adminBody button')].find(b => shown(b) && b.textContent.trim().replace(/\s*\d+$/, '') === name);
-const atab = t => () => [...document.querySelectorAll('[data-admtab=' + t + ']')].find(b => shown(b));
+const atab = t => () => [...document.querySelectorAll('[data-admtab=' + t + ']')].find(b => shown(b) && !b.classList.contains('on'));
 let off = false;
 function setNet(on) {
   off = !on;
@@ -61,7 +61,7 @@ const TRACKS = {
     { t: 'Geschafft! 🎉', say: 'Der Tag ist abgeschlossen. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
   ] },
   adminbus: { title: '🛠 Admin: Bus-Check-in', steps: [
-    { t: 'Alle Admin-Funktionen', say: adminIntro + ' Dann im Tagesmodus auf <b>Alle Admin-Funktionen</b>, oben auf den Reiter <b>📅 Tag</b> und auf den Knopf <b>Bus-Check-in</b>. So klappt der Bereich auf.', hl: ['[data-x=admin]', '[data-wz=off]', atab('day'), chip('Bus-Check-in')], ok: () => vis('[data-act=busStart]') || vis('[data-act=busStop]') },
+    { t: 'Alle Admin-Funktionen', say: adminIntro + ' Dann so: 1) auf <b>Alle Admin-Funktionen</b> (falls du noch im Tagesmodus bist), 2) oben auf den Reiter <b>📅 Tag</b>, 3) darunter auf den Knopf <b>Bus-Check-in</b>. Der gelbe Rahmen zeigt dir den nächsten Knopf.', hl: ['[data-x=admin]', '[data-wz=off]', atab('day'), chip('Bus-Check-in')], ok: () => vis('[data-act=busStart]') || vis('[data-act=busStop]') },
     { t: 'Check-in starten', say: 'Pro Bus legst du einen <b>Bus-Leiter</b> fest und wählst die Dauer. Tippe dann auf <b>Check-in starten</b>.', hl: ['[data-act=busStart]'], ok: () => { const d = get('days', 'd_demo'); return !!(d && d.bus && d.bus.open); } },
     { t: 'QR-Code zeigen', say: 'Zeige im Bus den <b>QR-Code</b>: Tippe auf <b>QR-Code zeigen</b>. Er wechselt alle 20 Sekunden. Mitglieder scannen ihn oder tippen die 6 Ziffern ein. Schließe das Fenster danach wieder.', hl: ['[data-act=busShow]'], ok: wasClicked('[data-act=busShow]') },
     { t: 'Mitglieder checken ein', say: 'Mitglieder checken sich mit ihrem Handy ein. Tippe auf <b>Mitglieder checken ein</b>. In der Liste siehst du, <b>wer</b> eingecheckt ist und <b>wie</b>.', act: () => ({ label: '👥 Mitglieder checken ein', fn: () => { const t = Date.now(); [['u_max', 'Max Beispiel', 'geo'], ['u_tom', 'Tom Muster', 'qr']].forEach(([u, n, how]) => put('checkins', 'd_demo_' + u, { uid: u, name: n, day: 'd_demo', bus: 'b1', t, how })); FLAG.add('simbus'); } }), ok: () => FLAG.has('simbus') },
@@ -70,7 +70,7 @@ const TRACKS = {
     { t: 'Geschafft! 🎉', say: 'So läuft der Bus-Check-in. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
   ] },
   lager: { title: '📦 Admin: Lager', steps: [
-    { t: 'Lager öffnen', say: adminIntro + ' Dann auf <b>Alle Admin-Funktionen</b>, oben auf den Reiter <b>🍺 Getränke</b> und auf den Knopf <b>Lager</b>. Du siehst pro Getränk den Bestand. <b>Spezi</b> liegt unter dem Mindestbestand.', hl: ['[data-x=admin]', '[data-wz=off]', atab('drinks'), chip('Lager')], ok: () => vis('[data-lg=book]') },
+    { t: 'Lager öffnen', say: adminIntro + ' Dann so: 1) auf <b>Alle Admin-Funktionen</b> (falls du noch im Tagesmodus bist), 2) oben auf den Reiter <b>🍺 Getränke</b>, 3) darunter auf den Knopf <b>Lager</b>. Der gelbe Rahmen zeigt dir den nächsten Knopf. Danach siehst du pro Getränk den Bestand, <b>Spezi</b> liegt unter dem Mindestbestand.', hl: ['[data-x=admin]', '[data-wz=off]', atab('drinks'), chip('Lager')], ok: () => vis('[data-lg=book]') },
     { t: 'Wareneingang', say: 'Ihr habt Spezi gekauft. Klappe <b>Buchen</b> auf. Wähle <b>Wareneingang</b>, Getränk <b>Spezi</b>, Menge <b>12</b> (ein Kasten) und tippe auf <b>Eingang buchen</b>.', hl: ['[data-lgt=in]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'in' && m.p === 'p_spezi') },
     { t: 'Entnahme', say: 'Für ein Vereinsfest werden <b>10 Radler</b> entnommen. Wähle <b>Entnahme</b>, Getränk <b>Radler</b>, Menge <b>10</b> und tippe auf <b>Entnahme buchen</b>.', hl: ['[data-lgt=out]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'out' && m.p === 'p_radler') },
     { t: 'Inventur', say: 'Beim Nachzählen sind nur <b>27 Wasser</b> da (die App führt 30). Wähle <b>Inventur</b>, Getränk <b>Wasser</b>, Menge <b>27</b> und tippe auf <b>Bestand setzen</b>.', hl: ['[data-lgt=inv]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'inv' && m.p === 'p_wasser') },
