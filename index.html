@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.24.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.24.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1182,7 +1182,7 @@ async function initFirebase() {
   }
   auth = F.getAuth(app);
   F.onAuthStateChanged(auth, async u => {
-    S.user = u; S.isAdmin = false; S.isSuper = false; S.isBoard = false; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
+    S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
     stopAdminListeners();
     if (!u) { stopUserListeners(); renderAll(); return; }
     startUserListeners();
@@ -1364,7 +1364,7 @@ async function checkAdmin() {
   const uid = S.user.uid;
   const [adm, sup, brd] = await Promise.all([probe('admincheck', 'strichliste_adm_' + uid), probe('supercheck', 'strichliste_sup_' + uid), probe('boardcheck', 'strichliste_brd_' + uid)]);
   if (!S.user || S.user.uid !== uid) return;
-  S.isSuper = sup; S.isAdmin = adm || sup; S.isBoard = brd && !S.isAdmin; S.adminChecked = true;
+  S.isSuper = sup; S.isAdmin = adm || sup; demoApply(); S.isBoard = brd && !S.isAdmin; S.adminChecked = true;
 }
 let lastRoleKey = null;
 // Super-Admins schalten sich selbst frei
@@ -3429,10 +3429,12 @@ $('extra').addEventListener('keydown', e => { const b = e.target.closest && e.ta
 /* ---------- Übungsmodus: die echte App mit Beispieldaten (Sandbox, nichts wird gespeichert) ---------- */
 const DEMO_TRACKS = [['member', '👤', 'Mitglied: Getränke buchen', 'Buchen, rückgängig, Mein Konto, ohne Netz, Korrektur'], ['membus', '🚌', 'Mitglied: Bus-Check-in', 'Per Standort oder Code einchecken'], ['admin', '🛠', 'Admin: ein kompletter Tag', 'Anlegen, einladen, freigeben, zählen, abschließen'], ['adminbus', '🚌', 'Admin: Bus-Check-in', 'Starten, QR-Code zeigen, eintragen, beenden'], ['lager', '📦', 'Admin: Lager', 'Wareneingang, Entnahme, Inventur']];
 const demoOff = () => (S.demoCfg && Array.isArray(S.demoCfg.off)) ? S.demoCfg.off : [];
-const demoList = () => DEMO_TRACKS.filter(t => S.isSuper || !demoOff().includes(t[0]));
-function demoApply() { document.body.classList.toggle('demo-off', !window.__DEMO && !DEMO_TRACKS.some(t => !demoOff().includes(t[0]))); }
+const DEMO_ADM = ['admin', 'adminbus', 'lager'];
+// Admin-Übungen nur für angemeldete Admins; ausgeschaltete nur für den Super-Admin
+const demoList = () => DEMO_TRACKS.filter(t => (S.isSuper || !demoOff().includes(t[0])) && (!DEMO_ADM.includes(t[0]) || S.isAdmin));
+function demoApply() { document.body.classList.toggle('demo-off', !window.__DEMO && !demoList().length); }
 function demoClear() { try { Object.keys(sessionStorage).filter(k => k === 'wex_demo' || k.indexOf('demo:') === 0 || k.indexOf('wex_demo_i_') === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} }
-function demoStart(t) { if (!S.isSuper && demoOff().includes(t)) { toast('Diese Übung ist gerade ausgeschaltet.'); return; } demoClear(); try { sessionStorage.setItem('wex_demo', t); } catch (e) { toast('Der Übungsmodus geht in diesem Browser nicht.'); return; } location.reload(); }
+function demoStart(t) { if (!demoList().some(x => x[0] === t)) { toast('Diese Übung ist für dich nicht verfügbar.'); return; } demoClear(); try { sessionStorage.setItem('wex_demo', t); } catch (e) { toast('Der Übungsmodus geht in diesem Browser nicht.'); return; } location.reload(); }
 function demoExit() { demoClear(); location.reload(); }
 function demoPick() {
   if (!demoList().length) { toast('Der Übungsmodus ist gerade ausgeschaltet.'); return; }
@@ -8115,6 +8117,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.24.1', d: '2026-12-05', i: [
+    ['a', 'Die Admin-Übungen (Tag, Bus-Check-in, Lager) erscheinen nur noch für angemeldete Admins. Vor der Anmeldung und für Mitglieder gibt es nur die Mitglieder-Übungen.']
+  ] },
   { v: '2.24.0', d: '2026-12-05', i: [
     ['s', 'Der Super-Admin kann den Übungsmodus ausschalten, auch jede Übung einzeln (Admin → Einstellungen → Übungsmodus). Ausgeschaltete Übungen sieht nur der Super-Admin; sind alle aus, verschwinden die Übungs-Knöpfe überall.']
   ] },
