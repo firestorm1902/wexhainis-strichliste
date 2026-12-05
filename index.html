@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.24.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.24.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1714,12 +1714,16 @@ function pubApply(d) {
   if (d.demo !== undefined) { S.demoCfg = d.demo; demoApply(); }
   fillGrpSelect();
 }
+// Übungs-Schalter (config/demo) immer frisch holen, damit „aus“ sofort auch auf der Anmeldeseite wirkt (1 Lesevorgang)
+async function demoRefresh() {
+  try { const s = await F.getDoc(dref('config', 'demo')); const d = s.exists() ? s.data() : null; pubCachePut('demo', d); S.demoCfg = d; demoApply(); } catch (e) { console.warn('demo', e); }
+}
 async function loadPublicCfg() {
   if (!db || Date.now() - publicLoaded < 60000) return;
   publicLoaded = Date.now();
   const c = pubCacheGet();
   if (c && c.d) pubApply(c.d);
-  if (c && Date.now() - (c.t || 0) < PUB_TTL) return; // noch frisch: keine Lesevorgänge
+  if (c && Date.now() - (c.t || 0) < PUB_TTL) { demoRefresh(); return; } // noch frisch: nur der Übungs-Schalter wird immer neu gelesen
   try {
     const docs = await Promise.all(PUB_IDS.map(id => F.getDoc(dref('config', id)).catch(() => null)));
     const d = {}; PUB_IDS.forEach((id, i) => { d[id] = docs[i] && docs[i].exists() ? docs[i].data() : null; });
@@ -8117,6 +8121,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.24.2', d: '2026-12-05', i: [
+    ['s', 'Ausgeschaltete Übungen verschwinden sofort auch auf der Anmeldeseite (vorher konnte das bis zu 6 Stunden dauern).']
+  ] },
   { v: '2.24.1', d: '2026-12-05', i: [
     ['a', 'Die Admin-Übungen (Tag, Bus-Check-in, Lager) erscheinen nur noch für angemeldete Admins. Vor der Anmeldung und für Mitglieder gibt es nur die Mitglieder-Übungen.']
   ] },
