@@ -332,9 +332,9 @@ service cloud.firestore {
     }
 
     // Easter-Egg-Regeln, Gruppen, Sichtbarkeit, Kontakt, Bestenliste: alle lesen, nur Super-Admins ändern
-    // Gruppen, Kontakt, Datenschutz und die Links zu anderen Apps sind schon vor der Anmeldung lesbar (Anmeldeseite)
+    // Gruppen, Kontakt, Datenschutz, die Links zu anderen Apps und der Schalter für den Übungsmodus (demo) sind schon vor der Anmeldung lesbar (Anmeldeseite)
     match /config/{id} {
-      allow read: if signedIn() || id in ['groups', 'contact', 'privacy', 'theme', 'texts', 'applinks'];
+      allow read: if signedIn() || id in ['groups', 'contact', 'privacy', 'theme', 'texts', 'applinks', 'demo'];
       // Partymodus dürfen auch Getränke-Admins starten und beenden – aber nur, wenn der Super-Admin ihn erlaubt hat
       // Datum des letzten Backups dürfen alle Admins setzen
       allow write: if isSuper() || (id == 'backup' && isAdmin()) || (id == 'packlist' && adminCan('days')) || (id == 'party' && isAdmin()

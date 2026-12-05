@@ -1,0 +1,115 @@
+/* Übungsmodus: Hinweiskarte über der echten App. Die App läuft dabei mit Beispieldaten (Sandbox, keine Verbindung zum Verein). */
+const $ = s => document.querySelector(s);
+const DB = () => { try { return JSON.parse(localStorage.getItem('__fs')) || {}; } catch (e) { return {}; } };
+const vals = c => Object.entries(DB()[c] || {}).map(([id, d]) => Object.assign({ _id: id }, d));
+const get = (c, id) => (DB()[c] || {})[id];
+const ME = () => window.__mockUid;
+// Daten für Simulationen (andere Mitglieder) direkt in die Beispieldaten schreiben
+function put(c, id, data, merge) {
+  const st = DB(); st[c] = st[c] || {}; st[c][id] = merge ? Object.assign(st[c][id] || {}, data) : data;
+  localStorage.setItem('__fs', JSON.stringify(st)); window.dispatchEvent(new StorageEvent('storage', { key: '__fs' }));
+}
+function del(c, id) { const st = DB(); if (st[c]) delete st[c][id]; localStorage.setItem('__fs', JSON.stringify(st)); window.dispatchEvent(new StorageEvent('storage', { key: '__fs' })); }
+const myScans = p => vals('scans').filter(s => s.uid === ME() && s.day === 'd_demo' && (!p || s.p === p)).length;
+const newDay = () => vals('days').find(d => d._id !== 'd_old' && d._id !== 'd_demo');
+const overlay = () => ['modal', 'dlg', 'sheet', 'bcOv'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+const wasClicked = (...sels) => () => sels.some(sel => FLAG.has(sel));
+const FLAG = new Set();
+document.addEventListener('click', e => { ['[data-act=busShow]', '[data-lg=log]', '[data-x=konto]', '[data-req=new]', '[data-act=undoAllLoad]'].forEach(sel => { if (e.target.closest && e.target.closest(sel)) FLAG.add(sel); }); }, true);
+const shown = e => !!e && (e.checkVisibility ? e.checkVisibility() : e.offsetHeight > 0);
+const vis = sel => shown($(sel));
+const chip = name => () => [...document.querySelectorAll('#adminBody button')].find(b => shown(b) && b.textContent.trim().replace(/\s*\d+$/, '') === name);
+const atab = t => () => [...document.querySelectorAll('[data-admtab=' + t + ']')].find(b => shown(b));
+let off = false;
+function setNet(on) {
+  off = !on;
+  try { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => !off }); } catch (e) {}
+  window.dispatchEvent(new Event(on ? 'online' : 'offline'));
+}
+// Ersatz für den Standort (ein fester Punkt, damit der Check-in im Bus klappt)
+try {
+  const pos = () => ({ coords: { latitude: 48.5216, longitude: 9.0576, accuracy: 12 }, timestamp: Date.now() });
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: ok => setTimeout(() => ok(pos()), 400), watchPosition: ok => { setTimeout(() => ok(pos()), 400); return 1; }, clearWatch() {} } });
+} catch (e) {}
+
+const adminIntro = 'Tippe oben auf <b>Admin</b>.';
+const TRACKS = {
+  member: { title: '👤 Mitglieder: Getränke buchen', steps: [
+    { t: 'So sieht die App für dich aus', say: 'Du bist hier als <b>Lena Müller</b> angemeldet. Dein Konto ist schon freigeschaltet. Beim ersten echten Mal tippst du auf der Anmeldeseite auf <b>Registrieren</b>, gibst Name, E-Mail und Passwort ein, und ein Admin schaltet dich frei. Unten steht „Beispiel-Ausflug“ als heutiger Tag. Alles hier ist nur Übung.', ok: () => true },
+    { t: 'Getränk buchen', say: 'Normalerweise hältst du den Barcode der Flasche vor die Kamera („Kamera starten“). Geht das nicht, nutzt du in der Liste <b>+1</b>. Buche ein <b>Bier</b> und ein <b>Spezi</b>.', hl: ['[data-plus="p_bier"]', '[data-plus="p_spezi"]'], ok: () => myScans('p_bier') >= 1 && myScans('p_spezi') >= 1 },
+    { t: 'Vertippt? Rückgängig', say: 'Buche aus Versehen ein <b>Wasser</b> (+1) und tippe direkt danach unter der Buchung auf <b>Rückgängig</b>. Das geht nur wenige Sekunden lang.', hl: ['[data-undo]', '[data-plus="p_wasser"]'], ok: () => vals('undos').some(u => u.uid === ME() && u.p === 'p_wasser') },
+    { t: 'Mein Konto', say: 'Tippe auf <b>Mein Konto</b>. Dort siehst du alle deine Getränke und Kosten, auch von früheren Tagen, und kannst sie als Excel speichern.', hl: ['[data-x=konto]'], ok: wasClicked('[data-x=konto]') },
+    { t: 'Ohne Netz', say: 'Ohne Empfang merkt sich die App deine Buchungen und sendet sie später. Tippe auf <b>Netz aus</b>, buche ein <b>Radler</b> (+1), und schalte danach das Netz wieder ein. Oben siehst du „offline · 1 warten“.', act: () => off ? { label: '📶 Netz wieder ein', fn: () => { setNet(true); FLAG.add('net-back'); } } : { label: '✈️ Netz aus', fn: () => setNet(false) }, hl: ['[data-plus="p_radler"]'], ok: () => !off && FLAG.has('net-back') && myScans('p_radler') >= 1 },
+    { t: 'Etwas vergessen?', say: 'Hast du ein Getränk nicht gebucht, tippst du unten unter „Deine Getränke heute“ auf <b>Korrektur beantragen</b>. Wähle Getränk und Menge und sende den Antrag. Ein Admin entscheidet darüber.', hl: ['[data-req=new]'], ok: () => vals('reqs').some(r => r.uid === ME()) },
+    { t: 'Geschafft! 🎉', say: 'Das war der Ablauf. Fragen, Fehler und Ideen schickst du über <b>Kontakt & Feedback</b> ganz unten. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
+  ] },
+  membus: { title: '🚌 Mitglieder: Bus-Check-in', steps: [
+    { t: 'Per Standort einchecken', say: 'Der Admin hat den <b>Bus-Check-in</b> gestartet. Oben auf der Startseite siehst du den Kasten „Bus-Check-in läuft“. Tippe auf <b>Ich bin im Bus</b>. Die App prüft einmal deinen Standort (in der Übung ist er fest).', hl: ['[data-busgeo]'], ok: () => vals('checkins').some(c => c.uid === ME()) },
+    { t: 'Geht der Standort nicht? Code', say: 'Klappt der Standort nicht, gibt es den <b>Code</b>. Tippe auf „Neue Runde“, dann im Kasten auf <b>Code eingeben</b> und tippe <b>482193</b>. Beim echten Check-in steht der Code beim Admin unter dem QR-Code und wechselt alle 20 Sekunden.', act: () => ({ label: '↺ Neue Runde (Simulation)', fn: () => { vals('checkins').filter(c => c.uid === ME()).forEach(c => del('checkins', c._id)); } }), hl: ['[data-buscode]'], ok: () => vals('checkins').some(c => c.uid === ME() && c.how === 'qr') },
+    { t: 'Als Bus-Leiter', say: 'Bist du <b>Bus-Leiter</b>, trägst du Personen ohne Handy selbst ein. Tippe auf „Ich bin Bus-Leiter“. Im Kasten erscheint ein Suchfeld. Tippe <b>Karl</b> ein und dann bei Opa Karl auf <b>+ eintragen</b>.', act: () => ({ label: '🚌 Ich bin Bus-Leiter (Simulation)', fn: () => { const d = get('days', 'd_demo'); const b = Object.assign({}, d.bus.buses, { b2: { name: 'Bus 2', leader: ME(), leaderName: 'Lena Müller' } }); put('days', 'd_demo', { bus: Object.assign({}, d.bus, { buses: b }) }, true); put('busloc', 'd_demo_b2', { uid: ME(), day: 'd_demo', bus: 'b2', lat: 48.5216, lng: 9.0576, acc: 10, t: Date.now() }); } }), hl: ['#lbFind', '[data-pick]'], ok: () => vals('checkins').some(c => c.how === 'leader' && c.by === ME() && c.uid !== ME()) },
+    { t: 'Geschafft! 🎉', say: 'So funktioniert der Bus-Check-in. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
+  ] },
+  admin: { title: '🛠 Admin: ein kompletter Tag', steps: [
+    { t: 'Admin-Bereich öffnen', say: adminIntro + ' Du bist hier als <b>Alex Beispiel</b> mit Admin-Rechten angemeldet. Der <b>Tagesmodus</b> führt dich Schritt für Schritt durch den Tag.', hl: ['[data-x=admin]'], ok: () => !!$('#adminBody .wz') || !!$('#adminBody section') },
+    { t: 'Tag anlegen', say: 'Trage das <b>Ziel / den Ort</b> ein (z. B. „Umzug Rottenburg“) und tippe auf <b>Tag anlegen</b>.', hl: ['#ndPlace', '[data-act=createDay]'], ok: () => !!newDay() },
+    { t: 'Einladen', say: 'Trage ein, was <b>in den Bus kommt</b>: <b>+1</b>/<b>−1</b> oder ein ganzer Kasten. Mehr als im Lager geht nicht. Mit <b>Fertig eingeladen</b> wird alles <b>automatisch aus dem Lager abgebucht</b>. Gleich darunter gibt es <b>Tag verwerfen</b>: bricht den Tag ab, solange er noch nicht freigegeben ist (das Lager wird zurückgebucht).', hl: ['[data-act=wzLoadDone]'], ok: () => { const d = newDay(); return !!(d && d.loadDone); } },
+    { t: 'Zum Scannen freigeben', say: 'Erst jetzt können alle buchen. Tippe auf <b>Zum Scannen freigeben</b>. Ab hier gibt es „Tag verwerfen“ nicht mehr.', hl: ['[data-act=activate]'], ok: () => { const d = newDay(); return !!(d && get('meta', 'state') && get('meta', 'state').active === d._id); } },
+    { t: 'Mitglieder buchen', say: 'Jetzt buchen die Mitglieder mit ihrem Handy. Tippe auf <b>Mitglieder buchen lassen</b>, um das zu simulieren. In der App siehst du die Buchungen sofort.', act: () => ({ label: '👥 Mitglieder buchen lassen', fn: () => { const d = newDay(); if (!d) return; const plan = [['u_max', 'p_bier', 3], ['u_tom', 'p_bier', 3], ['u_sophie', 'p_radler', 2], ['u_max', 'p_radler', 1], ['u_tom', 'p_spezi', 2], ['u_karl', 'p_wasser', 1]]; const used = {}; let k = 0; const names = { u_max: 'Max Beispiel', u_tom: 'Tom Muster', u_sophie: 'Sophie Probe', u_karl: 'Opa Karl' }; plan.forEach(([u, p, n]) => { for (let i = 0; i < n; i++) { if ((used[p] || 0) >= ((d.load || {})[p] || 0)) return; used[p] = (used[p] || 0) + 1; put('scans', 'sim' + Date.now() + (k++), { uid: u, day: d._id, p, src: 'manuell', t: Date.now() + k, at: Date.now() + k, who: names[u] }); } }); FLAG.add('sim'); } }), ok: () => FLAG.has('sim') },
+    { t: 'Scannen beenden', say: 'Sind alle zurück, tippe auf <b>Scannen beenden</b>. Danach kann niemand mehr buchen, und du zählst, was übrig ist.', hl: ['[data-act=deactivate]'], ok: () => { const d = newDay(); return !!(d && d.ended); } },
+    { t: 'Rest zählen', say: 'Trage pro Getränk ein, wie viele <b>volle Flaschen noch da sind</b>. Die App rechnet eingeladen − gebucht = Soll. Wer nicht zählen mag: <b>Zahlen einsetzen</b> füllt es aus (bei Bier fehlt dann eine Flasche). Danach <b>Fertig gezählt</b>. Ist nichts mehr da, hilft „Rest ist leer = 0“.', act: () => ({ label: '✍️ Zahlen einsetzen (Simulation)', fn: () => { [...document.querySelectorAll('[data-cnt]')].forEach(inp => { const tr = inp.closest('tr'), soll = parseInt(tr && tr.children[3] ? tr.children[3].textContent : '0') || 0, pid = inp.dataset.cnt; inp.value = String(Math.max(0, soll - (pid === 'p_bier' && soll > 0 ? 1 : 0))); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }); } }), hl: ['[data-act=wzCountDone]', '[data-cnt]'], ok: () => { const d = newDay(); return !!(d && d.countDone); } },
+    { t: 'Tag abschließen', say: 'Die Zählung ist fertig und der <b>Rest ist schon zurück im Lager</b> gebucht. Bei einer Abweichung (Diff. rot) fragst du Mitglieder per Rückfrage. Zum Schluss: <b>Tag abschließen</b>.', hl: ['[data-act=close]'], ok: () => { const d = newDay(); return !!(d && d.closed); } },
+    { t: 'Geschafft! 🎉', say: 'Der Tag ist abgeschlossen. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
+  ] },
+  adminbus: { title: '🛠 Admin: Bus-Check-in', steps: [
+    { t: 'Alle Admin-Funktionen', say: adminIntro + ' Dann im Tagesmodus auf <b>Alle Admin-Funktionen</b>, oben auf den Reiter <b>📅 Tag</b> und auf den Knopf <b>Bus-Check-in</b>. So klappt der Bereich auf.', hl: ['[data-x=admin]', '[data-wz=off]', atab('day'), chip('Bus-Check-in')], ok: () => vis('[data-act=busStart]') || vis('[data-act=busStop]') },
+    { t: 'Check-in starten', say: 'Pro Bus legst du einen <b>Bus-Leiter</b> fest und wählst die Dauer. Tippe dann auf <b>Check-in starten</b>.', hl: ['[data-act=busStart]'], ok: () => { const d = get('days', 'd_demo'); return !!(d && d.bus && d.bus.open); } },
+    { t: 'QR-Code zeigen', say: 'Zeige im Bus den <b>QR-Code</b>: Tippe auf <b>QR-Code zeigen</b>. Er wechselt alle 20 Sekunden. Mitglieder scannen ihn oder tippen die 6 Ziffern ein. Schließe das Fenster danach wieder.', hl: ['[data-act=busShow]'], ok: wasClicked('[data-act=busShow]') },
+    { t: 'Mitglieder checken ein', say: 'Mitglieder checken sich mit ihrem Handy ein. Tippe auf <b>Mitglieder checken ein</b>. In der Liste siehst du, <b>wer</b> eingecheckt ist und <b>wie</b>.', act: () => ({ label: '👥 Mitglieder checken ein', fn: () => { const t = Date.now(); [['u_max', 'Max Beispiel', 'geo'], ['u_tom', 'Tom Muster', 'qr']].forEach(([u, n, how]) => put('checkins', 'd_demo_' + u, { uid: u, name: n, day: 'd_demo', bus: 'b1', t, how })); FLAG.add('simbus'); } }), ok: () => FLAG.has('simbus') },
+    { t: 'Jemanden selbst eintragen', say: 'Sophie hat ihr Handy vergessen. Scrolle zum Suchfeld unter „Bus-Check-in“, tippe <b>Sophie</b> ein und dann bei ihr auf <b>+ eintragen</b>.', hl: ['#abFind', '[data-pick]'], ok: () => vals('checkins').some(c => c.uid === 'u_sophie') },
+    { t: 'Check-in beenden', say: 'Wenn alle drin sind, tippe auf <b>Beenden</b>.', hl: ['[data-act=busStop]'], ok: () => { const d = get('days', 'd_demo'); return !!(d && d.bus && d.bus.open === false); } },
+    { t: 'Geschafft! 🎉', say: 'So läuft der Bus-Check-in. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
+  ] },
+  lager: { title: '📦 Admin: Lager', steps: [
+    { t: 'Lager öffnen', say: adminIntro + ' Dann auf <b>Alle Admin-Funktionen</b>, oben auf den Reiter <b>🍺 Getränke</b> und auf den Knopf <b>Lager</b>. Du siehst pro Getränk den Bestand. <b>Spezi</b> liegt unter dem Mindestbestand.', hl: ['[data-x=admin]', '[data-wz=off]', atab('drinks'), chip('Lager')], ok: () => vis('[data-lg=book]') },
+    { t: 'Wareneingang', say: 'Ihr habt Spezi gekauft. Klappe <b>Buchen</b> auf. Wähle <b>Wareneingang</b>, Getränk <b>Spezi</b>, Menge <b>12</b> (ein Kasten) und tippe auf <b>Eingang buchen</b>.', hl: ['[data-lgt=in]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'in' && m.p === 'p_spezi') },
+    { t: 'Entnahme', say: 'Für ein Vereinsfest werden <b>10 Radler</b> entnommen. Wähle <b>Entnahme</b>, Getränk <b>Radler</b>, Menge <b>10</b> und tippe auf <b>Entnahme buchen</b>.', hl: ['[data-lgt=out]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'out' && m.p === 'p_radler') },
+    { t: 'Inventur', say: 'Beim Nachzählen sind nur <b>27 Wasser</b> da (die App führt 30). Wähle <b>Inventur</b>, Getränk <b>Wasser</b>, Menge <b>27</b> und tippe auf <b>Bestand setzen</b>.', hl: ['[data-lgt=inv]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'inv' && m.p === 'p_wasser') },
+    { t: 'Verlauf', say: 'Jede Bewegung steht im <b>Verlauf</b>. Klappe weiter unten <b>Verlauf</b> auf und tippe auf <b>Verlauf laden</b>, um zu sehen, wer wann was gebucht hat.', hl: ['details[data-k=lgLog] > summary', '[data-lg=log]'], ok: wasClicked('[data-lg=log]') },
+    { t: 'Geschafft! 🎉', say: 'Das Lager ist gepflegt. Einladen und Rest eines Tages buchst du nicht hier, das macht der Tagesmodus automatisch. Tippe auf <b>Übung beenden</b>.', ok: () => true }
+  ] }
+};
+export const TRACK_LIST = Object.keys(TRACKS).map(k => [k, TRACKS[k].title]);
+
+export function startGuide(track, exit) {
+  const tr = TRACKS[track]; if (!tr) return;
+  const KEY = 'wex_demo_i_' + track; let i = Math.min(+sessionStorage.getItem(KEY) || 0, tr.steps.length - 1), mini = false, hlEl = null, lastHl = null;
+  const css = document.createElement('style');
+  css.textContent = '#coach{position:fixed;left:8px;right:8px;bottom:8px;max-width:620px;margin:0 auto;z-index:96;background:var(--white,#fff);color:var(--ink,#111);border:2px solid var(--amb,#b36b00);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;font-size:.93rem;line-height:1.4}' +
+    '#coach .co-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}#coach .co-badge{font-size:.72rem;font-weight:800;background:var(--amb,#b36b00);color:#fff;border-radius:999px;padding:3px 9px}#coach .co-n{font-size:.76rem;color:var(--mu,#666)}' +
+    '#coach h4{font-size:1rem;margin:2px 0}#coach .co-say{max-height:34vh;overflow:auto}#coach .co-nav{display:flex;gap:8px;justify-content:space-between;margin-top:8px;flex-wrap:wrap}#coach .co-act{margin-top:8px}' +
+    '#coach .b{padding:8px 12px;font-size:.9rem}.co-hl{outline:3px solid #f5c000 !important;outline-offset:2px;border-radius:8px;animation:coPulse 1.4s ease-in-out infinite}@keyframes coPulse{50%{outline-color:#e07a00}}body.demo-on{padding-bottom:230px}#coach.co-low{top:8px;bottom:auto;z-index:300}';
+  document.head.appendChild(css); document.body.classList.add('demo-on');
+  const box = document.createElement('div'); box.id = 'coach'; document.body.appendChild(box);
+  function render() {
+    const st = tr.steps[i], ok = !!st.ok(), a = st.act ? st.act() : null, low = overlay(); box.classList.toggle('co-low', low);
+    box.innerHTML = '<div class="co-top"><span class="co-badge">🎓 ÜBUNG – Beispieldaten</span><span class="co-n">Schritt ' + (i + 1) + '/' + tr.steps.length + '</span><span style="display:flex;gap:6px"><button class="b sm" data-co="min">' + (mini ? '▲' : '▼') + '</button><button class="b sm" data-co="exit">Beenden</button></span></div>' +
+      (low ? '<h4>' + st.t + (ok ? ' ✓' : '') + '</h4>' : mini ? '' : '<h4>' + st.t + (ok ? ' ✓' : '') + '</h4><div class="co-say">' + st.say + '</div>' + (a ? '<div class="co-act"><button class="b" data-co="act">' + a.label + '</button></div>' : '') +
+        '<div class="co-nav"><button class="b" data-co="prev"' + (i === 0 ? ' disabled' : '') + '>◀ Zurück</button><button class="b ' + (ok ? 'pri go' : '') + '" data-co="' + (i === tr.steps.length - 1 ? 'exit' : 'next') + '"' + (ok ? '' : ' disabled') + '>' + (i === tr.steps.length - 1 ? 'Übung beenden' : 'Weiter ▶') + '</button></div>');
+  }
+  let sig = '';
+  function tick() {
+    const st = tr.steps[i], ok = !!st.ok(), a = st.act ? st.act().label : '', s = i + '|' + ok + '|' + a + '|' + mini + '|' + overlay();
+    if (s !== sig) { sig = s; render(); }
+    // Hervorhebung: erstes passende sichtbare Element
+    let el = null; (st.hl || []).some(h => { const e = typeof h === 'function' ? h() : [...document.querySelectorAll(h)].find(shown); if (e) { el = e; return true; } return false; });
+    if (ok) el = null;
+    if (el !== hlEl) { if (hlEl) hlEl.classList.remove('co-hl'); hlEl = el; if (el) { el.classList.add('co-hl'); if (el !== lastHl) { lastHl = el; const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 260) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } }
+  }
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-co]'); if (!b) return; const k = b.dataset.co, st = tr.steps[i];
+    if (k === 'exit') return exit();
+    if (k === 'min') mini = !mini; else if (k === 'prev' && i > 0) i--; else if (k === 'next' && st.ok() && i < tr.steps.length - 1) { i++; lastHl = null; } else if (k === 'act' && st.act) st.act().fn();
+    sessionStorage.setItem(KEY, i); sig = ''; tick();
+  });
+  setInterval(tick, 400); tick();
+}

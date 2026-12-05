@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.22.0';
+const VERSION = 'strichliste-v2.24.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -34,6 +34,11 @@ const CORE = [
   './sounds/soft-2.mp3',
   './sounds/wasser-1.mp3',
   './sounds/wasser-2.mp3',
+  './demo/guide.js',
+  './demo/seed.js',
+  './demo/firebase-app.js',
+  './demo/firebase-auth.js',
+  './demo/firebase-firestore.js',
   FB + 'firebase-app.js',
   FB + 'firebase-auth.js',
   FB + 'firebase-firestore.js'
