@@ -70,7 +70,7 @@ const TRACKS = {
     { t: 'Geschafft! 🎉', say: 'So läuft der Bus-Check-in. Tippe auf <b>Übung beenden</b>, um zur echten App zurückzukehren.', ok: () => true }
   ] },
   lager: { title: '📦 Admin: Lager', steps: [
-    { t: 'Lager öffnen', say: adminIntro + ' Dann so: 1) auf <b>Alle Admin-Funktionen</b> (falls du noch im Tagesmodus bist), 2) oben auf den Reiter <b>🍺 Getränke</b>, 3) darunter auf den Knopf <b>Lager</b>. Der gelbe Rahmen zeigt dir den nächsten Knopf. Danach siehst du pro Getränk den Bestand, <b>Spezi</b> liegt unter dem Mindestbestand.', hl: ['[data-x=admin]', '[data-wz=off]', atab('drinks'), chip('Lager')], ok: () => vis('[data-lg=book]') },
+    { t: 'Lager öffnen', say: adminIntro + ' Dann so: 1) auf <b>Alle Admin-Funktionen</b> (falls du noch im Tagesmodus bist), 2) oben auf den Reiter <b>🍺 Getränke</b>, 3) darunter auf den Knopf <b>Lager</b>. Der gelbe Rahmen zeigt dir den nächsten Knopf. Danach siehst du pro Getränk den Bestand, <b>Spezi</b> liegt unter dem Mindestbestand.', hl: ['[data-x=admin]', '[data-wz=off]', atab('drinks'), chip('Lager')], ok: () => vis('details[data-k=lgBook] > summary') },
     { t: 'Wareneingang', say: 'Ihr habt Spezi gekauft. Klappe <b>Buchen</b> auf. Wähle <b>Wareneingang</b>, Getränk <b>Spezi</b>, Menge <b>12</b> (ein Kasten) und tippe auf <b>Eingang buchen</b>.', hl: ['[data-lgt=in]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'in' && m.p === 'p_spezi') },
     { t: 'Entnahme', say: 'Für ein Vereinsfest werden <b>10 Radler</b> entnommen. Wähle <b>Entnahme</b>, Getränk <b>Radler</b>, Menge <b>10</b> und tippe auf <b>Entnahme buchen</b>.', hl: ['[data-lgt=out]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'out' && m.p === 'p_radler') },
     { t: 'Inventur', say: 'Beim Nachzählen sind nur <b>27 Wasser</b> da (die App führt 30). Wähle <b>Inventur</b>, Getränk <b>Wasser</b>, Menge <b>27</b> und tippe auf <b>Bestand setzen</b>.', hl: ['[data-lgt=inv]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'inv' && m.p === 'p_wasser') },
@@ -87,15 +87,40 @@ export function startGuide(track, exit) {
   css.textContent = '#coach{position:fixed;left:8px;right:8px;bottom:8px;max-width:620px;margin:0 auto;z-index:96;background:var(--white,#fff);color:var(--ink,#111);border:2px solid var(--amb,#b36b00);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;font-size:.93rem;line-height:1.4}' +
     '#coach .co-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}#coach .co-badge{font-size:.72rem;font-weight:800;background:var(--amb,#b36b00);color:#fff;border-radius:999px;padding:3px 9px}#coach .co-n{font-size:.76rem;color:var(--mu,#666)}' +
     '#coach h4{font-size:1rem;margin:2px 0}#coach .co-say{max-height:34vh;overflow:auto}#coach .co-nav{display:flex;gap:8px;justify-content:space-between;margin-top:8px;flex-wrap:wrap}#coach .co-act{margin-top:8px}' +
-    '#coach .b{padding:8px 12px;font-size:.9rem}.co-hl{outline:3px solid #f5c000 !important;outline-offset:2px;border-radius:8px;animation:coPulse 1.4s ease-in-out infinite}@keyframes coPulse{50%{outline-color:#e07a00}}body.demo-on{padding-bottom:230px}#coach.co-low{top:8px;bottom:auto;z-index:300}';
+    '#coach .b{padding:8px 12px;font-size:.9rem}.co-hl{outline:3px solid #f5c000 !important;outline-offset:2px;border-radius:8px;animation:coPulse 1.4s ease-in-out infinite}@keyframes coPulse{50%{outline-color:#e07a00}}body.demo-on{padding-bottom:230px}#coachSpot{position:fixed;z-index:95;pointer-events:none;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.62);outline:4px solid #f5c000;transition:all .15s}#coachSpot b{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#f5c000;color:#111;border-radius:999px;padding:5px 12px;font-size:.95rem;animation:coBob .8s ease-in-out infinite}#coachSpot b.up{bottom:calc(100% + 10px)}#coachSpot b.dn{top:calc(100% + 10px)}@keyframes coBob{50%{margin-top:6px}}#coach .co-wait{animation:coPulse2 1s ease-in-out infinite}@keyframes coPulse2{50%{box-shadow:0 0 0 5px rgba(245,192,0,.6)}}#coach.co-low{top:8px;bottom:auto;z-index:300}';
   document.head.appendChild(css); document.body.classList.add('demo-on');
   const box = document.createElement('div'); box.id = 'coach'; document.body.appendChild(box);
+  let hintMsg = '', since = Date.now(), autoDone = false;
   function render() {
     const st = tr.steps[i], ok = !!st.ok(), a = st.act ? st.act() : null, low = overlay(); box.classList.toggle('co-low', low);
+    const helpHTML = ok ? '' : '<div class="co-act"><button class="b' + (Date.now() - since > 20000 ? ' co-wait' : '') + '" data-co="help">👀 Zeig mir, wo ich tippen soll</button></div>' + (hintMsg ? '<div class="co-say" style="margin-top:6px">' + hintMsg + '</div>' : '');
     box.innerHTML = '<div class="co-top"><span class="co-badge">🎓 ÜBUNG – Beispieldaten</span><span class="co-n">Schritt ' + (i + 1) + '/' + tr.steps.length + '</span><span style="display:flex;gap:6px"><button class="b sm" data-co="min">' + (mini ? '▲' : '▼') + '</button><button class="b sm" data-co="exit">Beenden</button></span></div>' +
       (low ? '<h4>' + st.t + (ok ? ' ✓' : '') + '</h4>' : mini ? '' : '<h4>' + st.t + (ok ? ' ✓' : '') + '</h4><div class="co-say">' + st.say + '</div>' + (a ? '<div class="co-act"><button class="b" data-co="act">' + a.label + '</button></div>' : '') +
-        '<div class="co-nav"><button class="b" data-co="prev"' + (i === 0 ? ' disabled' : '') + '>◀ Zurück</button><button class="b ' + (ok ? 'pri go' : '') + '" data-co="' + (i === tr.steps.length - 1 ? 'exit' : 'next') + '"' + (ok ? '' : ' disabled') + '>' + (i === tr.steps.length - 1 ? 'Übung beenden' : 'Weiter ▶') + '</button></div>');
+        helpHTML + '<div class="co-nav"><button class="b" data-co="prev"' + (i === 0 ? ' disabled' : '') + '>◀ Zurück</button><button class="b ' + (ok ? 'pri go' : '') + '" data-co="' + (i === tr.steps.length - 1 ? 'exit' : 'next') + '"' + (ok ? '' : ' disabled') + '>' + (i === tr.steps.length - 1 ? 'Übung beenden' : 'Weiter ▶') + '</button></div>');
   }
+  // freier Bereich zwischen fest stehender Kopfzeile oben und Hinweiskarte
+  function freeWindow() {
+    let top = 0; document.querySelectorAll('body *').forEach(e => { if (e.id === 'coach' || e.id === 'coachSpot' || box.contains(e)) return; const cs = getComputedStyle(e); if ((cs.position === 'sticky' || cs.position === 'fixed') && cs.display !== 'none') { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.45 && r.height > 20 && r.bottom > top && r.bottom < innerHeight * 0.7 && r.width > innerWidth * 0.5) top = r.bottom; } });
+    const cr = box.getBoundingClientRect();
+    return box.classList.contains('co-low') ? [cr.bottom + 8, innerHeight - 8] : [top + 8, cr.top - 8];
+  }
+  function ensureVisible(el) {
+    const [a, b] = freeWindow(), r = el.getBoundingClientRect(); if (b - a < 40) return;
+    if (r.top >= a && r.bottom <= b) return;
+    const d = r.height >= b - a ? r.top - a : r.top + r.height / 2 - (a + b) / 2; window.scrollBy({ top: d, behavior: 'smooth' });
+  }
+  let spot = null, spotT = 0;
+  function hideSpot() { if (spot) { spot.remove(); spot = null; } clearInterval(spotT); }
+  function showSpot() {
+    hideSpot(); const st = tr.steps[i]; let el = null;
+    (st.hl || []).some(h => { const e = typeof h === 'function' ? h() : [...document.querySelectorAll(h)].find(shown); if (e) { el = e; return true; } return false; });
+    if (!el) { hintMsg = 'Ich sehe den Knopf gerade nicht. Scrolle ein Stück nach oben oder unten, oder gehe mit „Zurück“ einen Schritt zurück.'; sig = ''; tick(); return; }
+    hintMsg = ''; ensureVisible(el);
+    spot = document.createElement('div'); spot.id = 'coachSpot'; spot.innerHTML = '<b>👆 Hier tippen</b>'; document.body.appendChild(spot);
+    const place = () => { if (!spot || !el.isConnected) return hideSpot(); const r = el.getBoundingClientRect(), [wa] = freeWindow(), lab = spot.firstChild; spot.style.cssText = 'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px'; const up = r.top - wa > 50; lab.className = up ? 'up' : 'dn'; lab.textContent = up ? '👇 Hier tippen' : '👆 Hier tippen'; };
+    place(); spotT = setInterval(place, 150); setTimeout(hideSpot, 9000);
+  }
+  document.addEventListener('click', e => { if (spot && !(e.target.closest && e.target.closest('#coach'))) hideSpot(); }, true);
   let sig = '';
   function tick() {
     const st = tr.steps[i], ok = !!st.ok(), a = st.act ? st.act().label : '', s = i + '|' + ok + '|' + a + '|' + mini + '|' + overlay();
@@ -103,12 +128,15 @@ export function startGuide(track, exit) {
     // Hervorhebung: erstes passende sichtbare Element
     let el = null; (st.hl || []).some(h => { const e = typeof h === 'function' ? h() : [...document.querySelectorAll(h)].find(shown); if (e) { el = e; return true; } return false; });
     if (ok) el = null;
-    if (el !== hlEl) { if (hlEl) hlEl.classList.remove('co-hl'); hlEl = el; if (el) { el.classList.add('co-hl'); if (el !== lastHl) { lastHl = el; const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 260) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } }
+    if (el !== hlEl) { if (hlEl) hlEl.classList.remove('co-hl'); hlEl = el; if (el) { el.classList.add('co-hl'); if (el !== lastHl) { lastHl = el; ensureVisible(el); } } }
+    const ph = box.offsetHeight + 24; if (document.body.dataset.coPh !== String(ph)) { document.body.dataset.coPh = ph; document.body.style.paddingBottom = ph + 'px'; }
+    if (!ok && !autoDone && Date.now() - since > 25000 && !overlay()) { autoDone = true; sig = ''; showSpot(); }
   }
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-co]'); if (!b) return; const k = b.dataset.co, st = tr.steps[i];
     if (k === 'exit') return exit();
-    if (k === 'min') mini = !mini; else if (k === 'prev' && i > 0) i--; else if (k === 'next' && st.ok() && i < tr.steps.length - 1) { i++; lastHl = null; } else if (k === 'act' && st.act) st.act().fn();
+    if (k === 'help') return showSpot();
+    if (k === 'min') mini = !mini; else if (k === 'prev' && i > 0) { i--; lastHl = null; since = Date.now(); autoDone = false; hintMsg = ''; hideSpot(); } else if (k === 'next' && st.ok() && i < tr.steps.length - 1) { i++; lastHl = null; since = Date.now(); autoDone = false; hintMsg = ''; hideSpot(); } else if (k === 'act' && st.act) st.act().fn();
     sessionStorage.setItem(KEY, i); sig = ''; tick();
   });
   setInterval(tick, 400); tick();
