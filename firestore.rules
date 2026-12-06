@@ -722,7 +722,7 @@ service cloud.firestore {
     }
 
     // Strichliste – Zahlungsaufforderungen: Kassenwart und Super-Admin fordern eine Person zur Zahlung auf (ein Dokument je Person, ID = Nutzer-ID);
-    // die Person liest nur ihre eigene; Vorstand liest nur.
+    // die Person liest nur ihre eigene und bestätigt sie als gelesen (readAt); Vorstand liest nur.
     function payAskOk(d, id) {
       return d.keys().hasOnly(['uid', 'name', 'amt', 'note', 't', 'by', 'byName'])
         && d.uid == id && d.name is string && d.name.size() <= 40
@@ -732,7 +732,12 @@ service cloud.firestore {
     }
     match /payask/{id} {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create, update: if isSuper() || (isCash() && payAskOk(request.resource.data, id));
+      allow create: if isSuper() || (isCash() && payAskOk(request.resource.data, id));
+      // Kassenwart ersetzt die Aufforderung; das Mitglied setzt nur seine Lesebestätigung (readAt)
+      allow update: if isSuper() || (isCash() && payAskOk(request.resource.data, id))
+        || (signedIn() && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+            && request.resource.data.readAt is number);
       allow delete: if isSuper() || isCash();
     }
 
