@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.25.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.25.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3646,7 +3646,7 @@ function renderKasse() {
   h += R.map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
     return '<details class="pc" data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
-      (kasseCanPay() ? '<div class="row" style="margin:6px 0"><button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') + '</div>' : '') +
+      (kasseCanPay() ? '<div class="row" style="margin:0;padding:10px 14px 12px"><button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') + '</div>' : '') +
       pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
   }).join('');
   return h;
@@ -5398,6 +5398,7 @@ function renderAdmin() {
     const first = S.days.reduce((m, d) => d.date < m ? d.date : m, S.days[0].date), lastD = S.days.reduce((m, d) => d.date > m ? d.date : m, S.days[0].date);
     if (!xlFrom) xlFrom = first; if (!xlTo) xlTo = lastD > todayISO() ? lastD : todayISO();
     if (S.isAdmin) h += usageSection();
+    h += '<section><h2>Kasse</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Kosten, Zahlungen und offene Beträge pro Person.' + (S.isAdmin ? ' Hier buchst du auch Zahlungen.' : ' Nur ansehen.') + '</div><div class="row"><button class="b pri" data-act="goKasse">💶 Kasse öffnen</button></div></section>';
     h += '<section><h2>Excel-Auswertung</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Alle Tage im Zeitraum: Übersicht, pro Person mit Getränken und Kosten, Person pro Tag, Abgleich, alle Buchungen und Getränke.</div>' +
       '<div class="grid2"><label class="f">von<input type="date" id="xlFrom" value="' + xlFrom + '"></label><label class="f">bis<input type="date" id="xlTo" value="' + xlTo + '"></label>' +
       '<div class="full row" style="margin-top:0"><button class="b sm" data-act="xlAll">Gesamter Zeitraum</button><button class="b sm" data-act="xlMonth">Dieser Monat</button><button class="b sm" data-act="xlDay">Gewählter Tag</button></div>' +
@@ -6673,7 +6674,7 @@ const ADM_TABS = [['todo', '📥 Aufgaben'], ['day', '📅 Tag'], ['drinks', '�
 const TAB_OF = { 'Neue Anmeldungen': 'todo', 'Korrekturanträge': 'todo', 'Löschanträge': 'todo', 'Posteingang': 'todo',
   'Tag': 'day', 'Bus-Check-in': 'day', 'Zu viel gescannt': 'day', 'Mitnehmen und zurückzählen': 'day', 'Abgleich': 'day', 'Nach Person': 'day', 'Buchung nachtragen': 'day', 'Buchungen dieses Tages': 'day', 'Anstehende Easter Eggs': 'day',
   'Getränke': 'drinks', 'Lager': 'drinks',
-  'Zurückgenommene Buchungen': 'stats', 'Firebase-Verbrauch': 'stats', 'Anwesenheit': 'stats', 'Zu wenig gebucht': 'stats', 'Alle Tage': 'stats', 'Excel-Auswertung': 'stats', 'Historie': 'stats',
+  'Zurückgenommene Buchungen': 'stats', 'Firebase-Verbrauch': 'stats', 'Anwesenheit': 'stats', 'Zu wenig gebucht': 'stats', 'Alle Tage': 'stats', 'Kasse': 'stats', 'Excel-Auswertung': 'stats', 'Historie': 'stats',
   'Personen': 'people', 'Rechte-Übersicht': 'people', 'TooDruck-Modus aktiv': 'people', 'Gruppen': 'people', 'Neu registriert': 'people', 'Datenschutz-Bestätigungen': 'people',
   'Einstellungen': 'set', 'Nachricht an alle': 'set', 'Links zu anderen Apps': 'set', 'Fasnets-Titel': 'set', 'Easter Eggs verwalten': 'set', 'Partymodus': 'set', 'Daten': 'set' };
 const tabOf = k => TAB_OF[k] || 'set';
@@ -7456,6 +7457,7 @@ adminBody.addEventListener('click', async e => {
     try { b.disabled = true; const n = await recomputeCounters(true); toast('Zähler neu berechnet: ' + n + ' Buchungen'); logEv('system', 'berechnet die Zähler neu (' + n + ' Buchungen)'); } catch (err) { toast('Neu berechnen fehlgeschlagen – Internet nötig'); }
     b.disabled = false;
   }
+  else if (a === 'goKasse') { extraTab = 'kasse'; setView('scan'); kasseLoad(); renderExtra(); setTimeout(() => { const e = $('extraSec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
   else if (a === 'csvAll') {
     try { const all = await allScans(); download('getraenke-alle-tage-' + todayISO() + '.csv', csvFor(S.days.slice().reverse(), groupByDay(all)), 'text/csv;charset=utf-8'); }
     catch (err) { toast('Export fehlgeschlagen – Internet nötig'); }
@@ -8229,6 +8231,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.25.3', d: '2026-12-06', i: [
+    ['a', 'Im Admin-Bereich gibt es unter „📊 Auswertung“ jetzt den Bereich „Kasse“ mit einem Knopf, der die Kasse öffnet.'],
+    ['m', 'Kasse: Die Knöpfe „Zahlung buchen“ und „Alles bezahlt“ sitzen jetzt sauber im Kasten (mit Abstand zum Rand).']
+  ] },
   { v: '2.25.2', d: '2026-12-06', i: [
     ['a', 'Neue Übung „💶 Kasse“ im Übungsmodus: Zahlungen buchen, „Alles bezahlt“, Storno und Excel-Kassenliste mit Beispieldaten.'],
     ['s', 'Die Übung „Kasse“ lässt sich wie die anderen im Übungsmodus an- und ausschalten.']
