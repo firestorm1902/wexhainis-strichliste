@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.27.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.27.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3672,7 +3672,7 @@ function renderKasse() {
   h += R.map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
     return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
-      ((kasseCanPay() || r.open > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.open > 0.004 ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung</button>' : '') + '</div>' : '') +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
   }).join('');
@@ -3701,23 +3701,23 @@ function kasseDays(r) {
 }
 function invoiceData(r) {
   const cfg = S.kasseCfg || {}, price = id => (P(id) || {}).price || 0;
-  const days = kasseDays(r).filter(d => d.open > 0.004);
+  const paidMode = !(r.open > 0.004), days = kasseDays(r).filter(d => paidMode || d.open > 0.004); // alles bezahlt: Rechnung über alle Tage
   const sum = r2(days.reduce((a, d) => a + d.cost, 0)), part = r2(days.reduce((a, d) => a + d.got, 0));
   const now = new Date(), iso = todayISO(), nr = 'R-' + iso.replace(/-/g, '') + '-' + r.uid.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
-  const due = +cfg.days > 0 ? (() => { const d = new Date(now.getTime() + cfg.days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : '';
-  return { cfg, r, days, sum, part, open: r2(sum - part), nr, iso, due, price, pays: S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t) };
+  const due = !paidMode && +cfg.days > 0 ? (() => { const d = new Date(now.getTime() + cfg.days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : '';
+  return { cfg, r, days, sum, part, paidMode, open: Math.max(0, r2(sum - part)), nr, iso, due, price, pays: S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t) };
 }
 function invoiceText(I) {
   const c = I.cfg, L = [];
   L.push('*Rechnung ' + I.nr + '* vom ' + fmtDate(I.iso)); if (c.name) L.push(c.name);
-  L.push('', 'Für: ' + I.r.name, '', 'Offene Getränke:');
+  L.push('', 'Für: ' + I.r.name, '', I.paidMode ? 'Getränke:' : 'Offene Getränke:');
   I.days.forEach(d => {
     L.push('', '*' + (d.date ? fmtDate(d.date) : '?') + (d.place ? ' · ' + d.place : '') + '*');
     Object.keys(d.m).forEach(p => L.push(d.m[p] + '× ' + pname(p) + ' ' + eur(d.m[p] * I.price(p))));
   });
   L.push('', 'Summe: ' + eur(I.sum)); if (I.part > 0.004) L.push('Bereits gezahlt: −' + eur(I.part));
-  L.push('*Offen: ' + eur(I.open) + '*');
-  if (c.iban) { L.push('', 'Bitte überweisen' + (I.due ? ' bis ' + fmtDate(I.due) : '') + ':', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke ' + I.r.name + ' ' + I.nr); }
+  L.push(I.paidMode ? '*✓ Vollständig bezahlt – offen: ' + eur(0) + '*' : '*Offen: ' + eur(I.open) + '*');
+  if (c.iban && !I.paidMode) { L.push('', 'Bitte überweisen' + (I.due ? ' bis ' + fmtDate(I.due) : '') + ':', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke ' + I.r.name + ' ' + I.nr); }
   if (c.note) L.push('', c.note);
   return L.join('\n');
 }
@@ -3756,12 +3756,12 @@ function pdfDoc() {
 const sd = iso => iso.split('-').reverse().join('.');
 function invoicePdf(I) {
   const D = pdfDoc(), c = I.cfg, X = { d: 48, pos: 150, n: 392, ep: 468, sum: 547 };
-  D.text(D.M, c.name || 'Rechnung', 15, { bold: 1 }); D.text(547, 'RECHNUNG', 18, { bold: 1, right: 1 });
+  D.text(D.M, c.name || 'Rechnung', 15, { bold: 1 }); D.text(547, I.paidMode ? 'RECHNUNG · BEZAHLT' : 'RECHNUNG', I.paidMode ? 15 : 18, { bold: 1, right: 1 });
   const adr = String(c.addr || '').split('\n').filter(Boolean); let y0 = D.y;
   adr.forEach(l => { D.y -= 13; D.text(D.M, l, 9.5, { gray: 0.3 }); });
   D.y = y0 - 15; D.text(547, 'Nr. ' + I.nr, 10, { right: 1 }); D.y -= 13; D.text(547, 'Datum: ' + sd(I.iso), 10, { right: 1 }); if (I.due) { D.y -= 13; D.text(547, 'Zahlbar bis: ' + sd(I.due), 10, { right: 1 }); }
   D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Rechnung an', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, I.r.name, 12, { bold: 1 });
-  D.y -= 30; D.text(D.M, 'Offene Getränke', 11, { bold: 1 }); D.y -= 8;
+  D.y -= 30; D.text(D.M, I.paidMode ? 'Getränke' : 'Offene Getränke', 11, { bold: 1 }); D.y -= 8;
   const head = () => { D.y -= 13; D.text(X.d, 'Datum / Ort', 8.5, { gray: 0.45 }); D.text(X.pos, 'Getränk', 8.5, { gray: 0.45 }); D.text(X.n, 'Anz.', 8.5, { gray: 0.45, right: 1 }); D.text(X.ep, 'Einzelpreis', 8.5, { gray: 0.45, right: 1 }); D.text(X.sum, 'Summe', 8.5, { gray: 0.45, right: 1 }); D.y -= 5; D.line(D.M, 547); };
   head();
   I.days.forEach(d => {
@@ -3772,10 +3772,10 @@ function invoicePdf(I) {
   });
   D.need(110); D.y -= 18; D.text(X.ep, 'Summe', 10, { right: 1 }); D.text(X.sum, eur(I.sum), 10, { right: 1 });
   if (I.part > 0.004) { D.y -= 15; D.text(X.ep, 'bereits gezahlt', 10, { right: 1 }); D.text(X.sum, '−' + eur(I.part).replace('−', ''), 10, { right: 1 }); }
-  D.y -= 8; D.line(380, 547, 1); D.y -= 16; D.text(X.ep, 'Offener Betrag', 12, { bold: 1, right: 1 }); D.text(X.sum, eur(I.open), 12, { bold: 1, right: 1 });
+  D.y -= 8; D.line(380, 547, 1); D.y -= 16; D.text(X.ep, I.paidMode ? 'Offen (alles bezahlt)' : 'Offener Betrag', 12, { bold: 1, right: 1 }); D.text(X.sum, eur(I.open), 12, { bold: 1, right: 1 });
   const paid = I.pays.reduce((a, p) => a + (+p.amt || 0), 0);
-  if (paid > 0.004) { D.y -= 26; D.text(D.M, 'Bereits erhaltene Zahlungen: ' + I.pays.map(p => sd(isoOf(new Date(p.t))) + ' ' + eur(p.amt)).join(', ').slice(0, 150), 8.5, { gray: 0.4 }); D.y -= 11; D.text(D.M, 'Vollständig bezahlte Tage sind nicht aufgeführt. Preise: aktuelle Getränkepreise.', 8.5, { gray: 0.4 }); }
-  if (c.iban) {
+  if (paid > 0.004) { D.y -= 26; D.text(D.M, 'Bereits erhaltene Zahlungen: ' + I.pays.map(p => sd(isoOf(new Date(p.t))) + ' ' + eur(p.amt)).join(', ').slice(0, 150), 8.5, { gray: 0.4 }); D.y -= 11; D.text(D.M, (I.paidMode ? 'Alle Tage sind bezahlt. Preise: aktuelle Getränkepreise.' : 'Vollständig bezahlte Tage sind nicht aufgeführt. Preise: aktuelle Getränkepreise.'), 8.5, { gray: 0.4 }); }
+  if (c.iban && !I.paidMode) {
     D.need(110); D.y -= 30; D.text(D.M, 'Bitte überweise den offenen Betrag' + (I.due ? ' bis ' + sd(I.due) : '') + ' auf:', 10.5, { bold: 1 });
     const row = (k, v) => { if (!v) return; D.y -= 15; D.text(D.M, k, 9.5, { gray: 0.4 }); D.text(D.M + 110, v, 10); };
     row('Empfänger', c.name); row('IBAN', ibanFmt(c.iban)); row('BIC', c.bic); row('Bank', c.bank); row('Verwendungszweck', 'Getränke ' + I.r.name + ' ' + I.nr);
@@ -3785,10 +3785,10 @@ function invoicePdf(I) {
 }
 async function kasseInvoice(uid) {
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
-  if (!(r.open > 0.004)) { toast('Nichts offen: keine Rechnung nötig'); return; }
+  if (!(r.cost > 0.004)) { toast('Keine Getränke: keine Rechnung möglich'); return; }
   const I = invoiceData(r);
-  if (!I.days.length) { toast('Keine offenen Positionen'); return; }
-  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: 'Offen: ' + eur(I.open) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
+  if (!I.days.length) { toast('Keine Positionen'); return; }
+  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open)) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
   if (!ch) return;
   const fname = I.nr + '.pdf';
   if (ch === 'pdf' || ch === 'dl') {
@@ -8425,6 +8425,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.27.2', d: '2026-12-06', i: [
+    ['a', 'Kasse: Die Rechnung lässt sich auch für vollständig bezahlte Personen erstellen („🧾 Rechnung (bezahlt)“): alle Tage, Summe, gezahlt, offen 0,00 € und der Vermerk „bezahlt“, ohne Überweisungsdaten.']
+  ] },
   { v: '2.27.1', d: '2026-12-06', i: [
     ['a', 'Excel-Auswertung (Admin → Auswertung): Für Super-Admin und Vorstand enthält sie jetzt zusätzlich die Blätter „Offene Beträge“ (Kosten, Bezahlt, Offen pro Person) und „Zahlungen“ sowie drei Kassenzeilen in der Übersicht. Getränke-Admins bekommen sie nicht.']
   ] },
