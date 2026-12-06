@@ -6,7 +6,7 @@ export function seed(role) {
   const names = { DEMO_ME: 'Lena Müller', DEMO_ADM: 'Alex Beispiel', u_max: 'Max Beispiel', u_tom: 'Tom Muster', u_sophie: 'Sophie Probe', u_karl: 'Opa Karl', u_gerda: 'Oma Gerda' };
   const users = {};
   Object.keys(names).forEach(id => { if (id === 'DEMO_ME' && adminLike) return; if (id === 'DEMO_ADM' && !adminLike) return; users[id] = { name: names[id], email: id.toLowerCase() + '@uebung.example', t: now - 30 * DAY, dsgvo: now - 29 * DAY, grp: '' }; });
-  if (adminLike) users.DEMO_ADM.role = 'admin';
+  if (adminLike) users.DEMO_ADM.role = role === 'kasse' ? 'kasse' : 'admin';
   if (role === 'kasse') users.DEMO_ME = { name: names.DEMO_ME, email: 'demo_me@uebung.example', t: now - 30 * DAY, dsgvo: now - 29 * DAY, grp: '' };
   const products = {
     p_bier: { name: 'Bier', price: 1.5, cat: 'bier', codes: ['4000000000011'], packs: [{ n: 20, l: 'Kasten' }], stock: 60, min: 40 },

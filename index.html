@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.26.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.27.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3351,8 +3351,8 @@ function renderExtra() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
   sec.hidden = !ok; if (!ok) return;
-  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x === 'admin' ? !(S.isAdmin || S.isBoard) : b.dataset.x === 'kasse' ? !(S.isCash || S.isAdmin || S.isBoard) : b.dataset.x !== 'konto' && !canSee(b.dataset.x); });
-  if (extraTab === 'kasse' && S.adminChecked && !(S.isCash || S.isAdmin || S.isBoard)) extraTab = '';
+  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x === 'admin' ? !(S.isAdmin || S.isBoard) : b.dataset.x === 'kasse' ? !kasseSee() : b.dataset.x !== 'konto' && !canSee(b.dataset.x); });
+  if (extraTab === 'kasse' && S.adminChecked && !kasseSee()) extraTab = '';
   if (extraTab && extraTab !== 'konto' && extraTab !== 'kasse' && !canSee(extraTab)) extraTab = '';
   if (extraTab) tabHintSeen(true);
   $('tabHint').hidden = tabHintSeen() || !$('extraTabs').querySelector('button:not([hidden])');
@@ -3628,7 +3628,8 @@ async function kasseLoad(force) {
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
 }
-const kasseCanPay = () => !!(S.isCash || S.isAdmin);
+const kasseCanPay = () => !!(S.isCash || S.isSuper); // Getränke-Admins haben keinen Zugriff auf die Kasse
+const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
 let kaQ = '';
 function kasseRows() {
   const K = S.kasse; if (!K) return [];
@@ -5582,7 +5583,7 @@ function renderAdmin() {
     const first = S.days.reduce((m, d) => d.date < m ? d.date : m, S.days[0].date), lastD = S.days.reduce((m, d) => d.date > m ? d.date : m, S.days[0].date);
     if (!xlFrom) xlFrom = first; if (!xlTo) xlTo = lastD > todayISO() ? lastD : todayISO();
     if (S.isAdmin) h += usageSection();
-    h += '<section><h2>Kasse</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Kosten, Zahlungen und offene Beträge pro Person.' + (S.isAdmin ? ' Hier buchst du auch Zahlungen.' : ' Nur ansehen.') + '</div><div class="row"><button class="b pri" data-act="goKasse">💶 Kasse öffnen</button></div></section>';
+    if (kasseSee()) h += '<section><h2>Kasse</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Kosten, Zahlungen und offene Beträge pro Person.' + (S.isSuper ? ' Hier buchst du auch Zahlungen.' : ' Nur ansehen.') + '</div><div class="row"><button class="b pri" data-act="goKasse">💶 Kasse öffnen</button></div></section>';
     h += '<section><h2>Excel-Auswertung</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Alle Tage im Zeitraum: Übersicht, pro Person mit Getränken und Kosten, Person pro Tag, Abgleich, alle Buchungen und Getränke.</div>' +
       '<div class="grid2"><label class="f">von<input type="date" id="xlFrom" value="' + xlFrom + '"></label><label class="f">bis<input type="date" id="xlTo" value="' + xlTo + '"></label>' +
       '<div class="full row" style="margin-top:0"><button class="b sm" data-act="xlAll">Gesamter Zeitraum</button><button class="b sm" data-act="xlMonth">Dieser Monat</button><button class="b sm" data-act="xlDay">Gewählter Tag</button></div>' +
@@ -7643,7 +7644,7 @@ adminBody.addEventListener('click', async e => {
     try { b.disabled = true; const n = await recomputeCounters(true); toast('Zähler neu berechnet: ' + n + ' Buchungen'); logEv('system', 'berechnet die Zähler neu (' + n + ' Buchungen)'); } catch (err) { toast('Neu berechnen fehlgeschlagen – Internet nötig'); }
     b.disabled = false;
   }
-  else if (a === 'goKasse') { extraTab = 'kasse'; setView('scan'); kasseLoad(); renderExtra(); setTimeout(() => { const e = $('extraSec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
+  else if (a === 'goKasse') { if (!kasseSee()) return; extraTab = 'kasse'; setView('scan'); kasseLoad(); renderExtra(); setTimeout(() => { const e = $('extraSec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
   else if (a === 'csvAll') {
     try { const all = await allScans(); download('getraenke-alle-tage-' + todayISO() + '.csv', csvFor(S.days.slice().reverse(), groupByDay(all)), 'text/csv;charset=utf-8'); }
     catch (err) { toast('Export fehlgeschlagen – Internet nötig'); }
@@ -8417,6 +8418,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.27.0', d: '2026-12-06', i: [
+    ['a', 'Kasse: Getränke-Admins sehen die Kasse nicht mehr und können keine Zahlungen buchen oder stornieren und keine Rechnungsangaben ändern. Das dürfen nur Kassenwart und Super-Admin. Der Vorstand sieht die Kasse weiterhin nur zum Ansehen.'],
+    ['s', 'Regeln für pays und config/kasse verschärft: Getränke-Admins haben dort weder Lese- noch Schreibrecht. Die Firestore-Regeln müssen neu veröffentlicht werden.']
+  ] },
   { v: '2.26.2', d: '2026-12-06', i: [
     ['a', 'Rechnung: Der Dateiname des PDFs ist jetzt die Rechnungsnummer (z. B. R-20261206-AB12.pdf).'],
     ['a', 'Rechnung: Teilen als Datei vereinfacht; schlägt es fehl, nennt die Meldung den Grund und das PDF wird gespeichert.']

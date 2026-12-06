@@ -24,7 +24,7 @@ function applyOp(st,op){
 function resolve(d){ for(const k in d){ const v=d[k]; if(v&&v.__ts) d[k]=Date.now(); else if(v&&v.__inc!==undefined) d[k]=v.__inc; } return d; }
 function view(){ const st=shared(); pending.forEach(op=>applyOp(st,op)); return st; }
 function isPending(col,id){ return pending.some(o=>o.col===col&&o.id===id); }
-function who(){ const uid=window.__mockUid, U=(view().users||{}), pr=U[uid]; const sup=false; const act=!!(pr&&!pr.blocked&&!pr.deleted&&pr.pending!==true); const adm=sup||(act&&pr.role==='admin'); return {uid,sup,act,adm,brd:!adm&&act&&pr.role==='vorstand',rd:adm||(act&&pr.role==='vorstand'),pr}; }
+function who(){ const uid=window.__mockUid, U=(view().users||{}), pr=U[uid]; const sup=false; const act=!!(pr&&!pr.blocked&&!pr.deleted&&pr.pending!==true); const adm=sup||(act&&pr.role==='admin'); return {uid,sup,act,adm,brd:!adm&&act&&pr.role==='vorstand',csh:!adm&&act&&pr.role==='kasse',rd:adm||(act&&pr.role==='vorstand'),pr}; }
 const ALC=['bier','radler','wein','schnaps'];
 window.__who=who;
 function allowed(op){
@@ -97,7 +97,7 @@ export const documentId=()=>'__id__'; export const increment=n=>({__inc:n}); exp
 export const setDoc=(r,d,o)=>(window.__failCol===r.col?Promise.reject({code:'permission-denied'}):write({t:'set',col:r.col,id:r.id,data:d,merge:!!(o&&o.merge)}));
 export const updateDoc=(r,d)=>{ if(!(view()[r.col]||{})[r.id]) return Promise.reject({code:'not-found'}); return write({t:'upd',col:r.col,id:r.id,data:d}); };
 export const deleteDoc=r=>write({t:'del',col:r.col,id:r.id});
-export async function getDoc(r){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((r.col||'?'));  const w=who(); if(r.col==='admincheck'&&!w.adm) throw {code:'permission-denied'}; if(r.col==='supercheck'&&!w.sup) throw {code:'permission-denied'}; if(r.col==='boardcheck'&&!w.brd) throw {code:'permission-denied'}; return snapDoc(r.col,r.id,(view()[r.col]||{})[r.id]); }
+export async function getDoc(r){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((r.col||'?'));  const w=who(); if(r.col==='admincheck'&&!w.adm) throw {code:'permission-denied'}; if(r.col==='supercheck'&&!w.sup) throw {code:'permission-denied'}; if(r.col==='boardcheck'&&!w.brd) throw {code:'permission-denied'}; if(r.col==='cashcheck'&&!w.csh) throw {code:'permission-denied'}; return snapDoc(r.col,r.id,(view()[r.col]||{})[r.id]); }
 export async function getDocs(q){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((q.col||'?'));  q=q.type==='col'?{col:q.col,filters:[]}:q; checkPerm(q); const docs=runQuery(q).map(x=>snapDoc(q.col,x.id,x.d)); return {docs,size:docs.length}; }
 export async function getCountFromServer(q){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((q.col||'?'));  if(!navigator.onLine) throw {code:'unavailable'}; const r=await getDocs(q); return {data:()=>({count:r.size})}; }
 export function onSnapshot(ref,a,b,c){ let cb=a,err=b; if(typeof a==='object'&&typeof b==='function'){cb=b;err=c;} const q=ref.type==='col'?{type:'q',col:ref.col,filters:[]}:ref; const l={ref:q,cb,err}; listeners.add(l); setTimeout(()=>listeners.has(l)&&fireL(l),0); return ()=>listeners.delete(l); }
