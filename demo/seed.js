@@ -26,6 +26,7 @@ export function seed(role) {
     const pay = (id, uid, amt, d) => { pays[id] = { uid, name: names[uid], amt, t: now - d * DAY, by: 'DEMO_ADM', byName: names.DEMO_ADM, note: '' }; };
     pay('pay_max', 'u_max', 3, 7); pay('pay_tom', 'u_tom', 10, 2);
   }
+  if (role === 'kasse') extra.payreq = { pr_max: { uid: 'u_max', name: names.u_max, amt: 3, full: true, note: '', t: now - 3600000, status: 'open' } };
   meta.state = { active: null };
   if (!adminLike || role === 'adminbus') {
     days.d_demo = { date: iso(now), place: 'Beispiel-Ausflug', load: { p_bier: 40, p_radler: 20, p_spezi: 12, p_wasser: 12 }, count: {}, closed: false, loadDone: true, stockOut: { p_bier: 40, p_radler: 20, p_spezi: 12, p_wasser: 12 } };

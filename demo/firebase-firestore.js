@@ -31,10 +31,14 @@ function allowed(op){
   const w=who(); if(!w.uid) return false;
   const ex=(view()[op.col]||{})[op.id];
   if(op.col==='days' && op.t==='del'){ const d=ex||{}; const act=((view().meta||{}).state||{}).active; return w.adm && d.closed!==true && !('ended' in d) && act!==op.id; }
+  if(op.col==='pays') return op.t==='set' ? (w.sup||(w.csh&&op.data.by===w.uid&&op.data.amt>0)) : (w.sup||w.csh);
+  if(op.col==='payreq'){ if(op.t==='set') return w.sup||(w.act&&op.data.uid===w.uid&&op.data.status==='open'&&op.data.amt>0); if(op.t==='del') return w.sup||w.csh||(ex&&ex.uid===w.uid&&ex.status==='open'); return w.sup||(w.csh&&['ok','no'].includes(op.data.status)); }
+  if(op.col==='payask'){ if(op.t==='upd') return w.sup||w.csh||(ex&&ex.uid===w.uid&&Object.keys(op.data).every(k=>k==='readAt')); if(op.t==='del') return w.sup||w.csh; return w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.uid&&op.data.amt>0); }
+  if(op.col==='rechnungen') return op.t==='set' && !ex && (w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.nr));
   if(op.col==='dsum') return w.sup && !window.__oldRules;
   if(op.col==='meta' && !w.sup && op.data && Object.keys(op.data).some(k=>['eggs','epoch'].includes(k.split('.')[0]))) return false;
   if(['products','days','meta'].includes(op.col)) return w.adm;
-  if(op.col==='config') return w.sup || (['party','backup','packlist'].includes(op.id) && w.adm);
+  if(op.col==='config') return w.sup || (['party','backup','packlist'].includes(op.id) && w.adm) || (op.id==='kasse' && w.csh);
   if(op.col==='log') return op.t==='set' && !ex && op.data.uid===w.uid;
   if(op.col==='users'){
     if(op.t==='del') return w.sup;
@@ -74,9 +78,10 @@ function runQuery(q){
 }
 function checkPerm(q){
   const w=who(); if(!w.uid) throw {code:'permission-denied'};
-  if(q.col==='scans' && !w.rd){ const f=q.filters.find(x=>x[0]==='uid'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
-  if(q.col==='users' && !w.rd) throw {code:'permission-denied'};
+  if(q.col==='scans' && !w.rd && !w.csh){ const f=q.filters.find(x=>x[0]==='uid'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
+  if(q.col==='users' && !w.rd && !w.csh) throw {code:'permission-denied'};
   if(q.col==='log' && !w.sup) throw {code:'permission-denied'};
+  if((q.col==='pays'||q.col==='payreq'||q.col==='payask') && !(w.sup||w.brd||w.csh)){ const f=q.filters.find(x=>x[0]==='uid'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
   if(q.col==='dsum' && (!w.sup || window.__oldRules)) throw {code:'permission-denied'};
 }
 function fireL(l){
