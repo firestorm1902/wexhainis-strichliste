@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.26.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.26.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3787,13 +3787,27 @@ async function kasseInvoice(uid) {
   if (!(r.open > 0.004)) { toast('Nichts offen: keine Rechnung nötig'); return; }
   const I = invoiceData(r);
   if (!I.days.length) { toast('Keine offenen Positionen'); return; }
-  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: 'Offen: ' + eur(I.open) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF'], ['wa', '💬 Text für WhatsApp'], ['copy', '📋 Text kopieren']], choice: 'pdf', ok: 'Erstellen' });
+  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: 'Offen: ' + eur(I.open) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
   if (!ch) return;
   const fname = 'Rechnung_' + r.name.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '_' + I.nr + '.pdf';
-  if (ch === 'pdf') {
-    const blob = invoicePdf(I), file = new File([blob], fname, { type: 'application/pdf' });
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Rechnung ' + I.nr }); logEv('buchung', 'Rechnung ' + I.nr + ' für ' + r.name + ' (' + eur(I.open) + ')'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    downloadBlob(fname, blob); logEv('buchung', 'Rechnung ' + I.nr + ' für ' + r.name + ' (' + eur(I.open) + ')'); return;
+  if (ch === 'pdf' || ch === 'dl') {
+    const blob = invoicePdf(I), file = new File([blob], fname, { type: 'application/pdf' }), note = 'Rechnung ' + I.nr + ' für ' + r.name + ' (' + eur(I.open) + ')';
+    if (ch === 'dl') { downloadBlob(fname, blob); logEv('buchung', note); return; }
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    if (!canShare) {
+      downloadBlob(fname, blob); logEv('buchung', note);
+      toast('Teilen von Dateien geht hier nicht – das PDF wurde gespeichert. Am Handy öffnet sich das Teilen-Menü mit WhatsApp.'); return;
+    }
+    const doShare = () => navigator.share({ files: [file], title: 'Rechnung ' + I.nr, text: 'Rechnung ' + I.nr + ' – offen: ' + eur(I.open) });
+    try { await doShare(); logEv('buchung', note); return; }
+    catch (e) {
+      if (e && e.name === 'AbortError') return;
+      // Browser verlangt oft eine frische Berührung zum Teilen: eigener Knopf im Dialog
+      if (await ask('Das PDF ist fertig. Jetzt zum Teilen (WhatsApp usw.) öffnen?', { ok: 'Teilen', title: 'Rechnung ' + I.nr })) {
+        try { await doShare(); logEv('buchung', note); return; } catch (e2) { if (e2 && e2.name === 'AbortError') return; console.warn('share', e2); }
+      } else return;
+      downloadBlob(fname, blob); toast('Teilen nicht möglich – das PDF wurde gespeichert.'); return;
+    }
   }
   const text = invoiceText(I);
   if (ch === 'copy') { try { await navigator.clipboard.writeText(text); toast('Text kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } return; }
@@ -8403,6 +8417,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.26.1', d: '2026-12-06', i: [
+    ['a', 'Rechnung: Das PDF lässt sich jetzt als Datei per WhatsApp (oder andere Apps) teilen. Zusätzlich gibt es „PDF speichern“. Klappt das Teilen nicht sofort, fragt die App noch einmal nach.']
+  ] },
   { v: '2.26.0', d: '2026-12-06', i: [
     ['a', 'Kasse: Pro Person kann eine Rechnung erstellt werden (🧾 Rechnung): nur offene Tage mit Getränken und Preisen, bereits gezahlte Beträge abgezogen, mit Rechnungsnummer und Datum. Als PDF oder als Text für WhatsApp, jeweils mit IBAN zum Überweisen.'],
     ['a', 'Kasse: Unter „Rechnungsangaben“ tragen Kassenwart, Admins und Super-Admin Name, Adresse, IBAN, BIC, Bank, Zahlungsziel und einen Hinweis ein.'],
