@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.27.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.28.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2992,6 +2992,7 @@ const RESET_PARTS = [
   { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
   { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
+  { k: 'kasse', t: 'Kasse: Zahlungen und Begleichungsanträge', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq'] },
   { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
   { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0 setzen – Getränke, Preise und Mindestbestand bleiben', fn: 'stock' },
   { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
@@ -3308,6 +3309,10 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaExcel') kasseExcel();
   if (a === 'kaInv') kasseInvoice(b.dataset.u);
   if (a === 'kaCfgSave') kasseCfgSave();
+  if (a === 'prNew') prNew();
+  if (a === 'prWd') prWd(b.dataset.id);
+  if (a === 'kaPrOk') kassePrOk(b.dataset.id);
+  if (a === 'kaPrNo') kassePrNo(b.dataset.id);
   if (a === 'kaPay') kassePay(b.dataset.u, false);
   if (a === 'kaAll') kassePay(b.dataset.u, true);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
@@ -3580,6 +3585,44 @@ function myOpen() {
   const cost = kontoData('all').cost, paid = paySum(S.myPays);
   return { cost, paid, open: Math.round((cost - paid) * 100) / 100 };
 }
+/* Begleichungsantrag: Mitglied meldet „ich zahle X“ (gesamter offener Betrag oder ein eigener Betrag), der Kassenwart prüft und bucht */
+function myPayReqsLoad() {
+  if (!S.user || S.myPayReqsFor === S.user.uid) return;
+  S.myPayReqsFor = S.user.uid; stop('myPayReqs');
+  unsub.myPayReqs = F.onSnapshot(F.query(col('payreq'), F.where('uid', '==', S.user.uid)), snap => {
+    S.myPayReqs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    if (extraTab === 'konto') renderExtra();
+  }, err => { console.warn('payreq', err); S.myPayReqs = []; });
+}
+function myPrHTML(o) {
+  myPayReqsLoad();
+  const L = S.myPayReqs || [], op = L.filter(x => x.status === 'open'), last = L.filter(x => x.status !== 'open').sort((a, b) => (b.at || b.t) - (a.at || a.t))[0];
+  let h = '';
+  op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
+  if (!op.length && o.open > 0.004) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
+  if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' ? 'gebucht ✓' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
+  return h;
+}
+async function prNew() {
+  const o = myOpen(); if (!o || !(o.open > 0.004)) { toast('Aktuell ist nichts offen'); return; }
+  if ((S.myPayReqs || []).some(x => x.status === 'open')) { toast('Du hast schon einen offenen Antrag'); return; }
+  const ch = await dlgShow({ title: 'Begleichung beantragen', msg: 'Du hast ' + money(o.open) + ' offen. Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', choices: [['full', 'Gesamten offenen Betrag (' + money(o.open) + ')'], ['amt', 'Anderen Betrag angeben']], choice: 'full', ok: 'Weiter' });
+  if (!ch) return;
+  let amt = o.open, full = true;
+  if (ch === 'amt') {
+    const v = await askText('Betrag in € (höchstens ' + money(o.open) + ')', '', { title: 'Betrag', ok: 'Beantragen', num: true });
+    if (v == null) return; amt = fnum(v); full = false;
+    if (!(amt > 0) || amt > o.open + 0.004) { toast('Bitte einen Betrag zwischen 0 und ' + money(o.open) + ' eingeben'); return; }
+    if (Math.abs(amt - o.open) < 0.005) full = true;
+  }
+  const r = { uid: S.user.uid, name: S.me || '', amt, full, note: '', t: Date.now(), status: 'open' };
+  try { await F.setDoc(dref('payreq', newId('payreq')), r); toast('Antrag gesendet: ' + money(amt)); logEv('buchung', 'beantragt Begleichung ' + money(amt) + (full ? ' (gesamt)' : '')); }
+  catch (err) { console.error(err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Antrag nicht gesendet'); }
+}
+async function prWd(id) {
+  if (!await ask('Antrag zurückziehen?', { ok: 'Zurückziehen' })) return;
+  fire(F.deleteDoc(dref('payreq', id)), 'Antrag zurückziehen'); toast('Antrag zurückgezogen');
+}
 function myPaysHTML() {
   myPaysLoad();
   const o = myOpen(); if (!o || (!o.paid && !o.cost)) return '';
@@ -3587,7 +3630,7 @@ function myPaysHTML() {
   if (o.open < -0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Guthaben: ' + money(-o.open) + '</div>';
   const L = S.myPays || [];
   if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
-  return h + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, aktuelle Preise) minus deine Zahlungen.</div>';
+  return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, aktuelle Preise) minus deine Zahlungen.</div>';
 }
 function renderKonto() {
   const bcH = bcKontoHTML();
@@ -3623,7 +3666,8 @@ async function kasseLoad(force) {
     us.docs.forEach(d => { users[d.id] = d.data(); });
     sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + ((P(x.p) || {}).price || 0); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: x.p }); });
     const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
-    S.kasse = { users, cost, cnt, items, days, pays, t: Date.now() };
+    let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
+    S.kasse = { users, cost, cnt, items, days, pays, reqs, t: Date.now() };
     try { const cs = await F.getDoc(dref('config', 'kasse')); S.kasseCfg = cs.exists() ? cs.data() : {}; } catch (e) { S.kasseCfg = S.kasseCfg || {}; }
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
@@ -3658,6 +3702,35 @@ function kasseDetail(r) {
   return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
     '<div style="font-size:.76rem;color:var(--mu);margin:4px 0 0">Zahlungen werden zuerst auf die ältesten Tage angerechnet.</div></div>';
 }
+function kassePrHTML() {
+  const L = S.kasse.reqs || []; if (!L.length) return '';
+  const rows = kasseRows(), can = kasseCanPay();
+  return '<section style="margin:0 0 10px;border:1.5px solid var(--y);border-radius:12px;padding:10px 12px"><h3 class="sub3" style="margin:0 0 6px">Anträge auf Begleichung (' + L.length + ')</h3>' + L.map(x => {
+    const r = rows.find(y => y.uid === x.uid), open = r ? r.open : null;
+    return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || (r && r.name) || '?') + '</b><b>' + money(x.amt) + '</b></div><div style="font-size:.78rem;color:var(--mu)">' + esc(fmtDate(isoOf(new Date(x.t)))) + (x.full ? ' · gesamter offener Betrag' : '') + (open != null ? ' · aktuell offen: ' + money(open) : '') + '</div>' +
+      (can ? '<div class="row" style="margin:6px 0 0"><button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button><button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button></div>' : '') + '</div>';
+  }).join('') + '</section>';
+}
+async function kassePrOk(id) {
+  if (!kasseCanPay()) return;
+  const q = (S.kasse.reqs || []).find(x => x.id === id); if (!q) return;
+  if (!await ask('Zahlung ' + money(q.amt) + ' von ' + q.name + ' buchen?', { ok: 'Buchen', title: 'Antrag bestätigen' })) return;
+  const p = { uid: q.uid, name: q.name, amt: q.amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: 'auf Antrag' }, pid = newId('pays');
+  const upd = { status: 'ok', by: S.user.uid, byName: S.me || '', at: Date.now(), payId: pid };
+  S.kasse.pays.unshift(Object.assign({ id: pid }, p)); S.kasse.reqs = S.kasse.reqs.filter(x => x.id !== id); renderExtra();
+  try { await F.setDoc(dref('pays', pid), p); await F.updateDoc(dref('payreq', id), upd); logEv('buchung', 'Zahlung ' + money(q.amt) + ' von ' + q.name + ' (auf Antrag)'); toast(money(q.amt) + ' gebucht'); }
+  catch (err) { console.error('Antrag', err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Nicht gespeichert – bitte aktualisieren'); kasseLoad(true); }
+}
+async function kassePrNo(id) {
+  if (!kasseCanPay()) return;
+  const q = (S.kasse.reqs || []).find(x => x.id === id); if (!q) return;
+  const v = await askText('Grund der Ablehnung (optional, die Person sieht ihn)', '', { title: 'Antrag von ' + q.name + ' ablehnen', ok: 'Ablehnen' });
+  if (v == null) return;
+  S.kasse.reqs = S.kasse.reqs.filter(x => x.id !== id); renderExtra();
+  F.updateDoc(dref('payreq', id), { status: 'no', by: S.user.uid, byName: S.me || '', at: Date.now(), reason: String(v).trim().slice(0, 200) })
+    .then(() => { logEv('buchung', 'lehnt Begleichungsantrag ' + money(q.amt) + ' von ' + q.name + ' ab'); toast('Antrag abgelehnt'); })
+    .catch(err => { console.error(err); toast('Nicht gespeichert – bitte aktualisieren'); kasseLoad(true); });
+}
 function renderKasse() {
   if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
   const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid);
@@ -3665,6 +3738,7 @@ function renderKasse() {
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button></div>';
   const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
   h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
+  h += kassePrHTML();
   h += kasseCfgHTML();
   h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, aktuelle Preise. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
@@ -7875,7 +7949,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -7923,7 +7997,7 @@ async function restoreBackup(d) {
 }
 /* Auswahl beim Import: welche Bereiche, und ob gleiche Einträge überschrieben oder nur fehlende ergänzt werden */
 const BK_OFF = ['users', 'avatars', 'log']; // standardmäßig aus: Personen gelten auch für die anderen Apps
-const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
+const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
 function bkPick(d) {
   return new Promise(res => {
     const C = BACKUP_COLS.filter(([c]) => d.data[c] && Object.keys(d.data[c]).length);
@@ -8428,6 +8502,12 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.28.0', d: '2026-12-06', i: [
+    ['a', 'Mein Getränkekonto: „💶 Begleichung beantragen“ – den gesamten offenen Betrag oder einen eigenen Betrag. Der Antrag lässt sich zurückziehen; abgelehnte Anträge zeigen den Grund.'],
+    ['a', 'Kasse: Oben stehen die offenen Anträge. Der Kassenwart (und Super-Admin) bucht die Zahlung mit einem Tippen („✓ Zahlung buchen“) oder lehnt mit optionalem Grund ab. Der Vorstand sieht sie nur.'],
+    ['a', 'Backup: Begleichungsanträge werden mitgesichert. Zurücksetzen: eigener Punkt „Kasse“ (Zahlungen und Anträge).'],
+    ['s', 'Neue Sammlung payreq in den Firestore-Regeln: Die Regeln müssen neu veröffentlicht werden.']
+  ] },
   { v: '2.27.4', d: '2026-12-06', i: [
     ['a', 'Backup: Die Zahlungen der Kasse werden jetzt mitgesichert und lassen sich beim Wiederherstellen auswählen. Die Rechnungsangaben (IBAN, Absender) waren schon bei den Einstellungen dabei. Hinweis: Nur Super-Admin und Vorstand dürfen Zahlungen lesen, bei einem Backup durch einen Admin steht „ohne Zahlungen (keine Berechtigung)“.']
   ] },

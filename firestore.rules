@@ -10,6 +10,7 @@ rules_version = '2';
 //   Vorstand       – Rolle 'vorstand'; darf Tage, Buchungen, Personen und Getränke nur LESEN (für Excel-Auswertungen)
 //   Kassenwart     – Rolle 'kasse' (seit Strichliste v2.25.0); liest Personen und Buchungen und bucht Zahlungen (pays); sonst nichts.
 //                    Der Super-Admin darf dasselbe; der Vorstand liest die Zahlungen nur (seit v2.25.1).
+//                    Anträge der Mitglieder auf Begleichung liegen in payreq (seit v2.28.0): Mitglied stellt/zieht zurück, Kassenwart und Super-Admin entscheiden.
 //                    Getränke-Admins haben auf die Kasse (pays) keinen Zugriff, außer auf ihre eigenen Zahlungen (seit v2.27.0).
 //                    Rechnungsangaben (config/kasse: Absender, IBAN) schreiben Kassenwart und Super-Admin (seit v2.26.0)
 //   Mitglied       – bucht für sich selbst
@@ -699,6 +700,23 @@ service cloud.firestore {
       allow create: if isSuper() || (isCash() && payOk(request.resource.data));
       allow update: if false;
       allow delete: if isSuper() || isCash();
+    }
+
+    // Strichliste – Anträge der Mitglieder auf Begleichung (offener Betrag oder eigener Betrag): das Mitglied stellt und zieht zurück,
+    // Kassenwart und Super-Admin entscheiden (Zahlung wird danach als pays gebucht); Vorstand liest nur.
+    function payReqOk(d) {
+      return d.keys().hasOnly(['uid', 'name', 'amt', 'full', 'note', 't', 'status'])
+        && d.uid == request.auth.uid && d.status == 'open'
+        && d.name is string && d.name.size() <= 40 && d.name == profile().get('name', '')
+        && d.amt is number && d.amt > 0 && d.amt <= 10000
+        && d.full is bool && d.note is string && d.note.size() <= 200 && d.t is number;
+    }
+    match /payreq/{id} {
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSuper() || (slActive() && payReqOk(request.resource.data));
+      allow update: if isSuper() || (isCash() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'by', 'byName', 'at', 'reason', 'payId'])
+        && request.resource.data.status in ['ok', 'no']);
+      allow delete: if isSuper() || isCash() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
     }
 
     // Buchungen
