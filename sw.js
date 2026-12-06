@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.32.0';
+const VERSION = 'strichliste-v2.32.1';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -47,7 +47,7 @@ const CORE = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(VERSION)
-      .then(cache => Promise.all(CORE.map(url => cache.add(url).catch(() => {}))))
+      .then(cache => Promise.all(CORE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -77,6 +77,12 @@ self.addEventListener('fetch', event => {
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
         // App-Verknüpfungen wie ./?scan=1 offline ebenfalls auf die gecachte Seite
     );
+    return;
+  }
+
+  // Übungsmodus (demo/): erst Netz, damit nach einem Update nie alte Übungsdateien laufen; offline aus dem Cache
+  if (sameOrigin && url.pathname.indexOf('/demo/') >= 0) {
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => caches.match(req)));
     return;
   }
 
