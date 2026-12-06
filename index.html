@@ -895,7 +895,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
     <section id="extraSec" hidden style="border-top:0;padding-top:0">
       <div id="wrapBanner"></div>
       <div class="tabhint" id="tabHint" hidden>👇 Antippen zum Öffnen</div>
-      <div class="mode xtabs" id="extraTabs" role="tablist" aria-label="Weitere Bereiche"><button data-x="best" data-ic="🏆" data-tx="tabBest">Bestenliste</button><button data-x="album" data-ic="🗂️" data-tx="tabAlbum">Sammelalbum</button><button data-x="konto" data-ic="👤" data-tx="tabKonto">Mein Konto</button><button data-x="wrap" data-ic="🎉" data-tx="tabWrap">Rückblick</button><button data-x="admin" data-ic="🛠️" id="admTab" hidden>Admin</button></div>
+      <div class="mode xtabs" id="extraTabs" role="tablist" aria-label="Weitere Bereiche"><button data-x="best" data-ic="🏆" data-tx="tabBest">Bestenliste</button><button data-x="album" data-ic="🗂️" data-tx="tabAlbum">Sammelalbum</button><button data-x="konto" data-ic="👤" data-tx="tabKonto">Mein Konto</button><button data-x="kasse" data-ic="💶" data-tx="tabKasse" hidden>Kasse</button><button data-x="wrap" data-ic="🎉" data-tx="tabWrap">Rückblick</button><button data-x="admin" data-ic="🛠️" id="admTab" hidden>Admin</button></div>
       <div id="extra"></div>
     </section>
     <div id="dayInfo"><div class="empty">Lade …</div></div>
@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.24.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.25.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1182,7 +1182,7 @@ async function initFirebase() {
   }
   auth = F.getAuth(app);
   F.onAuthStateChanged(auth, async u => {
-    S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
+    S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.isCash = false; S.kasse = null; S.myPays = null; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
     stopAdminListeners();
     if (!u) { stopUserListeners(); renderAll(); return; }
     startUserListeners();
@@ -1200,7 +1200,7 @@ function fail(where) {
   return err => {
     console.error(where, err);
     if (err && err.code === 'permission-denied') {
-      if (where === 'dayScans' || where === 'days') { S.isAdmin = false; S.isBoard = false; S.adminChecked = true; renderAdmin(); return; }
+      if (where === 'dayScans' || where === 'days') { S.isAdmin = false; S.isBoard = false; S.isCash = false; S.adminChecked = true; renderAdmin(); return; }
       S.dbError = 'Keine Berechtigung beim Lesen (' + where + '). Sind die aktuellen Sicherheitsregeln veröffentlicht?';
     } else S.dbError = 'Datenbankfehler (' + where + '): ' + (err && (err.code || err.message));
     renderAll();
@@ -1242,7 +1242,7 @@ function startUserListeners() {
   unsub.album = F.onSnapshot(dref('album', u.uid), snap => { S.album = snap.exists() ? (snap.data().r || {}) : {}; if (extraTab === 'album') renderExtra(); }, err => console.warn('album', err));
   ['cfgFeat', 'cfgContact', 'cfgBest'].forEach(stop);
   listenMyReqs(); listenMyMsgs(); listenMyAsks();
-  unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (extraTab && !canSee(extraTab) && extraTab !== 'konto') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => console.warn('features', err));
+  unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (extraTab && !canSee(extraTab) && extraTab !== 'konto' && extraTab !== 'kasse') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => console.warn('features', err));
   stop('cfgTheme'); unsub.cfgTheme = F.onSnapshot(dref('config', 'theme'), snap => { S.theme = snap.exists() ? snap.data() : null; setThemeCfg(S.theme); if (S.isSuper) renderAdmin(); }, err => console.warn('theme', err));
   unsub.cfgContact = F.onSnapshot(dref('config', 'contact'), snap => { pubCachePut('contact', snap.exists() ? snap.data() : null); S.contact = snap.exists() ? snap.data() : null; renderAll(); }, err => console.warn('contact', err));
   stop('cfgParty'); unsub.cfgParty = F.onSnapshot(dref('config', 'party'), snap => { S.party = snap.exists() ? snap.data() : null; renderParty(); if (S.isAdmin) renderAdmin(); }, err => console.warn('party', err));
@@ -1362,9 +1362,9 @@ async function probe(path, key) {
 }
 async function checkAdmin() {
   const uid = S.user.uid;
-  const [adm, sup, brd] = await Promise.all([probe('admincheck', 'strichliste_adm_' + uid), probe('supercheck', 'strichliste_sup_' + uid), probe('boardcheck', 'strichliste_brd_' + uid)]);
+  const [adm, sup, brd, csh] = await Promise.all([probe('admincheck', 'strichliste_adm_' + uid), probe('supercheck', 'strichliste_sup_' + uid), probe('boardcheck', 'strichliste_brd_' + uid), probe('cashcheck', 'strichliste_csh_' + uid)]);
   if (!S.user || S.user.uid !== uid) return;
-  S.isSuper = sup; S.isAdmin = adm || sup; demoApply(); S.isBoard = brd && !S.isAdmin; S.adminChecked = true;
+  S.isSuper = sup; S.isAdmin = adm || sup; demoApply(); S.isBoard = brd && !S.isAdmin; S.isCash = csh && !S.isAdmin && !S.isBoard; S.adminChecked = true;
 }
 let lastRoleKey = null;
 // Super-Admins schalten sich selbst frei
@@ -1745,7 +1745,7 @@ $('aForgot').addEventListener('click', async () => {
 /* ---------- Texte der Startseite: der Super-Admin ändert sie direkt auf der Seite (config/texts) ---------- */
 const TX_DEF = { t1: 'Wexhainis', t2: 'Getränke-Strichliste', scan: '📷 Getränk scannen', scanStop: 'Scannen beenden', scanPhT: 'Getränk scannen', scanPh: 'Kamera starten und den Barcode waagerecht in die Mitte halten.',
   drv: 'Ich fahre heute', drvOn: 'Fahrer ✓', listHead: 'Deine Getränke heute', reqQ: 'Etwas vergessen oder falsch gebucht?', reqBtn: 'Korrektur beantragen',
-  tabBest: 'Bestenliste', tabAlbum: 'Sammelalbum', tabKonto: 'Mein Konto', tabWrap: 'Rückblick', eggsHead: 'Easter Eggs heute' };
+  tabBest: 'Bestenliste', tabAlbum: 'Sammelalbum', tabKonto: 'Mein Konto', tabKasse: 'Kasse', tabWrap: 'Rückblick', eggsHead: 'Easter Eggs heute' };
 const TX_DYN = ['drv', 'drvOn', 'listHead', 'reqQ', 'reqBtn']; // setzt der jeweilige Render-Code selbst
 S.texts = {}; try { S.texts = JSON.parse(localStorage.getItem('strichliste_texts') || '{}') || {}; } catch (e) {}
 const tx = k => ((S.texts || {})[k] || '').trim() || TX_DEF[k] || '';
@@ -2009,7 +2009,7 @@ $('modalBody').addEventListener('click', e => {
 /* ---------- Konto-Knopf oben: „👤 Name · Rolle ▾“ – kurze Abfrage mit Konto und „Abmelden“ ---------- */
 // Absender einer Nachricht: Name und Rolle (ältere Nachrichten ohne Rolle kamen immer vom Super-Admin)
 const bcFrom = b => (b.byName || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
-const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock) ? 'gesperrt' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : isPending() ? 'wartet auf Freischaltung' : 'Mitglied';
+const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock) ? 'gesperrt' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : S.isCash ? 'Kassenwart' : isPending() ? 'wartet auf Freischaltung' : 'Mitglied';
 function renderAcct() {
   renderBell();
   const b = $('acctBtn'); if (!b) return;
@@ -3289,6 +3289,7 @@ $('extraTabs').addEventListener('click', e => {
   if (extraTab) tabHintSeen(true);
   if (extraTab === 'best') { if (!bestTouched) bestPeriod = bestCfg().period; loadBoard(); }
   if (extraTab === 'konto' || extraTab === 'wrap') loadMine();
+  if (extraTab === 'kasse') kasseLoad();
   if (extraTab === 'wrap') loadBoard();
   renderExtra();
 });
@@ -3303,6 +3304,12 @@ $('extra').addEventListener('click', e => {
   if (a === 'kAll') { kontoPeriod = 'all'; renderExtra(); }
   if (a === 'kRefresh') { S.myAll = null; loadMine(); }
   if (a === 'kExcel') kontoExcel();
+  if (a === 'kaRefresh') kasseLoad(true);
+  if (a === 'kaExcel') kasseExcel();
+  if (a === 'kaPay') kassePay(b.dataset.u, false);
+  if (a === 'kaAll') kassePay(b.dataset.u, true);
+  if (a === 'kaDel') kasseStorno(b.dataset.id);
+  if (a === 'kaMore') { S.kasseAll = !S.kasseAll; renderExtra(); }
   if (a === 'wShare') wrapShare();
   if (a === 'wTitles') openModal(titlesInfoHTML(wrapData()));
 });
@@ -3342,8 +3349,9 @@ function renderExtra() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
   sec.hidden = !ok; if (!ok) return;
-  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x === 'admin' ? !(S.isAdmin || S.isBoard) : b.dataset.x !== 'konto' && !canSee(b.dataset.x); });
-  if (extraTab && extraTab !== 'konto' && !canSee(extraTab)) extraTab = '';
+  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x === 'admin' ? !(S.isAdmin || S.isBoard) : b.dataset.x === 'kasse' ? !(S.isCash || S.isAdmin || S.isBoard) : b.dataset.x !== 'konto' && !canSee(b.dataset.x); });
+  if (extraTab === 'kasse' && S.adminChecked && !(S.isCash || S.isAdmin || S.isBoard)) extraTab = '';
+  if (extraTab && extraTab !== 'konto' && extraTab !== 'kasse' && !canSee(extraTab)) extraTab = '';
   if (extraTab) tabHintSeen(true);
   $('tabHint').hidden = tabHintSeen() || !$('extraTabs').querySelector('button:not([hidden])');
   $('wrapBanner').innerHTML = canSee('wrap') && wrapTime() && extraTab !== 'wrap' ? '<div class="note ok" style="margin-bottom:10px"><b>Die Fasnet isch rum!</b> Dein Saison-Rückblick ist da. <button class="b sm pri" data-wrap="1">Ansehen</button></div>' : '';
@@ -3354,6 +3362,7 @@ function renderExtra() {
   if (extraTab === 'best') el.innerHTML = renderBest();
   if (extraTab === 'album') el.innerHTML = renderAlbum();
   if (extraTab === 'konto') el.innerHTML = renderKonto();
+  if (extraTab === 'kasse') el.innerHTML = renderKasse();
   bcBadge();
   if (extraTab === 'wrap') el.innerHTML = renderWrap();
 }
@@ -3431,9 +3440,9 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeMo
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 $('extra').addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('[data-xa=badge]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); badgeInfo(b.dataset.id); } });
 /* ---------- Übungsmodus: die echte App mit Beispieldaten (Sandbox, nichts wird gespeichert) ---------- */
-const DEMO_TRACKS = [['member', '👤', 'Mitglied: Getränke buchen', 'Buchen, rückgängig, Mein Konto, ohne Netz, Korrektur'], ['membus', '🚌', 'Mitglied: Bus-Check-in', 'Per Standort oder Code einchecken'], ['admin', '🛠', 'Admin: ein kompletter Tag', 'Anlegen, einladen, freigeben, zählen, abschließen'], ['adminbus', '🚌', 'Admin: Bus-Check-in', 'Starten, QR-Code zeigen, eintragen, beenden'], ['lager', '📦', 'Admin: Lager', 'Wareneingang, Entnahme, Inventur']];
+const DEMO_TRACKS = [['member', '👤', 'Mitglied: Getränke buchen', 'Buchen, rückgängig, Mein Konto, ohne Netz, Korrektur'], ['membus', '🚌', 'Mitglied: Bus-Check-in', 'Per Standort oder Code einchecken'], ['admin', '🛠', 'Admin: ein kompletter Tag', 'Anlegen, einladen, freigeben, zählen, abschließen'], ['adminbus', '🚌', 'Admin: Bus-Check-in', 'Starten, QR-Code zeigen, eintragen, beenden'], ['lager', '📦', 'Admin: Lager', 'Wareneingang, Entnahme, Inventur'], ['kasse', '💶', 'Admin / Kassenwart: Kasse', 'Zahlungen buchen, alles bezahlt, Storno, Excel']];
 const demoOff = () => (S.demoCfg && Array.isArray(S.demoCfg.off)) ? S.demoCfg.off : [];
-const DEMO_ADM = ['admin', 'adminbus', 'lager'];
+const DEMO_ADM = ['admin', 'adminbus', 'lager', 'kasse'];
 // Admin-Übungen nur für angemeldete Admins; ausgeschaltete nur für den Super-Admin
 const demoList = () => DEMO_TRACKS.filter(t => (S.isSuper || !demoOff().includes(t[0])) && (!DEMO_ADM.includes(t[0]) || S.isAdmin));
 function demoApply() { document.body.classList.toggle('demo-off', !window.__DEMO && !demoList().length); }
@@ -3554,12 +3563,37 @@ function kontoData(period) {
   L.forEach(s => { byP[s.p] = (byP[s.p] || 0) + 1; (byDay[s.day] = byDay[s.day] || []).push(s); });
   return { L, byP, byDay, cost: L.reduce((a, s) => a + price(s.p), 0), price };
 }
+function myPaysLoad() {
+  if (!S.user || S.myPaysFor === S.user.uid) return;
+  S.myPaysFor = S.user.uid; stop('myPays');
+  unsub.myPays = F.onSnapshot(F.query(col('pays'), F.where('uid', '==', S.user.uid)), snap => {
+    S.myPays = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    if (extraTab === 'konto') renderExtra();
+  }, err => { console.warn('myPays', err); S.myPays = []; });
+}
+const paySum = L => Math.round((L || []).reduce((a, p) => a + (+p.amt || 0), 0) * 100) / 100;
+// Offen gesamt = alle Kosten (alle Tage, aktuelle Preise) − alle Zahlungen
+function myOpen() {
+  if (!S.myAll) return null;
+  const cost = kontoData('all').cost, paid = paySum(S.myPays);
+  return { cost, paid, open: Math.round((cost - paid) * 100) / 100 };
+}
+function myPaysHTML() {
+  myPaysLoad();
+  const o = myOpen(); if (!o || (!o.paid && !o.cost)) return '';
+  let h = '<div class="wstats" style="margin-top:8px"><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + money(o.paid) + '</b><span style="color:var(--mu)">Bezahlt</span></div><div style="background:var(--white);border:1.5px solid ' + (o.open > 0.004 ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(Math.max(0, o.open)) + '</b><span style="color:var(--mu)">Noch offen (gesamt)</span></div></div>';
+  if (o.open < -0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Guthaben: ' + money(-o.open) + '</div>';
+  const L = S.myPays || [];
+  if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
+  return h + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, aktuelle Preise) minus deine Zahlungen.</div>';
+}
 function renderKonto() {
   const bcH = bcKontoHTML();
   if (!S.myAll) return bcH + '<div class="empty">' + (S.mineLoading ? 'Lade deine Buchungen …' : 'Konnte nicht geladen werden.') + '</div>';
   const se = season(), K = kontoData(kontoPeriod);
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm" data-xa="kRefresh">Aktualisieren</button></div>';
   h += '<div class="wstats" style="margin-top:0"><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + K.L.length + '</b><span style="color:var(--mu)">Getränke</span></div><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + money(K.cost) + '</b><span style="color:var(--mu)">Kosten</span></div></div>';
+  h += myPaysHTML();
   const open = (S.myReqs || []).filter(r => r.status === 'open').length;
   h += '<div class="reqbox" style="margin:0 0 10px"><span>Stimmt etwas nicht?</span><button class="b sm" data-req="new">Korrektur beantragen</button>' + ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + '</button>' : '') + '</div>';
   h = bcH + h;
@@ -3573,6 +3607,80 @@ function renderKonto() {
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit den aktuellen Preisen.</div>';
   return h + myChecksHTML();
+}
+
+/* ---------- Kasse (Rolle Kassenwart): Kosten, Zahlungen, offene Beträge ---------- */
+const fnum = v => { const n = parseFloat(String(v).replace(/\s/g, '').replace(/€/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+async function kasseLoad(force) {
+  if (S.kasseLoading || (!force && S.kasse && Date.now() - S.kasse.t < 60000)) return;
+  S.kasseLoading = true; renderExtra();
+  try {
+    const [us, sc, pa] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays'))]);
+    const users = {}, cost = {}, cnt = {};
+    us.docs.forEach(d => { users[d.id] = d.data(); });
+    sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + ((P(x.p) || {}).price || 0); cnt[x.uid] = (cnt[x.uid] || 0) + 1; });
+    const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    S.kasse = { users, cost, cnt, pays, t: Date.now() };
+  } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
+  S.kasseLoading = false; renderExtra();
+}
+const kasseCanPay = () => !!(S.isCash || S.isAdmin);
+function kasseRows() {
+  const K = S.kasse; if (!K) return [];
+  const paid = {}; K.pays.forEach(p => { paid[p.uid] = (paid[p.uid] || 0) + (+p.amt || 0); });
+  const ids = new Set([...Object.keys(K.cost), ...Object.keys(paid)]);
+  Object.keys(K.users).forEach(k => { const u = K.users[k]; if (!goneSL(u) && !u.pending && !u.blocked && !u.slBlock) ids.add(k); });
+  return [...ids].map(uid => { const u = K.users[uid] || {}, c = Math.round((K.cost[uid] || 0) * 100) / 100, p = Math.round((paid[uid] || 0) * 100) / 100;
+    return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: Math.round((c - p) * 100) / 100, gone: goneSL(u) }; })
+    .filter(r => !r.gone || r.cost || r.paid).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
+}
+function renderKasse() {
+  if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
+  const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid);
+  const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
+  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button></div>';
+  const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
+  h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
+  h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, aktuelle Preise. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
+  if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
+  h += R.map(r => {
+    const pl = S.kasse.pays.filter(p => p.uid === r.uid);
+    return '<details class="pc" data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
+      (kasseCanPay() ? '<div class="row" style="margin:6px 0"><button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') + '</div>' : '') +
+      pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
+  }).join('');
+  return h;
+}
+async function kassePay(uid, whole) {
+  if (!kasseCanPay()) return;
+  const r = kasseRows().find(x => x.uid === uid); if (!r) return;
+  let amt;
+  if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt' })) return; }
+  else {
+    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true });
+    if (v == null) return; amt = fnum(v);
+    if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
+  }
+  const p = { uid, name: r.name, amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: '' }, id = newId('pays');
+  S.kasse.pays.unshift(Object.assign({ id }, p)); renderExtra();
+  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name); toast(money(amt) + ' gebucht'); })
+    .catch(err => { console.error('Zahlung', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Zahlung nicht gespeichert'); });
+}
+async function kasseStorno(id) {
+  if (!kasseCanPay()) return;
+  const p = S.kasse.pays.find(x => x.id === id); if (!p) return;
+  if (!await ask('Zahlung ' + money(p.amt) + ' von ' + p.name + ' löschen?', { ok: 'Löschen' })) return;
+  S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra();
+  F.deleteDoc(dref('pays', id)).then(() => logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name)).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
+}
+function kasseExcel() {
+  if (!S.kasse) return;
+  const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid);
+  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()), s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
+  R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), { v: r.open, s: 2, f: 'C' + i + '-D' + i }]); });
+  const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
+  S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.note || '']));
+  downloadBlob('Kassenliste_' + todayISO() + '.xlsx', XL.build([{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }]));
 }
 /* Eigene Bus-Check-ins (für „Mein Konto“) */
 
@@ -3598,7 +3706,7 @@ function myChecksHTML() {
 function kontoExcel() {
   const K = kontoData(kontoPeriod), se = season(), H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 });
   const D = iso => iso ? { v: XL.date(iso), s: 5 } : '';
-  const ov = [[{ v: 'Mein Konto – ' + S.me, s: 3 }], [], ['Zeitraum', kontoPeriod === 'all' ? 'alles' : se.label], ['Getränke', K.L.length], ['Kosten', E(K.cost)], [], [H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
+  const ov = [[{ v: 'Mein Konto – ' + S.me, s: 3 }], [], ['Zeitraum', kontoPeriod === 'all' ? 'alles' : se.label], ['Getränke', K.L.length], ['Kosten', E(K.cost)], ...(myOpen() ? [['Bezahlt (gesamt)', E(myOpen().paid)], ['Noch offen (gesamt, alle Tage)', E(myOpen().open)]] : []), [], [H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
   Object.keys(K.byP).sort((a, b) => pname(a).localeCompare(pname(b), 'de')).forEach(id => { const i = ov.length + 1; ov.push([pname(id), K.byP[id], E(K.price(id)), { v: Math.round(K.byP[id] * K.price(id) * 100) / 100, s: 2, f: 'B' + i + '*C' + i }]); });
   const pd = [[H('Datum'), H('Ziel'), H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
   Object.keys(K.byDay).forEach(id => { const di = (S.dayInfo || {})[id] || {}, m = {}; K.byDay[id].forEach(s => { m[s.p] = (m[s.p] || 0) + 1; });
@@ -5257,7 +5365,7 @@ function renderAdmin() {
       (S.isAdmin ? '<div class="row seenbar" style="margin:0 0 8px;align-items:center"><button class="b sm" data-seen="sort">' + (seenSort ? 'Sortiert: online / zuletzt aktiv' : 'Sortiert: Name') + '</button><button class="b sm" data-seen="load">🔄 Online-Status</button><small style="color:var(--mu)">' + (SEEN ? '<b class="onl">' + ulist.filter(u => seenIsOn(seenOf(u.uid))).length + ' online</b> · Stand ' + new Date(S.seenAt || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : 'lädt …') + '</small></div>' : '') +
       ulist.map(u => {
         const me = u.uid === S.user.uid;
-        const badges = (RO ? '' : me && S.isSuper ? '<span class="tag act">Super-Admin</span>' : u.role === 'admin' ? '<span class="tag act">Getränke-Admin</span>' : u.role === 'vorstand' ? '<span class="tag act">Vorstand</span>' : '') +
+        const badges = (RO ? '' : me && S.isSuper ? '<span class="tag act">Super-Admin</span>' : u.role === 'admin' ? '<span class="tag act">Getränke-Admin</span>' : u.role === 'vorstand' ? '<span class="tag act">Vorstand</span>' : u.role === 'kasse' ? '<span class="tag act">Kassenwart</span>' : '') +
           (u.pending ? '<span class="tag" style="color:var(--amb)">wartet</span>' : '') + (u.minor ? '<span class="tag" style="color:var(--pet)">U18</span>' : '') + (u.grp && gname(u.grp) ? '<span class="tag cls">' + esc(gname(u.grp)) + '</span>' : '') +
           (u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Strichliste gesperrt</span>' : '') + (u.delreq && !RO ? '<span class="tag" style="color:var(--pen)">Löschung beantragt</span>' : '') +
           (counts[u.name.toLowerCase()] > 1 ? '<span class="tag" style="color:var(--amb)">doppelt</span>' : '') + (me ? '<span class="tag cls">du</span>' : '');
@@ -5267,7 +5375,7 @@ function renderAdmin() {
           '<div class="full" style="font-size:.84rem;color:var(--mu)">' + (u.email ? esc(u.email) : 'E-Mail noch unbekannt (wird beim nächsten Öffnen der App ergänzt)') + (u.t ? ' · seit ' + new Date(u.t).toLocaleDateString('de-DE') : '') + '</div>' +
           (SEEN ? (sn => '<div class="full seeninfo">' + (seenIsOn(sn) ? '<span class="onl">● gerade online</span> (gemeldet ' + seenFmt(sn.open) + ')' : 'Zuletzt in der App: <b>' + seenFull(sn && sn.open) + '</b>') + '<br>Letzte Anmeldung: <b>' + seenFull(sn && sn.login) + '</b>' + (sn && sn.v ? ' · Version v' + esc(sn.v) : '') + (sn ? '' : '<br><small>Erst erfasst, wenn die Person die App ab v2.9.5 öffnet.</small>') + '</div>')(seenOf(u.uid)) : '');
         if (S.isSuper && !me) {
-          inner += '<label class="f">Rolle<select data-role="' + u.uid + '"><option value=""' + (!u.role ? ' selected' : '') + '>Mitglied</option><option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>Getränke-Admin</option><option value="vorstand"' + (u.role === 'vorstand' ? ' selected' : '') + '>Vorstand (nur lesen)</option></select></label><div></div>' +
+          inner += '<label class="f">Rolle<select data-role="' + u.uid + '"><option value=""' + (!u.role ? ' selected' : '') + '>Mitglied</option><option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>Getränke-Admin</option><option value="vorstand"' + (u.role === 'vorstand' ? ' selected' : '') + '>Vorstand (nur lesen)</option><option value="kasse"' + (u.role === 'kasse' ? ' selected' : '') + '>Kassenwart (Zahlungen)</option></select></label><div></div>' +
             '<div class="full row" style="margin-top:0">' +
             (u.blocked ? '<span style="font-size:.8rem;color:var(--mu);align-self:center">In allen Apps gesperrt – nur in WexSuperAdmin änderbar</span>'
               : u.slBlock ? '<button class="b sm" data-act="unblock" data-id="' + u.uid + '">Für Strichliste entsperren</button>' : '<button class="b sm" data-act="block" data-id="' + u.uid + '">Für Strichliste sperren</button>') +
@@ -5526,7 +5634,7 @@ $('adminBody').addEventListener('change', e => {
   logEv('getraenk', 'Mindestbestand ' + pname(t.dataset.min) + ' → ' + (v > 0 ? v : 'keiner'));
 });
 
-const ROLE_LABEL = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand' };
+const ROLE_LABEL = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand', kasse: 'Kassenwart (Zahlungen)' };
 // Vorstand: alles nur lesen – Eingaben werden zu Text, Knöpfe außer Excel verschwinden
 const RO_ACTS = ['xlAll', 'xlMonth', 'xlDay', 'xlGo', 'missCheck', 'pickDay', 'undoAllLoad', 'undoAllPer', 'anwLoad', 'anwPer', 'anwXl', 'overview'];
 function readOnly(el) {
@@ -6058,7 +6166,7 @@ function deviceInfo() {
   const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS ' + ((ua.match(/OS (\d+[_\d]*)/) || [])[1] || '').replace(/_/g, '.') : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : (navigator.platform || '');
   const br = /CriOS|Chrome\//.test(ua) ? 'Chrome ' + ((ua.match(/(?:CriOS|Chrome)\/(\d+)/) || [])[1] || '') : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   return ['Version v' + APP_VERSION, os, br, screen.width + '×' + screen.height, window.__isStandalone ? 'installierte App' : 'im Browser', navigator.onLine ? 'online' : 'offline',
-    'Ansicht ' + ($('v-admin').hidden ? 'Scannen' : 'Admin'), S.isSuper ? 'Super-Admin' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : 'Mitglied'].filter(Boolean).join(' · ').slice(0, 600);
+    'Ansicht ' + ($('v-admin').hidden ? 'Scannen' : 'Admin'), S.isSuper ? 'Super-Admin' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : S.isCash ? 'Kassenwart' : 'Mitglied'].filter(Boolean).join(' · ').slice(0, 600);
 }
 function msgForm(kind) {
   if (!S.user || !S.meDoc) { toast('Bitte zuerst anmelden'); return; }
@@ -7064,7 +7172,7 @@ async function dsExport(uid) {
     const U = user || u, sum = scans.reduce((a, x) => a + ((P(x.p) || {}).price || 0), 0);
     const ov = [[{ v: 'Datenauskunft – Wexhainis Getränke-Strichliste', s: 3 }], [], ['Erstellt am', dt(Date.now())], ['Erstellt von', (S.me || '') + ' (Super-Admin)'], [],
       [H('Stammdaten'), H('')], ['Name', U.name || ''], ['E-Mail', U.email || ''], ['Benutzer-ID', uid], ['Registriert seit', dt(U.t)], ['Narrenfigur / Gruppe', U.grp ? (gname(U.grp) || U.grp) : 'keine'],
-      ['Rolle in der Strichliste', U.role === 'admin' ? 'Getränke-Admin' : U.role === 'vorstand' ? 'Vorstand' : uid === S.user.uid ? 'Super-Admin' : 'Mitglied'], ['Als minderjährig markiert', yn(U.minor)],
+      ['Rolle in der Strichliste', U.role === 'admin' ? 'Getränke-Admin' : U.role === 'vorstand' ? 'Vorstand' : U.role === 'kasse' ? 'Kassenwart' : uid === S.user.uid ? 'Super-Admin' : 'Mitglied'], ['Als minderjährig markiert', yn(U.minor)],
       ['Freischaltung', U.pending ? 'wartet' : 'freigeschaltet'], ['Gesperrt (alle Apps)', yn(U.blocked)], ['Gesperrt (Strichliste)', yn(U.slBlock)], ['Aus der Strichliste entfernt', yn(U.slGone)],
       ['Datenschutzhinweis bestätigt', U.dsgvo ? dt(U.dsgvo) : 'nein'], ['Löschung beantragt', U.delreq ? dt(U.delreq) : 'nein'], ['Easter Eggs für sich ausgeschaltet', yn(U.eggoff)],
       ['Stundentracker freigegeben', yn(U.std)], [],
@@ -8121,6 +8229,18 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.25.2', d: '2026-12-06', i: [
+    ['a', 'Neue Übung „💶 Kasse“ im Übungsmodus: Zahlungen buchen, „Alles bezahlt“, Storno und Excel-Kassenliste mit Beispieldaten.'],
+    ['s', 'Die Übung „Kasse“ lässt sich wie die anderen im Übungsmodus an- und ausschalten.']
+  ] },
+  { v: '2.25.1', d: '2026-12-06', i: [
+    ['a', 'Getränke-Admins übernehmen die Aufgaben des Kassenwarts: Reiter „Kasse“, Zahlungen buchen und stornieren. Der Vorstand sieht die Kasse nur (lesen).']
+  ] },
+  { v: '2.25.0', d: '2026-12-05', i: [
+    ['s', 'Neue Rolle „Kassenwart (Zahlungen)“: im Reiter Personen auswählbar. Der Kassenwart sieht alle Personen mit Kosten, Zahlungen und offenem Betrag und bucht Zahlungen – sonst nichts. Dafür müssen die neuen Firestore-Regeln veröffentlicht werden.'],
+    ['a', 'Neuer Reiter „💶 Kasse“ (Kassenwart und Super-Admin): Kosten, Bezahlt und Offen pro Person, „Zahlung buchen“, „Alles bezahlt“, Storno und Excel-Kassenliste.'],
+    ['m', 'In „Mein Getränkekonto“ siehst du jetzt, was du bezahlt hast und was noch offen ist. Der offene Betrag steht auch in deiner Excel-Datei.']
+  ] },
   { v: '2.24.4', d: '2026-12-05', i: [
     ['a', 'Übungsmodus: Der gelb markierte Knopf wird jetzt so gescrollt, dass die Hinweiskarte ihn nicht mehr verdeckt. Neuer Knopf „👀 Zeig mir, wo ich tippen soll“ dunkelt den Rest ab und zeigt mit einem Pfeil auf den richtigen Knopf; nach 25 Sekunden ohne Fortschritt kommt das von selbst.']
   ] },

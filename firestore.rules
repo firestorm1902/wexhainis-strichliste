@@ -8,6 +8,8 @@ rules_version = '2';
 //   Super-Admin – steht unten in superUids(); darf alles, ernennt Admins, sperrt und entfernt Konten
 //   Getränke-Admin – Rolle 'admin', vom Super-Admin ernannt; verwaltet Tage, Getränke, Abgleich
 //   Vorstand       – Rolle 'vorstand'; darf Tage, Buchungen, Personen und Getränke nur LESEN (für Excel-Auswertungen)
+//   Kassenwart     – Rolle 'kasse' (seit Strichliste v2.25.0); liest Personen und Buchungen und bucht Zahlungen (pays); sonst nichts.
+//                    Getränke-Admins und der Super-Admin dürfen dasselbe; der Vorstand liest die Zahlungen nur (seit v2.25.1)
 //   Mitglied       – bucht für sich selbst
 //   Seit Strichliste v2.14.0: Der Super-Admin kann Getränke-Admins pro Bereich auf „nur ansehen“ setzen (config/perms.admin.<bereich>
 //   = 'read' oder 'hide'; Bereiche: days, bus, bookings, drinks, lager, people). Fehlt config/perms, dürfen Admins alles wie bisher.
@@ -65,6 +67,8 @@ service cloud.firestore {
     function permsPath() { return /databases/$(database)/documents/config/perms; }
     function adminCan(a) { return isSuper() || (isAdmin() && (!exists(permsPath()) || get(permsPath()).data.get('admin', {}).get(a, 'write') == 'write')); }
     function isBoard() { return slActive() && profile().get('role', '') == 'vorstand'; }
+    // Kassenwart: nur Zahlungen buchen; liest dafür Personen und Buchungen (nicht Admin-Bereiche)
+    function isCash() { return slActive() && profile().get('role', '') == 'kasse'; }
     // darf alles lesen, was für Abgleich und Auswertung nötig ist
     function isReader() { return isAdmin() || isBoard(); }
 
@@ -216,10 +220,11 @@ service cloud.firestore {
     match /admincheck/{id} { allow read: if isAdmin(); }
     match /supercheck/{id} { allow read: if isSuper(); }
     match /boardcheck/{id} { allow read: if isBoard(); }
+    match /cashcheck/{id} { allow read: if isCash(); }
 
     // Personen: Name einmal selbst festlegen, danach ändern nur Admins
     match /users/{uid} {
-      allow read: if isReader() || isStdAdmin() || isStdBoard() || (signedIn() && request.auth.uid == uid);
+      allow read: if isReader() || isCash() || isStdAdmin() || isStdBoard() || (signedIn() && request.auth.uid == uid);
 
       // neue Konten warten auf Freischaltung (pending = true)
       // Super-Admin: auch beim Wiederherstellen eines Backups
@@ -665,10 +670,27 @@ service cloud.firestore {
       allow delete: if einsStaff() || (stdActive() && resource.data.uid == request.auth.uid && einsOpen(resource.data.eid));
     }
 
+    // Strichliste – Zahlungen (Rolle Kassenwart): offen = Kosten − Zahlungen. Mitglieder lesen nur ihre eigenen.
+    // Eine Zahlung ist unveränderlich; Storno = Löschen (Kassenwart, Super-Admin).
+    function payOk(d) {
+      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'by', 'byName', 'note'])
+        && d.uid is string && d.name is string && d.name.size() <= 40
+        && d.amt is number && d.amt > 0 && d.amt <= 10000
+        && d.t is number && d.by == request.auth.uid
+        && d.byName is string && d.byName.size() <= 40
+        && d.note is string && d.note.size() <= 200;
+    }
+    match /pays/{id} {
+      allow read: if isReader() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSuper() || ((isAdmin() || isCash()) && payOk(request.resource.data));
+      allow update: if false;
+      allow delete: if isAdmin() || isCash();
+    }
+
     // Buchungen
     match /scans/{id} {
       // Mitglieder sehen nur ihre eigenen Buchungen, Admins und Vorstand alle
-      allow read: if isReader() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isReader() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
 
       // Mitglieder buchen für sich selbst; Admins dürfen auch nachtragen (Bereich „Buchungen“)
       allow create: if adminCan('bookings') || (
