@@ -1,12 +1,13 @@
 /* Beispieldaten für den Übungsmodus – alles erfunden. */
 export function seed(role) {
   const now = Date.now(), DAY = 86400000, iso = t => new Date(t).toISOString().slice(0, 10);
-  const adminLike = /^(admin|adminbus|lager)$/.test(role);
+  const adminLike = /^(admin|adminbus|lager|kasse)$/.test(role);
   const me = adminLike ? 'DEMO_ADM' : 'DEMO_ME';
   const names = { DEMO_ME: 'Lena Müller', DEMO_ADM: 'Alex Beispiel', u_max: 'Max Beispiel', u_tom: 'Tom Muster', u_sophie: 'Sophie Probe', u_karl: 'Opa Karl', u_gerda: 'Oma Gerda' };
   const users = {};
   Object.keys(names).forEach(id => { if (id === 'DEMO_ME' && adminLike) return; if (id === 'DEMO_ADM' && !adminLike) return; users[id] = { name: names[id], email: id.toLowerCase() + '@uebung.example', t: now - 30 * DAY, dsgvo: now - 29 * DAY, grp: '' }; });
   if (adminLike) users.DEMO_ADM.role = 'admin';
+  if (role === 'kasse') users.DEMO_ME = { name: names.DEMO_ME, email: 'demo_me@uebung.example', t: now - 30 * DAY, dsgvo: now - 29 * DAY, grp: '' };
   const products = {
     p_bier: { name: 'Bier', price: 1.5, cat: 'bier', codes: ['4000000000011'], packs: [{ n: 20, l: 'Kasten' }], stock: 60, min: 40 },
     p_radler: { name: 'Radler', price: 1.5, cat: 'radler', codes: ['4000000000028'], packs: [{ n: 20, l: 'Kasten' }], stock: 40, min: 30 },
@@ -19,6 +20,12 @@ export function seed(role) {
   let k = 0; const add = (uid, day, p, n) => { for (let i = 0; i < n; i++) scans['s_old' + (k++)] = { uid, day, p, src: 'manuell', t: now - 14 * DAY + i * 60000, at: now - 14 * DAY + i * 60000, who: names[uid] || uid }; };
   add('DEMO_ME', 'd_old', 'p_bier', 4); add('DEMO_ME', 'd_old', 'p_radler', 2); add('DEMO_ME', 'd_old', 'p_spezi', 3); add('DEMO_ME', 'd_old', 'p_wasser', 1);
   add('u_max', 'd_old', 'p_bier', 4); add('u_tom', 'd_old', 'p_radler', 1);
+  const pays = {};
+  if (role === 'kasse') {
+    add('u_sophie', 'd_old', 'p_spezi', 3); add('u_karl', 'd_old', 'p_bier', 5); add('u_gerda', 'd_old', 'p_wasser', 4);
+    const pay = (id, uid, amt, d) => { pays[id] = { uid, name: names[uid], amt, t: now - d * DAY, by: 'DEMO_ADM', byName: names.DEMO_ADM, note: '' }; };
+    pay('pay_max', 'u_max', 3, 7); pay('pay_tom', 'u_tom', 10, 2);
+  }
   meta.state = { active: null };
   if (!adminLike || role === 'adminbus') {
     days.d_demo = { date: iso(now), place: 'Beispiel-Ausflug', load: { p_bier: 40, p_radler: 20, p_spezi: 12, p_wasser: 12 }, count: {}, closed: false, loadDone: true, stockOut: { p_bier: 40, p_radler: 20, p_spezi: 12, p_wasser: 12 } };
@@ -30,5 +37,5 @@ export function seed(role) {
       extra.buscode = { d_demo: { open: true, until: now + 3600000, code: '482193', prev: '000000' } };
     }
   }
-  return Object.assign({ users, products, days, scans, meta }, extra);
+  return Object.assign({ users, products, days, scans, meta }, role === 'kasse' ? { pays } : {}, extra);
 }

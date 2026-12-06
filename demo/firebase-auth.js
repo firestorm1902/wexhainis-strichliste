@@ -1,6 +1,6 @@
 /* Übungsmodus: Anmeldung ist vorgegeben (kein echtes Konto, keine Verbindung zu Firebase). */
 const role = String(window.__DEMO || 'member');
-const adminLike = /^(admin|adminbus|lager)$/.test(role);
+const adminLike = /^(admin|adminbus|lager|kasse)$/.test(role);
 const user = { uid: adminLike ? 'DEMO_ADM' : 'DEMO_ME', email: 'du@uebung.example', isAnonymous: false };
 window.__mockUid = user.uid;
 const cbs = [];

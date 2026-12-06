@@ -15,7 +15,7 @@ const newDay = () => vals('days').find(d => d._id !== 'd_old' && d._id !== 'd_de
 const overlay = () => ['modal', 'dlg', 'sheet', 'bcOv'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
 const wasClicked = (...sels) => () => sels.some(sel => FLAG.has(sel));
 const FLAG = new Set();
-document.addEventListener('click', e => { ['[data-act=busShow]', '[data-lg=log]', '[data-x=konto]', '[data-req=new]', '[data-act=undoAllLoad]'].forEach(sel => { if (e.target.closest && e.target.closest(sel)) FLAG.add(sel); }); }, true);
+document.addEventListener('click', e => { ['[data-act=busShow]', '[data-lg=log]', '[data-x=konto]', '[data-req=new]', '[data-act=undoAllLoad]', '[data-xa=kaExcel]'].forEach(sel => { if (e.target.closest && e.target.closest(sel)) FLAG.add(sel); }); }, true);
 const shown = e => !!e && (e.checkVisibility ? e.checkVisibility() : e.offsetHeight > 0);
 const vis = sel => shown($(sel));
 const chip = name => () => [...document.querySelectorAll('#adminBody button')].find(b => shown(b) && b.textContent.trim().replace(/\s*\d+$/, '') === name);
@@ -76,6 +76,15 @@ const TRACKS = {
     { t: 'Inventur', say: 'Beim Nachzählen sind nur <b>27 Wasser</b> da (die App führt 30). Wähle <b>Inventur</b>, Getränk <b>Wasser</b>, Menge <b>27</b> und tippe auf <b>Bestand setzen</b>.', hl: ['[data-lgt=inv]', 'details[data-k=lgBook] > summary', '[data-lg=book]'], ok: () => vals('stockmv').some(m => m.type === 'inv' && m.p === 'p_wasser') },
     { t: 'Verlauf', say: 'Jede Bewegung steht im <b>Verlauf</b>. Klappe weiter unten <b>Verlauf</b> auf und tippe auf <b>Verlauf laden</b>, um zu sehen, wer wann was gebucht hat.', hl: ['details[data-k=lgLog] > summary', '[data-lg=log]'], ok: wasClicked('[data-lg=log]') },
     { t: 'Geschafft! 🎉', say: 'Das Lager ist gepflegt. Einladen und Rest eines Tages buchst du nicht hier, das macht der Tagesmodus automatisch. Tippe auf <b>Übung beenden</b>.', ok: () => true }
+  ] }
+  ,kasse: { title: '💶 Kasse: Zahlungen', steps: [
+    { t: 'Kasse öffnen', say: 'Tippe unter den Reitern auf <b>💶 Kasse</b> (steht neben „Mein Konto“; bist du im Admin-Bereich, geh zuerst zurück zum Scannen). Dort siehst du <b>alle Personen</b> mit Kosten, Bezahlt und Offen.', hl: ['[data-x=kasse]'], ok: () => vis('#extra [data-xa=kaRefresh]') },
+    { t: 'Person öffnen', say: 'Oben stehen Gesamtkosten, bezahlt und <b>offen</b>. Tippe auf die Zeile von <b>Opa Karl</b>, um seine Zahlungen zu sehen.', hl: ['details[data-k=kau_karl] > summary'], ok: () => { const d = document.querySelector('details[data-k=kau_karl]'); return !!(d && d.open); } },
+    { t: 'Zahlung buchen', say: 'Opa Karl gibt dir <b>5 €</b> in bar. Tippe auf <b>Zahlung buchen</b>, trage <b>5</b> ein und bestätige. Sein offener Betrag sinkt.', hl: ['details[data-k=kau_karl] [data-xa=kaPay]', 'details[data-k=kau_karl] > summary'], ok: () => vals('pays').some(p => p.uid === 'u_karl' && +p.amt === 5) },
+    { t: 'Alles bezahlt', say: 'Sophie bezahlt ihren <b>ganzen Betrag</b>. Öffne ihre Zeile und tippe auf <b>✓ Alles bezahlt</b>. Die App bucht genau den offenen Betrag.', hl: ['details[data-k=kau_sophie] [data-xa=kaAll]', 'details[data-k=kau_sophie] > summary'], ok: () => vals('pays').some(p => p.uid === 'u_sophie') },
+    { t: 'Storno', say: 'Bei <b>Tom</b> wurden aus Versehen <b>10 €</b> gebucht (er schuldet nur 1,50 €). Öffne seine Zeile und tippe bei der Zahlung auf <b>Storno</b>. Die Buchungen selbst bleiben unverändert.', hl: ['details[data-k=kau_tom] [data-xa=kaDel]', 'details[data-k=kau_tom] > summary'], ok: () => !vals('pays').some(p => p.uid === 'u_tom') },
+    { t: 'Excel-Kassenliste', say: 'Tippe oben auf <b>Excel</b>: Du bekommst eine Liste mit Kosten, Bezahlt und Offen pro Person sowie alle Zahlungen.', hl: ['[data-xa=kaExcel]'], ok: wasClicked('[data-xa=kaExcel]') },
+    { t: 'Geschafft! 🎉', say: 'So führst du die Kasse. Mitglieder sehen ihren eigenen offenen Betrag unter „Mein Konto“. Tippe auf <b>Übung beenden</b>.', ok: () => true }
   ] }
 };
 export const TRACK_LIST = Object.keys(TRACKS).map(k => [k, TRACKS[k].title]);
