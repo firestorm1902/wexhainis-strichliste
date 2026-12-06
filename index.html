@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.28.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.28.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3708,7 +3708,7 @@ function kassePrHTML() {
   return '<section style="margin:0 0 10px;border:1.5px solid var(--y);border-radius:12px;padding:10px 12px"><h3 class="sub3" style="margin:0 0 6px">Anträge auf Begleichung (' + L.length + ')</h3>' + L.map(x => {
     const r = rows.find(y => y.uid === x.uid), open = r ? r.open : null;
     return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || (r && r.name) || '?') + '</b><b>' + money(x.amt) + '</b></div><div style="font-size:.78rem;color:var(--mu)">' + esc(fmtDate(isoOf(new Date(x.t)))) + (x.full ? ' · gesamter offener Betrag' : '') + (open != null ? ' · aktuell offen: ' + money(open) : '') + '</div>' +
-      (can ? '<div class="row" style="margin:6px 0 0"><button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button><button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button></div>' : '') + '</div>';
+      ((can || r) ? '<div class="row" style="margin:6px 0 0">' + (can ? '<button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button>' : '') + (r && r.cost > 0.004 ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(x.uid) + '">🧾 Rechnung</button>' : '') + (can ? '<button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button>' : '') + '</div>' : '') + '</div>';
   }).join('') + '</section>';
 }
 async function kassePrOk(id) {
@@ -8502,6 +8502,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.28.1', d: '2026-12-06', i: [
+    ['a', 'Kasse: Bei jedem Begleichungsantrag gibt es „🧾 Rechnung“ (über den aktuell offenen Betrag, als PDF oder WhatsApp-Text). Auch der Vorstand kann sie erstellen.']
+  ] },
   { v: '2.28.0', d: '2026-12-06', i: [
     ['a', 'Mein Getränkekonto: „💶 Begleichung beantragen“ – den gesamten offenen Betrag oder einen eigenen Betrag. Der Antrag lässt sich zurückziehen; abgelehnte Anträge zeigen den Grund.'],
     ['a', 'Kasse: Oben stehen die offenen Anträge. Der Kassenwart (und Super-Admin) bucht die Zahlung mit einem Tippen („✓ Zahlung buchen“) oder lehnt mit optionalem Grund ab. Der Vorstand sieht sie nur.'],
