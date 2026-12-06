@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.29.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.30.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2999,7 +2999,7 @@ const RESET_PARTS = [
   { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
   { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
-  { k: 'kasse', t: 'Kasse: Zahlungen, Anträge und Aufforderungen', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask'] },
+  { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen und Rechnungen', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen'] },
   { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
   { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0 setzen – Getränke, Preise und Mindestbestand bleiben', fn: 'stock' },
   { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
@@ -3702,7 +3702,8 @@ async function kasseLoad(force) {
     const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
     let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
     let asks = {}; try { (await F.getDocs(col('payask'))).docs.forEach(d => { asks[d.id] = Object.assign({ id: d.id }, d.data()); }); } catch (e) { console.warn('payask', e); }
-    S.kasse = { users, cost, cnt, items, days, pays, reqs, asks, t: Date.now() };
+    let invs = []; try { invs = (await F.getDocs(col('rechnungen'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('rechnungen', e); }
+    S.kasse = { users, cost, cnt, items, days, pays, reqs, asks, invs, t: Date.now() };
     try { const cs = await F.getDoc(dref('config', 'kasse')); S.kasseCfg = cs.exists() ? cs.data() : {}; } catch (e) { S.kasseCfg = S.kasseCfg || {}; }
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
@@ -3743,7 +3744,7 @@ function kassePrHTML() {
   return '<section style="margin:0 0 10px;border:1.5px solid var(--y);border-radius:12px;padding:10px 12px"><h3 class="sub3" style="margin:0 0 6px">Anträge auf Begleichung (' + L.length + ')</h3>' + L.map(x => {
     const r = rows.find(y => y.uid === x.uid), open = r ? r.open : null;
     return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || (r && r.name) || '?') + '</b><b>' + money(x.amt) + '</b></div><div style="font-size:.78rem;color:var(--mu)">' + esc(fmtDate(isoOf(new Date(x.t)))) + (x.full ? ' · gesamter offener Betrag' : '') + (open != null ? ' · aktuell offen: ' + money(open) : '') + '</div>' +
-      ((can || r) ? '<div class="row" style="margin:6px 0 0">' + (can ? '<button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button>' : '') + (r && r.cost > 0.004 ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(x.uid) + '" data-amt="' + (x.full ? 0 : x.amt) + '">🧾 Rechnung' + (x.full ? '' : ' (' + money(x.amt) + ')') + '</button>' : '') + (can ? '<button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button>' : '') + '</div>' : '') + '</div>';
+      ((can || r) ? '<div class="row" style="margin:6px 0 0">' + (can ? '<button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button>' : '') + (r && r.cost > 0.004 && can ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(x.uid) + '" data-amt="' + (x.full ? 0 : x.amt) + '">🧾 Rechnung' + (x.full ? '' : ' (' + money(x.amt) + ')') + '</button>' : '') + (can ? '<button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button>' : '') + '</div>' : '') + '</div>';
   }).join('') + '</section>';
 }
 async function kassePrOk(id) {
@@ -3781,7 +3782,7 @@ function renderKasse() {
   h += R.map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
     return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
-      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ')</div>' : '') + '</div>' : '') +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ')</div>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
   }).join('');
@@ -3812,7 +3813,7 @@ function invoiceData(r, reqAmt) {
   const cfg = S.kasseCfg || {}, price = id => (P(id) || {}).price || 0;
   const paidMode = !(r.open > 0.004), days = kasseDays(r).filter(d => paidMode || d.open > 0.004); // alles bezahlt: Rechnung über alle Tage
   const sum = r2(days.reduce((a, d) => a + d.cost, 0)), part = r2(days.reduce((a, d) => a + d.got, 0));
-  const now = new Date(), iso = todayISO(), nr = 'R-' + iso.replace(/-/g, '') + '-' + r.uid.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
+  const now = new Date(), iso = todayISO(), nr = '…';
   const due = !paidMode && +cfg.days > 0 ? (() => { const d = new Date(now.getTime() + cfg.days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : '';
   const lastPay = S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t).slice(-1)[0] || null, byNames = [...new Set(S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t).map(p => p.byName).filter(Boolean))];
   const open0 = Math.max(0, r2(sum - part)), pay = (!paidMode && reqAmt > 0.004 && reqAmt < open0 - 0.004) ? r2(reqAmt) : 0; // Teilbetrag laut Antrag
@@ -3898,13 +3899,30 @@ function invoicePdf(I) {
   if (c.note) { D.need(40); D.y -= 28; String(c.note).split('\n').forEach(l => { D.text(D.M, l, 9, { gray: 0.35 }); D.y -= 12; }); }
   return D.build();
 }
+/* Laufende Rechnungsnummer R-JJJJ-0001: je Rechnung ein Dokument in „rechnungen“ (ID = Nummer). Dieselbe Rechnung (gleiche Person und Beträge) behält ihre Nummer.
+   Vergeben zwei Handys gleichzeitig dieselbe Nummer, schlägt das Anlegen beim zweiten fehl (nur Anlegen erlaubt) und es nimmt die nächste. */
+async function invoiceNr(I) {
+  const r = I.r, y = new Date().getFullYear(), near = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 0.005;
+  let L; try { L = (await F.getDocs(col('rechnungen'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('rechnungen', e); toast('Rechnungsnummer nicht möglich (Regeln veröffentlicht?)'); return null; }
+  S.kasse.invs = L;
+  const same = L.filter(x => x.uid === r.uid && near(x.sum, I.sum) && near(x.open, I.open) && near(x.pay, I.pay) && !!x.paid === !!I.paidMode).sort((a, b) => b.t - a.t)[0];
+  if (same) return same.nr;
+  let seq = L.filter(x => x.year === y).reduce((m, x) => Math.max(m, x.seq || 0), 0) + 1;
+  for (let k = 0; k < 6; k++, seq++) {
+    const nr = 'R-' + y + '-' + String(seq).padStart(4, '0'), rec = { nr, year: y, seq, uid: r.uid, name: r.name, sum: I.sum, open: I.open, pay: I.pay || 0, paid: !!I.paidMode, t: Date.now(), by: S.user.uid, byName: S.me || '' };
+    try { await F.setDoc(dref('rechnungen', nr), rec); S.kasse.invs.push(Object.assign({ id: nr }, rec)); return nr; } catch (e) { if (!(e && e.code === 'permission-denied')) { console.error(e); break; } }
+  }
+  toast('Rechnungsnummer konnte nicht vergeben werden (Regeln veröffentlicht?)'); return null;
+}
 async function kasseInvoice(uid, reqAmt) {
+  if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
   if (!(r.cost > 0.004)) { toast('Keine Getränke: keine Rechnung möglich'); return; }
   const I = invoiceData(r, reqAmt);
   if (!I.days.length) { toast('Keine Positionen'); return; }
   const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open) + (I.pay ? ', zu zahlen laut Antrag: ' + eur(I.pay) : '')) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
   if (!ch) return;
+  const nr = await invoiceNr(I); if (!nr) return; I.nr = nr;
   const fname = I.nr + '.pdf';
   if (ch === 'pdf' || ch === 'dl') {
     const blob = invoicePdf(I), file = new File([blob], fname, { type: 'application/pdf' }), note = 'Rechnung ' + I.nr + ' für ' + r.name + ' (' + eur(I.open) + ')';
@@ -8008,7 +8026,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -8056,7 +8074,7 @@ async function restoreBackup(d) {
 }
 /* Auswahl beim Import: welche Bereiche, und ob gleiche Einträge überschrieben oder nur fehlende ergänzt werden */
 const BK_OFF = ['users', 'avatars', 'log']; // standardmäßig aus: Personen gelten auch für die anderen Apps
-const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
+const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
 function bkPick(d) {
   return new Promise(res => {
     const C = BACKUP_COLS.filter(([c]) => d.data[c] && Object.keys(d.data[c]).length);
@@ -8561,6 +8579,11 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.30.0', d: '2026-12-06', i: [
+    ['a', 'Rechnungsnummern laufen jetzt durch: R-2026-0001, R-2026-0002 … (je Jahr neu). Wer dieselbe Rechnung noch einmal erstellt, behält die Nummer. Die Rechnungen werden mitgesichert.'],
+    ['m', 'Rechnungen erstellen können nur noch Kassenwart und Super-Admin (der Vorstand sieht die Kasse weiter, aber ohne Rechnungsknopf).'],
+    ['s', 'Neue Sammlung rechnungen in den Firestore-Regeln: Die Regeln müssen neu veröffentlicht werden.']
+  ] },
   { v: '2.29.0', d: '2026-12-06', i: [
     ['a', 'Glocke: Neue Begleichungsanträge erscheinen beim Kassenwart und beim Super-Admin (mit Hinweis, Vibration und Handy-Benachrichtigung im Hintergrund). Das Mitglied bekommt eine Meldung, sobald sein Antrag gebucht oder abgelehnt wurde.'],
     ['a', 'Zahlung anfordern: Der Kassenwart (und Super-Admin) kann in der Kasse bei jeder Person mit offenem Betrag „📨 Zahlung anfordern“ senden. Die Person sieht sie in der Glocke und in Mein Getränkekonto; sie erledigt sich, sobald nichts mehr offen ist, oder wird zurückgezogen.'],

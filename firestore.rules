@@ -12,6 +12,7 @@ rules_version = '2';
 //                    Der Super-Admin darf dasselbe; der Vorstand liest die Zahlungen nur (seit v2.25.1).
 //                    Anträge der Mitglieder auf Begleichung liegen in payreq (seit v2.28.0): Mitglied stellt/zieht zurück, Kassenwart und Super-Admin entscheiden.
 //                    Zahlungsaufforderungen an Mitglieder liegen in payask (seit v2.29.0): Kassenwart und Super-Admin senden, das Mitglied liest.
+//                    Rechnungen mit laufender Nummer liegen in rechnungen (seit v2.30.0): nur Kassenwart und Super-Admin legen an, Vorstand liest.
 //                    Getränke-Admins haben auf die Kasse (pays) keinen Zugriff, außer auf ihre eigenen Zahlungen (seit v2.27.0).
 //                    Rechnungsangaben (config/kasse: Absender, IBAN) schreiben Kassenwart und Super-Admin (seit v2.26.0)
 //   Mitglied       – bucht für sich selbst
@@ -733,6 +734,23 @@ service cloud.firestore {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if isSuper() || (isCash() && payAskOk(request.resource.data, id));
       allow delete: if isSuper() || isCash();
+    }
+
+    // Strichliste – erstellte Rechnungen mit laufender Nummer (ID = Rechnungsnummer, z. B. R-2026-0001): nur Kassenwart und Super-Admin legen an;
+    // eine bestehende Nummer lässt sich nicht überschreiben (kein Update), so vergibt niemand dieselbe Nummer zweimal. Vorstand liest nur.
+    function invOk(d, id) {
+      return d.keys().hasOnly(['nr', 'year', 'seq', 'uid', 'name', 'sum', 'open', 'pay', 'paid', 't', 'by', 'byName'])
+        && d.nr == id && id.matches('^R-[0-9]{4}-[0-9]{4,}$')
+        && d.year is int && d.seq is int && d.seq > 0
+        && d.uid is string && d.name is string && d.name.size() <= 40
+        && d.sum is number && d.open is number && d.pay is number && d.paid is bool
+        && d.t is number && d.by == request.auth.uid && d.byName is string && d.byName.size() <= 40;
+    }
+    match /rechnungen/{id} {
+      allow read: if isSuper() || isBoard() || isCash();
+      allow create: if isSuper() || (isCash() && invOk(request.resource.data, id));
+      allow update: if false;
+      allow delete: if isSuper();
     }
 
     // Buchungen
