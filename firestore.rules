@@ -11,6 +11,7 @@ rules_version = '2';
 //   Kassenwart     – Rolle 'kasse' (seit Strichliste v2.25.0); liest Personen und Buchungen und bucht Zahlungen (pays); sonst nichts.
 //                    Der Super-Admin darf dasselbe; der Vorstand liest die Zahlungen nur (seit v2.25.1).
 //                    Anträge der Mitglieder auf Begleichung liegen in payreq (seit v2.28.0): Mitglied stellt/zieht zurück, Kassenwart und Super-Admin entscheiden.
+//                    Zahlungsaufforderungen an Mitglieder liegen in payask (seit v2.29.0): Kassenwart und Super-Admin senden, das Mitglied liest.
 //                    Getränke-Admins haben auf die Kasse (pays) keinen Zugriff, außer auf ihre eigenen Zahlungen (seit v2.27.0).
 //                    Rechnungsangaben (config/kasse: Absender, IBAN) schreiben Kassenwart und Super-Admin (seit v2.26.0)
 //   Mitglied       – bucht für sich selbst
@@ -717,6 +718,21 @@ service cloud.firestore {
       allow update: if isSuper() || (isCash() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'by', 'byName', 'at', 'reason', 'payId'])
         && request.resource.data.status in ['ok', 'no']);
       allow delete: if isSuper() || isCash() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
+    }
+
+    // Strichliste – Zahlungsaufforderungen: Kassenwart und Super-Admin fordern eine Person zur Zahlung auf (ein Dokument je Person, ID = Nutzer-ID);
+    // die Person liest nur ihre eigene; Vorstand liest nur.
+    function payAskOk(d, id) {
+      return d.keys().hasOnly(['uid', 'name', 'amt', 'note', 't', 'by', 'byName'])
+        && d.uid == id && d.name is string && d.name.size() <= 40
+        && d.amt is number && d.amt > 0 && d.amt <= 10000
+        && d.note is string && d.note.size() <= 200 && d.t is number
+        && d.by == request.auth.uid && d.byName is string && d.byName.size() <= 40;
+    }
+    match /payask/{id} {
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isSuper() || (isCash() && payAskOk(request.resource.data, id));
+      allow delete: if isSuper() || isCash();
     }
 
     // Buchungen
