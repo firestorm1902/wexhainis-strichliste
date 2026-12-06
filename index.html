@@ -1033,7 +1033,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.27.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.27.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3856,14 +3856,17 @@ async function kasseStorno(id) {
   S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra();
   F.deleteDoc(dref('pays', id)).then(() => logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name)).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
 }
-function kasseExcel() {
-  if (!S.kasse) return;
+function kasseSheets() {
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid);
-  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()), s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
+  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, aktuelle Preise)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
   R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), { v: r.open, s: 2, f: 'C' + i + '-D' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
   S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.note || '']));
-  downloadBlob('Kassenliste_' + todayISO() + '.xlsx', XL.build([{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }]));
+  return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }];
+}
+function kasseExcel() {
+  if (!S.kasse) return;
+  downloadBlob('Kassenliste_' + todayISO() + '.xlsx', XL.build(kasseSheets()));
 }
 /* Eigene Bus-Check-ins (für „Mein Konto“) */
 
@@ -7233,6 +7236,8 @@ const XL = {
 
 /* ---------- Auswertung zusammenstellen ---------- */
 async function buildReport(from, to) {
+  const withKasse = kasseSee(); // Zahlungen und offene Beträge nur für Super-Admin und Vorstand (Kassenwart hat keinen Admin-Bereich)
+  if (withKasse) { S.kasse = null; await kasseLoad(true); }
   const days = S.days.filter(d => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
   if (!days.length) throw new Error('Im gewählten Zeitraum gibt es keine Tage.');
   const sgr = groupBy(await byField('scans', 'day', days.map(d => d.id)), 'day');
@@ -7312,6 +7317,7 @@ async function buildReport(from, to) {
     ['Wert der gebuchten Getränke', E(sum)],
     ['Nicht gescannte Flaschen (laut Zählung)', missTot],
     ['Wert der Fehlmenge', E(missVal)],
+    ...(withKasse && S.kasse ? (() => { const kr = kasseRows(); return [['Kasse: Kosten gesamt (alle Tage)', E(kr.reduce((a, r) => a + r.cost, 0))], ['Kasse: bezahlt', E(kr.reduce((a, r) => a + r.paid, 0))], ['Kasse: offen', E(kr.reduce((a, r) => a + Math.max(0, r.open), 0))]]; })() : []),
     [],
     [{ v: 'Tage im Zeitraum', s: 3 }],
     [H('Datum'), H('Ziel'), H('Getränke gebucht'), H('Wert'), H('Personen'), H('Abgeschlossen'), H('Im Bus eingecheckt')]
@@ -7323,6 +7329,7 @@ async function buildReport(from, to) {
   return XL.build([
     { name: 'Übersicht', rows: ov, widths: [40, 22, 18, 14, 12, 14] },
     { name: 'Pro Person', rows: pp, widths: [24, 28, ...usedP.map(() => 12), 16, 14], freeze: 1, filter: 1, filterEnd: last },
+    ...(withKasse && S.kasse ? kasseSheets() : []),
     { name: 'Person pro Tag', rows: ppt, widths: [12, 22, 24, 24, 16, 9, 10, 11], freeze: 1, filter: 1 },
     { name: 'Abgleich pro Tag', rows: abg, widths: [12, 22, 24, 16, 13, 10, 10, 10, 10, 10, 13, 14], freeze: 1, filter: 1 },
     { name: 'Bus-Check-in', rows: bc, widths: [12, 22, 12, 24, 9, 26, 12], freeze: 1, filter: 1 },
@@ -8418,6 +8425,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.27.1', d: '2026-12-06', i: [
+    ['a', 'Excel-Auswertung (Admin → Auswertung): Für Super-Admin und Vorstand enthält sie jetzt zusätzlich die Blätter „Offene Beträge“ (Kosten, Bezahlt, Offen pro Person) und „Zahlungen“ sowie drei Kassenzeilen in der Übersicht. Getränke-Admins bekommen sie nicht.']
+  ] },
   { v: '2.27.0', d: '2026-12-06', i: [
     ['a', 'Kasse: Getränke-Admins sehen die Kasse nicht mehr und können keine Zahlungen buchen oder stornieren und keine Rechnungsangaben ändern. Das dürfen nur Kassenwart und Super-Admin. Der Vorstand sieht die Kasse weiterhin nur zum Ansehen.'],
     ['s', 'Regeln für pays und config/kasse verschärft: Getränke-Admins haben dort weder Lese- noch Schreibrecht. Die Firestore-Regeln müssen neu veröffentlicht werden.']
