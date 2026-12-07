@@ -11,6 +11,7 @@
    8. Neue Nachricht (Kontakt & Feedback) → Super-Admin; Antwort darauf → die Person
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
+   „Nicht stören“ (App ab v2.43.0): Handys in der Pause (prefs/{Nutzer-ID}.pushDnd) bekommen bis zum Ende nichts.
    Die Handys tragen ihre Kennung selbst in pushTokens/{Nutzer-ID} ein (App ab v2.40.0). */
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
@@ -43,9 +44,12 @@ const reqTxt = async r => (r.type === 'del' ? '−' : '+') + r.n + '× ' + await
 
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
-  const snaps = await Promise.all(list.map(u => db.collection('pushTokens').doc(u).get()));
+  const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
+  // „Nicht stören“ (pro Handy): prefs/{uid}.pushDnd[Kürzel der Kennung] = Ende der Pause in ms
+  const dnd = {}; prefs.forEach(p => { if (p.exists) dnd[p.id] = p.data().pushDnd || {}; });
+  const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_'), now = Date.now();
   const owner = {}, tokens = [];
-  snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t]) { owner[t] = s.id; tokens.push(t); } }); });
+  snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t] && !((dnd[s.id] || {})[dKey(t)] > now)) { owner[t] = s.id; tokens.push(t); } }); });
   if (!tokens.length) return;
   const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') };
   for (let i = 0; i < tokens.length; i += 500) {
