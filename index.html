@@ -1043,7 +1043,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.32.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.33.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3009,7 +3009,7 @@ const RESET_PARTS = [
   { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
   { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
-  { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen und Rechnungen', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen'] },
+  { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen, Rechnungen und Belege', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen', 'belege'] },
   { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
   { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0 setzen – Getränke, Preise und Mindestbestand bleiben', fn: 'stock' },
   { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
@@ -3325,6 +3325,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaRefresh') kasseLoad(true);
   if (a === 'kaExcel') kasseExcel();
   if (a === 'kaInv') kasseInvoice(b.dataset.u, +b.dataset.amt || 0);
+  if (a === 'kaRcpt') kasseReceipt(b.dataset.u);
   if (a === 'kaCfgSave') kasseCfgSave();
   if (a === 'prNew') prNew();
   if (a === 'prWd') prWd(b.dataset.id);
@@ -3812,7 +3813,7 @@ function renderKasse() {
   h += R.map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
     return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
-      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
   }).join('');
@@ -3977,6 +3978,79 @@ async function kasseInvoice(uid, reqAmt) {
   if (ch === 'copy') { try { await navigator.clipboard.writeText(text); toast('Text kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } return; }
   try { if (navigator.share) { await navigator.share({ text, title: 'Rechnung ' + I.nr }); logEv('buchung', 'Rechnung ' + I.nr + ' (Text) für ' + r.name); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); logEv('buchung', 'Rechnung ' + I.nr + ' (Text) für ' + r.name);
+}
+// Zahlungsbeleg (Quittung) über die bereits bezahlten Beträge einer Person
+function receiptData(r) {
+  const cfg = S.kasseCfg || {}, pays = S.kasse.pays.filter(p => p.uid === r.uid && (+p.amt || 0) > 0).sort((a, b) => a.t - b.t);
+  const paid = r2(pays.reduce((a, p) => a + (+p.amt || 0), 0)), iso = todayISO();
+  return { cfg, r, pays, paid, cost: r.cost, open: r.open, iso, nr: '…' };
+}
+/* Laufende Belegnummer B-JJJJ-0001 (Sammlung „belege“, ID = Nummer). Derselbe Beleg (gleiche Person, gleicher Betrag, gleiche Zahl an Zahlungen) behält seine Nummer;
+   kommt eine Zahlung dazu, gibt es eine neue Nummer. Vergeben zwei Handys dieselbe Nummer, schlägt das Anlegen beim zweiten fehl und es nimmt die nächste. */
+async function receiptNr(R) {
+  const r = R.r, y = new Date().getFullYear(), near = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 0.005;
+  let L; try { L = (await F.getDocs(col('belege'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('belege', e); toast('Belegnummer nicht möglich (Regeln veröffentlicht?)'); return null; }
+  const same = L.filter(x => x.uid === r.uid && near(x.paid, R.paid) && x.n === R.pays.length).sort((a, b) => b.t - a.t)[0];
+  if (same) return same.nr;
+  let seq = L.filter(x => x.year === y).reduce((m, x) => Math.max(m, x.seq || 0), 0) + 1;
+  for (let k = 0; k < 6; k++, seq++) {
+    const nr = 'B-' + y + '-' + String(seq).padStart(4, '0'), rec = { nr, year: y, seq, uid: r.uid, name: r.name, paid: R.paid, n: R.pays.length, t: Date.now(), by: S.user.uid, byName: S.me || '' };
+    try { await F.setDoc(dref('belege', nr), rec); return nr; } catch (e) { if (!(e && e.code === 'permission-denied')) { console.error(e); break; } }
+  }
+  toast('Belegnummer konnte nicht vergeben werden (Regeln veröffentlicht?)'); return null;
+}
+function receiptText(R) {
+  const c = R.cfg, L = [];
+  L.push('*Zahlungsbeleg ' + R.nr + '* vom ' + fmtDate(R.iso)); if (c.name) L.push(c.name);
+  L.push('', 'Von: ' + R.r.name, '', 'Erhaltene Zahlungen:');
+  R.pays.forEach(p => L.push(fmtDate(isoOf(new Date(p.t))) + ': ' + eur(p.amt) + (p.note ? ' (' + p.note + ')' : '') + (p.byName ? ' · ' + p.byName : '')));
+  L.push('', '*Bezahlt insgesamt: ' + eur(R.paid) + '*', 'Getränke gesamt: ' + eur(R.cost), R.open > 0.004 ? 'Noch offen: ' + eur(R.open) : '✓ Alles bezahlt');
+  if (c.note) L.push('', c.note);
+  return L.join('\n');
+}
+function receiptPdf(R) {
+  const D = pdfDoc(), c = R.cfg, X = { d: 48, art: 140, by: 330, sum: 547 };
+  D.text(D.M, c.name || 'Zahlungsbeleg', 15, { bold: 1 }); D.text(547, 'ZAHLUNGSBELEG', 18, { bold: 1, right: 1 });
+  const adr = String(c.addr || '').split('\n').filter(Boolean); let y0 = D.y;
+  adr.forEach(l => { D.y -= 13; D.text(D.M, l, 9.5, { gray: 0.3 }); });
+  D.y = y0 - 15; D.text(547, 'Nr. ' + R.nr, 10, { right: 1 }); D.y -= 13; D.text(547, 'Datum: ' + sd(R.iso), 10, { right: 1 });
+  D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Beleg für', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, R.r.name, 12, { bold: 1 });
+  D.y -= 30; D.text(D.M, 'Erhaltene Zahlungen', 11, { bold: 1 }); D.y -= 8;
+  const head = () => { D.y -= 13; D.text(X.d, 'Datum', 8.5, { gray: 0.45 }); D.text(X.art, 'Art', 8.5, { gray: 0.45 }); D.text(X.by, 'Entgegengenommen von', 8.5, { gray: 0.45 }); D.text(X.sum, 'Betrag', 8.5, { gray: 0.45, right: 1 }); D.y -= 5; D.line(D.M, 547); };
+  head();
+  R.pays.forEach(p => { D.need(20); D.y -= 15; D.text(X.d, sd(isoOf(new Date(p.t))), 9.5); D.text(X.art, String(p.note || 'Zahlung').slice(0, 30), 9.5, { gray: 0.3 }); D.text(X.by, String(p.byName || '').slice(0, 28), 9.5, { gray: 0.3 }); D.text(X.sum, eur(p.amt), 9.5, { right: 1 }); D.y -= 5; D.line(D.M, 547, 0.3); });
+  D.need(90); D.y -= 8; D.line(380, 547, 1); D.y -= 18; D.text(380, 'Bezahlt insgesamt', 12, { bold: 1 }); D.text(X.sum, eur(R.paid), 12, { bold: 1, right: 1 });
+  D.y -= 20; D.text(380, 'Getränke gesamt', 10, { gray: 0.4 }); D.text(X.sum, eur(R.cost), 10, { gray: 0.4, right: 1 });
+  D.y -= 15; D.text(380, R.open > 0.004 ? 'Noch offen' : 'Alles bezahlt', 10, { gray: 0.4 }); D.text(X.sum, eur(Math.max(0, R.open)), 10, { gray: 0.4, right: 1 });
+  D.y -= 30; D.text(D.M, 'Dieser Beleg bestätigt den Erhalt der oben genannten Zahlungen.', 9, { gray: 0.4 });
+  if (c.note) { D.need(40); D.y -= 24; String(c.note).split('\n').forEach(l => { D.text(D.M, l, 9, { gray: 0.35 }); D.y -= 12; }); }
+  return D.build();
+}
+async function kasseReceipt(uid) {
+  if (!kasseCanPay()) return;
+  const r = kasseRows().find(x => x.uid === uid); if (!r) return;
+  const R = receiptData(r); if (!R.pays.length) { toast('Keine Zahlungen vorhanden'); return; }
+  const ch = await dlgShow({ title: 'Beleg für ' + r.name, msg: 'Zahlungsbeleg über ' + eur(R.paid) + ' (' + R.pays.length + (R.pays.length === 1 ? ' Zahlung' : ' Zahlungen') + ')', choices: [['pdf', '📄 PDF teilen (WhatsApp …)'], ['dl', '💾 PDF speichern'], ['wa', '💬 Text per WhatsApp / Teilen'], ['copy', '📋 Text kopieren']], choice: 'pdf', ok: 'Erstellen' });
+  if (!ch) return;
+  const nr = await receiptNr(R); if (!nr) return; R.nr = nr;
+  const fname = R.nr + '.pdf', note = 'Zahlungsbeleg ' + R.nr + ' für ' + r.name + ' (' + eur(R.paid) + ')';
+  if (ch === 'pdf' || ch === 'dl') {
+    const blob = receiptPdf(R), file = new File([blob], fname, { type: 'application/pdf' });
+    if (ch === 'dl' || !(navigator.canShare && navigator.canShare({ files: [file] }))) { downloadBlob(fname, blob); logEv('buchung', note); if (ch === 'pdf') toast('Teilen von Dateien geht hier nicht – das PDF wurde gespeichert.'); return; }
+    const doShare = () => navigator.share({ files: [file] });
+    try { await doShare(); logEv('buchung', note); return; }
+    catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (await ask('Das PDF ist fertig. Jetzt zum Teilen (WhatsApp usw.) öffnen?', { ok: 'Teilen', title: 'Beleg ' + R.nr })) {
+        try { await doShare(); logEv('buchung', note); return; } catch (e2) { if (e2 && e2.name === 'AbortError') return; toast('Teilen fehlgeschlagen – das PDF wurde gespeichert.'); }
+      } else return;
+      downloadBlob(fname, blob); return;
+    }
+  }
+  const text = receiptText(R);
+  if (ch === 'copy') { try { await navigator.clipboard.writeText(text); toast('Text kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } return; }
+  try { if (navigator.share) { await navigator.share({ text, title: 'Zahlungsbeleg ' + R.nr }); logEv('buchung', note); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); logEv('buchung', note);
 }
 // Rechnungsangaben (Absender, IBAN …): Kassenwart, Admin, Super-Admin
 function kasseCfgHTML() {
@@ -8070,7 +8144,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -8118,7 +8192,7 @@ async function restoreBackup(d) {
 }
 /* Auswahl beim Import: welche Bereiche, und ob gleiche Einträge überschrieben oder nur fehlende ergänzt werden */
 const BK_OFF = ['users', 'avatars', 'log']; // standardmäßig aus: Personen gelten auch für die anderen Apps
-const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
+const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', belege: 'Erstellte Zahlungsbelege mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
 function bkPick(d) {
   return new Promise(res => {
     const C = BACKUP_COLS.filter(([c]) => d.data[c] && Object.keys(d.data[c]).length);
@@ -8623,6 +8697,11 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.33.0', d: '2026-12-07', i: [
+    ['a', 'Kasse: Zahlungsbeleg über den bereits bezahlten Betrag. Bei jeder Person mit Zahlungen gibt es „🧾 Beleg“ (PDF oder Text), mit allen Zahlungen, Summe, Gesamtkosten und Rest. Auch bei teilweise bezahlten Personen.'],
+    ['a', 'Zahlungsbelege haben eine laufende Nummer (B-2026-0001). Kommt eine Zahlung dazu, gibt es eine neue Nummer.'],
+    ['s', 'Neue Sammlung belege in den Firestore-Regeln: Die Regeln müssen neu veröffentlicht werden.']
+  ] },
   { v: '2.32.1', d: '2026-12-06', i: [
     ['m', 'Nach einem Update liefen im Übungsmodus teils noch alte Übungsdateien (Kasse „konnte nicht geladen werden“, alte Schritte). Die Übungsdateien werden jetzt immer frisch geladen.']
   ] },

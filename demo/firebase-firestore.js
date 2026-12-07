@@ -35,6 +35,7 @@ function allowed(op){
   if(op.col==='payreq'){ if(op.t==='set') return w.sup||(w.act&&op.data.uid===w.uid&&op.data.status==='open'&&op.data.amt>0); if(op.t==='del') return w.sup||w.csh||(ex&&ex.uid===w.uid&&ex.status==='open'); return w.sup||(w.csh&&['ok','no'].includes(op.data.status)); }
   if(op.col==='payask'){ if(op.t==='upd') return w.sup||w.csh||(ex&&ex.uid===w.uid&&Object.keys(op.data).every(k=>k==='readAt')); if(op.t==='del') return w.sup||w.csh; return w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.uid&&op.data.amt>0); }
   if(op.col==='rechnungen') return op.t==='set' && !ex && (w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.nr));
+  if(op.col==='belege') return op.t==='set' && !ex && (w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.nr));
   if(op.col==='dsum') return w.sup && !window.__oldRules;
   if(op.col==='meta' && !w.sup && op.data && Object.keys(op.data).some(k=>['eggs','epoch'].includes(k.split('.')[0]))) return false;
   if(['products','days','meta'].includes(op.col)) return w.adm;

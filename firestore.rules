@@ -13,6 +13,7 @@ rules_version = '2';
 //                    Anträge der Mitglieder auf Begleichung liegen in payreq (seit v2.28.0): Mitglied stellt/zieht zurück, Kassenwart und Super-Admin entscheiden.
 //                    Zahlungsaufforderungen an Mitglieder liegen in payask (seit v2.29.0): Kassenwart und Super-Admin senden, das Mitglied liest.
 //                    Rechnungen mit laufender Nummer liegen in rechnungen (seit v2.30.0): nur Kassenwart und Super-Admin legen an, Vorstand liest.
+//                    Zahlungsbelege mit laufender Nummer liegen in belege (seit v2.33.0): wie rechnungen, nur Kassenwart und Super-Admin legen an, Vorstand liest.
 //                    Getränke-Admins haben auf die Kasse (pays) keinen Zugriff, außer auf ihre eigenen Zahlungen (seit v2.27.0).
 //                    Rechnungsangaben (config/kasse: Absender, IBAN) schreiben Kassenwart und Super-Admin (seit v2.26.0)
 //   Mitglied       – bucht für sich selbst
@@ -754,6 +755,23 @@ service cloud.firestore {
     match /rechnungen/{id} {
       allow read: if isSuper() || isBoard() || isCash();
       allow create: if isSuper() || (isCash() && invOk(request.resource.data, id));
+      allow update: if false;
+      allow delete: if isSuper();
+    }
+
+    // Strichliste – Zahlungsbelege mit laufender Nummer (ID = Belegnummer, z. B. B-2026-0001): wie Rechnungen – nur Kassenwart und Super-Admin legen an,
+    // kein Update (eine Nummer wird nie zweimal vergeben), Vorstand liest nur.
+    function belegOk(d, id) {
+      return d.keys().hasOnly(['nr', 'year', 'seq', 'uid', 'name', 'paid', 'n', 't', 'by', 'byName'])
+        && d.nr == id && id.matches('^B-[0-9]{4}-[0-9]{4,}$')
+        && d.year is int && d.seq is int && d.seq > 0
+        && d.uid is string && d.name is string && d.name.size() <= 40
+        && d.paid is number && d.n is int
+        && d.t is number && d.by == request.auth.uid && d.byName is string && d.byName.size() <= 40;
+    }
+    match /belege/{id} {
+      allow read: if isSuper() || isBoard() || isCash();
+      allow create: if isSuper() || (isCash() && belegOk(request.resource.data, id));
       allow update: if false;
       allow delete: if isSuper();
     }
