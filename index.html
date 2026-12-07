@@ -1046,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.35.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.36.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1120,6 +1120,14 @@ const S = {
   online: navigator.onLine, dbError: null
 };
 const P = id => S.products.find(p => p.id === id);
+/* Preisverlauf: Ändert ein Admin den Preis „ab jetzt“, merkt sich das Getränk den alten Preis (ph = [{u: bis wann (ms), v: Preis}]).
+   Eine Buchung wird mit dem Preis berechnet, der zu ihrem Zeitpunkt galt. Ohne Verlauf gilt der aktuelle Preis (wie bisher). */
+const priceAt = (pid, t) => { const p = S.products.find(x => x.id === pid); if (!p) return 0; if (t != null && Array.isArray(p.ph)) { const e = p.ph.filter(x => t < x.u).sort((a, b) => a.u - b.u)[0]; if (e) return +e.v || 0; } return p.price || 0; };
+const spr = s => priceAt(s.p, s.t);
+// Schlüssel „Getränk“ oder „Getränk@Preis“ (wenn zur Buchungszeit ein anderer Preis galt als heute) – so lassen sich Mengen je Preis zusammenzählen
+const pkOf = s => { const v = spr(s), c = ((S.products.find(x => x.id === s.p) || {}).price || 0); return Math.abs(v - c) < 0.005 ? s.p : s.p + '@' + v; };
+const pkId = k => String(k).split('@')[0];
+const pkPrice = k => { const i = String(k).indexOf('@'); return i < 0 ? ((S.products.find(x => x.id === k) || {}).price || 0) : +String(k).slice(i + 1); };
 const byCode = code => S.products.find(p => (p.codes || []).includes(norm(code)));
 
 /* Abgleich: Abweichung mit Erklärung, Hinweistext, Warnung bei „überall 0 gezählt, aber viel fehlt“ */
@@ -1143,12 +1151,12 @@ function dayRows(day, scans) {
   const ids = new Set(Object.keys(load).filter(k => load[k] > 0));
   scans.forEach(s => ids.add(s.p));
   Object.keys(count).forEach(k => { if (count[k] != null) ids.add(k); });
-  const used = {}; scans.forEach(s => { used[s.p] = (used[s.p] || 0) + 1; });
+  const used = {}, usedV = {}; scans.forEach(s => { used[s.p] = (used[s.p] || 0) + 1; usedV[s.p] = (usedV[s.p] || 0) + spr(s); });
   const rows = [];
   ids.forEach(id => {
     const p = P(id) || { id, name: '(gelöschtes Getränk)', price: 0, packs: [], codes: [] };
     const l = load[id] || 0, u = used[id] || 0, s = l - u, c = count[id] == null ? null : count[id];
-    rows.push({ p, l, u, s, c, diff: c == null ? null : c - s });
+    rows.push({ p, l, u, s, c, diff: c == null ? null : c - s, v: Math.round((usedV[id] || 0) * 100) / 100 });
   });
   return rows.sort((a, b) => a.p.name.localeCompare(b.p.name, 'de'));
 }
@@ -1439,7 +1447,8 @@ function logEv(type, text, dayId) {
   if (!S.user || !db) return;
   fire(F.setDoc(dref('log', newId('log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || S.user.email || '', type, text: String(text).slice(0, 300), day: dayId || null }), 'Protokoll');
 }
-const pname = id => (P(id) || {}).name || '(Getränk)';
+const pname = id => (P(pkId(id)) || {}).name || '(Getränk)';
+const pnl = k => pname(k) + (String(k).indexOf('@') >= 0 ? ' (à ' + eur(pkPrice(k)) + ')' : '');
 const uname = id => (S.users[id] || {}).name || '(Person)';
 // Easter-Egg-Zähler mitziehen, wenn Admins buchen oder stornieren
 function adjustCounters(uid, dayId, pid, d) {
@@ -3590,10 +3599,10 @@ $('dsNote').addEventListener('click', e => {
 });
 
 function kontoData(period) {
-  const L = mineIn(period), price = id => (P(id) || {}).price || 0;
+  const L = mineIn(period), price = pkPrice;
   const byP = {}, byDay = {};
-  L.forEach(s => { byP[s.p] = (byP[s.p] || 0) + 1; (byDay[s.day] = byDay[s.day] || []).push(s); });
-  return { L, byP, byDay, cost: L.reduce((a, s) => a + price(s.p), 0), price };
+  L.forEach(s => { const k = pkOf(s); byP[k] = (byP[k] || 0) + 1; (byDay[s.day] = byDay[s.day] || []).push(s); });
+  return { L, byP, byDay, cost: L.reduce((a, s) => a + spr(s), 0), price };
 }
 function myPaysLoad() {
   if (!S.user || S.myPaysFor === S.user.uid) return;
@@ -3604,7 +3613,7 @@ function myPaysLoad() {
   }, err => { console.warn('myPays', err); S.myPays = []; });
 }
 const paySum = L => Math.round((L || []).reduce((a, p) => a + (+p.amt || 0), 0) * 100) / 100;
-// Offen gesamt = alle Kosten (alle Tage, aktuelle Preise) − alle Zahlungen
+// Offen gesamt = alle Kosten (alle Tage, Preis zum Zeitpunkt der Buchung) − alle Zahlungen
 function myOpen() {
   if (!S.myAll) return null;
   const cost = kontoData('all').cost, paid = paySum(S.myPays);
@@ -3708,7 +3717,7 @@ function myPaysHTML() {
   if (o.open < -0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Guthaben: ' + money(-o.open) + '</div>';
   const L = S.myPays || [];
   if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
-  return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, aktuelle Preise) minus deine Zahlungen.</div>';
+  return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen.</div>';
 }
 function renderKonto() {
   const bcH = bcKontoHTML();
@@ -3721,14 +3730,14 @@ function renderKonto() {
   h += '<div class="reqbox" style="margin:0 0 10px"><span>Stimmt etwas nicht?</span><button class="b sm" data-req="new">Korrektur beantragen</button>' + ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + '</button>' : '') + '</div>';
   h = bcH + h;
   if (!K.L.length) return h + '<div class="empty">In diesem Zeitraum keine Buchungen.</div>' + myChecksHTML();
-  h += '<h2 style="font-size:1.05rem">Nach Getränk</h2>' + Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]).map(id => '<div class="rw"><span></span><span>' + esc(pname(id)) + '</span><small>' + K.byP[id] + '× · ' + money(K.byP[id] * K.price(id)) + '</small></div>').join('');
+  h += '<h2 style="font-size:1.05rem">Nach Getränk</h2>' + Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]).map(id => '<div class="rw"><span></span><span>' + esc(pnl(id)) + '</span><small>' + K.byP[id] + '× · ' + money(K.byP[id] * K.price(id)) + '</small></div>').join('');
   h += '<h2 style="font-size:1.05rem;margin-top:14px">Nach Tag</h2><div class="tabhint" style="margin-bottom:2px">Tag antippen für die Details</div>' + Object.keys(K.byDay).sort((a, b) => dayDate(K.byDay[b][0]).localeCompare(dayDate(K.byDay[a][0]))).map(id => {
     const l = K.byDay[id], di = (S.dayInfo || {})[id] || {}, m = {};
-    l.forEach(s => { m[s.p] = (m[s.p] || 0) + 1; });
-    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? fmtDate(di.date) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.length + ' · ' + money(l.reduce((a, s) => a + K.price(s.p), 0)) + '</small></summary>' +
-      Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pname(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
+    l.forEach(s => { const k = pkOf(s); m[k] = (m[k] || 0) + 1; });
+    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? fmtDate(di.date) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
+      Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
-  h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit den aktuellen Preisen.</div>';
+  h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
   return h + myChecksHTML();
 }
 
@@ -3742,7 +3751,7 @@ async function kasseLoad(force) {
     const users = {}, cost = {}, cnt = {}, items = {}, days = {};
     ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '' }; });
     us.docs.forEach(d => { users[d.id] = d.data(); });
-    sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + ((P(x.p) || {}).price || 0); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: x.p }); });
+    sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + spr(x); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: pkOf(x) }); });
     const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
     let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
     let asks = {}; try { (await F.getDocs(col('payask'))).docs.forEach(d => { asks[d.id] = Object.assign({ id: d.id }, d.data()); }); } catch (e) { console.warn('payask', e); }
@@ -3768,7 +3777,7 @@ function kasseRows() {
 function kasseDetail(r) {
   const K = S.kasse, L = K.items[r.uid] || [];
   if (!L.length) return '';
-  const price = id => (P(id) || {}).price || 0, byP = {}, byD = {};
+  const price = pkPrice, byP = {}, byD = {};
   L.forEach(x => { byP[x.p] = (byP[x.p] || 0) + 1; (byD[x.day] = byD[x.day] || []).push(x.p); });
   const dd = id => (K.days[id] || {}).date || '';
   let left = r.paid;
@@ -3776,9 +3785,9 @@ function kasseDetail(r) {
     const m = {}; byD[id].forEach(p => { m[p] = (m[p] || 0) + 1; });
     const c = Math.round(byD[id].reduce((a, p) => a + price(p), 0) * 100) / 100, got = Math.min(c, Math.max(0, left)); left -= got;
     const st = got >= c - 0.004 ? '<span style="color:var(--ok,#2e7d32)">✓ bezahlt</span>' : got > 0.004 ? 'teilweise bezahlt, ' + money(c - got) + ' offen' : '<b>offen</b>';
-    return '<div class="rw"><span></span><span><b>' + esc(dd(id) ? fmtDate(dd(id)) : '?') + '</b>' + ((K.days[id] || {}).place ? ' · ' + esc(K.days[id].place) : '') + '<br><small>' + Object.keys(m).map(p => m[p] + '× ' + esc(pname(p))).join(', ') + '</small></span><small>' + money(c) + '<br>' + st + '</small></div>';
+    return '<div class="rw"><span></span><span><b>' + esc(dd(id) ? fmtDate(dd(id)) : '?') + '</b>' + ((K.days[id] || {}).place ? ' · ' + esc(K.days[id].place) : '') + '<br><small>' + Object.keys(m).map(p => m[p] + '× ' + esc(pnl(p))).join(', ') + '</small></span><small>' + money(c) + '<br>' + st + '</small></div>';
   }).join('');
-  const drinks = Object.keys(byP).sort((a, b) => byP[b] - byP[a]).map(p => '<div class="rw"><span></span><span>' + esc(pname(p)) + '</span><small>' + byP[p] + '× · ' + money(byP[p] * price(p)) + '</small></div>').join('');
+  const drinks = Object.keys(byP).sort((a, b) => byP[b] - byP[a]).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + byP[p] + '× · ' + money(byP[p] * price(p)) + '</small></div>').join('');
   return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
     '<div style="font-size:.76rem;color:var(--mu);margin:4px 0 0">Zahlungen werden zuerst auf die ältesten Tage angerechnet.</div></div>';
 }
@@ -3820,7 +3829,7 @@ function renderKasse() {
   h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
   h += kassePrHTML();
   h += prSwitchHTML() + kasseCfgHTML();
-  h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, aktuelle Preise. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
+  h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, Preis zum Zeitpunkt der Buchung. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
   h += '<input id="kaFind" type="search" placeholder="🔎 Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink);font:inherit;margin:0 0 8px">';
   h += R.map(r => {
@@ -3843,7 +3852,7 @@ function ibanOk(s) {
 const ibanFmt = s => String(s || '').replace(/\s+/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
 // Tage der Person mit Kosten und angerechneter Zahlung (älteste Tage zuerst bezahlt)
 function kasseDays(r) {
-  const K = S.kasse, L = K.items[r.uid] || [], price = id => (P(id) || {}).price || 0, byD = {};
+  const K = S.kasse, L = K.items[r.uid] || [], price = pkPrice, byD = {};
   L.forEach(x => { (byD[x.day] = byD[x.day] || []).push(x.p); });
   const dd = id => (K.days[id] || {}).date || '';
   let left = r.paid;
@@ -3854,7 +3863,7 @@ function kasseDays(r) {
   });
 }
 function invoiceData(r, reqAmt) {
-  const cfg = S.kasseCfg || {}, price = id => (P(id) || {}).price || 0;
+  const cfg = S.kasseCfg || {}, price = pkPrice;
   const paidMode = !(r.open > 0.004), days = kasseDays(r).filter(d => paidMode || d.open > 0.004); // alles bezahlt: Rechnung über alle Tage
   const sum = r2(days.reduce((a, d) => a + d.cost, 0)), part = r2(days.reduce((a, d) => a + d.got, 0));
   const now = new Date(), iso = todayISO(), nr = '…';
@@ -3869,7 +3878,7 @@ function invoiceText(I) {
   L.push('', 'Für: ' + I.r.name, '', I.paidMode ? 'Getränke:' : 'Offene Getränke:');
   I.days.forEach(d => {
     L.push('', '*' + (d.date ? fmtDate(d.date) : '?') + (d.place ? ' · ' + d.place : '') + '*');
-    Object.keys(d.m).forEach(p => L.push(d.m[p] + '× ' + pname(p) + ' ' + eur(d.m[p] * I.price(p))));
+    Object.keys(d.m).forEach(p => L.push(d.m[p] + '× ' + pnl(p) + ' ' + eur(d.m[p] * I.price(p))));
   });
   L.push('', 'Summe: ' + eur(I.sum)); if (I.part > 0.004) L.push('Bereits gezahlt: −' + eur(I.part));
   L.push(I.paidMode ? '*✓ Vollständig bezahlt – offen: ' + eur(0) + '*' : '*Offen: ' + eur(I.open) + '*');
@@ -4150,7 +4159,7 @@ async function kasseStorno(id) {
 }
 function kasseSheets() {
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid);
-  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, aktuelle Preise)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
+  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, Preis zum Zeitpunkt der Buchung)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
   R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), { v: r.open, s: 2, f: 'C' + i + '-D' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
   S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.note || '']));
@@ -4185,12 +4194,12 @@ function kontoExcel() {
   const K = kontoData(kontoPeriod), se = season(), H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 });
   const D = iso => iso ? { v: XL.date(iso), s: 5 } : '';
   const ov = [[{ v: 'Mein Konto – ' + S.me, s: 3 }], [], ['Zeitraum', kontoPeriod === 'all' ? 'alles' : se.label], ['Getränke', K.L.length], ['Kosten', E(K.cost)], ...(myOpen() ? [['Bezahlt (gesamt)', E(myOpen().paid)], ['Noch offen (gesamt, alle Tage)', E(myOpen().open)]] : []), [], [H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
-  Object.keys(K.byP).sort((a, b) => pname(a).localeCompare(pname(b), 'de')).forEach(id => { const i = ov.length + 1; ov.push([pname(id), K.byP[id], E(K.price(id)), { v: Math.round(K.byP[id] * K.price(id) * 100) / 100, s: 2, f: 'B' + i + '*C' + i }]); });
+  Object.keys(K.byP).sort((a, b) => pname(a).localeCompare(pname(b), 'de')).forEach(id => { const i = ov.length + 1; ov.push([pnl(id), K.byP[id], E(K.price(id)), { v: Math.round(K.byP[id] * K.price(id) * 100) / 100, s: 2, f: 'B' + i + '*C' + i }]); });
   const pd = [[H('Datum'), H('Ziel'), H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
-  Object.keys(K.byDay).forEach(id => { const di = (S.dayInfo || {})[id] || {}, m = {}; K.byDay[id].forEach(s => { m[s.p] = (m[s.p] || 0) + 1; });
+  Object.keys(K.byDay).forEach(id => { const di = (S.dayInfo || {})[id] || {}, m = {}; K.byDay[id].forEach(s => { const k = pkOf(s); m[k] = (m[k] || 0) + 1; });
     Object.keys(m).forEach(p => { const i = pd.length + 1; pd.push([D(di.date), di.place || '', pname(p), m[p], E(K.price(p)), { v: Math.round(m[p] * K.price(p) * 100) / 100, s: 2, f: 'D' + i + '*E' + i }]); }); });
   const bk = [[H('Datum'), H('Uhrzeit'), H('Ziel'), H('Getränk'), H('Preis')]];
-  K.L.forEach(s => { const di = (S.dayInfo || {})[s.day] || {}; bk.push([D(di.date), { v: XL.time(s.t), s: 6 }, di.place || '', pname(s.p), E(K.price(s.p))]); });
+  K.L.forEach(s => { const di = (S.dayInfo || {})[s.day] || {}; bk.push([D(di.date), { v: XL.time(s.t), s: 6 }, di.place || '', pname(s.p), E(spr(s))]); });
   downloadBlob('Mein-Konto_' + S.me.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.xlsx', XL.build([
     { name: 'Übersicht', rows: ov, widths: [26, 16, 10, 12] },
     { name: 'Pro Tag', rows: pd, widths: [12, 22, 24, 9, 10, 11], freeze: 1, filter: 1 },
@@ -4317,7 +4326,7 @@ function wrapData() {
   let rank = null;
   if (S.board && myGroup()) { const G = Object.keys(S.board.total.g || {}).sort((a, b) => (S.board.total.g[b].all || 0) - (S.board.total.g[a].all || 0)); const i = G.indexOf(myGroup()); if (i >= 0) rank = i + 1; }
   const share = L.length ? na / L.length : 0;
-  const W = { se, L, fav, favN: fav ? byP[fav] : 0, topDay, topN: topDay ? byDay[topDay] : 0, na, share, days, eggs, rank, cost: L.reduce((a, s) => a + price(s.p), 0), minor, byCat, favCat };
+  const W = { se, L, fav, favN: fav ? byP[fav] : 0, topDay, topN: topDay ? byDay[topDay] : 0, na, share, days, eggs, rank, cost: L.reduce((a, s) => a + spr(s), 0), minor, byCat, favCat };
   const T = pickTitle(W); W.title = T.title; W.titleWhy = T.why;
   return W;
 }
@@ -4585,7 +4594,7 @@ function renderScan() {
   const mine = {}; S.myScans.forEach(s => { mine[s.p] = (mine[s.p] || 0) + 1; });
   const ids = new Set(Object.keys(day.load || {}).filter(k => day.load[k] > 0)); Object.keys(mine).forEach(k => ids.add(k));
   const list = [...ids].map(id => P(id)).filter(Boolean).filter(p => !(isMinor() && u18Blocked(p))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  const total = S.myScans.length, sum = S.myScans.reduce((a, s) => a + ((P(s.p) || {}).price || 0), 0);
+  const total = S.myScans.length, sum = S.myScans.reduce((a, s) => a + spr(s), 0);
   $('listHead').textContent = tx('listHead') + (total ? ' (' + total + (sum ? ', ' + money(sum) : '') + ')' : '');
   $('list').innerHTML = list.length ? list.map(p => {
     const n = mine[p.id] || 0, loaded = (day.load || {})[p.id] > 0, full = bookFull(day, p.id);
@@ -5615,13 +5624,13 @@ function summary(rows, day) {
 }
 function summaryInner(rows, running) {
   if (!rows.length) return noteGo('', 'Noch nichts eingetragen. Getränke einladen – mit −/+ oder „Einladen per Scan“.', 'Mitnehmen und zurückzählen', 'Einladen', 'load');
-  const drunk = rows.reduce((a, r) => a + r.u, 0), value = rows.reduce((a, r) => a + r.u * (r.p.price || 0), 0);
+  const drunk = rows.reduce((a, r) => a + r.u, 0), value = rows.reduce((a, r) => a + (r.v != null ? r.v : r.u * (r.p.price || 0)), 0);
   const open = rows.filter(r => r.c == null).length, bad = rows.filter(r => r.diff !== null && r.diff !== 0);
   const missing = bad.filter(r => r.diff < 0).reduce((a, r) => a - r.diff, 0), extra = bad.filter(r => r.diff > 0).reduce((a, r) => a + r.diff, 0);
   const cost = bad.filter(r => r.diff < 0).reduce((a, r) => a - r.diff * (r.p.price || 0), 0);
   const per = rows.filter(r => r.u > 0).sort((a, b) => b.u - a.u || String(a.p.name).localeCompare(String(b.p.name), 'de'));
   let h = '<div class="note ok">' + drunk + ' Getränke gebucht' + (value ? ', Wert ' + money(value) : '') + '.' +
-    (per.length ? '<div class="drkl">' + per.map(r => '<div><span>' + esc(r.p.name) + '</span><span>' + r.u + '× · ' + ((r.p.price || 0) ? money(r.u * r.p.price) : '–') + '</span></div>').join('') + '</div>' : '') + '</div>';
+    (per.length ? '<div class="drkl">' + per.map(r => '<div><span>' + esc(r.p.name) + '</span><span>' + r.u + '× · ' + (r.v ? money(r.v) : '–') + '</span></div>').join('') + '</div>' : '') + '</div>';
   const lows = rows.map(r => Object.assign({}, r, { lvl: lowLevel(r) })).filter(r => r.lvl);
   if (lows.length) {
     const leer = lows.filter(r => r.lvl === 'leer'), knapp = lows.filter(r => r.lvl === 'low');
@@ -5766,7 +5775,7 @@ function renderAdmin() {
     // nach Person
     if (scans.length) {
       const per = {};
-      scans.forEach(s => { const k = nameOf(s); per[k] = per[k] || { n: 0, v: 0 }; per[k].n++; per[k].v += (P(s.p) || {}).price || 0; });
+      scans.forEach(s => { const k = nameOf(s); per[k] = per[k] || { n: 0, v: 0 }; per[k].n++; per[k].v += spr(s); });
       const devs = new Set(scans.map(s => s.uid)).size;
       h += '<section class="daylist"><h2>Nach Person (' + devs + ')</h2>' +
         Object.keys(per).sort((a, b) => per[b].n - per[a].n).map(k => '<div class="rw"><span></span><span>' + esc(k) + '</span><small>' + per[k].n + ' Getränke' + (per[k].v ? ' · ' + money(per[k].v) : '') + '</small></div>').join('') + '</section>';
@@ -7542,7 +7551,7 @@ function seasOptions() {
 function seasonSection() {
   const opts = seasOptions(); if (!opts.length) return '';
   if (!seasSel || (seasSel !== 'all' && !opts.includes(seasSel))) seasSel = opts.includes(season().label) ? season().label : opts[0];
-  let h = '<section><h2>Saison-Übersicht</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Alle Tage einer Saison: wie viel von welchem Getränk gebucht wurde und was jede Position wert ist (aktuelle Preise).</div>' +
+  let h = '<section><h2>Saison-Übersicht</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Alle Tage einer Saison: wie viel von welchem Getränk gebucht wurde und was jede Position wert ist (Preis zum Zeitpunkt der Buchung).</div>' +
     '<div class="row" style="margin-top:0;align-items:end"><label class="f" style="flex:1">Saison<select id="seasSel">' + opts.map(o => '<option value="' + esc(o) + '"' + (seasSel === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '<option value="all"' + (seasSel === 'all' ? ' selected' : '') + '>Alle Tage</option></select></label><button class="b pri" data-act="seasLoad">' + (seasData && seasData.key === seasSel ? 'Neu laden' : 'Übersicht laden') + '</button></div>';
   const D = seasData && seasData.key === seasSel ? seasData : null;
   if (D) {
@@ -7558,9 +7567,9 @@ async function seasonLoad(b) {
   if (!days.length) { toast('In dieser Saison gibt es keine Tage'); return; }
   b.disabled = true; b.textContent = 'Lade …';
   try {
-    const sc = await byField('scans', 'day', days.map(d => d.id)), price = id => (P(id) || {}).price || 0;
+    const sc = await byField('scans', 'day', days.map(d => d.id)), price = spr;
     const byP = {}, byD = {}, ppl = new Set(); let value = 0;
-    sc.forEach(x => { const p = price(x.p); (byP[x.p] = byP[x.p] || { name: pname(x.p), n: 0, value: 0 }).n++; byP[x.p].value += p; (byD[x.day] = byD[x.day] || { n: 0, value: 0 }).n++; byD[x.day].value += p; value += p; ppl.add(x.uid || nameOf(x)); });
+    sc.forEach(x => { const p = price(x); (byP[x.p] = byP[x.p] || { name: pname(x.p), n: 0, value: 0 }).n++; byP[x.p].value += p; (byD[x.day] = byD[x.day] || { n: 0, value: 0 }).n++; byD[x.day].value += p; value += p; ppl.add(x.uid || nameOf(x)); });
     seasData = { key: seasSel, total: sc.length, value: r2(value), people: ppl.size,
       prods: Object.values(byP).map(r => ({ name: r.name, n: r.n, value: r2(r.value) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'de')),
       days: days.map(d => ({ date: d.date, place: d.place || '', n: (byD[d.id] || {}).n || 0, value: r2((byD[d.id] || {}).value || 0) })) };
@@ -7579,9 +7588,9 @@ async function buildReport(from, to) {
   const byDay = {}; days.forEach((d, i) => { byDay[d.id] = lists[i].sort((a, b) => a.t - b.t); });
   const all = [].concat(...lists);
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), D = iso => ({ v: XL.date(iso), s: 5 });
-  const price = id => (P(id) || {}).price || 0;
-  const usedP = [...new Set(all.map(s => s.p))].sort((a, b) => pname(a).localeCompare(pname(b), 'de'));
-  const people = {}; all.forEach(s => { const k = s.uid || ('?' + nameOf(s)); people[k] = people[k] || { uid: s.uid, name: nameOf(s), email: (S.users[s.uid] || {}).email || '', n: {}, total: 0, cost: 0 }; const x = people[k]; x.n[s.p] = (x.n[s.p] || 0) + 1; x.total++; x.cost += price(s.p); });
+  const price = pkPrice;
+  const usedP = [...new Set(all.map(pkOf))].sort((a, b) => pnl(a).localeCompare(pnl(b), 'de'));
+  const people = {}; all.forEach(s => { const k = s.uid || ('?' + nameOf(s)); people[k] = people[k] || { uid: s.uid, name: nameOf(s), email: (S.users[s.uid] || {}).email || '', n: {}, total: 0, cost: 0 }; const x = people[k]; const k2 = pkOf(s); x.n[k2] = (x.n[k2] || 0) + 1; x.total++; x.cost += spr(s); });
   const plist = Object.values(people).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
   // Abgleich je Tag
@@ -7594,7 +7603,7 @@ async function buildReport(from, to) {
   }));
 
   // Pro Person (Matrix)
-  const pp = [[H('Name'), H('E-Mail'), ...usedP.map(id => H(pname(id))), H('Getränke gesamt'), H('Kosten')]];
+  const pp = [[H('Name'), H('E-Mail'), ...usedP.map(id => H(pnl(id))), H('Getränke gesamt'), H('Kosten')]];
   const nP = usedP.length, cTot = XL.col(2 + nP), cCost = XL.col(3 + nP);
   plist.forEach(x => {
     const i = pp.length + 1;
@@ -7605,22 +7614,22 @@ async function buildReport(from, to) {
   pp.push([{ v: 'Summe', s: 3 }, null, ...usedP.map((id, j) => ({ v: plist.reduce((a, x) => a + (x.n[id] || 0), 0), s: 7, f: 'SUM(' + XL.col(2 + j) + '2:' + XL.col(2 + j) + last + ')' })),
     { v: all.length, s: 7, f: 'SUM(' + cTot + '2:' + cTot + last + ')' }, { v: Math.round(plist.reduce((a, x) => a + x.cost, 0) * 100) / 100, s: 4, f: 'SUM(' + cCost + '2:' + cCost + last + ')' }]);
   pp.push([]);
-  pp.push([{ v: 'Preise je Flasche', s: 3 }, null, ...usedP.map(id => E(price(id)))]);
+  pp.push([{ v: 'Preise je Flasche (zum Buchungszeitpunkt)', s: 3 }, null, ...usedP.map(id => E(price(id)))]);
 
   // Person pro Tag
   const ppt = [[H('Datum'), H('Ziel'), H('Name'), H('Getränk'), H('Sorte'), H('Anzahl'), H('Preis'), H('Summe')]];
   days.forEach(d => {
-    const m = {}; byDay[d.id].forEach(s => { const k = nameOf(s) + '\u0000' + s.p; m[k] = (m[k] || 0) + 1; });
+    const m = {}; byDay[d.id].forEach(s => { const k = nameOf(s) + '\u0000' + pkOf(s); m[k] = (m[k] || 0) + 1; });
     Object.keys(m).sort((a, b) => a.localeCompare(b, 'de')).forEach(k => {
       const [n, pid] = k.split('\u0000'), i = ppt.length + 1;
-      ppt.push([D(d.date), d.place || '', n, pname(pid), CAT_ONE[catOf(P(pid))] || '', m[k], E(price(pid)), { v: Math.round(m[k] * price(pid) * 100) / 100, s: 2, f: 'F' + i + '*G' + i }]);
+      ppt.push([D(d.date), d.place || '', n, pname(pid), CAT_ONE[catOf(P(pkId(pid)))] || '', m[k], E(price(pid)), { v: Math.round(m[k] * price(pid) * 100) / 100, s: 2, f: 'F' + i + '*G' + i }]);
     });
   });
 
   // Einzelne Buchungen
   const SRC = { scan: 'Scan', manuell: 'ohne Scan', nachgetragen: 'nachgetragen', import: 'Import' };
   const bk = [[H('Datum'), H('Uhrzeit'), H('Ziel'), H('Name'), H('Getränk'), H('Sorte'), H('Preis'), H('Art')]];
-  days.forEach(d => byDay[d.id].forEach(s => bk.push([D(d.date), { v: XL.time(s.t), s: 6 }, d.place || '', nameOf(s), pname(s.p), CAT_ONE[catOf(P(s.p))] || '', E(price(s.p)), SRC[s.src] || s.src || ''])));
+  days.forEach(d => byDay[d.id].forEach(s => bk.push([D(d.date), { v: XL.time(s.t), s: 6 }, d.place || '', nameOf(s), pname(s.p), CAT_ONE[catOf(P(s.p))] || '', E(spr(s)), SRC[s.src] || s.src || ''])));
 
   // Bus-Check-in
   const bgr = groupBy(await byField('checkins', 'day', days.map(d => d.id)).catch(() => []), 'day');
@@ -7656,9 +7665,9 @@ async function buildReport(from, to) {
     [{ v: 'Tage im Zeitraum', s: 3 }],
     [H('Datum'), H('Ziel'), H('Getränke gebucht'), H('Wert'), H('Personen'), H('Abgeschlossen'), H('Im Bus eingecheckt')]
   ];
-  days.forEach(d => { const l = byDay[d.id]; ov.push([D(d.date), d.place || '', l.length, E(l.reduce((a, s) => a + price(s.p), 0)), new Set(l.map(s => s.uid)).size, d.closed ? 'ja' : 'nein', busByDay[d.id].length || null]); });
+  days.forEach(d => { const l = byDay[d.id]; ov.push([D(d.date), d.place || '', l.length, E(l.reduce((a, s) => a + spr(s), 0)), new Set(l.map(s => s.uid)).size, d.closed ? 'ja' : 'nein', busByDay[d.id].length || null]); });
   ov.push([]);
-  ov.push([{ v: 'Hinweis: Kosten mit den aktuellen Preisen der Getränke berechnet.', s: 0 }]);
+  ov.push([{ v: 'Hinweis: Kosten mit dem Preis zum Zeitpunkt der Buchung berechnet.', s: 0 }]);
 
   return XL.build([
     { name: 'Übersicht', rows: ov, widths: [40, 22, 18, 14, 12, 14] },
@@ -7698,7 +7707,7 @@ async function dsExport(uid) {
     const H = t => ({ v: t, s: 1 }), dt = t => t ? new Date(typeof t === 'object' && t.toMillis ? t.toMillis() : t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '';
     const dayOf = id => { const d = S.days.find(x => x.id === id); return d ? fmtDate(d.date) + (d.place ? ' – ' + d.place : '') : id || ''; };
     const yn = v => v ? 'ja' : 'nein', ms = x => x && x.toMillis ? x.toMillis() : x;
-    const U = user || u, sum = scans.reduce((a, x) => a + ((P(x.p) || {}).price || 0), 0);
+    const U = user || u, sum = scans.reduce((a, x) => a + spr(x), 0);
     const ov = [[{ v: 'Datenauskunft – Wexhainis Getränke-Strichliste', s: 3 }], [], ['Erstellt am', dt(Date.now())], ['Erstellt von', (S.me || '') + ' (Super-Admin)'], [],
       [H('Stammdaten'), H('')], ['Name', U.name || ''], ['E-Mail', U.email || ''], ['Benutzer-ID', uid], ['Registriert seit', dt(U.t)], ['Narrenfigur / Gruppe', U.grp ? (gname(U.grp) || U.grp) : 'keine'],
       ['Rolle in der Strichliste', U.role === 'admin' ? 'Getränke-Admin' : U.role === 'vorstand' ? 'Vorstand' : U.role === 'kasse' ? 'Kassenwart' : uid === S.user.uid ? 'Super-Admin' : 'Mitglied'], ['Als minderjährig markiert', yn(U.minor)],
@@ -7707,10 +7716,10 @@ async function dsExport(uid) {
       ['Stundentracker freigegeben', yn(U.std)], [],
       [H('Nutzung'), H('')], ['App zuletzt geöffnet', seen ? dt(ms(seen.open)) : 'nicht erfasst'], ['Letzte Anmeldung', seen && seen.login ? dt(seen.login) : 'nicht erfasst'], ['App-Version zuletzt', seen ? seen.v || '' : ''],
       ['Profilbild', avatar && avatar.img ? 'ja – liegt als profilbild.jpg bei' : 'keins'], [],
-      [H('Umfang'), H('Anzahl')], ['Buchungen', scans.length], ['Wert der Buchungen (aktuelle Preise)', { v: Math.round(sum * 100) / 100, s: 2 }], ['Korrekturanträge', reqs.length], ['Nachrichten an den Verein', msgs.length],
+      [H('Umfang'), H('Anzahl')], ['Buchungen', scans.length], ['Wert der Buchungen (Preis zum Zeitpunkt der Buchung)', { v: Math.round(sum * 100) / 100, s: 2 }], ['Korrekturanträge', reqs.length], ['Nachrichten an den Verein', msgs.length],
       ['Nachrichten vom Verein', bc.length], ['Rückfragen', asks.length], ['Bus-Check-ins', checkins.length], ['Fahrer-Markierungen', drv.length], ['Rückgängig gemacht', undos.length],
       ['Easter-Egg-Verläufe (Tage)', ueggs.length], ['Historie-Einträge', logs.length], [],
-      ['Hinweis', 'Alle Rohdaten stehen vollständig in daten.json (maschinenlesbar). Kosten mit den aktuellen Preisen.']].concat(fail.length ? [['⚠️ Nicht lesbar (bitte prüfen)', fail.join(', ')]] : []);
+      ['Hinweis', 'Alle Rohdaten stehen vollständig in daten.json (maschinenlesbar). Kosten mit dem Preis zum Zeitpunkt der Buchung.']].concat(fail.length ? [['⚠️ Nicht lesbar (bitte prüfen)', fail.join(', ')]] : []);
     const sheets = [{ name: 'Übersicht', rows: ov, widths: [38, 48] },
       { name: 'Buchungen', rows: [[H('Tag'), H('Datum/Uhrzeit'), H('Getränk'), H('Preis'), H('Art'), H('Eingetragen als')]].concat(scans.sort((a, b) => a.t - b.t).map(x => [dayOf(x.day), dt(x.t), pname(x.p), { v: (P(x.p) || {}).price || 0, s: 2 }, x.src === 'nachgetragen' ? 'nachgetragen' : x.src === 'manuell' ? 'ohne Scan' : 'Scan', x.who || ''])), widths: [30, 20, 22, 10, 14, 22], freeze: 1, filter: 1 },
       { name: 'Korrekturanträge', rows: [[H('Gestellt'), H('Art'), H('Tag'), H('Getränk'), H('Anzahl'), H('Bemerkung'), H('Status'), H('Entschieden von'), H('Begründung')]].concat(reqs.map(r => [dt(r.t), r.type === 'del' ? 'Stornieren' : 'Nachbuchen', dayOf(r.day), pname(r.p), r.n, r.note || '', r.status === 'ok' ? 'genehmigt' : r.status === 'no' ? 'abgelehnt' : 'offen', r.byName || '', r.reason || ''])), widths: [18, 12, 28, 18, 8, 30, 12, 18, 30], freeze: 1 },
@@ -7747,7 +7756,7 @@ const csvEsc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
 const dec = n => String(Math.round(n * 100) / 100).replace('.', ',');
 function csvFor(days, scansByDay) {
   const rows = [['Datum', 'Ziel', 'Getränk', 'Mitgenommen', 'Gebucht', 'Soll-Rest', 'Übrig', 'Differenz', 'Preis', 'Wert gebucht', 'Wert Differenz']];
-  days.forEach(d => dayRows(d, scansByDay[d.id] || []).forEach(r => rows.push([d.date, csvEsc(d.place), csvEsc(r.p.name), r.l, r.u, r.s, r.c == null ? '' : r.c, r.diff == null ? '' : r.diff, dec(r.p.price || 0), dec(r.u * (r.p.price || 0)), r.diff == null ? '' : dec(r.diff * (r.p.price || 0))])));
+  days.forEach(d => dayRows(d, scansByDay[d.id] || []).forEach(r => rows.push([d.date, csvEsc(d.place), csvEsc(r.p.name), r.l, r.u, r.s, r.c == null ? '' : r.c, r.diff == null ? '' : r.diff, dec(r.p.price || 0), dec(r.v != null ? r.v : r.u * (r.p.price || 0)), r.diff == null ? '' : dec(r.diff * (r.p.price || 0))])));
   return '﻿' + rows.map(r => r.join(';')).join('\n');
 }
 async function allScans() {
@@ -7793,7 +7802,7 @@ const prog = {
 const adminBody = $('adminBody');
 adminBody.addEventListener('input', e => { const n = e.target.dataset.n; if (n) newDraft[n] = e.target.value; });
 adminBody.addEventListener('change', e => { const n = e.target.dataset.n; if (n) newDraft[n] = e.target.value; });
-adminBody.addEventListener('change', e => {
+adminBody.addEventListener('change', async e => {
   const t = e.target, day = selDayObj();
   if (t.dataset.sel === 'day') { S.selDay = t.value; showNewDay = false; listenDayScans(); renderAdmin(); return; }
   if (t.id === 'nbWho') { nbSel = t.value; renderAdmin(); return; }
@@ -7831,7 +7840,16 @@ adminBody.addEventListener('change', e => {
       list.forEach(c => { const o = byCode(c); if (o && o !== p) toast('Barcode ' + c + ' gehört schon zu „' + o.name + '“'); else ok.push(c); });
       upd.codes = ok;
     }
-    if (f === 'price') upd.price = Math.max(0, num(t.value) || 0);
+    if (f === 'price') {
+      const nv = Math.max(0, num(t.value) || 0), old = p.price || 0;
+      if (Math.abs(nv - old) >= 0.005 && S.days.length) {
+        const ch = await dlgShow({ title: 'Preis ändern: ' + p.name, msg: 'Neuer Preis ' + money(nv) + ' (bisher ' + money(old) + '). Wie soll er gelten?', choices: [['now', 'Ab jetzt (alte Buchungen behalten ' + money(old) + ')'], ['all', 'Rückwirkend für alle bisherigen Buchungen']], choice: 'now', ok: 'Speichern' });
+        if (!ch) { t.value = old ? String(old).replace('.', ',') : ''; return; }
+        if (ch === 'now') { const ph = (Array.isArray(p.ph) ? p.ph.slice() : []); ph.push({ u: Date.now(), v: old }); upd.ph = ph.sort((a, b) => a.u - b.u).slice(-40); }
+        logEv('getraenk', p.name + ': Preis ' + money(old) + ' → ' + money(nv) + (ch === 'now' ? ' (ab jetzt)' : ' (rückwirkend)'));
+      }
+      upd.price = nv;
+    }
     if (f === 'packs') upd.packs = parsePacks(t.value);
     if (f === 'cat') upd.cat = t.value ? t.value : F.deleteField();
     if (f === 'low') { const v = parseInt(t.value); upd.low = v > 0 ? v : F.deleteField(); }
@@ -7971,8 +7989,8 @@ adminBody.addEventListener('click', async e => {
   else if (a === 'csvDay' && day) download('getraenke-' + day.date + (day.place ? '-' + day.place.replace(/[^\wäöüÄÖÜß-]+/g, '_') : '') + '.csv', csvFor([day], { [day.id]: S.dayScans }), 'text/csv;charset=utf-8');
   else if (a === 'csvPers' && day) {
     const rows = [['Datum', 'Ziel', 'Name', 'Getränk', 'Anzahl', 'Preis', 'Summe']], m = {};
-    S.dayScans.forEach(s => { const k = nameOf(s) + '\u0000' + s.p; m[k] = (m[k] || 0) + 1; });
-    Object.keys(m).sort((x, y) => x.localeCompare(y, 'de')).forEach(k => { const [n, pid] = k.split('\u0000'), p = P(pid) || { name: '(gelöscht)', price: 0 }; rows.push([day.date, csvEsc(day.place), csvEsc(n), csvEsc(p.name), m[k], dec(p.price || 0), dec(m[k] * (p.price || 0))]); });
+    S.dayScans.forEach(s => { const k = nameOf(s) + '\u0000' + pkOf(s); m[k] = (m[k] || 0) + 1; });
+    Object.keys(m).sort((x, y) => x.localeCompare(y, 'de')).forEach(k => { const [n, pid] = k.split('\u0000'), p = P(pkId(pid)) || { name: '(gelöscht)', price: 0 }, pr = pkPrice(pid); rows.push([day.date, csvEsc(day.place), csvEsc(n), csvEsc(p.name), m[k], dec(pr), dec(m[k] * pr)]); });
     download('personen-' + day.date + '.csv', '\uFEFF' + rows.map(r => r.join(';')).join('\n'), 'text/csv;charset=utf-8');
   }
   else if (a === 'notifyPerm') {
@@ -8760,6 +8778,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.36.0', d: '2026-12-07', i: [
+    ['a', 'Preisverlauf: Ändert ein Admin den Preis eines Getränks, kann er wählen „Ab jetzt“ (alte Buchungen behalten den alten Preis) oder „Rückwirkend“. Kosten, offene Beträge, Rechnungen, Tageswerte, Saison-Übersicht und Excel rechnen jede Buchung mit dem Preis zu ihrem Zeitpunkt. Gleiche Getränke mit verschiedenen Preisen stehen getrennt („Bier (à 1,80 €)“).'],
+    ['m', 'Bereits vorhandene Buchungen rechnen weiter mit dem aktuellen Preis, bis der Preis zum ersten Mal „ab jetzt“ geändert wird.']
+  ] },
   { v: '2.35.0', d: '2026-12-07', i: [
     ['a', 'Admin → Auswertung: neue „Saison-Übersicht“. Pro Saison (oder alle Tage) siehst du die Gesamtzahl und den Wert, je Getränk Anzahl und Summe und je Tag Anzahl und Wert.']
   ] },
