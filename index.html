@@ -1053,7 +1053,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.43.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.44.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4284,15 +4284,17 @@ async function kassePay(uid, whole) {
   if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
   let amt;
-  if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt' })) return; }
+  if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt', date: 1 })) return; }
   else {
-    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true });
+    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true, date: 1 });
     if (v == null) return; amt = fnum(v);
     if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
   }
-  const p = { uid, name: r.name, amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: '' }, id = newId('pays');
+  // Eingegangen am: Tag, an dem das Geld auf dem Konto war (heute = jetzt; früher = 12 Uhr mittags; nie in der Zukunft)
+  let tp = Date.now(); { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dlgDateVal || ''); if (m && dlgDateVal < todayISO()) tp = new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0).getTime(); }
+  const p = { uid, name: r.name, amt, t: tp, by: S.user.uid, byName: S.me || '', note: '' }, id = newId('pays');
   S.kasse.pays.unshift(Object.assign({ id }, p)); renderExtra();
-  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name); toast(money(amt) + ' gebucht'); kasseAskDone(uid, r.open - amt); })
+  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name + (tp < Date.now() - 864e5 ? ' (eingegangen am ' + fmtDate(isoOf(new Date(tp))) + ')' : '')); toast(money(amt) + ' gebucht'); kasseAskDone(uid, r.open - amt); })
     .catch(err => { console.error('Zahlung', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Zahlung nicht gespeichert'); });
 }
 async function kasseStorno(id) {
@@ -6925,7 +6927,7 @@ $('adminBody').addEventListener('click', async e => {
 });
 
 /* ---------- Einheitliche Abfragen statt Browser-Fenster (confirm/prompt) ---------- */
-let dlgResolve = null;
+let dlgResolve = null, dlgDateVal = '';
 function dlgShow(o) {
   return new Promise(res => {
     if (dlgResolve) dlgResolve(o.input ? null : false);
@@ -6934,6 +6936,7 @@ function dlgShow(o) {
     const okL = o.ok || (/löschen\?/.test(msg) ? 'Löschen' : /entfernen\?/.test(msg) ? 'Entfernen' : /sperren\?/.test(msg) ? 'Sperren' : /ablehnen\?/.test(msg) ? 'Ablehnen' : /zurückziehen\?/.test(msg) ? 'Zurückziehen' : 'OK');
     $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.list ? '<div class="dlg-list">' + o.list.map(([a, b, c]) => '<div><span>' + esc(a) + (c ? ' <small>' + esc(c) + '</small>' : '') + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' : '') + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
       (o.input ? '<input id="dlgIn" maxlength="200" enterkeyhint="done"' + (o.pw ? ' type="password" autocomplete="current-password"' : '') + (o.num ? ' inputmode="numeric" autocomplete="one-time-code" style="font-size:1.6rem;letter-spacing:.15em;text-align:center"' : '') + ' value="' + esc(o.def || '') + '" placeholder="' + esc(o.ph || '') + '">' : '') +
+      (o.date ? '<label class="dlg-date" style="display:block;margin:12px 0 4px;text-align:left;font-size:.85rem;opacity:.85">Eingegangen am (Datum auf dem Kontoauszug, optional)<input id="dlgDate" type="date" value="' + esc(todayISO()) + '" max="' + esc(todayISO()) + '" style="display:block;width:100%;margin-top:4px;font-size:1.05rem;padding:10px;box-sizing:border-box"></label>' : '') +
       (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '');
     $('dlgOk').textContent = okL; $('dlgOk').className = 'b ' + (danger ? 'dng solid' : 'pri');
     $('dlgNo').textContent = o.cancel || 'Abbrechen';
@@ -6942,7 +6945,7 @@ function dlgShow(o) {
   });
 }
 function dlgClose(v) { $('dlg').hidden = true; const r = dlgResolve; dlgResolve = null; if (r) r(v); }
-$('dlgOk').addEventListener('click', () => { const i = $('dlgIn'), ch = document.querySelector('#dlgBody .dlg-ch'); dlgClose(i ? i.value : ch ? (ch.querySelector('.on') || {}).dataset.dch : true); });
+$('dlgOk').addEventListener('click', () => { dlgDateVal = ($('dlgDate') || {}).value || ''; const i = $('dlgIn'), ch = document.querySelector('#dlgBody .dlg-ch'); dlgClose(i ? i.value : ch ? (ch.querySelector('.on') || {}).dataset.dch : true); });
 $('dlgBody').addEventListener('click', e => { const b = e.target.closest('[data-dch]'); if (b) b.parentElement.querySelectorAll('[data-dch]').forEach(x => x.classList.toggle('on', x === b)); });
 $('dlgNo').addEventListener('click', () => dlgClose($('dlgIn') ? null : false));
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) dlgClose($('dlgIn') ? null : false); });
@@ -8987,6 +8990,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.44.0', d: '2026-12-07', i: [
+    ['a', 'Kasse: Beim Buchen einer Zahlung lässt sich jetzt das Datum „Eingegangen am“ angeben (Tag, an dem das Geld auf dem Konto war). Standard ist heute. Das Datum erscheint in Zahlungsliste, Beleg und Excel.']
+  ] },
   { v: '2.43.1', d: '2026-12-07', i: [
     ['b', 'Zahlungsbeleg lässt sich jetzt genau wie die Rechnung teilen (Teilen-Menü mit WhatsApp usw.), statt nur als PDF geöffnet zu werden. Klappt das Teilen nicht, steht der Grund in der Meldung.']
   ] },
