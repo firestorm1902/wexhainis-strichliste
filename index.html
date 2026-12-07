@@ -1047,10 +1047,12 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.0/';
+// Push-Nachrichten auch bei geschlossener App: öffentlicher Web-Push-Schlüssel (Firebase-Konsole → Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate). Leer = Push aus.
+const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe2qr4JiPPPUA9Qtcz8UplqJaqefg';
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.39.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.40.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1197,7 +1199,7 @@ async function byIds(c, ids) {
   return [].concat(...parts.map(s => s.docs.map(d => Object.assign({ _id: d.id }, d.data()))));
 }
 const groupBy = (list, key) => { const m = {}; list.forEach(x => { (m[x[key]] = m[x[key]] || []).push(x); }); return m; };
-let F = {}, db, auth;
+let F = {}, db, auth, pushTried = false;
 async function initFirebase() {
   const [appM, authM, fsM] = await Promise.all([
     import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
@@ -1242,7 +1244,7 @@ function startUserListeners() {
   const u = S.user;
   unsub.me = F.onSnapshot(dref('users', u.uid), snap => {
     const d = snap.exists() ? snap.data() : null;
-    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true;
+    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true; if (S.me && !pushTried) { pushTried = true; setTimeout(() => pushRegister(false), 3000); }
     // ältere Konten: E-Mail nachtragen (erlaubt die Regel nur für die eigene Adresse)
     if (d && !d.email && u.email && !snap.metadata.fromCache) fire(F.updateDoc(dref('users', u.uid), { email: u.email.toLowerCase() }), 'E-Mail nachtragen');
     // Rolle oder Sperre geändert? Rechte neu prüfen
@@ -7101,7 +7103,7 @@ function renderInstall() {
 $('installNote').addEventListener('click', e => {
   const b = e.target.closest('[data-inst]'); if (!b) return;
   if (b.dataset.inst === 'go') doInstall();
-  else if (b.dataset.inst === 'badge') { try { Notification.requestPermission().then(() => { lastBadge = -1; updateBadge(); renderInstall(); }); } catch (err) {} }
+  else if (b.dataset.inst === 'badge') { try { Notification.requestPermission().then(() => { lastBadge = -1; updateBadge(); renderInstall(); pushRegister(true); }); } catch (err) {} }
   else if (b.dataset.inst === 'nobadge') { try { localStorage.setItem('strichliste_nobadge', String(Date.now() + 30 * 864e5)); } catch (err) {} renderInstall(); }
   else { try { localStorage.setItem('strichliste_noinstall', String(Date.now() + 14 * 864e5)); } catch (err) {} renderInstall(); }
 });
@@ -7195,12 +7197,30 @@ function clearNotes() {
   try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(reg => { if (reg) NOTE_TAGS.forEach(t => reg.getNotifications({ tag: t }).then(L => L.forEach(n => n.close()))); }); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clearNotes(); });
+// Push bei geschlossener App (Firebase Cloud Messaging): dieses Handy meldet sich mit seiner Kennung an, ein Server-Teil (functions/) sendet
+async function pushRegister(force) {
+  try {
+    if (window.__DEMO || !PUSH_VAPID || !S.user || !S.me || !('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker || !('PushManager' in window)) return false;
+    const mm = await import(FB + 'firebase-messaging.js');
+    if (!(await mm.isSupported())) return false;
+    const reg = await navigator.serviceWorker.ready;
+    const tok = await mm.getToken(mm.getMessaging(F.getApp()), { vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg });
+    if (!tok) return false;
+    const mark = S.user.uid + ':' + tok;
+    try { if (!force && localStorage.getItem('strichliste_pushtok') === mark) return true; } catch (e) {}
+    const ref = dref('pushTokens', S.user.uid), snap = await F.getDoc(ref);
+    const old = snap.exists() && Array.isArray(snap.data().tokens) ? snap.data().tokens : [];
+    await F.setDoc(ref, { tokens: [tok].concat(old.filter(x => x !== tok)).slice(0, 8), t: Date.now() });
+    try { localStorage.setItem('strichliste_pushtok', mark); } catch (e) {}
+    return true;
+  } catch (e) { console.warn('push', e); return false; }
+}
 // nach dem Senden eines Antrags oder einer Nachricht einmalig fragen, ob man Bescheid bekommen möchte
 async function offerNotify(what) {
   if (!('Notification' in window) || Notification.permission !== 'default') return;
   try { if (localStorage.getItem('strichliste_notifask')) return; localStorage.setItem('strichliste_notifask', '1'); } catch (e) {}
-  if (!await ask('Soll dein Handy Bescheid geben, wenn ' + what + '? Das klappt, solange die App im Hintergrund noch geöffnet ist.', { title: '🔔 Benachrichtigung', ok: 'Ja, gern', cancel: 'Nein danke' })) return;
-  try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Du bekommst Bescheid 🔔' : 'Nicht erlaubt – du siehst es beim nächsten Öffnen'); } catch (e) {}
+  if (!await ask('Soll dein Handy Bescheid geben, wenn ' + what + '? ' + (PUSH_VAPID ? 'Das klappt auch, wenn die App geschlossen ist.' : 'Das klappt, solange die App im Hintergrund noch geöffnet ist.'), { title: '🔔 Benachrichtigung', ok: 'Ja, gern', cancel: 'Nein danke' })) return;
+  try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Du bekommst Bescheid 🔔' : 'Nicht erlaubt – du siehst es beim nächsten Öffnen'); if (r === 'granted') pushRegister(true); } catch (e) {}
 }
 // Antippen einer Benachrichtigung: der Service Worker schickt, wohin es gehen soll
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
@@ -8067,7 +8087,7 @@ adminBody.addEventListener('click', async e => {
     download('personen-' + day.date + '.csv', '\uFEFF' + rows.map(r => r.join(';')).join('\n'), 'text/csv;charset=utf-8');
   }
   else if (a === 'notifyPerm') {
-    try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Warnungen werden auch angezeigt, wenn die App im Hintergrund ist' : 'Nicht erlaubt – Warnungen erscheinen nur in der App'); } catch (e) { toast('Dieses Handy unterstützt das nicht'); }
+    try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Warnungen werden auch angezeigt, wenn die App im Hintergrund ist' : 'Nicht erlaubt – Warnungen erscheinen nur in der App'); if (r === 'granted') pushRegister(true); } catch (e) { toast('Dieses Handy unterstützt das nicht'); }
     renderAdmin();
   }
   else if (a === 'eggsToggle' && S.isSuper) { const on = !eggsOn(); fire(F.setDoc(dref('meta', 'state'), { eggs: on }, { merge: true }), 'Einstellung'); toast(on ? 'Easter Eggs für alle an' : 'Easter Eggs für alle aus'); logEv('egg', 'schaltet Easter Eggs für alle ' + (on ? 'an' : 'aus')); }
@@ -8865,6 +8885,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.40.0', d: '2026-12-07', i: [
+    ['a', 'Push-Nachrichten auch bei geschlossener App (Firebase Cloud Messaging): neuer Antrag auf Begleichung (Kasse), Antwort auf den Antrag, Zahlungsaufforderung und Storno einer Zahlung. Läuft erst, wenn der Server-Teil eingerichtet ist (siehe functions/README).']
+  ] },
   { v: '2.39.1', d: '2026-12-07', i: [
     ['a', 'Kasse: „💬 WhatsApp-Text“ – fertiger Text für die Gruppe, dass noch Beträge ausstehen (Anzahl und Gesamtsumme, ohne Namen und Einzelbeträge), mit Link zur App und Bankdaten.']
   ] },

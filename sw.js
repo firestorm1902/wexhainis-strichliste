@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.39.1';
+const VERSION = 'strichliste-v2.40.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -99,13 +99,20 @@ self.addEventListener('fetch', event => {
 });
 
 // Benachrichtigung antippen: App nach vorne holen und an die passende Stelle springen
+// Push von Firebase Cloud Messaging (Server-Teil functions/): immer als Benachrichtigung anzeigen (iOS verlangt das)
+self.addEventListener('push', event => {
+  let p = {};
+  try { p = event.data ? event.data.json() : {}; } catch (e) { try { p = { body: event.data.text() }; } catch (e2) {} }
+  const n = p.data || p.notification || p, title = n.title || 'Getränke-Strichliste';
+  event.waitUntil(self.registration.showNotification(title, { body: n.body || '', tag: n.tag || 'bell', data: { go: n.go || '' }, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', renotify: true }));
+});
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const go = (event.notification.data && event.notification.data.go) || '';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const c = list.find(x => x.url.startsWith(self.registration.scope));
     if (c) { if (go) c.postMessage({ go }); return c.focus(); }
-    const map = { admin: 'admin', myreq: 'req', mymsg: 'msg' };
+    const map = { admin: 'admin', myreq: 'req', mymsg: 'msg', konto: 'konto', kasse: 'kasse' };
     return self.clients.openWindow('./' + (map[go] ? '?go=' + map[go] : ''));
   }));
 });
