@@ -1046,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.37.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.37.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7566,6 +7566,8 @@ let seasSel = '', seasData = null;
 const seasLabelOf = iso => season(new Date(iso + 'T12:00:00')).label;
 function seasOptions() {
   const m = {}; S.days.map(d => d.date).filter(Boolean).forEach(iso => { const s = season(new Date(iso + 'T12:00:00')); m[s.label] = s.from; });
+  (S.seasons && S.seasons.list || []).forEach(x => { if (x.name && x.from) m[x.name] = x.from; }); // eigene Saisons des Super-Admins immer wählbar
+  { const s = season(); m[s.label] = s.from; } // und die laufende Saison
   return Object.keys(m).sort((a, b) => m[b].localeCompare(m[a]));
 }
 function seasonSection() {
@@ -8812,6 +8814,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.37.1', d: '2026-12-07', i: [
+    ['m', 'Saison-Übersicht: Die Auswahl zeigt jetzt alle vom Super-Admin angelegten Saisons und die laufende Saison, auch wenn es darin noch keine Tage gibt.']
+  ] },
   { v: '2.37.0', d: '2026-12-07', i: [
     ['a', 'Super-Admin: Unter Admin → Einstellungen → „Saisons“ lassen sich eigene Saisons mit Name, Start und Ende festlegen. Sie haben Vorrang vor der automatischen Fasnet-Saison (11.11. bis Aschermittwoch) und gelten in Mein Konto, Rückblick, Anwesenheit und der Saison-Übersicht. Ohne Eintrag ändert sich nichts. Keine Regeländerung nötig.']
   ] },
