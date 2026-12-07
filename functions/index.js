@@ -1,9 +1,16 @@
 /* Push-Nachrichten der Getränke-Strichliste (Firebase Cloud Messaging).
-   Vier Auslöser:
+   Auslöser:
    1. Neuer Antrag auf Begleichung        → Kassenwart und Super-Admin
    2. Antrag gebucht / abgelehnt          → die antragstellende Person
    3. Gebuchte Zahlung storniert          → die Person
    4. Neue Zahlungsaufforderung           → die Person
+   Ab v2.41.0 zusätzlich:
+   5. Neuer Korrekturantrag               → Getränke-Admins und Super-Admin
+   6. Korrekturantrag genehmigt / abgelehnt → die antragstellende Person
+   7. Rückfrage eines Admins              → das Mitglied; Antwort darauf → der fragende Admin
+   8. Neue Nachricht (Kontakt & Feedback) → Super-Admin; Antwort darauf → die Person
+   9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
+  10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
    Die Handys tragen ihre Kennung selbst in pushTokens/{Nutzer-ID} ein (App ab v2.40.0). */
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
@@ -24,6 +31,15 @@ async function kasseUids() {
   const ok = s.docs.filter(d => { const u = d.data(); return !u.blocked && !u.slBlock && !u.deleted && !u.pending; }).map(d => d.id);
   return [...new Set([...ok, ...SUPER_UIDS])];
 }
+
+async function activeUids(filter) {
+  const s = await db.collection('users').get();
+  return s.docs.filter(d => { const u = d.data(); return !u.blocked && !u.slBlock && !u.deleted && !u.slGone && !u.pending && (!filter || filter(u)); }).map(d => d.id);
+}
+const adminUids = async () => [...new Set([...(await activeUids(u => u.role === 'admin')), ...SUPER_UIDS])];
+const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+async function pname(id) { try { const d = await db.collection('products').doc(String(id)).get(); return (d.exists && d.data().name) || '(Getränk)'; } catch (e) { return '(Getränk)'; } }
+const reqTxt = async r => (r.type === 'del' ? '−' : '+') + r.n + '× ' + await pname(r.p);
 
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
@@ -69,4 +85,64 @@ exports.pushAufforderung = onDocumentWritten({ ...opt, document: 'payask/{uid}' 
   const b = event.data.before && event.data.before.data();
   if (b && b.t === a.t) return; // nur echte neue Aufforderung, nicht „gelesen“-Markierung
   await pushTo([event.params.uid], { title: '📨 Zahlungsaufforderung', body: 'Bitte ' + eur(a.amt) + ' überweisen', go: 'konto', tag: 'myask' });
+});
+
+// 5. Neuer Korrekturantrag → Getränke-Admins und Super-Admin
+exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
+  const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
+  const uids = (await adminUids()).filter(u => u !== r.uid);
+  await pushTo(uids, { title: 'Neuer Korrekturantrag', body: (r.name || 'Jemand') + ': ' + await reqTxt(r), go: 'admin', tag: 'req-new' });
+});
+
+// 6. Korrekturantrag entschieden → antragstellende Person
+exports.pushKorrekturAntwort = onDocumentUpdated({ ...opt, document: 'reqs/{id}' }, async event => {
+  const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || b.status !== 'open' || a.status === 'open') return;
+  await pushTo([a.uid], { title: 'Antrag ' + (a.status === 'ok' ? 'genehmigt ✓' : 'abgelehnt'), body: await reqTxt(a) + (a.reason ? ' – ' + cut(a.reason, 80) : ''), go: 'myreq', tag: 'myreq' });
+});
+
+// 7. Rückfrage eines Admins → Mitglied (neu) bzw. Antwort → fragender Admin
+exports.pushRueckfrage = onDocumentCreated({ ...opt, document: 'asks/{id}' }, async event => {
+  const a = event.data && event.data.data(); if (!a || !a.uid || a.status !== 'open') return;
+  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: '', tag: 'myask' });
+});
+exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}' }, async event => {
+  const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.by || !a.answerAt || a.answerAt === b.answerAt) return;
+  await pushTo([a.by], { title: 'Antwort von ' + (a.name || 'Mitglied'), body: cut(a.answer, 140), go: 'admin', tag: 'ask-ans' });
+});
+
+// 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
+exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
+  const m = event.data && event.data.data(); if (!m) return;
+  const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
+  await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new' });
+});
+exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
+  const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !a.replyAt || a.replyAt === b.replyAt) return;
+  await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply' });
+});
+
+// 9. Getränk ausgebucht (gebucht ≥ eingeladen + Reserve) → Getränke-Admins und Super-Admin
+exports.pushAusgebucht = onDocumentUpdated({ ...opt, document: 'dused/{dayId}' }, async event => {
+  const b = event.data.before.data() || {}, a = event.data.after.data() || {}, pid = a.last;
+  if (typeof pid !== 'string' || pid === 'last') return;
+  const nb = +b[pid] || 0, na = +a[pid] || 0; if (na <= nb) return;
+  const [day, prod] = await Promise.all([db.collection('days').doc(event.params.dayId).get(), db.collection('products').doc(pid).get()]);
+  if (!day.exists || !prod.exists) return;
+  const load = day.data().load || {}, p = prod.data();
+  if (p.over == null || p.over === '' || !Object.keys(load).some(k => load[k] > 0)) return; // ohne Buchungsgrenze nichts melden
+  const lim = (+load[pid] || 0) + (+p.over || 0);
+  if (!(nb < lim && na >= lim)) return;
+  await pushTo(await adminUids(), { title: (p.name || 'Getränk') + ' ist ausgebucht', body: 'Eingeladen ' + (+load[pid] || 0) + ' + Reserve ' + (+p.over || 0) + ' – alle gebucht', go: 'admin', tag: 'soldout' });
+});
+
+// 10. Nachricht des Super-Admins → alle / Admins und Vorstand / einzelne Personen
+exports.pushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'bcmsg/{id}' }, async event => {
+  const b = event.data && event.data.data(); if (!b || !b.text) return;
+  if (b.until && Date.now() > b.until) return;
+  let uids;
+  if (b.to === 'list') uids = (b.uids || []).filter(Boolean);
+  else if (b.to === 'staff') uids = await activeUids(u => u.role === 'admin' || u.role === 'vorstand');
+  else uids = await activeUids();
+  uids = uids.filter(u => u !== b.by);
+  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (b.byName || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc-' + event.params.id });
 });

@@ -24,5 +24,11 @@ Fragt Firebase nach dem Aktivieren von Diensten (Cloud Build, Artifact Registry,
 | Antrag gebucht / abgelehnt | antragstellende Person |
 | Gebuchte Zahlung storniert | die Person |
 | Neue Zahlungsaufforderung | die Person |
+| Neuer Korrekturantrag | Getränke-Admins und Super-Admin |
+| Korrekturantrag genehmigt / abgelehnt | antragstellende Person |
+| Rückfrage eines Admins | das Mitglied; die Antwort geht an den fragenden Admin |
+| Kontakt & Feedback (neue Nachricht, Fehlermeldung, Idee) | Super-Admin; die Antwort geht an die Person |
+| Getränk ausgebucht (gebucht ≥ eingeladen + Reserve) | Getränke-Admins und Super-Admin |
+| Nachricht des Super-Admins | alle Mitglieder / Admins und Vorstand / ausgewählte Personen (nicht an den Absender) |
 
 Die Handys melden sich selbst an (App ab v2.40.0, nach „Benachrichtigung erlauben“). Die Kennungen liegen in `pushTokens/{Nutzer-ID}`.
