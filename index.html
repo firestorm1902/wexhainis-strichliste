@@ -1046,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.37.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.38.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1060,7 +1060,10 @@ const norm = c => { c = String(c).trim(); return /^\d+$/.test(c) ? c.replace(/^0
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fmtDate = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return new Date(+y, m - 1, +d).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }); };
 const fmtTime = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-const dayLabel = d => fmtDate(d.date) + (d.place ? ' – ' + d.place : '');
+const dayEnd = d => (d && d.dateEnd && d.dateEnd > d.date) ? d.dateEnd : ''; // mehrtägiger Tag: letzter Tag (sonst leer)
+const dayRange = d => fmtDate(d.date) + (dayEnd(d) ? ' – ' + fmtDate(dayEnd(d)) : '');
+const dayToday = d => { const t = todayISO(); return t >= d.date && t <= (dayEnd(d) || d.date); };
+const dayLabel = d => dayRange(d) + (d.place ? ' – ' + d.place : '');
 let toastT;
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 function tally(n) {
@@ -2723,7 +2726,7 @@ function eggPreview(day, scans) {
     else txt = '„' + esc(fill(tx.t, { n: nextV, name: '…' })) + '“ – ' + noch(k, rc) + ' (jetzt ' + v + ')';
     rows.push({ k: k == null ? 1e9 : k, label: esc(describeRule(r).replace(/^Alle: /, '')), txt });
   });
-  const now = new Date(), isToday = day.date === todayISO();
+  const now = new Date(), isToday = dayToday(day);
   rules.filter(r => r.kind === 'time' && r.time).forEach(r => {
     const [hh, mm] = r.time.split(':').map(Number), passed = now.getHours() * 60 + now.getMinutes() > hh * 60 + mm;
     rows.push({ k: 1e8, label: esc(describeRule(r)), txt: isToday && !passed ? 'heute um ' + r.time + ' Uhr' : 'heute vorbei' });
@@ -3744,7 +3747,7 @@ function renderKonto() {
   h += '<h2 style="font-size:1.05rem;margin-top:14px">Nach Tag</h2><div class="tabhint" style="margin-bottom:2px">Tag antippen für die Details</div>' + Object.keys(K.byDay).sort((a, b) => dayDate(K.byDay[b][0]).localeCompare(dayDate(K.byDay[a][0]))).map(id => {
     const l = K.byDay[id], di = (S.dayInfo || {})[id] || {}, m = {};
     l.forEach(s => { const k = pkOf(s); m[k] = (m[k] || 0) + 1; });
-    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? fmtDate(di.date) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
+    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? dayRange(di) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
       Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
@@ -3759,7 +3762,7 @@ async function kasseLoad(force) {
   try {
     const [us, sc, pa, ds] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays')), F.getDocs(col('days'))]);
     const users = {}, cost = {}, cnt = {}, items = {}, days = {};
-    ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '' }; });
+    ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '', dateEnd: x.dateEnd || '' }; });
     us.docs.forEach(d => { users[d.id] = d.data(); });
     sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + spr(x); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: pkOf(x) }); });
     const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
@@ -4601,9 +4604,9 @@ function renderScan() {
     info.innerHTML = '<div class="note"><b>Gerade kein Tag zum Scannen freigegeben.</b> Ein Admin gibt den Tag frei, sobald es losgeht.</div>';
     $('last').hidden = true; setMainButtons(); renderExtra(); return;
   }
-  const day = S.activeDay, isToday = day.date === todayISO();
-  info.innerHTML = '<div class="day-head"><b>' + esc(day.place || 'Ohne Ziel') + '</b><span>' + fmtDate(day.date) + '</span></div>' +
-    (!isToday ? '<div class="note" style="margin-top:8px">Gebucht wird auf den ' + fmtDate(day.date) + ', nicht auf heute.</div>' : '');
+  const day = S.activeDay, isToday = dayToday(day);
+  info.innerHTML = '<div class="day-head"><b>' + esc(day.place || 'Ohne Ziel') + '<span>' + dayRange(day) + '</span></div>' +
+    (!isToday ? '<div class="note" style="margin-top:8px">Gebucht wird auf ' + (dayEnd(day) ? 'den Tag ' : 'den ') + dayRange(day) + ', nicht auf heute.</div>' : '');
   // eigene Buchungen pro Getränk
   const mine = {}; S.myScans.forEach(s => { mine[s.p] = (mine[s.p] || 0) + 1; });
   const ids = new Set(Object.keys(day.load || {}).filter(k => day.load[k] > 0)); Object.keys(mine).forEach(k => ids.add(k));
@@ -5279,6 +5282,7 @@ function renderWizard(el) {
     const pv = S.days.find(x => x.date <= todayISO());
     h += '<h3>1 · Tag anlegen</h3><div class="wzsub">Datum und Ziel eintragen.</div><div class="grid2"><label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
       '<label class="f">Ziel / Ort<input id="ndPlace" placeholder="z. B. Umzug Rottenburg"></label>' +
+      '<label class="f full">Bis (nur bei mehreren Tagen)<input type="date" id="ndEnd"></label>' +
       (pv ? '<label class="chk full"><input type="checkbox" id="ndCarry"> Rest vom ' + esc(dayLabel(pv)) + ' als mitgenommen übernehmen</label>' : '') + '</div>' + big('createDay', 'Tag anlegen');
   } else if (st === 1) {
     chkMode = 'load';
@@ -5289,7 +5293,7 @@ function renderWizard(el) {
     h += '<h3>3 · Zum Scannen freigeben</h3><div class="wzsub">' + n + ' Flaschen eingeladen' + (Object.keys(d.stockOut || {}).length ? ' und aus dem Lager abgebucht ✓' : '') + '. Ab jetzt können alle buchen.</div>' +
       big('activate', 'Zum Scannen freigeben') + '<div class="wzback"><button class="b" data-wzback="load">◀ Doch noch etwas einladen</button>' + discardBtn(d) + '</div>';
   } else if (st === 3) {
-    h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
+    h += '<h3>4 · Tag läuft</h3><div class="wzsub"><b>' + scans.length + '</b> Getränke gebucht. Wenn alle zurück sind: Scannen beenden.</div>' + summary(dayRows(d, scans), d, scans).replace(/data-flowsec="[^"]*"/g, 'disabled').replace(/<span class="go">[^<]*<\/span>/g, '') +
       big('deactivate', 'Scannen beenden');
   } else if (st === 4) {
     // Zählen direkt im Abgleich: Mit, Gebucht, Soll sehen und „Übrig“ eintippen (Eingabetaste springt ins Feld darunter)
@@ -5633,8 +5637,13 @@ if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListen
 
 // Hinweis als Knopf: springt in den passenden Bereich
 const noteGo = (cls, html, sec, label, mode) => '<button type="button" class="note notego ' + cls + '" data-flowsec="' + sec + '"' + (mode ? ' data-flowmode="' + mode + '"' : '') + '><span>' + html + '</span><span class="go">' + label + ' ›</span></button>';
-function summary(rows, day) {
-  return '<div class="daynote">' + summaryInner(rows, !!(day && day.id === S.active && !day.closed)) + '</div>';
+function summary(rows, day, scans) {
+  let per = '';
+  if (day && dayEnd(day) && scans && scans.length) { // mehrtägig: gebuchte Getränke je Kalendertag (nach Buchungszeit)
+    const m = {}; scans.forEach(s => { const k = isoOf(new Date(s.t)); (m[k] = m[k] || { n: 0, v: 0 }).n++; m[k].v += spr(s); });
+    per = '<div class="note" style="margin-top:8px"><b>Je Tag</b><div class="drkl">' + Object.keys(m).sort().map(k => '<div><span>' + esc(fmtDate(k)) + '</span><span>' + m[k].n + '× · ' + money(m[k].v) + '</span></div>').join('') + '</div></div>';
+  }
+  return '<div class="daynote">' + summaryInner(rows, !!(day && day.id === S.active && !day.closed)) + per + '</div>';
 }
 function summaryInner(rows, running) {
   if (!rows.length) return noteGo('', 'Noch nichts eingetragen. Getränke einladen – mit −/+ oder „Einladen per Scan“.', 'Mitnehmen und zurückzählen', 'Einladen', 'load');
@@ -5754,12 +5763,13 @@ function renderAdmin() {
     const pv = S.days.find(d => d.date <= todayISO());
     h += '<div class="grid2" style="margin-top:10px"><label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
       '<label class="f">Ziel / Ort<input id="ndPlace" placeholder="z. B. Turnier Rottenburg"></label>' +
+      '<label class="f full">Bis (nur bei mehreren Tagen, z. B. Wochenende)<input type="date" id="ndEnd"></label>' +
       (pv ? '<label class="chk full"><input type="checkbox" id="ndCarry"> Rest vom ' + esc(dayLabel(pv)) + ' als mitgenommen übernehmen</label>' : '') +
       '<div class="full row" style="margin-top:0"><button class="b pri grow" data-act="createDay">Tag anlegen und freigeben</button>' + (S.days.length ? '<button class="b" data-act="toggleNewDay">Abbrechen</button>' : '') + '</div></div>';
   }
   if (day) {
     const fNext = dayFlowSteps(day).next;
-    h += '<div class="grid2" style="margin-top:10px"><label class="f">Datum<input type="date" data-day="date" value="' + esc(day.date) + '"></label><label class="f">Ziel / Ort<input data-day="place" value="' + esc(day.place) + '"></label></div>' +
+    h += '<div class="grid2" style="margin-top:10px"><label class="f">Datum<input type="date" data-day="date" value="' + esc(day.date) + '"></label><label class="f">Ziel / Ort<input data-day="place" value="' + esc(day.place) + '"></label><label class="f full">Bis (nur bei mehreren Tagen)<input type="date" data-day="dateEnd" value="' + esc(day.dateEnd || '') + '"></label></div>' +
       '<div class="row">' + (day.id === S.active && !day.closed
         ? '<span class="tag live" style="align-self:center">● läuft – Scannen offen</span><button class="b' + (fNext === 2 ? ' go' : '') + '" data-act="deactivate">' + (fNext === 2 ? '▶ ' : '') + '⏹ Scannen beenden</button>'
         : '<button class="b' + (fNext === 1 ? ' go' : '') + '" data-act="activate">' + (fNext === 1 ? '▶ ' : '') + (day.closed ? 'Wieder öffnen und zum Scannen freigeben' : 'Zum Scannen freigeben') + '</button>') +
@@ -5770,7 +5780,7 @@ function renderAdmin() {
 
   if (day) {
     const rows = dayRows(day, scans);
-    h += summary(rows, day);
+    h += summary(rows, day, scans);
     h += overSection(day, scans);
     if ((S.dayDrivers || []).length) h += '<div class="note">Fahrer heute: <b>' + S.dayDrivers.map(x => esc(uname(x.uid) !== '(Person)' ? uname(x.uid) : x.name || '')).join(', ') + '</b></div>';
     if (!RO && canSee('eggs')) h += eggPreview(day, scans);
@@ -7843,7 +7853,7 @@ adminBody.addEventListener('change', async e => {
   if (t.id === 'logDate') { logDate = t.value || todayISO(); S.logScans = null; renderAdmin(); return; }
   if (t.id === 'logScans') { logWithScans = t.checked; S.logScans = null; renderAdmin(); return; }
   if (t.dataset.er) { const [rid, f] = t.dataset.er.split('|'); const r = allRules().find(x => x.id === rid); editRule(rid, f, t.type === 'checkbox' ? t.checked : t.value); logEv('egg', 'ändert Easter Egg „' + ((r && r.texts && r.texts[0] && r.texts[0].t) || rid) + '“ (' + f + ')'); return; }
-  if (t.dataset.day && day) { const v = t.value.trim(); if (t.dataset.day === 'date' && !v) return; fire(F.updateDoc(dref('days', day.id), { [t.dataset.day]: v }), 'Tag speichern'); logEv('tag', dayLabel(day) + ': ' + (t.dataset.day === 'date' ? 'Datum' : 'Ziel') + ' → ' + v, day.id); return; }
+  if (t.dataset.day && day) { const v = t.value.trim(); if (t.dataset.day === 'date' && !v) return; if (t.dataset.day === 'dateEnd' && v && v < day.date) { toast('„Bis“ liegt vor dem Datum'); t.value = day.dateEnd || ''; return; } if (t.dataset.day === 'date' && day.dateEnd && v > day.dateEnd) { toast('Datum liegt nach „Bis“ – zuerst „Bis“ ändern'); t.value = day.date; return; } fire(F.updateDoc(dref('days', day.id), { [t.dataset.day]: v }), 'Tag speichern'); logEv('tag', dayLabel(day) + ': ' + (t.dataset.day === 'date' ? 'Datum' : t.dataset.day === 'dateEnd' ? 'Bis' : 'Ziel') + ' → ' + v, day.id); return; }
   if (t.dataset.cnt && day) { const v = t.value.trim(), nv = v === '' || isNaN(parseInt(v)) ? null : parseInt(v); setCount(day.id, t.dataset.cnt, nv); logEv('einladen', 'Abgleich: ' + pname(t.dataset.cnt) + ' übrig → ' + (nv == null ? 'leer' : nv), day.id); return; }
   if (t.dataset.load && day) { let nv = Math.max(0, parseInt(t.value) || 0); { const mx = loadMax(day, P(t.dataset.load)); if (mx != null && nv > mx) { toast(pname(t.dataset.load) + ': nur ' + mx + ' im Lager'); nv = mx; t.value = mx; } } setLoad(day.id, t.dataset.load, nv); logEv('einladen', 'Abgleich: ' + pname(t.dataset.load) + ' mitgenommen → ' + nv, day.id); return; }
   if (t.dataset.role) {
@@ -7894,9 +7904,11 @@ adminBody.addEventListener('click', async e => {
   if (a === 'logout') logout();
   else if (a === 'toggleNewDay') { showNewDay = !showNewDay; renderAdmin(); }
   else if (a === 'createDay') {
-    const date = $('ndDate').value || todayISO(), place = $('ndPlace').value.trim();
+    const date = $('ndDate').value || todayISO(), place = $('ndPlace').value.trim(), endV = $('ndEnd') ? $('ndEnd').value : '';
+    if (endV && endV < date) { toast('„Bis“ liegt vor dem Datum'); return; }
     const carry = $('ndCarry') && $('ndCarry').checked, pv = S.days.find(d => d.date <= todayISO());
     const nd = { date, place, closed: false, load: {}, count: {}, created: Date.now() };
+    if (endV && endV > date) nd.dateEnd = endV;
     if (carry && pv) {
       b.disabled = true;
       let pvScans = [];
@@ -7907,7 +7919,7 @@ adminBody.addEventListener('click', async e => {
     fire(F.setDoc(dref('days', nid), nd), 'Tag anlegen');
     // nicht automatisch freigeben – gescannt wird erst nach „Zum Scannen freigeben“
     S.selDay = nid; showNewDay = false; listenDayScans(); toast('Tag angelegt – zum Scannen freigeben, sobald es losgeht');
-    logEv('tag', 'legt Tag an: ' + fmtDate(date) + (place ? ' – ' + place : '') + (carry && pv ? ' (Rest vom Vortag übernommen)' : ''), nid);
+    logEv('tag', 'legt Tag an: ' + fmtDate(date) + (nd.dateEnd ? ' bis ' + fmtDate(nd.dateEnd) : '') + (place ? ' – ' + place : '') + (carry && pv ? ' (Rest vom Vortag übernommen)' : ''), nid);
   }
   else if (a === 'pickDay') { S.selDay = id; listenDayScans(); renderAdmin(); window.scrollTo(0, 0); }
   else if (a === 'missCheck') checkMissing();
@@ -8820,6 +8832,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.38.0', d: '2026-12-07', i: [
+    ['a', 'Mehrtägige Tage (z. B. Wochenende): Beim Anlegen oder Ändern eines Tages gibt es „Bis“. Es gibt dann eine Ladung und einen Abgleich für alle Tage; in der Tag-Verwaltung steht zusätzlich, was an welchem Kalendertag gebucht wurde.']
+  ] },
   { v: '2.37.3', d: '2026-12-07', i: [
     ['b', 'Auch früher stornierte Zahlungen: Der Hinweis „Letzter Antrag: gebucht ✓“ verschwindet, wenn die Zahlung nicht mehr existiert.']
   ] },
