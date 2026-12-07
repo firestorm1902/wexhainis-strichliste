@@ -878,6 +878,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
       <span class="ap-who"><b id="meName"></b><small id="acctRoleT"></small><small id="meGrp"></small><small id="acctMail"></small></span>
       <button class="b sm" id="acctClose" aria-label="Schließen">✕</button></div>
     <div class="row" style="margin-top:10px"><button class="b sm" id="avShot">📷 Foto aufnehmen</button><button class="b sm" id="avPick">🖼️ Bild wählen</button><button type="button" class="b sm" id="avDel" hidden>Bild entfernen</button><button class="b sm" id="viewBtn" aria-haspopup="dialog">👓 Ansicht</button><button class="b sm" id="pwBtn">Passwort ändern</button><button class="b sm" id="txBtn" hidden>✏️ Texte bearbeiten</button><button class="b sm dng" id="logoutBtn">Abmelden</button></div>
+      <div id="pushChk" class="note" style="margin-top:10px" hidden></div>
       <div id="pwSec" hidden class="grid2" style="margin-top:10px">
         <label class="f full">Aktuelles Passwort<input id="pwOld" type="password" autocomplete="current-password"></label>
         <label class="f">Neues Passwort<input id="pwNew" type="password" autocomplete="new-password"></label>
@@ -1052,7 +1053,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.42.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.42.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2062,8 +2063,9 @@ function renderAcct() {
 function acctPanel(open) {
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
   p.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
-  if (!open) $('pwCancel').click(); else renderAcct();
+  if (!open) $('pwCancel').click(); else { renderAcct(); pushShow(); }
 }
+$('acctPanel').addEventListener('click', e => { const b = e.target.closest('[data-xa]'); if (b) pushAct(b.dataset.xa); });
 $('acctBtn').addEventListener('click', () => { if (S.user) acctPanel(); });
 $('acctClose').addEventListener('click', () => acctPanel(false));
 $('avPick').addEventListener('click', () => $('avIn').click());
@@ -3351,11 +3353,6 @@ $('extra').addEventListener('click', e => {
   if (a === 'kAll') { kontoPeriod = 'all'; renderExtra(); }
   if (a === 'kRefresh') { S.myAll = null; loadMine(); }
   if (a === 'kExcel') kontoExcel();
-  if (a === 'pushFix') pushFix();
-  if (a === 'pushMin') { try { localStorage.setItem('strichliste_pushmin', pushMin() ? '0' : '1'); } catch (err) {} const e2 = $('pushChk'); if (e2) e2.innerHTML = pushBoxInner(); }
-  if (a === 'pushTest') pushTest();
-  if (a === 'pushHelp') openModal(pushHelpHTML());
-  if (a === 'pushRe') { pushChk = null; pushCheck(); const e = $('pushChk'); if (e) e.innerHTML = pushBoxInner(); }
   if (a === 'kaRefresh') kasseLoad(true);
   if (a === 'kaExcel') kasseExcel();
   if (a === 'kaInv') kasseInvoice(b.dataset.u, +b.dataset.amt || 0);
@@ -3426,7 +3423,7 @@ function renderExtra() {
   if (!extraTab) { el.innerHTML = ''; return; }
   if (extraTab === 'best') el.innerHTML = renderBest();
   if (extraTab === 'album') el.innerHTML = renderAlbum();
-  if (extraTab === 'konto') { el.innerHTML = renderKonto(); if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); }
+  if (extraTab === 'konto') el.innerHTML = renderKonto();
   if (extraTab === 'kasse') el.innerHTML = renderKasse();
   bcBadge();
   if (extraTab === 'wrap') el.innerHTML = renderWrap();
@@ -3746,7 +3743,7 @@ function myPaysHTML() {
   return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen.</div>';
 }
 function renderKonto() {
-  const bcH = pushBoxHTML() + bcKontoHTML();
+  const bcH = bcKontoHTML();
   if (!S.myAll) return bcH + '<div class="empty">' + (S.mineLoading ? 'Lade deine Buchungen …' : 'Konnte nicht geladen werden.') + '</div>';
   const se = season(), K = kontoData(kontoPeriod);
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm" data-xa="kRefresh">Aktualisieren</button></div>';
@@ -3777,13 +3774,13 @@ async function pushCheck() {
     if (window.__DEMO) { rows.push([null, 'Im Demo-Modus nicht verfügbar.']); r.ok = null; return; }
     const sup = 'Notification' in window && !!navigator.serviceWorker && 'PushManager' in window;
     if (!sup) {
-      rows.push([false, env.ios && !env.pwa ? 'Auf dem iPhone geht Push nur, wenn die App zum Home-Bildschirm hinzugefügt ist (Anleitung unten).' : 'Dieser Browser kann keine Push-Nachrichten' + (env.inApp ? ' (du bist in einem App-internen Browser, z. B. aus WhatsApp – öffne die Seite im richtigen Browser).' : '.')]);
+      rows.push([false, env.ios && !env.pwa ? 'Auf dem iPhone geht Push nur, wenn die App zum Home-Bildschirm hinzugefügt ist (siehe „Anleitung“).' : 'Dieser Browser kann keine Push-Nachrichten' + (env.inApp ? ' (du bist in einem App-internen Browser, z. B. aus WhatsApp – öffne die Seite im richtigen Browser).' : '.')]);
       return;
     }
     rows.push([true, 'Handy und Browser können Push' + (env.ios ? ' (App vom Home-Bildschirm ✓)' : '') + '.']);
     const perm = Notification.permission; r.perm = perm;
     if (perm === 'granted') rows.push([true, 'Benachrichtigungen sind erlaubt.']);
-    else if (perm === 'denied') { rows.push([false, 'Benachrichtigungen sind blockiert – das muss in den Handy-Einstellungen wieder erlaubt werden (Anleitung unten).']); return; }
+    else if (perm === 'denied') { rows.push([false, 'Benachrichtigungen sind blockiert – das muss in den Handy-Einstellungen wieder erlaubt werden (siehe „Anleitung“).']); return; }
     else { rows.push([false, 'Benachrichtigungen sind noch nicht erlaubt – tippe auf „Aktivieren“.']); return; }
     if (!PUSH_VAPID) { rows.push([false, 'Push ist in dieser App-Version nicht eingerichtet.']); return; }
     let tok = '';
@@ -3816,7 +3813,19 @@ function pushBoxInner() {
   h += '<div class="row" style="margin-top:8px">' + (fix ? '<button class="b sm pri" data-xa="pushFix">Aktivieren</button>' : '') + (c.perm === 'granted' ? '<button class="b sm" data-xa="pushTest">Testmeldung</button>' : '') + '<button class="b sm" data-xa="pushRe">Neu prüfen</button><button class="b sm" data-xa="pushHelp">Anleitung</button></div>';
   return h;
 }
-const pushBoxHTML = () => (S.user && S.me ? '<div class="note" id="pushChk" style="margin-bottom:10px">' + pushBoxInner() + '</div>' : '');
+function pushShow() {
+  const el = $('pushChk'); if (!el) return;
+  el.hidden = !(S.user && S.me); if (el.hidden) return;
+  el.innerHTML = pushBoxInner();
+  if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck();
+}
+function pushAct(a) {
+  if (a === 'pushFix') pushFix();
+  if (a === 'pushTest') pushTest();
+  if (a === 'pushHelp') openModal(pushHelpHTML());
+  if (a === 'pushRe') { pushChk = null; pushCheck(); const e = $('pushChk'); if (e) e.innerHTML = pushBoxInner(); }
+  if (a === 'pushMin') { try { localStorage.setItem('strichliste_pushmin', pushMin() ? '0' : '1'); } catch (err) {} const e2 = $('pushChk'); if (e2) e2.innerHTML = pushBoxInner(); }
+}
 async function pushFix() {
   try {
     if (!('Notification' in window)) { openModal(pushHelpHTML()); return; }
@@ -3838,10 +3847,10 @@ async function pushTest() {
 function pushHelpHTML() {
   const env = camEnv(), host = esc(location.host);
   let h = '<h2>Push-Benachrichtigungen</h2><p>Mit Push meldet sich dein Handy, auch wenn die App <b>geschlossen</b> ist – zum Beispiel wenn dein Antrag gebucht wurde oder eine Zahlung angefordert wird.</p>';
-  const ios = '<h3 class="sub3">iPhone</h3><ol class="steps"><li>Voraussetzung: iOS 16.4 oder neuer.</li><li>Die Seite in <b>Safari</b> öffnen → <b>Teilen</b> <span class="ico">' + SHARE_ICO + '</span> → <b>„Zum Home-Bildschirm“</b>. Nur so geht Push auf dem iPhone.</li><li>Die App <b>vom Home-Bildschirm</b> starten (nicht aus Safari), in <b>Mein Konto</b> auf <b>„Aktivieren“</b> tippen und <b>„Erlauben“</b> wählen.</li><li>Falls blockiert: iPhone-<b>Einstellungen</b> → <b>Mitteilungen</b> → die App suchen → <b>Mitteilungen erlauben</b> einschalten.</li></ol>';
-  const and = '<h3 class="sub3">Android</h3><ol class="steps"><li>In <b>Mein Konto</b> auf <b>„Aktivieren“</b> tippen und <b>„Zulassen“</b> wählen.</li><li>Falls blockiert: In <b>Chrome</b> oben rechts <b>⋮</b> → <b>Einstellungen</b> → <b>Website-Einstellungen</b> → <b>Benachrichtigungen</b> → bei <b>' + host + '</b> auf <b>Zulassen</b> stellen.</li><li>Bei einer installierten App: App-Symbol lange drücken → <b>App-Info</b> → <b>Benachrichtigungen</b> einschalten.</li><li>Kommt trotzdem nichts: in den Android-Einstellungen prüfen, ob für Chrome bzw. die App <b>Benachrichtigungen</b> an sind und kein Energiesparmodus die App stoppt.</li></ol>';
+  const ios = '<h3 class="sub3">iPhone</h3><ol class="steps"><li>Voraussetzung: iOS 16.4 oder neuer.</li><li>Die Seite in <b>Safari</b> öffnen → <b>Teilen</b> <span class="ico">' + SHARE_ICO + '</span> → <b>„Zum Home-Bildschirm“</b>. Nur so geht Push auf dem iPhone.</li><li>Die App <b>vom Home-Bildschirm</b> starten (nicht aus Safari), oben auf deinen <b>Namen</b> tippen, bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Erlauben“</b> wählen.</li><li>Falls blockiert: iPhone-<b>Einstellungen</b> → <b>Mitteilungen</b> → die App suchen → <b>Mitteilungen erlauben</b> einschalten.</li></ol>';
+  const and = '<h3 class="sub3">Android</h3><ol class="steps"><li>Oben auf deinen <b>Namen</b> tippen, dort bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Zulassen“</b> wählen.</li><li>Falls blockiert: In <b>Chrome</b> oben rechts <b>⋮</b> → <b>Einstellungen</b> → <b>Website-Einstellungen</b> → <b>Benachrichtigungen</b> → bei <b>' + host + '</b> auf <b>Zulassen</b> stellen.</li><li>Bei einer installierten App: App-Symbol lange drücken → <b>App-Info</b> → <b>Benachrichtigungen</b> einschalten.</li><li>Kommt trotzdem nichts: in den Android-Einstellungen prüfen, ob für Chrome bzw. die App <b>Benachrichtigungen</b> an sind und kein Energiesparmodus die App stoppt.</li></ol>';
   h += env.ios ? ios + and : and + ios;
-  h += '<p style="font-size:.8rem;color:var(--mu)">Die Namen der Menüpunkte sind je nach Handy leicht anders. Danach in Mein Konto auf <b>„Neu prüfen“</b> tippen – bei „angemeldet“ ✅ ist alles bereit.</p>';
+  h += '<p style="font-size:.8rem;color:var(--mu)">Die Namen der Menüpunkte sind je nach Handy leicht anders. Danach oben unter deinem Namen auf <b>„Neu prüfen“</b> tippen – bei „angemeldet“ ✅ ist alles bereit.</p>';
   return h;
 }
 
@@ -8972,6 +8981,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.42.2', d: '2026-12-07', i: [
+    ['m', 'Der Block „Benachrichtigungen“ steht jetzt oben unter deinem Namen (bei Foto, Ansicht, Passwort und Abmelden) statt in Mein Konto.']
+  ] },
   { v: '2.42.1', d: '2026-12-07', i: [
     ['m', 'Mein Konto: Der Block „Benachrichtigungen“ lässt sich mit einem Tipp auf die Überschrift einklappen (bleibt gemerkt).']
   ] },

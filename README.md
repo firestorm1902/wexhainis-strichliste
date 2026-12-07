@@ -247,7 +247,7 @@ Unter der Liste „Deine Getränke heute“ gibt es bis zu vier Reiter. Welche j
 |---|---|
 | **Bestenliste** | heute oder gesamt, Personen und Gruppen. Wonach gewertet wird, legt der Super-Admin fest (Standard: alkoholfreie Getränke). |
 | **Sammelalbum** | alle Easter Eggs als Abzeichen. Antippen zeigt, wie man es bekommt, und bei gesammelten wie oft und wann zuletzt. Minderjährige sehen nur die alkoholfreien. |
-| **Mein Konto** | eigene Getränke und Kosten der Saison (11.11. bis Aschermittwoch) pro Tag und Getränk, als Excel herunterladbar. Ganz oben steht der Block **🔔 Benachrichtigungen**: Er zeigt, ob Push auf diesem Handy aktiv ist (Erlaubnis da? für Push angemeldet?), mit den Knöpfen **Aktivieren**, **Testmeldung** (kommt vom Handy selbst), **Neu prüfen** und **Anleitung** (Android und iPhone). Bei ✅ „angemeldet“ kommen Meldungen auch bei geschlossener App. |
+| **Mein Konto** | eigene Getränke und Kosten der Saison (11.11. bis Aschermittwoch) pro Tag und Getränk, als Excel herunterladbar. Der Block **🔔 Benachrichtigungen** steht oben unter dem eigenen Namen (bei Foto, Ansicht, Passwort): Er zeigt, ob Push auf diesem Handy aktiv ist (Erlaubnis da? für Push angemeldet?), mit den Knöpfen **Aktivieren**, **Testmeldung** (kommt vom Handy selbst), **Neu prüfen** und **Anleitung** (Android und iPhone). Bei ✅ „angemeldet“ kommen Meldungen auch bei geschlossener App. |
 | **Rückblick** | die eigene Saison wie ein Jahresrückblick: Getränke, Tage, Lieblingsgetränk, stärkster Tag, Easter Eggs, Platz der Gruppe und ein Fasnets-Titel. **Als Bild teilen** erzeugt ein Bild für WhatsApp oder Instagram. Ab Aschermittwoch erscheint oben ein Hinweis. |
 
 ## Fasnets-Titel im Rückblick
@@ -551,14 +551,14 @@ Hinweise:
 
 ## Update der App
 
-Aktuell ist **Version v2.42.1**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
+Aktuell ist **Version v2.42.2**. Die Nummer folgt dem Muster **vHaupt.Neben.Fehler** (bis Version 103 wurde fortlaufend gezählt):
 - **Fehler** hochzählen (v2.0.0 → v2.0.1) bei kleinen Korrekturen,
 - **Neben** hochzählen (v2.0.1 → v2.1.0) bei neuen Funktionen,
 - **Haupt** hochzählen (v2.1.0 → v3.0.0) bei großen Umbauten.
 
 Nach Änderungen an zwei Stellen gleich ändern:
-- in `index.html`: `const APP_VERSION = '2.42.1';`
-- in `sw.js`: `const VERSION = 'strichliste-v2.42.1';`
+- in `index.html`: `const APP_VERSION = '2.42.2';`
+- in `sw.js`: `const VERSION = 'strichliste-v2.42.2';`
 
 Dazu oben in der Liste `CHANGELOG` (in `index.html`) einen Eintrag ergänzen: `{ v: '2.0.1', d: 'JJJJ-MM-TT', i: [['m', 'Text für alle'], ['a', 'Text nur für Admins']] }`. Rollen: `m` alle Mitglieder, `b` Vorstand, `a` Admins, `s` Super-Admin.
 
@@ -591,7 +591,7 @@ Unten auf **„Version v…“** tippen → Versionsverlauf. Jeder sieht nur, wa
 
 Seit Version 56 gibt es neue Regeln (`dused` für die Buchungsgrenze; vorher Backup, `dsum` und `theme`). Falls noch nicht geschehen: `firestore.rules` neu in die Firebase-Konsole einfügen und veröffentlichen.
 
-Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.42.1“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Ab v2.19.0 lädt die App eine neue Version **automatisch neu**, sobald dort gerade niemand etwas macht (nicht beim Tippen, Scannen, in Dialogen; 20 Sekunden ohne Bedienung). Der Super-Admin kann unter Einstellungen → **„App-Update an alle“** alle offenen Handys mit älterer Version sofort zum Aktualisieren bringen (Firestore `config/app`, schreibt nur der Super-Admin; höchstens 3 Versuche pro Auslösung, falls GitHub Pages noch die alte Version liefert). Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
+Dann holen sich alle Handys beim nächsten Öffnen mit Netz die neue Version. Ganz unten auf der Seite steht „Version v2.42.2“. Daran siehst du, ob das Update auf einem Handy angekommen ist. Ab v2.19.0 lädt die App eine neue Version **automatisch neu**, sobald dort gerade niemand etwas macht (nicht beim Tippen, Scannen, in Dialogen; 20 Sekunden ohne Bedienung). Der Super-Admin kann unter Einstellungen → **„App-Update an alle“** alle offenen Handys mit älterer Version sofort zum Aktualisieren bringen (Firestore `config/app`, schreibt nur der Super-Admin; höchstens 3 Versuche pro Auslösung, falls GitHub Pages noch die alte Version liefert). Falls nicht: die Seite schließen und neu öffnen, beim zweiten Öffnen ist die neue Version aktiv.
 
 ## Daten aus der Offline-Version übernehmen
 
