@@ -449,6 +449,7 @@ html.party.fx-beat .b.pri{animation:partyHue 3s linear infinite,fxBeat 1s ease-i
 .paypop-in .pp-a{font:800 2.6rem/1.1 "Oswald","Arial Narrow",sans-serif;margin:10px 0}
 .paypop-in p{margin:6px 0;font-size:1.05rem;line-height:1.45}
 .paypop-in .pp-s{color:var(--mu);font-size:.9rem}
+.drkl{margin-top:6px;font-size:.88rem}.drkl>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-top:1px solid rgba(127,127,127,.25)}.drkl>div span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .paypop-in .pp-b{text-align:left;background:var(--bg2,rgba(127,127,127,.12));border-radius:12px;padding:10px 12px;margin:10px 0}
 .paypop-in .pp-r{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;padding:2px 0}.paypop-in .pp-r span{color:var(--mu)}.paypop-in .pp-r b{text-align:right;word-break:break-all}
 .paypop-in .b{display:block;width:100%;margin-top:12px;padding:15px;font-size:1.1rem}
@@ -1045,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.34.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.34.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5618,7 +5619,9 @@ function summaryInner(rows, running) {
   const open = rows.filter(r => r.c == null).length, bad = rows.filter(r => r.diff !== null && r.diff !== 0);
   const missing = bad.filter(r => r.diff < 0).reduce((a, r) => a - r.diff, 0), extra = bad.filter(r => r.diff > 0).reduce((a, r) => a + r.diff, 0);
   const cost = bad.filter(r => r.diff < 0).reduce((a, r) => a - r.diff * (r.p.price || 0), 0);
-  let h = '<div class="note ok">' + drunk + ' Getränke gebucht' + (value ? ', Wert ' + money(value) : '') + '.</div>';
+  const per = rows.filter(r => r.u > 0).sort((a, b) => b.u - a.u || String(a.p.name).localeCompare(String(b.p.name), 'de'));
+  let h = '<div class="note ok">' + drunk + ' Getränke gebucht' + (value ? ', Wert ' + money(value) : '') + '.' +
+    (per.length ? '<div class="drkl">' + per.map(r => '<div><span>' + esc(r.p.name) + '</span><span>' + r.u + '× · ' + ((r.p.price || 0) ? money(r.u * r.p.price) : '–') + '</span></div>').join('') + '</div>' : '') + '</div>';
   const lows = rows.map(r => Object.assign({}, r, { lvl: lowLevel(r) })).filter(r => r.lvl);
   if (lows.length) {
     const leer = lows.filter(r => r.lvl === 'leer'), knapp = lows.filter(r => r.lvl === 'low');
@@ -8719,6 +8722,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.34.1', d: '2026-12-07', i: [
+    ['a', 'Tag-Verwaltung: Unter „x Getränke gebucht“ steht jetzt, wie viele von welchem Getränk gebucht wurden und was jede Position wert ist.']
+  ] },
   { v: '2.34.0', d: '2026-12-07', i: [
     ['a', 'Super-Admin: Im Bereich Kasse lässt sich „Begleichung beantragen“ für Mitglieder ein- und ausschalten (ohne Regeländerung). Ausgeschaltet verschwindet der Knopf und der Hinweis in der Zahlungsaufforderung; schon gestellte Anträge bleiben bearbeitbar.']
   ] },
