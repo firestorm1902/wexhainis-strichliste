@@ -1046,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.37.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.37.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3628,6 +3628,7 @@ function myOpen() {
   return { cost, paid, open: Math.round((cost - paid) * 100) / 100 };
 }
 /* Begleichungsantrag: Mitglied meldet „ich zahle X“ (gesamter offener Betrag oder ein eigener Betrag), der Kassenwart prüft und bucht */
+const prGone = r => r.status === 'ok' && !!r.payId && Array.isArray(S.myPays) && !S.myPays.some(p => p.id === r.payId); // gebuchter Antrag, dessen Zahlung nicht mehr existiert (auch bei früher stornierten)
 const prStorno = r => r.status === 'no' && r.reason === 'Zahlung storniert'; // gebuchter Antrag, dessen Zahlung später storniert wurde
 const prSeen = () => { try { return +localStorage.getItem('strichliste_prseen') || 0; } catch (e) { return 0; } };
 const prMarkSeen = () => { try { localStorage.setItem('strichliste_prseen', String(Date.now())); } catch (e) {} };
@@ -3688,14 +3689,14 @@ function listenCash() {
 }
 const prOn = () => !(S.features && S.features.prOff); // Begleichung beantragen: vom Super-Admin abschaltbar (config/features.prOff)
 function myPrHTML(o) {
-  listenPay();
+  listenPay(); myPaysLoad();
   const L = S.myPayReqs || [], op = L.filter(x => x.status === 'open'), last = L.filter(x => x.status !== 'open').sort((a, b) => (b.at || b.t) - (a.at || a.t))[0];
   prMarkSeen();
   let h = '';
   (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(a.byName || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
   op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
-  if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' ? 'gebucht ✓' : prStorno(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
+  if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' && !prGone(last) ? 'gebucht ✓' : prStorno(last) || prGone(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
   return h;
 }
 async function prNew() {
@@ -8819,6 +8820,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.37.3', d: '2026-12-07', i: [
+    ['b', 'Auch früher stornierte Zahlungen: Der Hinweis „Letzter Antrag: gebucht ✓“ verschwindet, wenn die Zahlung nicht mehr existiert.']
+  ] },
   { v: '2.37.2', d: '2026-12-07', i: [
     ['a', 'Wird eine auf Antrag gebuchte Zahlung storniert, bekommt das Mitglied eine Meldung (Glocke und Hinweis) und im Konto steht nicht mehr „Letzter Antrag: gebucht ✓“, sondern „Zahlung storniert, der Betrag ist wieder offen“.']
   ] },
