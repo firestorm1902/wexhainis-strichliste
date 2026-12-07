@@ -776,6 +776,18 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // Strichliste – Push-Nachrichten (seit v2.40.0): jedes Handy trägt seine FCM-Kennung in pushTokens/{eigene Nutzer-ID} ein;
+    // gelesen wird nur von der eigenen Person (der Server-Teil in functions/ liest mit Admin-Rechten und braucht keine Regel).
+    // WexSuperAdmin (seit v1.9.0): der Super-Admin liest, wer Push aktiviert hat (Anzahl Geräte, Zeitpunkt) – nur lesen, nichts ändern.
+    match /pushTokens/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow read: if isSuper();
+      allow create, update: if slActive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 't'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
+        && request.resource.data.t is number;
+    }
+
     // Buchungen
     match /scans/{id} {
       // Mitglieder sehen nur ihre eigenen Buchungen, Admins und Vorstand alle
