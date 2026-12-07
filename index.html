@@ -1046,7 +1046,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.37.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.37.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1899,7 +1899,7 @@ function bellItems() {
     if (window.__updAt && $('updBar') && !$('updBar').hidden) out.push({ key: 'upd:' + window.__updAt, sec: 'App', go: 'upd', icon: '⬆️', t: 'Neue App-Version da – tippen zum Neuladen' });
   }
   if (memberOk()) {
-    (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).forEach(r => out.push({ key: 'mypr:' + r.id + ':' + r.at, sec: 'Begleichung', go: 'konto', icon: r.status === 'ok' ? '✅' : '❌', t: 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht' : 'abgelehnt') + (r.reason ? ' – ' + String(r.reason).slice(0, 50) : '') }));
+    (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).forEach(r => out.push({ key: 'mypr:' + r.id + ':' + r.at, sec: 'Begleichung', go: 'konto', icon: prStorno(r) ? '↩️' : r.status === 'ok' ? '✅' : '❌', t: prStorno(r) ? 'Deine gebuchte Zahlung über ' + money(r.amt) + ' wurde storniert – der Betrag ist wieder offen.' : 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht' : 'abgelehnt') + (r.reason ? ' – ' + String(r.reason).slice(0, 50) : '') }));
     (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (a.byName || 'der Kasse') + ': ' + money(a.amt) }));
   }
   if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') }));
@@ -3628,6 +3628,7 @@ function myOpen() {
   return { cost, paid, open: Math.round((cost - paid) * 100) / 100 };
 }
 /* Begleichungsantrag: Mitglied meldet „ich zahle X“ (gesamter offener Betrag oder ein eigener Betrag), der Kassenwart prüft und bucht */
+const prStorno = r => r.status === 'no' && r.reason === 'Zahlung storniert'; // gebuchter Antrag, dessen Zahlung später storniert wurde
 const prSeen = () => { try { return +localStorage.getItem('strichliste_prseen') || 0; } catch (e) { return 0; } };
 const prMarkSeen = () => { try { localStorage.setItem('strichliste_prseen', String(Date.now())); } catch (e) {} };
 const payAskOpen = a => { const o = myOpen(); return !o || o.open > 0.004; };
@@ -3639,7 +3640,7 @@ function listenPay() {
   unsub.myPayReqs = F.onSnapshot(F.query(col('payreq'), F.where('uid', '==', S.user.uid)), snap => {
     const old = {}; (S.myPayReqs || []).forEach(r => { old[r.id] = r.status; });
     S.myPayReqs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
-    if (!f1) S.myPayReqs.forEach(r => { if (old[r.id] === 'open' && r.status !== 'open') { const t = 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht ✓' : 'abgelehnt'); noteToast(t); notifyBg('Begleichung ' + (r.status === 'ok' ? 'gebucht ✓' : 'abgelehnt'), money(r.amt) + (r.reason ? ' – ' + r.reason : ''), 'myreq', 'konto'); buzz(120); } });
+    if (!f1) S.myPayReqs.forEach(r => { if (old[r.id] === 'ok' && prStorno(r)) { noteToast('Deine gebuchte Zahlung über ' + money(r.amt) + ' wurde storniert – der Betrag ist wieder offen'); notifyBg('Zahlung storniert', money(r.amt) + ' ist wieder offen', 'myreq', 'konto'); buzz(120); } else if (old[r.id] === 'open' && r.status !== 'open') { const t = 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht ✓' : 'abgelehnt'); noteToast(t); notifyBg('Begleichung ' + (r.status === 'ok' ? 'gebucht ✓' : 'abgelehnt'), money(r.amt) + (r.reason ? ' – ' + r.reason : ''), 'myreq', 'konto'); buzz(120); } });
     f1 = false; if (extraTab === 'konto') renderExtra(); updateBadge();
   }, err => { console.warn('payreq', err); S.myPayReqs = []; });
   unsub.myPayAsk = F.onSnapshot(F.query(col('payask'), F.where('uid', '==', S.user.uid)), snap => {
@@ -3694,7 +3695,7 @@ function myPrHTML(o) {
   (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(a.byName || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
   op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
-  if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' ? 'gebucht ✓' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
+  if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' ? 'gebucht ✓' : prStorno(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
   return h;
 }
 async function prNew() {
@@ -4163,7 +4164,11 @@ async function kasseStorno(id) {
   const p = S.kasse.pays.find(x => x.id === id); if (!p) return;
   if (!await ask('Zahlung ' + money(p.amt) + ' von ' + p.name + ' löschen?', { ok: 'Löschen' })) return;
   S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra();
-  F.deleteDoc(dref('pays', id)).then(() => logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name)).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
+  F.deleteDoc(dref('pays', id)).then(async () => {
+    logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name);
+    // war die Zahlung aus einem Begleichungsantrag gebucht, erfährt das Mitglied von der Stornierung (Antrag wird auf „Zahlung storniert“ gesetzt)
+    try { const q = await F.getDocs(F.query(col('payreq'), F.where('payId', '==', id))); await Promise.all(q.docs.map(x => F.updateDoc(dref('payreq', x.id), { status: 'no', reason: 'Zahlung storniert', by: S.user.uid, byName: S.me || '', at: Date.now() }))); } catch (e) { console.warn('payreq storno', e); }
+  }).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
 }
 function kasseSheets() {
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid);
@@ -8814,6 +8819,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.37.2', d: '2026-12-07', i: [
+    ['a', 'Wird eine auf Antrag gebuchte Zahlung storniert, bekommt das Mitglied eine Meldung (Glocke und Hinweis) und im Konto steht nicht mehr „Letzter Antrag: gebucht ✓“, sondern „Zahlung storniert, der Betrag ist wieder offen“.']
+  ] },
   { v: '2.37.1', d: '2026-12-07', i: [
     ['m', 'Saison-Übersicht: Die Auswahl zeigt jetzt alle vom Super-Admin angelegten Saisons und die laufende Saison, auch wenn es darin noch keine Tage gibt.']
   ] },
