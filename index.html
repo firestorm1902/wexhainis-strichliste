@@ -1052,7 +1052,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.42.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.42.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3352,6 +3352,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kRefresh') { S.myAll = null; loadMine(); }
   if (a === 'kExcel') kontoExcel();
   if (a === 'pushFix') pushFix();
+  if (a === 'pushMin') { try { localStorage.setItem('strichliste_pushmin', pushMin() ? '0' : '1'); } catch (err) {} const e2 = $('pushChk'); if (e2) e2.innerHTML = pushBoxInner(); }
   if (a === 'pushTest') pushTest();
   if (a === 'pushHelp') openModal(pushHelpHTML());
   if (a === 'pushRe') { pushChk = null; pushCheck(); const e = $('pushChk'); if (e) e.innerHTML = pushBoxInner(); }
@@ -3802,11 +3803,13 @@ async function pushCheck() {
   } catch (e) { rows.push([null, 'Prüfung nicht möglich.']); }
   finally { r.busy = false; r.t = Date.now(); const el = $('pushChk'); if (el) el.innerHTML = pushBoxInner(); }
 }
+const pushMin = () => { try { return localStorage.getItem('strichliste_pushmin') === '1'; } catch (e) { return false; } };
 function pushBoxInner() {
-  const c = pushChk;
-  let h = '<b>🔔 Benachrichtigungen</b>';
+  const c = pushChk, min = pushMin();
+  const st = !c || c.busy ? '' : c.ok === true ? ' <span class="tag act">aktiv</span>' : c.ok === false ? ' <span class="tag" style="color:var(--pen)">nicht aktiv</span>' : '';
+  let h = '<button type="button" class="linkbtn" data-xa="pushMin" aria-expanded="' + (min ? 'false' : 'true') + '" style="display:flex;width:100%;align-items:center;gap:6px;text-align:left;color:inherit;padding:0"><b>🔔 Benachrichtigungen</b>' + st + '<span style="margin-left:auto" aria-hidden="true">' + (min ? '▸' : '▾') + '</span></button>';
+  if (min) return h;
   if (!c || c.busy) return h + '<div style="font-size:.85rem;color:var(--mu);margin-top:4px">Wird geprüft …</div>';
-  h += c.ok === true ? ' <span class="tag act">aktiv</span>' : c.ok === false ? ' <span class="tag" style="color:var(--pen)">nicht aktiv</span>' : '';
   h += '<div style="margin-top:6px">' + c.rows.map(x => '<div style="font-size:.86rem;margin:3px 0">' + (x[0] === true ? '✅' : x[0] === false ? '❌' : '➖') + ' ' + esc(x[1]) + '</div>').join('') + '</div>';
   if (c.ok === true) h += '<div style="font-size:.8rem;color:var(--mu);margin-top:4px">Du bekommst Meldungen auch, wenn die App geschlossen ist.</div>';
   const fix = c.ok !== true && c.perm !== 'denied' && !(c.rows[0] && c.rows[0][0] === false && !c.perm);
@@ -8969,6 +8972,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.42.1', d: '2026-12-07', i: [
+    ['m', 'Mein Konto: Der Block „Benachrichtigungen“ lässt sich mit einem Tipp auf die Überschrift einklappen (bleibt gemerkt).']
+  ] },
   { v: '2.42.0', d: '2026-12-07', i: [
     ['a', 'Mein Konto: Block „🔔 Benachrichtigungen“ – zeigt, ob Push auf diesem Handy aktiv ist (erlaubt? angemeldet?), mit „Aktivieren“, „Testmeldung“, „Neu prüfen“ und einer Anleitung für Android und iPhone.']
   ] },
