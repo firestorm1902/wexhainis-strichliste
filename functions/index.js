@@ -68,15 +68,15 @@ async function pushTo(uids, p) {
 exports.pushNeuerAntrag = onDocumentCreated({ ...opt, document: 'payreq/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
   const uids = (await kasseUids()).filter(u => u !== r.uid);
-  await pushTo(uids, { title: '💶 Antrag auf Begleichung', body: (r.name || 'Jemand') + ': ' + eur(r.amt), go: 'kasse', tag: 'req-new' });
+  await pushTo(uids, { title: '💶 Antrag auf Begleichung', body: (r.name || 'Jemand') + ': ' + eur(r.amt), go: 'kasse', tag: 'req-new:' + event.params.id });
 });
 
 // 2. + 3. Antwort auf Antrag bzw. Storno → Mitglied
 exports.pushAntragAntwort = onDocumentUpdated({ ...opt, document: 'payreq/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid) return;
-  if (b.status === 'open' && a.status === 'ok') return pushTo([a.uid], { title: 'Begleichung gebucht ✓', body: eur(a.amt), go: 'konto', tag: 'myreq' });
-  if (b.status === 'open' && a.status === 'no') return pushTo([a.uid], { title: 'Begleichung abgelehnt', body: eur(a.amt) + (a.reason ? ' – ' + String(a.reason).slice(0, 80) : ''), go: 'konto', tag: 'myreq' });
-  if (b.status === 'ok' && a.status === 'no' && a.reason === 'Zahlung storniert') return pushTo([a.uid], { title: 'Zahlung storniert', body: eur(a.amt) + ' ist wieder offen', go: 'konto', tag: 'myreq' });
+  if (b.status === 'open' && a.status === 'ok') return pushTo([a.uid], { title: 'Begleichung gebucht ✓', body: eur(a.amt), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
+  if (b.status === 'open' && a.status === 'no') return pushTo([a.uid], { title: 'Begleichung abgelehnt', body: eur(a.amt) + (a.reason ? ' – ' + String(a.reason).slice(0, 80) : ''), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
+  if (b.status === 'ok' && a.status === 'no' && a.reason === 'Zahlung storniert') return pushTo([a.uid], { title: 'Zahlung storniert', body: eur(a.amt) + ' ist wieder offen', go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
 });
 
 // 4. Zahlungsaufforderung → Mitglied (auch beim Ersetzen einer bestehenden)
@@ -91,34 +91,34 @@ exports.pushAufforderung = onDocumentWritten({ ...opt, document: 'payask/{uid}' 
 exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
   const uids = (await adminUids()).filter(u => u !== r.uid);
-  await pushTo(uids, { title: 'Neuer Korrekturantrag', body: (r.name || 'Jemand') + ': ' + await reqTxt(r), go: 'admin', tag: 'req-new' });
+  await pushTo(uids, { title: 'Neuer Korrekturantrag', body: (r.name || 'Jemand') + ': ' + await reqTxt(r), go: 'admin', tag: 'req-new:' + event.params.id });
 });
 
 // 6. Korrekturantrag entschieden → antragstellende Person
 exports.pushKorrekturAntwort = onDocumentUpdated({ ...opt, document: 'reqs/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || b.status !== 'open' || a.status === 'open') return;
-  await pushTo([a.uid], { title: 'Antrag ' + (a.status === 'ok' ? 'genehmigt ✓' : 'abgelehnt'), body: await reqTxt(a) + (a.reason ? ' – ' + cut(a.reason, 80) : ''), go: 'myreq', tag: 'myreq' });
+  await pushTo([a.uid], { title: 'Antrag ' + (a.status === 'ok' ? 'genehmigt ✓' : 'abgelehnt'), body: await reqTxt(a) + (a.reason ? ' – ' + cut(a.reason, 80) : ''), go: 'myreq', tag: 'myreq:' + event.params.id });
 });
 
 // 7. Rückfrage eines Admins → Mitglied (neu) bzw. Antwort → fragender Admin
 exports.pushRueckfrage = onDocumentCreated({ ...opt, document: 'asks/{id}' }, async event => {
   const a = event.data && event.data.data(); if (!a || !a.uid || a.status !== 'open') return;
-  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: '', tag: 'myask' });
+  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: '', tag: 'myask:' + event.params.id });
 });
 exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.by || !a.answerAt || a.answerAt === b.answerAt) return;
-  await pushTo([a.by], { title: 'Antwort von ' + (a.name || 'Mitglied'), body: cut(a.answer, 140), go: 'admin', tag: 'ask-ans' });
+  await pushTo([a.by], { title: 'Antwort von ' + (a.name || 'Mitglied'), body: cut(a.answer, 140), go: 'admin', tag: 'ask-ans:' + event.params.id });
 });
 
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
   const m = event.data && event.data.data(); if (!m) return;
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
-  await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new' });
+  await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !a.replyAt || a.replyAt === b.replyAt) return;
-  await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply' });
+  await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply:' + event.params.id });
 });
 
 // 9. Getränk ausgebucht (gebucht ≥ eingeladen + Reserve) → Getränke-Admins und Super-Admin
@@ -132,7 +132,7 @@ exports.pushAusgebucht = onDocumentUpdated({ ...opt, document: 'dused/{dayId}' }
   if (p.over == null || p.over === '' || !Object.keys(load).some(k => load[k] > 0)) return; // ohne Buchungsgrenze nichts melden
   const lim = (+load[pid] || 0) + (+p.over || 0);
   if (!(nb < lim && na >= lim)) return;
-  await pushTo(await adminUids(), { title: (p.name || 'Getränk') + ' ist ausgebucht', body: 'Eingeladen ' + (+load[pid] || 0) + ' + Reserve ' + (+p.over || 0) + ' – alle gebucht', go: 'admin', tag: 'soldout' });
+  await pushTo(await adminUids(), { title: (p.name || 'Getränk') + ' ist ausgebucht', body: 'Eingeladen ' + (+load[pid] || 0) + ' + Reserve ' + (+p.over || 0) + ' – alle gebucht', go: 'admin', tag: 'soldout:' + event.params.dayId + ':' + pid });
 });
 
 // 10. Nachricht des Super-Admins → alle / Admins und Vorstand / einzelne Personen
@@ -144,5 +144,5 @@ exports.pushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'bcmsg/{id}'
   else if (b.to === 'staff') uids = await activeUids(u => u.role === 'admin' || u.role === 'vorstand');
   else uids = await activeUids();
   uids = uids.filter(u => u !== b.by);
-  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (b.byName || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc-' + event.params.id });
+  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (b.byName || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc:' + event.params.id });
 });
