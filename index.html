@@ -1053,7 +1053,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.45.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.46.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3380,6 +3380,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaWaAll') kasseWaAll();
   if (a === 'kaPay') kassePay(b.dataset.u, false);
   if (a === 'kaAll') kassePay(b.dataset.u, true);
+  if (a === 'kaBonus') kasseBonus(b.dataset.u);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
   if (a === 'kaMore') { S.kasseAll = !S.kasseAll; renderExtra(); }
   if (a === 'wShare') wrapShare();
@@ -3647,8 +3648,8 @@ const paySum = L => Math.round((L || []).reduce((a, p) => a + (+p.amt || 0), 0) 
 // Offen gesamt = alle Kosten (alle Tage, Preis zum Zeitpunkt der Buchung) − alle Zahlungen
 function myOpen() {
   if (!S.myAll) return null;
-  const cost = kontoData('all').cost, paid = paySum(S.myPays);
-  return { cost, paid, open: Math.round((cost - paid) * 100) / 100 };
+  const L = S.myPays || [], cost = kontoData('all').cost, paid = paySum(L.filter(p => p.kind !== 'bonus')), bonus = paySum(L.filter(p => p.kind === 'bonus'));
+  return { cost, paid, bonus, open: Math.round((cost - paid - bonus) * 100) / 100 };
 }
 /* Begleichungsantrag: Mitglied meldet „ich zahle X“ (gesamter offener Betrag oder ein eigener Betrag), der Kassenwart prüft und bucht */
 const prGone = r => r.status === 'ok' && !!r.payId && Array.isArray(S.myPays) && !S.myPays.some(p => p.id === r.payId); // gebuchter Antrag, dessen Zahlung nicht mehr existiert (auch bei früher stornierten)
@@ -3748,12 +3749,13 @@ async function prWd(id) {
 }
 function myPaysHTML() {
   myPaysLoad();
-  const o = myOpen(); if (!o || (!o.paid && !o.cost)) return '';
+  const o = myOpen(); if (!o || (!o.paid && !o.cost && !o.bonus)) return '';
   let h = '<div class="wstats" style="margin-top:8px"><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + money(o.paid) + '</b><span style="color:var(--mu)">Bezahlt</span></div><div style="background:var(--white);border:1.5px solid ' + (o.open > 0.004 ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(Math.max(0, o.open)) + '</b><span style="color:var(--mu)">Noch offen (gesamt)</span></div></div>';
   if (o.open < -0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Guthaben: ' + money(-o.open) + '</div>';
+  if (o.bonus > 0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">🎁 Gutschrift (Bonus): ' + money(o.bonus) + ' – schon vom offenen Betrag abgezogen.</div>';
   const L = S.myPays || [];
-  if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
-  return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen.</div>';
+  if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
+  return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen und Gutschriften.</div>';
 }
 function renderKonto() {
   const bcH = bcKontoHTML();
@@ -3892,12 +3894,12 @@ const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
 let kaQ = '';
 function kasseRows() {
   const K = S.kasse; if (!K) return [];
-  const paid = {}; K.pays.forEach(p => { paid[p.uid] = (paid[p.uid] || 0) + (+p.amt || 0); });
-  const ids = new Set([...Object.keys(K.cost), ...Object.keys(paid)]);
+  const paid = {}, bon = {}; K.pays.forEach(p => { const m = p.kind === 'bonus' ? bon : paid; m[p.uid] = (m[p.uid] || 0) + (+p.amt || 0); }); // Gutschriften (kind 'bonus') mindern den offenen Betrag, zählen aber nicht als bezahlt
+  const ids = new Set([...Object.keys(K.cost), ...Object.keys(paid), ...Object.keys(bon)]);
   Object.keys(K.users).forEach(k => { const u = K.users[k]; if (!goneSL(u) && !u.pending && !u.blocked && !u.slBlock) ids.add(k); });
-  return [...ids].map(uid => { const u = K.users[uid] || {}, c = Math.round((K.cost[uid] || 0) * 100) / 100, p = Math.round((paid[uid] || 0) * 100) / 100;
-    return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: Math.round((c - p) * 100) / 100, gone: goneSL(u) }; })
-    .filter(r => !r.gone || r.cost || r.paid).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
+  return [...ids].map(uid => { const u = K.users[uid] || {}, c = Math.round((K.cost[uid] || 0) * 100) / 100, p = Math.round((paid[uid] || 0) * 100) / 100, b = Math.round((bon[uid] || 0) * 100) / 100;
+    return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, bonus: b, open: Math.round((c - p - b) * 100) / 100, gone: goneSL(u) }; })
+    .filter(r => !r.gone || r.cost || r.paid || r.bonus).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
 }
 // Was hat die Person getrunken, und was davon ist bezahlt? Zahlungen werden zuerst auf die ältesten Tage angerechnet.
 function kasseDetail(r) {
@@ -3948,7 +3950,7 @@ async function kassePrNo(id) {
 }
 function renderKasse() {
   if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
-  const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid);
+  const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid || r.bonus);
   const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button>' + (kasseCanPay() ? '<button class="b sm" data-xa="kaAskAll">📨 An alle auffordern</button><button class="b sm" data-xa="kaMailAll">✉️ Sammelmail</button><button class="b sm" data-xa="kaWaAll">💬 WhatsApp-Text</button>' : '') + '</div>';
   const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
@@ -3960,10 +3962,10 @@ function renderKasse() {
   h += '<input id="kaFind" type="search" placeholder="🔎 Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink);font:inherit;margin:0 0 8px">';
   h += R.map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
-    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
-      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
-      kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
-      pl.map(p => '<div class="rw"><span></span><span>' + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
+    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
+      kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
+      pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
   }).join('');
   return h;
 }
@@ -3981,7 +3983,7 @@ function kasseDays(r) {
   const K = S.kasse, L = K.items[r.uid] || [], price = pkPrice, byD = {};
   L.forEach(x => { (byD[x.day] = byD[x.day] || []).push(x.p); });
   const dd = id => (K.days[id] || {}).date || '';
-  let left = r.paid;
+  let left = r.paid + (r.bonus || 0);
   return Object.keys(byD).sort((a, b) => dd(a).localeCompare(dd(b)) || a.localeCompare(b)).map(id => {
     const m = {}; byD[id].forEach(p => { m[p] = (m[p] || 0) + 1; });
     const cost = r2(byD[id].reduce((a, p) => a + price(p), 0)), got = r2(Math.min(cost, Math.max(0, left))); left -= got;
@@ -3994,9 +3996,9 @@ function invoiceData(r, reqAmt) {
   const sum = r2(days.reduce((a, d) => a + d.cost, 0)), part = r2(days.reduce((a, d) => a + d.got, 0));
   const now = new Date(), iso = todayISO(), nr = '…';
   const due = !paidMode && +cfg.days > 0 ? (() => { const d = new Date(now.getTime() + cfg.days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : '';
-  const lastPay = S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t).slice(-1)[0] || null, byNames = [...new Set(S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t).map(p => p.byName).filter(Boolean))];
+  const lastPay = S.kasse.pays.filter(p => p.uid === r.uid && p.kind !== 'bonus').sort((a, b) => a.t - b.t).slice(-1)[0] || null, byNames = [...new Set(S.kasse.pays.filter(p => p.uid === r.uid && p.kind !== 'bonus').sort((a, b) => a.t - b.t).map(p => p.byName).filter(Boolean))];
   const open0 = Math.max(0, r2(sum - part)), pay = (!paidMode && reqAmt > 0.004 && reqAmt < open0 - 0.004) ? r2(reqAmt) : 0; // Teilbetrag laut Antrag
-  return { cfg, r, days, sum, part, paidMode, pay, rest: pay ? r2(open0 - pay) : 0, paidAt: lastPay ? isoOf(new Date(lastPay.t)) : '', byNames, open: Math.max(0, r2(sum - part)), nr, iso, due, price, pays: S.kasse.pays.filter(p => p.uid === r.uid).sort((a, b) => a.t - b.t) };
+  return { cfg, r, days, sum, part, bonus: r.bonus || 0, paidMode, pay, rest: pay ? r2(open0 - pay) : 0, paidAt: lastPay ? isoOf(new Date(lastPay.t)) : '', byNames, open: Math.max(0, r2(sum - part)), nr, iso, due, price, pays: S.kasse.pays.filter(p => p.uid === r.uid && p.kind !== 'bonus').sort((a, b) => a.t - b.t) };
 }
 function invoiceText(I) {
   const c = I.cfg, L = [];
@@ -4006,7 +4008,7 @@ function invoiceText(I) {
     L.push('', '*' + (d.date ? fmtDate(d.date) : '?') + (d.place ? ' · ' + d.place : '') + '*');
     Object.keys(d.m).forEach(p => L.push(d.m[p] + '× ' + pnl(p) + ' ' + eur(d.m[p] * I.price(p))));
   });
-  L.push('', 'Summe: ' + eur(I.sum)); if (I.part > 0.004) L.push('Bereits gezahlt: −' + eur(I.part));
+  L.push('', 'Summe: ' + eur(I.sum)); if (I.part > 0.004) L.push((I.bonus > 0.004 ? 'Bereits gezahlt / gutgeschrieben: −' : 'Bereits gezahlt: −') + eur(I.part)); if (I.bonus > 0.004) L.push('Gutschrift (Bonus) auf dem Konto: ' + eur(I.bonus));
   L.push(I.paidMode ? '*✓ Vollständig bezahlt – offen: ' + eur(0) + '*' : '*Offen: ' + eur(I.open) + '*');
   if (I.pay) { L.push('*Zu zahlen (Teilbetrag laut Antrag): ' + eur(I.pay) + '*'); L.push('Restbetrag danach: ' + eur(I.rest)); }
   if (I.paidMode) { if (I.paidAt) L.push('Bezahlt am: ' + fmtDate(I.paidAt)); if (I.byNames.length) L.push('Abgewickelt von: ' + I.byNames.join(', ')); }
@@ -4064,7 +4066,7 @@ function invoicePdf(I) {
     D.y -= 5; D.line(D.M, 547, 0.3);
   });
   D.need(110); D.y -= 18; D.text(X.ep, 'Summe', 10, { right: 1 }); D.text(X.sum, eur(I.sum), 10, { right: 1 });
-  if (I.part > 0.004) { D.y -= 15; D.text(X.ep, 'bereits gezahlt', 10, { right: 1 }); D.text(X.sum, '−' + eur(I.part).replace('−', ''), 10, { right: 1 }); }
+  if (I.part > 0.004) { D.y -= 15; D.text(X.ep, I.bonus > 0.004 ? 'bereits gezahlt / gutgeschrieben' : 'bereits gezahlt', 10, { right: 1 }); D.text(X.sum, '−' + eur(I.part).replace('−', ''), 10, { right: 1 }); if (I.bonus > 0.004) { D.y -= 12; D.text(X.ep, 'Gutschrift (Bonus) auf dem Konto: ' + eur(I.bonus), 8.5, { gray: 0.4, right: 1 }); } }
   D.y -= 8; D.line(380, 547, 1); D.y -= 16; D.text(X.ep, I.paidMode ? 'Offen (alles bezahlt)' : 'Offener Betrag', 12, { bold: 1, right: 1 }); D.text(X.sum, eur(I.open), 12, { bold: 1, right: 1 });
   if (I.pay) { D.y -= 18; D.text(X.ep, 'Zu zahlen (Teilbetrag laut Antrag)', 11, { bold: 1, right: 1 }); D.text(X.sum, eur(I.pay), 11, { bold: 1, right: 1 }); D.y -= 14; D.text(X.ep, 'Restbetrag danach', 9.5, { gray: 0.4, right: 1 }); D.text(X.sum, eur(I.rest), 9.5, { gray: 0.4, right: 1 }); }
   if (I.paidMode) { if (I.paidAt) { D.y -= 24; D.text(D.M, 'Bezahlt am', 9.5, { gray: 0.4 }); D.text(D.M + 110, sd(I.paidAt), 10.5, { bold: 1 }); } if (I.byNames.length) { D.y -= 15; D.text(D.M, 'Abgewickelt von', 9.5, { gray: 0.4 }); D.text(D.M + 110, I.byNames.join(', '), 10.5, { bold: 1 }); } }
@@ -4133,9 +4135,9 @@ async function kasseInvoice(uid, reqAmt) {
 }
 // Zahlungsbeleg (Quittung) über die bereits bezahlten Beträge einer Person
 function receiptData(r) {
-  const cfg = S.kasseCfg || {}, pays = S.kasse.pays.filter(p => p.uid === r.uid && (+p.amt || 0) > 0).sort((a, b) => a.t - b.t);
+  const cfg = S.kasseCfg || {}, pays = S.kasse.pays.filter(p => p.uid === r.uid && p.kind !== 'bonus' && (+p.amt || 0) > 0).sort((a, b) => a.t - b.t);
   const paid = r2(pays.reduce((a, p) => a + (+p.amt || 0), 0)), iso = todayISO();
-  return { cfg, r, pays, paid, cost: r.cost, open: r.open, iso, nr: '…' };
+  return { cfg, r, pays, paid, bonus: r.bonus || 0, cost: r.cost, open: r.open, iso, nr: '…' };
 }
 /* Laufende Belegnummer B-JJJJ-0001 (Sammlung „belege“, ID = Nummer). Derselbe Beleg (gleiche Person, gleicher Betrag, gleiche Zahl an Zahlungen) behält seine Nummer;
    kommt eine Zahlung dazu, gibt es eine neue Nummer. Vergeben zwei Handys dieselbe Nummer, schlägt das Anlegen beim zweiten fehl und es nimmt die nächste. */
@@ -4156,7 +4158,7 @@ function receiptText(R) {
   L.push('*Zahlungsbeleg ' + R.nr + '* vom ' + fmtDate(R.iso)); if (c.name) L.push(c.name);
   L.push('', 'Von: ' + R.r.name, '', 'Erhaltene Zahlungen:');
   R.pays.forEach(p => L.push(fmtDate(isoOf(new Date(p.t))) + ': ' + eur(p.amt) + (p.note ? ' (' + p.note + ')' : '') + (p.byName ? ' · ' + p.byName : '')));
-  L.push('', '*Bezahlt insgesamt: ' + eur(R.paid) + '*', 'Getränke gesamt: ' + eur(R.cost), R.open > 0.004 ? 'Noch offen: ' + eur(R.open) : '✓ Alles bezahlt');
+  L.push('', '*Bezahlt insgesamt: ' + eur(R.paid) + '*', ...(R.bonus > 0.004 ? ['Gutschrift (Bonus): ' + eur(R.bonus)] : []), 'Getränke gesamt: ' + eur(R.cost), R.open > 0.004 ? 'Noch offen: ' + eur(R.open) : '✓ Alles bezahlt');
   if (c.note) L.push('', c.note);
   return L.join('\n');
 }
@@ -4172,6 +4174,7 @@ function receiptPdf(R) {
   head();
   R.pays.forEach(p => { D.need(20); D.y -= 15; D.text(X.d, sd(isoOf(new Date(p.t))), 9.5); D.text(X.art, String(p.note || 'Zahlung').slice(0, 30), 9.5, { gray: 0.3 }); D.text(X.by, String(p.byName || '').slice(0, 28), 9.5, { gray: 0.3 }); D.text(X.sum, eur(p.amt), 9.5, { right: 1 }); D.y -= 5; D.line(D.M, 547, 0.3); });
   D.need(90); D.y -= 8; D.line(380, 547, 1); D.y -= 18; D.text(380, 'Bezahlt insgesamt', 12, { bold: 1 }); D.text(X.sum, eur(R.paid), 12, { bold: 1, right: 1 });
+  if (R.bonus > 0.004) { D.y -= 20; D.text(380, 'Gutschrift (Bonus)', 10, { gray: 0.4 }); D.text(X.sum, eur(R.bonus), 10, { gray: 0.4, right: 1 }); }
   D.y -= 20; D.text(380, 'Getränke gesamt', 10, { gray: 0.4 }); D.text(X.sum, eur(R.cost), 10, { gray: 0.4, right: 1 });
   D.y -= 15; D.text(380, R.open > 0.004 ? 'Noch offen' : 'Alles bezahlt', 10, { gray: 0.4 }); D.text(X.sum, eur(Math.max(0, R.open)), 10, { gray: 0.4, right: 1 });
   D.y -= 30; D.text(D.M, 'Dieser Beleg bestätigt den Erhalt der oben genannten Zahlungen.', 9, { gray: 0.4 });
@@ -4307,10 +4310,24 @@ async function kassePay(uid, whole) {
   F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name + (tp < Date.now() - 864e5 ? ' (eingegangen am ' + fmtDate(isoOf(new Date(tp))) + ')' : '')); toast(money(amt) + ' gebucht'); kasseAskDone(uid, r.open - amt); })
     .catch(err => { console.error('Zahlung', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Zahlung nicht gespeichert'); });
 }
+// Gutschrift (Bonus): wird wie eine Zahlung in „pays“ gespeichert, aber mit kind 'bonus' – mindert den offenen Betrag, zählt nicht als bezahlt
+async function kasseBonus(uid) {
+  if (!kasseCanPay()) return;
+  const r = kasseRows().find(x => x.uid === uid); if (!r) return;
+  const v = await askText('Betrag der Gutschrift in € (mindert den offenen Betrag)', '', { title: 'Gutschrift für ' + r.name, ok: 'Weiter', num: true });
+  if (v == null) return; const amt = fnum(v);
+  if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
+  const why = await askText('Grund (optional, z. B. Helfer-Bonus)', '', { title: 'Gutschrift ' + money(amt), ok: 'Buchen' });
+  if (why == null) return;
+  const p = { uid, name: r.name, amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: String(why || '').trim().slice(0, 150), kind: 'bonus' }, id = newId('pays');
+  S.kasse.pays.unshift(Object.assign({ id }, p)); renderExtra();
+  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Gutschrift ' + money(amt) + ' für ' + r.name + (p.note ? ' (' + p.note + ')' : '')); toast(money(amt) + ' Gutschrift gebucht'); kasseAskDone(uid, r.open - amt); })
+    .catch(err => { console.error('Gutschrift', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Gutschrift nicht gespeichert'); });
+}
 async function kasseStorno(id) {
   if (!kasseCanPay()) return;
   const p = S.kasse.pays.find(x => x.id === id); if (!p) return;
-  if (!await ask('Zahlung ' + money(p.amt) + ' von ' + p.name + ' löschen?', { ok: 'Löschen' })) return;
+  if (!await ask((p.kind === 'bonus' ? 'Gutschrift ' : 'Zahlung ') + money(p.amt) + ' von ' + p.name + ' löschen?', { ok: 'Löschen' })) return;
   S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra();
   F.deleteDoc(dref('pays', id)).then(async () => {
     logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name);
@@ -4319,12 +4336,12 @@ async function kasseStorno(id) {
   }).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
 }
 function kasseSheets() {
-  const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid);
-  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, Preis zum Zeitpunkt der Buchung)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Offen')]];
-  R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), { v: r.open, s: 2, f: 'C' + i + '-D' + i }]); });
+  const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid || r.bonus);
+  const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, Preis zum Zeitpunkt der Buchung)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Gutschrift'), H('Offen')]];
+  R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), E(r.bonus || 0), { v: r.open, s: 2, f: 'C' + i + '-D' + i + '-E' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
-  S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.note || '']));
-  return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }];
+  S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.kind === 'bonus' ? 'Gutschrift' + (p.note ? ': ' + p.note : '') : (p.note || '')]));
+  return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }];
 }
 function kasseExcel() {
   if (!S.kasse) return;
@@ -7866,7 +7883,7 @@ async function buildReport(from, to) {
     ['Wert der gebuchten Getränke', E(sum)],
     ['Nicht gescannte Flaschen (laut Zählung)', missTot],
     ['Wert der Fehlmenge', E(missVal)],
-    ...(withKasse && S.kasse ? (() => { const kr = kasseRows(); return [['Kasse: Kosten gesamt (alle Tage)', E(kr.reduce((a, r) => a + r.cost, 0))], ['Kasse: bezahlt', E(kr.reduce((a, r) => a + r.paid, 0))], ['Kasse: offen', E(kr.reduce((a, r) => a + Math.max(0, r.open), 0))]]; })() : []),
+    ...(withKasse && S.kasse ? (() => { const kr = kasseRows(); return [['Kasse: Kosten gesamt (alle Tage)', E(kr.reduce((a, r) => a + r.cost, 0))], ['Kasse: bezahlt', E(kr.reduce((a, r) => a + r.paid, 0))], ['Kasse: Gutschriften', E(kr.reduce((a, r) => a + (r.bonus || 0), 0))], ['Kasse: offen', E(kr.reduce((a, r) => a + Math.max(0, r.open), 0))]]; })() : []),
     [],
     [{ v: 'Tage im Zeitraum', s: 3 }],
     [H('Datum'), H('Ziel'), H('Getränke gebucht'), H('Wert'), H('Personen'), H('Abgeschlossen'), H('Im Bus eingecheckt')]
@@ -9000,6 +9017,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.46.0', d: '2026-12-07', i: [
+    ['a', 'Kasse: Der Kassenwart kann jedem Mitglied eine Gutschrift (Bonus) über einen Betrag buchen, optional mit Grund. Sie mindert den offenen Betrag und steht beim Mitglied im Getränkekonto, auf Rechnung und Beleg sowie in der Excel-Kassenliste. Dafür müssen die Firestore-Regeln neu veröffentlicht werden (Feld kind bei Zahlungen).']
+  ] },
   { v: '2.45.0', d: '2026-12-07', i: [
     ['a', 'Super-Admin: Bei „Begleichung beantragen“ lässt sich einstellen, ob Mitglieder nur den gesamten offenen Betrag oder auch einen eigenen Betrag beantragen können (Bereich Kasse, ohne Regeländerung).']
   ] },
