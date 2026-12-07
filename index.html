@@ -1050,7 +1050,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.39.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.39.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3363,6 +3363,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaAskDel') kasseAskDel(b.dataset.u);
   if (a === 'kaAskAll') kasseAskAll();
   if (a === 'kaMailAll') kasseMailAll();
+  if (a === 'kaWaAll') kasseWaAll();
   if (a === 'kaPay') kassePay(b.dataset.u, false);
   if (a === 'kaAll') kassePay(b.dataset.u, true);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
@@ -3842,7 +3843,7 @@ function renderKasse() {
   if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
   const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid);
   const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button>' + (kasseCanPay() ? '<button class="b sm" data-xa="kaAskAll">📨 An alle auffordern</button><button class="b sm" data-xa="kaMailAll">✉️ Sammelmail</button>' : '') + '</div>';
+  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button>' + (kasseCanPay() ? '<button class="b sm" data-xa="kaAskAll">📨 An alle auffordern</button><button class="b sm" data-xa="kaMailAll">✉️ Sammelmail</button><button class="b sm" data-xa="kaWaAll">💬 WhatsApp-Text</button>' : '') + '</div>';
   const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
   h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
   h += kassePrHTML();
@@ -4159,6 +4160,19 @@ async function kasseMailAll() {
   L.push('Danke und viele Grüße', S.me || '');
   location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Strichliste') + '&body=' + encodeURIComponent(L.join('\n'));
   logEv('buchung', 'Sammelmail an ' + withMail.length + ' Personen vorbereitet');
+}
+// Text für die WhatsApp-Gruppe: allgemeiner Hinweis ohne Namen und ohne Einzelbeträge
+async function kasseWaAll() {
+  if (!kasseCanPay()) return;
+  const all = kasseRows().filter(r => r.open > 0.004), sum = all.reduce((a, r) => a + r.open, 0);
+  if (!all.length) { toast('Niemand hat etwas offen'); return; }
+  const c = S.kasseCfg || {}, L = ['🍺 Getränke-Strichliste', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
+  if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name', ''); }
+  L.push('Danke! 🙏');
+  const t = L.join('\n');
+  try { if (navigator.share) { await navigator.share({ text: t }); logEv('buchung', 'WhatsApp-Text zu offenen Beträgen geteilt'); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  logEv('buchung', 'WhatsApp-Text zu offenen Beträgen geteilt');
 }
 async function kasseAskDel(uid) {
   if (!kasseCanPay() || !(S.kasse.asks || {})[uid]) return;
@@ -8851,6 +8865,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.39.1', d: '2026-12-07', i: [
+    ['a', 'Kasse: „💬 WhatsApp-Text“ – fertiger Text für die Gruppe, dass noch Beträge ausstehen (Anzahl und Gesamtsumme, ohne Namen und Einzelbeträge), mit Link zur App und Bankdaten.']
+  ] },
   { v: '2.39.0', d: '2026-12-07', i: [
     ['a', 'Kasse: „✉️ Sammelmail“ – öffnet im Mail-Programm einen Entwurf an alle mit offenem Betrag (BCC), mit Link zur App und den Bankdaten. Vorher steht eine Liste, wer die Mail bekommt.']
   ] },
