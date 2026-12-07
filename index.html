@@ -463,6 +463,10 @@ html.party.fx-beat .b.pri{animation:partyHue 3s linear infinite,fxBeat 1s ease-i
 .partybtn.on{background:linear-gradient(90deg,#ff2d55,#ff9500,#f5c000,#34c759,#00c7ff,#5856d6);color:#141414;border-color:#141414}
 .dlg-warn{display:flex;flex-direction:column;gap:3px;margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:#fff1ee;border:2px solid var(--pen);color:#5a1a12;font-size:.9rem;line-height:1.4}
 .dlg-warn b{color:var(--pen)}
+.dlg-list{max-height:38vh;overflow:auto;margin:6px 0 10px;border:1.5px solid var(--line);border-radius:10px;padding:2px 10px;font-size:.88rem}
+.dlg-list div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dlg-list div:last-child{border-bottom:0}
+.dlg-list small{color:var(--mu)}
 [data-theme=dark] .dlg-warn{background:#3a1d1b;color:#ffd9d3}
 .dlg-btns .b{flex:1;padding:12px 10px;font-size:1rem}
 .b.dng.solid{background:var(--pen);color:#fff;border-color:var(--pen)}
@@ -1046,7 +1050,7 @@ const FB = window.__DEMO ? './demo/' : 'https://www.gstatic.com/firebasejs/13.4.
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.38.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.38.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4133,7 +4137,7 @@ async function kasseAskAll() {
   const all = kasseRows().filter(r => r.open > 0.004 && r.uid !== S.user.uid);
   if (!all.length) { toast('Niemand hat etwas offen'); return; }
   const asks = S.kasse.asks || {}, fresh = all.filter(r => !asks[r.uid]), sum = L => money(L.reduce((a, r) => a + r.open, 0));
-  const ch = await dlgShow({ title: 'Zahlung von allen anfordern', msg: (all.length === 1 ? '1 Person hat ' : all.length + ' Personen haben ') + sum(all) + ' offen. Jede Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen.', choices: [['new', 'Nur ohne Aufforderung (' + fresh.length + ')'], ['all', 'An alle (' + all.length + '), bestehende ersetzen']], choice: fresh.length ? 'new' : 'all', ok: 'Senden' });
+  const ch = await dlgShow({ title: 'Zahlung von allen anfordern', msg: (all.length === 1 ? '1 Person hat ' : all.length + ' Personen haben ') + sum(all) + ' offen. Jede Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen.', list: all.slice().sort((a, b) => b.open - a.open).map(r => [r.name, money(r.open), asks[r.uid] ? 'hat schon eine Aufforderung' : '']), choices: [['new', 'Nur ohne Aufforderung (' + fresh.length + ')'], ['all', 'An alle (' + all.length + '), bestehende ersetzen']], choice: fresh.length ? 'new' : 'all', ok: 'Senden' });
   if (!ch) return;
   const L = ch === 'new' ? fresh : all; if (!L.length) { toast('Alle haben schon eine Aufforderung'); return; }
   const t = Date.now(), res = await Promise.allSettled(L.map(r => { const p = { uid: r.uid, name: r.name, amt: r.open, note: '', t, by: S.user.uid, byName: S.me || '' }; return F.setDoc(dref('payask', r.uid), p).then(() => { S.kasse.asks = S.kasse.asks || {}; S.kasse.asks[r.uid] = Object.assign({ id: r.uid }, p); }); }));
@@ -6800,7 +6804,7 @@ function dlgShow(o) {
     dlgResolve = res;
     const msg = String(o.msg || ''), danger = o.danger != null ? o.danger : /löschen\?|entfernen\?|sperren\?|ablehnen\?|zurückziehen\?|ALLE/.test(msg);
     const okL = o.ok || (/löschen\?/.test(msg) ? 'Löschen' : /entfernen\?/.test(msg) ? 'Entfernen' : /sperren\?/.test(msg) ? 'Sperren' : /ablehnen\?/.test(msg) ? 'Ablehnen' : /zurückziehen\?/.test(msg) ? 'Zurückziehen' : 'OK');
-    $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
+    $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.list ? '<div class="dlg-list">' + o.list.map(([a, b, c]) => '<div><span>' + esc(a) + (c ? ' <small>' + esc(c) + '</small>' : '') + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' : '') + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
       (o.input ? '<input id="dlgIn" maxlength="200" enterkeyhint="done"' + (o.pw ? ' type="password" autocomplete="current-password"' : '') + (o.num ? ' inputmode="numeric" autocomplete="one-time-code" style="font-size:1.6rem;letter-spacing:.15em;text-align:center"' : '') + ' value="' + esc(o.def || '') + '" placeholder="' + esc(o.ph || '') + '">' : '') +
       (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '');
     $('dlgOk').textContent = okL; $('dlgOk').className = 'b ' + (danger ? 'dng solid' : 'pri');
@@ -8832,6 +8836,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.38.1', d: '2026-12-07', i: [
+    ['m', 'Kasse → „An alle auffordern“: Vor dem Senden steht jetzt eine Liste, wer wie viel aufgefordert wird (wer schon eine Aufforderung hat, ist markiert).']
+  ] },
   { v: '2.38.0', d: '2026-12-07', i: [
     ['a', 'Mehrtägige Tage (z. B. Wochenende): Beim Anlegen oder Ändern eines Tages gibt es „Bis“. Es gibt dann eine Ladung und einen Abgleich für alle Tage; in der Tag-Verwaltung steht zusätzlich, was an welchem Kalendertag gebucht wurde.']
   ] },
