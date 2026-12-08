@@ -916,7 +916,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .rc-wrap{position:relative;max-width:min(100%,calc((100vh - var(--rcx,200px)) * .692));max-width:min(100%,calc((100dvh - var(--rcx,200px)) * .692));min-width:min(100%,240px);margin:0 auto;border:2px solid #141414;border-radius:12px;overflow:hidden;touch-action:manipulation}
 .rc-wrap canvas{display:block;width:100%;height:auto;touch-action:none}
 .rc-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:rgba(20,20,20,.9);color:#f5c000;padding:16px;line-height:1.5}.rc-msg[hidden]{display:none}
-.rc-big{font-size:2.2rem;font-weight:700}.sh-row.me{background:#fff0b3}
+.rc-big{font-size:2.2rem;font-weight:700}.sh-row.me{background:#fff0b3}.pav{position:relative;display:inline-flex;flex:none}.pav .av{border-color:#1b2a6b}.pg{position:absolute;right:-5px;bottom:-5px;font-style:normal;font-size:.8rem;line-height:1;background:#fff;border-radius:50%;padding:1px}[data-theme=dark] .pg{background:#1b1e29}[data-theme=dark] .pav .av{border-color:#8da2ff}
 [data-theme=dark] .dpl{border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dpl.pa,[data-theme=dark] .dc.pa{background:#6b2a2a}[data-theme=dark] .dpl.pb,[data-theme=dark] .dc.pb{background:#6b5a14}
 [data-theme=dark] .dgrid{background:#232a4a;border-color:#8da2ff}[data-theme=dark] .dc{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dc.tap:active{background:#2a3050}
 [data-theme=dark] .rc-wrap{border-color:#f5c000}[data-theme=dark] .rc-msg{background:rgba(0,0,0,.9);color:#f5c000}[data-theme=dark] .sh-row.me{background:#5a4b12}
@@ -1115,7 +1115,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.57.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.58.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3328,7 +3328,7 @@ function avFlush() {
   }).catch(() => { ids.forEach(uid => avAsked.delete(uid)); });
 }
 let avTimer = null;
-function avatarsChanged() { clearTimeout(avTimer); avTimer = setTimeout(() => { renderHist(); renderMe(); renderAdmin(); if (!$('egg').hidden && curEgg) $('eggAv').innerHTML = avatarHTML(curEgg.uid, curEgg.name, 104); }, 50); }
+function avatarsChanged() { clearTimeout(avTimer); avTimer = setTimeout(() => { for (const f of [() => { if (MP) { MP.key = null; mpRender(); } }, () => { if (DU) duelRender(); }, () => arcBoard(), () => raceBoard()]) { try { f(); } catch (e) {} } renderHist(); renderMe(); renderAdmin(); if (!$('egg').hidden && curEgg) $('eggAv').innerHTML = avatarHTML(curEgg.uid, curEgg.name, 104); }, 50); }
 function renderMe() {
   if (!S.user || !S.me) return;
   $('meAv').innerHTML = avatarHTML(S.user.uid, S.me, 52); renderAcct();
@@ -7077,6 +7077,8 @@ document.addEventListener('click', e => {
    Beide Flotten stehen im Spiel-Dokument (nur für die zwei Spieler lesbar); jedes Handy rechnet Treffer und Sieg selbst aus den Schüssen – ein Weg über die Datenbank pro Schuss. Treffer = nochmal schießen. */
 const SHIP_SYM = { wefzg: '🐝', wache: '🛡️', glauer: '🔔', goischd: '👻', hexe: '🧹' };
 const shipSym = g => SHIP_SYM[g] || '⛵';
+// Profilbild des Spielers mit kleinem Gruppensymbol in der Ecke
+const playerAv = (uid, name, grp, size) => '<span class="pav">' + avatarHTML(uid, name || '', size || 34) + '<i class="pg">' + shipSym(grp) + '</i></span>';
 const SHIP_LENS = [5, 4, 3, 3, 2], SHIP_L = 'ABCDEFGHIJ';
 const shipKeyword = t => String(t || '').toLowerCase().replace(/[^a-zäöüß]/g, '') === 'schiffeversenken';
 let SH = null;
@@ -7266,9 +7268,9 @@ function shipHead(g) {
 }
 function shipLobbyHTML() {
   const now = Date.now(), L = SH.lobby.filter(p => p.uid !== SH.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
-  return '<p class="sh-lead">Du bist in der Lobby: <span class="sym">' + shipSym(myGroup()) + '</span> <b>' + esc(myName()) + '</b></p>' +
+  return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p>' +
     '<h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row"><span class="sym">' + shipSym(p.grp) + '</span><span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, p.name, p.grp) + '<span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand das Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">Klassisch 10×10 mit 5 Schiffen. Wer trifft, darf nochmal schießen.</p>';
 }
@@ -7420,12 +7422,12 @@ function duelClick(e) {
 }
 function duelHead(g) {
   const o = duOther(g), pc = u => u === g.a ? 'pa' : 'pb';
-  return '<div class="sh-vs"><span class="dpl ' + pc(DU.uid) + '">' + duSym(g, DU.uid) + ' <b>' + esc(duName(g, DU.uid)) + '</b></span><em>gegen</em><span class="dpl ' + pc(o) + '">' + duSym(g, o) + ' <b>' + esc(duName(g, o)) + '</b></span></div>';
+  return '<div class="sh-vs"><span class="dpl ' + pc(DU.uid) + '">' + playerAv(DU.uid, duName(g, DU.uid), DU.uid === g.a ? g.aG : g.bG, 26) + ' <b>' + esc(duName(g, DU.uid)) + '</b></span><em>gegen</em><span class="dpl ' + pc(o) + '">' + playerAv(o, duName(g, o), o === g.a ? g.aG : g.bG, 26) + ' <b>' + esc(duName(g, o)) + '</b></span></div>';
 }
 function duelLobbyHTML() {
   const now = Date.now(), L = DU.lobby.filter(p => p.uid !== DU.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
-  return '<p class="sh-lead">Du bist in der Lobby: <span class="sym">' + shipSym(myGroup()) + '</span> <b>' + esc(myName()) + '</b></p><h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row"><span class="sym">' + shipSym(p.grp) + '</span><span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+  return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p><h3>Wer will noch spielen?</h3>' +
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, p.name, p.grp) + '<span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand dasselbe Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">' + DUEL[DU.gm].rule + '</p>';
 }
@@ -7603,7 +7605,7 @@ function raceOver(score) {
 function raceBoard() {
   const box = $('rcBoard'); if (!box || !RC) return;
   const B = RC.board.slice().sort((x, y) => y.best - x.best);
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, x.name, x.grp, 30) + '<span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
 }
 /* ---------- Arcade-Einzelspiele: Wespen fangen, Bierkrug stapeln, Konfetti-Schlange, Flappy-Wespe
    Bestenliste in gamescores (Dokument „<spiel>_<uid>“, beste Punktzahl pro Person und Spiel) ---------- */
@@ -7824,7 +7826,7 @@ function arcOver() {
 function arcBoard() {
   const box = $('acBoard'); if (!box || !ARC) return;
   const B = ARC.board.slice().sort((x, y) => y.best - x.best), u = AG[ARC.g].unit;
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, x.name, x.grp, 30) + '<span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
 }
 /* ---------- Mehrspieler: Narren-Stein-Papier (bis 10) und Mensch ärgere dich nicht (2–4)
    Eine Runde = Dokument mpgames/{id}: p = Mitspieler, st = lobby|play|done. Nur der Eröffner wertet bei Stein-Papier aus; beim Brettspiel schreibt der, der dran ist. ---------- */
@@ -7838,6 +7840,7 @@ let MP = null;
 const mpFresh = g => g && g.st === 'lobby' && Date.now() - (g.hb || 0) < 50000;
 const mpName = (g, u) => ((g.p || {})[u] || {}).n || 'Spieler';
 const mpSym = (g, u) => shipSym(((g.p || {})[u] || {}).g);
+const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g, size);
 function mpOpen(gm) {
   if (!S.user || !S.meDoc || !MPG[gm]) return;
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
@@ -7929,16 +7932,16 @@ function mpPick(c) {
 }
 function nspHTML(g) {
   const me = MP.uid, ids = Object.keys(g.p);
-  if (g.st === 'lobby') return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.nsp.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row"><span class="sym">' + mpSym(g, u) + '</span><span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
+  if (g.st === 'lobby') return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.nsp.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
     (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
   const L = g.last; let res = '';
   if (L) {
-    const pk = Object.keys(L.pk || {}).map(u => '<div class="sh-row"><span class="sym">' + mpSym(g, u) + '</span><span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + NSP_SYM[L.pk[u]][0] + ' ' + NSP_SYM[L.pk[u]][1] + '</b></div>').join('');
+    const pk = Object.keys(L.pk || {}).map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + NSP_SYM[L.pk[u]][0] + ' ' + NSP_SYM[L.pk[u]][1] + '</b></div>').join('');
     res = '<div class="sh-box"><b>Runde ' + L.r + '</b>' + pk + '<p>' + (L.dr ? 'Unentschieden, nochmal.' : (L.out || []).length ? 'Ausgeschieden: ' + L.out.map(u => esc(mpName(g, u))).join(', ') : 'Niemand ausgeschieden.') + '</p></div>';
   }
   if (g.st === 'done') return '<div class="sh-box"><p style="font-size:1.4rem">' + (g.win ? '🏆 <b>' + esc(mpName(g, g.win)) + '</b> gewinnt!' : 'Niemand hat gewonnen.') + '</p></div>' + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
   const alive = g.alive || [], mine = alive.includes(me), done = g.ch && g.ch[me] && g.ch[me].r === g.rd, left = Math.max(0, 25 - Math.floor((Date.now() - (g.rt || 0)) / 1000));
-  const status = alive.map(u => '<span class="mp-chip">' + mpSym(g, u) + ' ' + esc(mpName(g, u)) + (g.ch && g.ch[u] && g.ch[u].r === g.rd ? ' ✓' : ' …') + '</span>').join('');
+  const status = alive.map(u => '<span class="mp-chip">' + mpAv(g, u, 22) + ' ' + esc(mpName(g, u)) + (g.ch && g.ch[u] && g.ch[u].r === g.rd ? ' ✓' : ' …') + '</span>').join('');
   const ctl = !mine ? '<p><b>Du bist ausgeschieden.</b> Du schaust zu.</p>' : done ? '<p>Gewählt. Warte auf die anderen …</p>' :
     '<div class="sh-btns">' + ['h', 'w', 'g'].map(c => '<button class="sbtn pri" data-mp="pick" data-c="' + c + '" style="flex:1;font-size:1.1rem;padding:14px 4px">' + NSP_SYM[c][0] + '<br><small>' + NSP_SYM[c][1] + '</small></button>').join('') + '</div>';
   return '<div class="sh-box"><b>Runde ' + g.rd + '</b> · noch ' + alive.length + ' im Spiel · <span id="mpLeft">' + left + '</span> s<div class="mp-chips">' + status + '</div></div>' + ctl + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
@@ -8008,7 +8011,7 @@ function menDraw(g) {
 function menHTML(g) {
   const me = MP.uid, n = g.order.length, seat = g.order.indexOf(me), mine = g.order[g.tu] === me;
   const L = g.last, ls = L ? esc(mpName(g, L.u)) + ' würfelt ' + (L.d || '–') + ' und ' + L.t : '';
-  const who = g.st === 'done' ? '<b>🏆 ' + esc(mpName(g, g.win)) + ' gewinnt!</b>' : (mine ? '<b>Du bist dran</b> (' + MEN_CN[g.tu] + ')' : mpSym(g, g.order[g.tu]) + ' ' + esc(mpName(g, g.order[g.tu])) + ' ist dran (' + MEN_CN[g.tu] + ')');
+  const who = g.st === 'done' ? '<b>🏆 ' + esc(mpName(g, g.win)) + ' gewinnt!</b>' : (mine ? '<b>Du bist dran</b> (' + MEN_CN[g.tu] + ')' : mpAv(g, g.order[g.tu], 22) + ' ' + esc(mpName(g, g.order[g.tu])) + ' ist dran (' + MEN_CN[g.tu] + ')');
   let ctl = '';
   if (g.st === 'play') {
     if (mine) ctl = g.d == null ? '<button class="sbtn pri" data-mp="roll" style="flex:1;font-size:1.2rem;padding:14px">🎲 Würfeln' + ((g.tr || 3) < 3 ? ' (Versuch ' + (4 - g.tr) + ' von 3)' : '') + '</button>' : '<b style="flex:1;text-align:center;font-size:1.3rem">Gewürfelt: ' + g.d + '<br><small>Tippe eine Figur mit Ring</small></b>';
@@ -8022,7 +8025,7 @@ function mpRender() {
   if (!g) {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
-      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row"><span class="sym">' + shipSym((x.p[x.host] || {}).g) + '</span><span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
+      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : menHTML(g));
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
@@ -8033,7 +8036,7 @@ function mpRender() {
 }
 function lobbyMen(g) {
   const ids = Object.keys(g.p), me = MP.uid;
-  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.men.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row"><span class="sym">' + mpSym(g, u) + '</span><span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
+  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.men.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
     (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
 }
 function mpClick(e) {
