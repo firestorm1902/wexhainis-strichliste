@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11224,7 +11224,7 @@ const AG = {
     },
     spr(k) {
       const A = AG.match, c = (A.sp || (A.sp = {}));
-      if (!c[k]) { const cv = document.createElement('canvas'); const D = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); cv.width = Math.round(44 * D); cv.height = Math.round(52 * D); const x = cv.getContext('2d'); x.scale(D, D);
+      if (!c[k]) { const cv = document.createElement('canvas'); const D = Math.min(3, Math.max(1, window.devicePixelRatio || 1)) * 2; cv.width = Math.round(44 * D); cv.height = Math.round(52 * D); const x = cv.getContext('2d'); x.scale(D, D);
         if (k === 4) { x.font = '30px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🍺', 22, 27); }
         else { x.translate(22, 25); x.scale(.55, .55); raceFig(x, A.KINDS[k], 0, 0); }
         c[k] = cv; }
@@ -11251,7 +11251,7 @@ const AG = {
             else if (isB) { const kk = s.ph === 'swap' ? k : 1 - k; x += (sw.a[1] - sw.b[1]) * C * kk; y += (sw.a[0] - sw.b[0]) * C * kk; } } }
         if (s.clr && s.clr.has(r * N + c)) { const k = Math.min(1, s.pt / .26); sc = 1 - k * .8; al = 1 - k; }
         if (hl && hl[0] === r && hl[1] === c && s.ph === 'idle') { ctx.fillStyle = 'rgba(255,241,118,' + (.35 + .2 * Math.sin(tt * 8)) + ')'; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, C - 2, C - 2, 7); ctx.fill(); ctx.strokeStyle = '#fff176'; ctx.lineWidth = 2; ctx.stroke(); sc = 1.08; }
-        ctx.globalAlpha = al; ctx.save(); ctx.translate(x + C / 2, y + C / 2); ctx.scale(sc, sc); ctx.drawImage(A.spr(v), -22, -26, 44, 52); ctx.restore(); ctx.globalAlpha = 1;
+        ctx.globalAlpha = al; ctx.save(); ctx.translate(Math.round((x + C / 2) * (ctx.getTransform().a)) / ctx.getTransform().a, Math.round((y + C / 2) * (ctx.getTransform().a)) / ctx.getTransform().a); ctx.scale(sc, sc); ctx.drawImage(A.spr(v), -22, -26, 44, 52); ctx.restore(); ctx.globalAlpha = 1;
       }
       ctx.restore(); arcFxDraw(ctx, s); arcPopDraw(ctx, s);
     }
@@ -11259,7 +11259,7 @@ const AG = {
 
 };
 // Scharf auf Retina-Displays: Zeichenfläche in Gerätepixeln, Koordinaten bleiben 360×520
-function arcCtx() { const cv = $('acCv'), d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); if (cv.width !== Math.round(360 * d)) { cv.width = Math.round(360 * d); cv.height = Math.round(520 * d); } const x = cv.getContext('2d'); x.setTransform(cv.width / 360, 0, 0, cv.height / 520, 0, 0); return x; }
+function arcCtx() { const cv = $('acCv'), d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); if (cv.width !== Math.round(360 * d)) { cv.width = Math.round(360 * d); cv.height = Math.round(520 * d); } const x = cv.getContext('2d'); x.setTransform(cv.width / 360, 0, 0, cv.height / 520, 0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; return x; }
 function arcOpen(g) {
   if (!S.user || !S.meDoc || !AG[g]) return;
   closeModal();
