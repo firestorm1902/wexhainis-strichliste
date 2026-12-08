@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.67.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10263,7 +10263,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') msgMine();
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
-    const gk = gameKeyword(text); if (!isPending() && gk) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
+    const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
@@ -10526,10 +10526,10 @@ function shipRender() {
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
    Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
-const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', flaschendrehen: 'bot', flasche: 'bot', flaschedrehen: 'bot', narrenmatch: 'match', match: 'match', match3: 'match', candycrush: 'match', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
+const GAME_KW = { 'minigamesü18': 'hub18', minigamesue18: 'hub18', minigamesab18: 'hub18', minigames18: 'hub18', minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', flaschendrehen: 'bot', flasche: 'bot', flaschedrehen: 'bot', narrenmatch: 'match', match: 'match', match3: 'match', candycrush: 'match', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
 const gameOff = k => !!(S.gamesOff && S.gamesOff.includes(k) && !S.isSuper);
-function gameOpen(k) { if (k !== 'hub' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
+function gameOpen(k) { if ((k === 'hub18' || (MPG[k] && MPG[k].adult)) && isMinor()) return; if (k !== 'hub' && k !== 'hub18' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'hub18') miniOpen(true); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
 const DUEL = { c4: { title: 'Vier gewinnt', rule: 'Tippe auf eine Spalte, der Stein fällt nach unten. Wer zuerst vier in einer Reihe hat, gewinnt.' }, ttt: { title: 'Tic Tac Toe', rule: 'Wer zuerst drei in einer Reihe hat, gewinnt.' } };
 let DU = null;
 const duOther = g => g.a === DU.uid ? g.b : g.a;
@@ -11339,6 +11339,10 @@ function arcBoard() {
 const MPG = {
   nsp: { title: 'Narren-Stein-Papier', max: 10, rule: 'Alle wählen gleichzeitig: Hexe schlägt Wache, Wache schlägt Geist, Geist schlägt Hexe. Sind zwei Figuren im Spiel, scheidet die unterlegene aus. Alle drei oder nur eine: Runde wiederholen. Wer wählt nicht in 25 Sekunden, scheidet aus. Wer übrig bleibt, gewinnt.' },
   bot: { title: 'Flaschendrehen', max: 10, rule: 'Wer dran ist, dreht die Flasche. Sie zeigt auf einen Mitspieler, der bekommt eine Karte mit Wahrheit, Pflicht oder Fasnets-Aufgabe und dreht danach als Nächster. Bis zu 10 Spieler, alle sitzen im Kreis.' },
+  nie: { title: 'Ich hab noch nie', max: 10, adult: true, rule: 'Eine Aussage erscheint: „Ich hab noch nie …“. Alle antworten gleichzeitig am eigenen Handy. Wer es schon getan hat, trinkt. Der Eröffner schaltet zur nächsten Aussage weiter.' },
+  eher: { title: 'Wer würde eher', max: 10, adult: true, rule: 'Eine Frage erscheint. Alle wählen gleichzeitig am eigenen Handy, wer es am ehesten tun würde. Wer die meisten Stimmen hat, trinkt.' },
+  kings: { title: 'Kings Cup', max: 10, adult: true, rule: 'Reihum zieht jeder eine Karte, jede Karte hat eine Regel. Wer den vierten König zieht, trinkt den Becher in der Mitte aus.' },
+  bus: { title: 'Busfahrer', max: 10, adult: true, rule: 'Jeder beantwortet reihum vier Kartenfragen (Farbe, höher/tiefer, innerhalb/außerhalb, Symbol). Wer am Ende die meisten Fehler hat, ist Busfahrer.' },
   men: { title: 'Mensch ärgere dich nicht', max: 4, rule: 'Mit einer 6 kommt eine Figur raus und du würfelst nochmal. Ohne Figur auf dem Feld hast du drei Versuche. Wer auf eine fremde Figur zieht, schlägt sie. Ziehen ist Pflicht. Wer zuerst alle vier Figuren im Ziel hat, gewinnt.' }
 };
 const NSP_SYM = { h: ['🧹', 'Hexe'], w: ['🛡️', 'Wache'], g: ['👻', 'Geist'] }, NSP_BEATS = { h: 'w', w: 'g', g: 'h' };
@@ -11349,7 +11353,7 @@ const mpName = (g, u) => ((g.p || {})[u] || {}).n || 'Spieler';
 const mpSym = (g, u) => shipSym(((g.p || {})[u] || {}).g);
 const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g, size);
 function mpOpen(gm) {
-  if (!S.user || !S.meDoc || !MPG[gm]) return;
+  if (!S.user || !S.meDoc || !MPG[gm] || (MPG[gm].adult && isMinor())) return;
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
   closeModal();
   let el = $('mp');
@@ -11407,6 +11411,8 @@ function mpStart() {
   const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'lobby') return; const ids = Object.keys(g.p);
   if (ids.length < 2) { shipToast('Es braucht mindestens zwei Spieler'); return; }
   if (g.gm === 'bot') { const order = ids.slice().sort(() => Math.random() - .5); F.updateDoc(dref('mpgames', g.id), { st: 'play', order, tu: Math.floor(Math.random() * order.length), d: 0, v: 0, rd: 0, tt: Date.now(), last: null }).catch(e => console.warn(e)); }
+  else if (g.gm === 'nie' || g.gm === 'eher') F.updateDoc(dref('mpgames', g.id), { st: 'play', order: ids, deck: shuffleN((g.gm === 'nie' ? NIE_TXT : EHER_TXT).length).slice(0, 20), rd: 0, ch: {}, tt: Date.now(), last: null }).catch(e => console.warn(e));
+  else if (g.gm === 'kings' || g.gm === 'bus') { const order = ids.slice().sort(() => Math.random() - .5), upd = { st: 'play', order, deck: shuffleN(52), tu: 0, d: 0, rd: 0, v: 0, tt: Date.now(), last: null }; if (g.gm === 'bus') { upd.pl = {}; order.forEach(u => { upd.pl[u] = { c: [], w: 0 }; }); } F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e)); }
   else if (g.gm === 'nsp') F.updateDoc(dref('mpgames', g.id), { st: 'play', rd: 1, alive: ids, rt: Date.now(), ch: {}, last: null }).catch(e => console.warn(e));
   else {
     const order = ids.slice().sort(() => Math.random() - .5), pos = {}; order.forEach(u => { pos[u] = [-1, -1, -1, -1]; });
@@ -11880,7 +11886,7 @@ function mpRender0() {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
-  } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : menHTML(g));
+  } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : g.gm === 'nie' || g.gm === 'eher' ? nieHTML(g) : g.gm === 'kings' ? kingsHTML(g) : g.gm === 'bus' ? busHTML(g) : menHTML(g));
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
   const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1').replace(/(id="mpBar" style=")[^"]*/, '$1').replace(/--d:[^;"]*/g, '--d:');
@@ -11899,8 +11905,93 @@ function mpClick(e) {
 function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
-  if (a === 'close') { mpClose(); miniOpen(); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { mpClose(); miniOpen(); } }); else if (a === 'start') mpStart();
-  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
+  const ad = !!MPG[MP.gm].adult; if (a === 'close') { mpClose(); miniOpen(ad); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { mpClose(); miniOpen(ad); } }); else if (a === 'start') mpStart();
+  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'vote') partyVote(MP.gm === 'nie' ? Number(b.dataset.c) : b.dataset.c); else if (a === 'pnext') partyNext(); else if (a === 'draw') kingsDraw(); else if (a === 'bus') busAnswer(b.dataset.a); else if (a === 'partyskip') partySkip(); else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
+}
+/* ---------- Spiele ab 18 (Stichwort „minigames ü18“): Ich hab noch nie, Wer würde eher, Kings Cup, Busfahrer – jeder am eigenen Handy ---------- */
+const NIE_TXT = ['eine Fasnet verschlafen.', 'bei einem Umzug die Gruppe verloren.', 'auf einer Feier getanzt, obwohl ich es nicht kann.', 'den Namen von jemandem vergessen, mit dem ich schon lange rede.', 'bei einem Test gespickt.', 'mich in der Verkleidung selbst nicht erkannt.', 'ein Geschenk weiterverschenkt.', 'so getan, als würde ich ein Lied kennen.', 'in einem Verein gefehlt und eine Ausrede erfunden.', 'eine Nachricht an die falsche Person geschickt.', 'mich auf der Heimfahrt verlaufen.', 'bei einem Spiel absichtlich verloren.', 'ein Essen gekocht und danach alles angebrannt.', 'jemandem etwas Wichtiges vergessen auszurichten.', 'ein ganzes Wochenende ohne Handy verbracht.', 'beim Kinofilm geweint.', 'bei einer Hochzeit getanzt.', 'mit Absicht zu spät gekommen.', 'einen Tag lang krank gespielt.', 'ein Instrument gelernt und wieder aufgegeben.', 'mich auf einer Feier versteckt.', 'ein Lied laut im Auto mitgesungen und beobachtet worden.', 'beim Karaoke gesungen.', 'etwas Peinliches in einer Gruppe geschrieben.', 'Streit wegen eines Brettspiels gehabt.', 'einen Kuchen gekauft und als selbstgebacken ausgegeben.', 'beim Bäcker das falsche Brötchen mitgenommen.', 'einen Termin komplett vergessen.', 'mich verkleidet und es bereut.', 'beim Aufräumen Dinge hinter die Couch geschoben.', 'mein Handy in der Toilette fallen lassen.', 'auf einer Feier eingeschlafen.', 'ein Passwort so oft vergessen, dass ich es zurücksetzen musste.', 'jemanden mit dem falschen Namen angesprochen.', 'bei einem Wettbewerb geschummelt.', 'zu viel Süßes an einem Tag gegessen.', 'einem Tier einen peinlichen Namen gegeben.', 'beim Zahnarzt gemogelt, wie oft ich putze.', 'ohne Plan losgefahren und trotzdem angekommen.', 'beim Tippen auf dem Handy jemandem aus Versehen Herzen geschickt.'];
+const EHER_TXT = ['Wer würde eher bei einer Fasnet verschlafen?', 'Wer würde eher mit Hut und Maske ins Büro gehen?', 'Wer würde eher einen Fremden zum Tanzen auffordern?', 'Wer würde eher einen Marathon laufen, ohne zu trainieren?', 'Wer würde eher ein Geheimnis ausplaudern?', 'Wer würde eher auf der Bühne ein Lied singen?', 'Wer würde eher den ganzen Tag im Bett bleiben?', 'Wer würde eher bei einem Spiel schummeln?', 'Wer würde eher sein Handy irgendwo vergessen?', 'Wer würde eher mit einem Fallschirm springen?', 'Wer würde eher eine Million im Lotto gewinnen und es verschweigen?', 'Wer würde eher den ersten Platz bei einem Kostümwettbewerb gewinnen?', 'Wer würde eher auf einer Feier als Letzter gehen?', 'Wer würde eher auf einer Feier als Erster gehen?', 'Wer würde eher einen Wochenendtrip spontan buchen?', 'Wer würde eher im Streit recht behalten, auch wenn er falsch liegt?', 'Wer würde eher bei einem Film weinen?', 'Wer würde eher einen Kuchen anbrennen lassen?', 'Wer würde eher zum Vereinsvorsitzenden gewählt werden?', 'Wer würde eher mit einem Tier reden?', 'Wer würde eher einen Termin verpassen?', 'Wer würde eher jemandem eine peinliche Wahrheit sagen?', 'Wer würde eher eine Auszeit auf einer einsamen Insel überleben?', 'Wer würde eher den Fahrplan nicht kennen und trotzdem pünktlich sein?', 'Wer würde eher einen Streich spielen?', 'Wer würde eher den Namen von jemandem vergessen?', 'Wer würde eher beim Karaoke den schlechtesten Ton treffen?', 'Wer würde eher Prominenter werden?', 'Wer würde eher beim Kochen den Herd anlassen?', 'Wer würde eher bei einem Umzug den Anschluss verlieren?', 'Wer würde eher auf der Tanzfläche zuerst auftauchen?', 'Wer würde eher zu viel Geld für Kleinigkeiten ausgeben?', 'Wer würde eher bei einem Spiel gewinnen und nicht aufhören zu feiern?', 'Wer würde eher auf einer Reise den Pass vergessen?', 'Wer würde eher ein Tattoo machen lassen?', 'Wer würde eher eine peinliche Nachricht an die falsche Person schicken?', 'Wer würde eher eine Nacht durchmachen?', 'Wer würde eher seine Meinung ändern, wenn alle anderen anders denken?', 'Wer würde eher bei einer Verlosung gewinnen?', 'Wer würde eher einen Berg hinaufgehen, nur wegen der Aussicht?'];
+const KINGS_R = { 14: ['Wasserfall', 'Alle trinken. Du fängst an, dein Nachbar darf erst aufhören, wenn du aufhörst, und so weiter.'], 2: ['Du', 'Zeige auf jemanden: Diese Person trinkt.'], 3: ['Ich', 'Du trinkst selbst.'], 4: ['Boden', 'Alle berühren den Boden. Der Letzte trinkt.'], 5: ['Daumen', 'Lege den Daumen unauffällig auf den Tisch. Der Letzte, der mitmacht, trinkt.'], 6: ['Kategorie', 'Nenne eine Kategorie. Reihum nennt jeder etwas dazu. Wer nichts weiß, trinkt.'], 7: ['Himmel', 'Alle zeigen zur Decke. Der Letzte trinkt.'], 8: ['Kumpel', 'Such dir einen Trinkpartner. Wenn einer von euch trinkt, trinkt der andere mit.'], 9: ['Reim', 'Sage ein Wort. Reihum reimt jeder darauf. Wer nichts findet, trinkt.'], 10: ['Ich hab noch nie', 'Sage „Ich hab noch nie …“. Wer es schon getan hat, trinkt.'], 11: ['Regel', 'Erfinde eine Regel, die bis zum Spielende gilt. Wer sie bricht, trinkt.'], 12: ['Fragen', 'Du bist Fragenkönig. Wer auf deine Fragen antwortet, trinkt. Gilt, bis jemand anderes dran ist.'], 13: ['König', 'Gieße einen Schluck in den Becher in der Mitte. Der vierte König trinkt den Becher aus!'] };
+const CARD_S = ['♠', '♥', '♦', '♣'], CARD_N = { 11: 'B', 12: 'D', 13: 'K', 14: 'A' }, cardR = c => Math.floor(c / 4) + 2, cardS = c => c % 4, cardTxt = c => (CARD_N[cardR(c)] || cardR(c)) + CARD_S[cardS(c)];
+const cardHTML = c => '<span style="display:inline-block;min-width:54px;padding:8px 6px;border-radius:9px;background:#fff;border:2px solid #141414;font-weight:800;font-size:1.5rem;color:' + (cardS(c) === 1 || cardS(c) === 2 ? '#c62828' : '#141414') + '">' + esc(cardTxt(c)) + '</span>';
+const shuffleN = n => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function partyVote(c) {
+  const g = MP.g; if (!g || g.st !== 'play' || (g.gm !== 'nie' && g.gm !== 'eher') || (g.ch && g.ch[MP.uid] && g.ch[MP.uid].r === g.rd)) return;
+  F.updateDoc(dref('mpgames', g.id), { ['ch.' + MP.uid]: { r: g.rd, c } }).catch(e => { console.warn(e); shipToast('Antwort nicht gespeichert'); });
+}
+function partyNext() {
+  const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'play' || (g.gm !== 'nie' && g.gm !== 'eher')) return;
+  const nx = (g.rd || 0) + 1, upd = { rd: nx, ch: {}, tt: Date.now() }; if (nx >= (g.deck || []).length) { upd.st = 'done'; upd.win = ''; }
+  F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e));
+}
+function nieHTML(g) {
+  if (g.st === 'done') return '<div class="sh-box" style="text-align:center;font-weight:800">Das waren alle Fragen. Danke fürs Mitspielen!</div><div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === MP.uid ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  const me = MP.uid, ids = g.order || Object.keys(g.p), r = g.rd || 0, tx = g.gm === 'nie' ? NIE_TXT[(g.deck || [])[r]] : EHER_TXT[(g.deck || [])[r]];
+  const votes = {}; ids.forEach(u => { if (g.ch && g.ch[u] && g.ch[u].r === r) votes[u] = g.ch[u].c; });
+  const n = ids.length, got = Object.keys(votes).length, all = got >= n, mine = votes[me], leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  let h = '<div class="sh-box" style="text-align:center"><div style="opacity:.7;font-size:.8rem">Frage ' + (r + 1) + ' von ' + (g.deck || []).length + '</div><div style="margin-top:8px;font-size:1.15rem;font-weight:700">' + (g.gm === 'nie' ? 'Ich hab noch nie … <br>' : '') + esc(tx || '') + '</div></div>';
+  if (g.gm === 'nie') {
+    if (mine == null) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="vote" data-c="1" style="flex:1;padding:14px">🙋 Hab ich schon</button><button class="sbtn" data-mp="vote" data-c="0" style="flex:1;padding:14px">🙅 Noch nie</button></div>';
+    else h += '<div class="sh-box" style="text-align:center">' + (all ? '' : 'Du hast ' + (mine ? '„Hab ich schon“' : '„Noch nie“') + ' gewählt. Warte auf ' + (n - got) + ' Mitspieler …') + '</div>';
+    if (all) { const yes = ids.filter(u => votes[u] === 1 || votes[u] === '1'); h += '<div class="sh-box"><b>' + (yes.length ? yes.length + ' trinken:' : 'Niemand hat es schon getan.') + '</b>' + yes.map(u => '<div class="sh-row">' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span></div>').join('') + '</div>'; }
+  } else {
+    if (mine == null) h += '<div class="sh-box"><b>Wen wählst du?</b>' + ids.map(u => '<button type="button" class="sbtn" data-mp="vote" data-c="' + u + '" style="display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left">' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span></button>').join('') + '</div>';
+    else if (!all) h += '<div class="sh-box" style="text-align:center">Du hast gewählt. Warte auf ' + (n - got) + ' Mitspieler …</div>';
+    if (all) { const cnt = {}; ids.forEach(u => { cnt[u] = 0; }); Object.values(votes).forEach(t => { if (t in cnt) cnt[t]++; }); const mx = Math.max.apply(null, ids.map(u => cnt[u]));
+      h += '<div class="sh-box"><b>Die meisten Stimmen:</b>' + ids.slice().sort((a, b) => cnt[b] - cnt[a]).map(u => '<div class="sh-row" style="' + (cnt[u] === mx && mx > 0 ? 'outline:2px solid #ffd54f;border-radius:10px' : '') + '">' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + (cnt[u] === mx && mx > 0 ? ' 🍻 trinkt' : '') + '</span><b>' + cnt[u] + '</b></div>').join('') + '</div>'; }
+  }
+  if (g.host === me) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="pnext" style="flex:1">' + (all ? 'Nächste Frage' : 'Überspringen') + '</button></div>';
+  return h + leave;
+}
+function kingsHTML(g) {
+  const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], L = g.last, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  const kg = (g.deck || []).slice(0, g.rd || 0).filter(c => cardR(c) === 13).length;
+  let h = '<div class="sh-box" style="text-align:center">Könige gezogen: <b>' + kg + ' von 4</b> · Karten übrig: ' + (52 - (g.rd || 0)) + '</div>';
+  if (L) { const R = KINGS_R[cardR(L.c)]; h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' hat gezogen:</div><div style="margin:8px 0">' + cardHTML(L.c) + '</div><div style="font-weight:800;font-size:1.1rem">' + esc(R[0]) + '</div><div style="margin-top:6px">' + esc(R[1]) + '</div></div>'; }
+  if (g.st === 'done') h += '<div class="sh-box" style="text-align:center;font-weight:800">' + (kg >= 4 ? '👑 Vierter König! ' + esc(mpName(g, g.win)) + ' trinkt den Becher aus!' : 'Das Deck ist leer. Ende!') + '</div>';
+  else h += '<div class="sh-box" style="text-align:center">' + (cur === me ? '<b>Du bist dran!</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + '</div>' + (cur === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="draw" style="flex:1;font-size:1.2rem;padding:14px">🃏 Karte ziehen</button></div>' : '') + (g.host === me && cur !== me && Date.now() - (g.tt || 0) > 30000 ? '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>' : '');
+  return h + leave;
+}
+function kingsDraw() {
+  const g = MP.g; if (!g || g.gm !== 'kings' || g.st !== 'play' || MP.busy) return; const order = g.order || [], n = order.length; if (order[g.tu || 0] !== MP.uid) return;
+  const c = g.deck[g.rd || 0], rd = (g.rd || 0) + 1, kg = g.deck.slice(0, rd).filter(x => cardR(x) === 13).length, upd = { rd, tu: ((g.tu || 0) + 1) % n, v: (g.v || 0) + 1, tt: Date.now(), last: { u: MP.uid, c } };
+  if (kg >= 4 || rd >= 52) { upd.st = 'done'; upd.win = MP.uid; }
+  MP.busy = true; F.updateDoc(dref('mpgames', g.id), upd).catch(e => { console.warn(e); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
+}
+function partySkip() {
+  const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'play' || Date.now() - (g.tt || 0) < 30000) return; const n = (g.order || []).length;
+  const upd = { tu: ((g.tu || 0) + 1) % n, v: (g.v || 0) + 1, tt: Date.now() }; if (g.gm === 'bus') upd.d = 0;
+  F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e));
+}
+const BUS_Q = [['Rot oder Schwarz?', [['r', '🟥 Rot'], ['s', '⬛ Schwarz']]], ['Höher oder tiefer als die erste Karte?', [['h', '⬆️ Höher'], ['t', '⬇️ Tiefer']]], ['Innerhalb oder außerhalb der beiden Karten?', [['i', '🎯 Innerhalb'], ['o', '↔️ Außerhalb']]], ['Welche Farbe hat die nächste Karte?', [['0', '♠ Pik'], ['1', '♥ Herz'], ['2', '♦ Karo'], ['3', '♣ Kreuz']]]];
+function busEval(d, a, cards, c) {
+  const r = cardR(c), s = cardS(c);
+  if (d === 0) return (a === 'r') === (s === 1 || s === 2);
+  const r1 = cardR(cards[0]), r2 = cards[1] !== undefined ? cardR(cards[1]) : 0;
+  if (d === 1) return r !== r1 && (a === 'h' ? r > r1 : r < r1);
+  if (d === 2) { const lo = Math.min(r1, r2), hi = Math.max(r1, r2); return r !== lo && r !== hi && (a === 'i' ? r > lo && r < hi : r < lo || r > hi); }
+  return String(s) === a;
+}
+function busHTML(g) {
+  const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], d = g.d || 0, L = g.last, pl = g.pl || {}, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  let h = '';
+  if (L) h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div style="margin:6px 0">' + cardHTML(L.c) + '</div><div style="font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + '">' + (L.ok ? '✅ Richtig! Verteile ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.') : '❌ Falsch! Trink ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.')) + '</div></div>';
+  if (g.st === 'done') { const w = g.win, ws = order.slice().sort((a, b) => ((pl[b] || {}).w || 0) - ((pl[a] || {}).w || 0));
+    h += '<div class="sh-box" style="text-align:center"><div style="font-size:1.1rem;font-weight:800">🚌 Busfahrer: ' + esc(mpName(g, w)) + '</div><small>Wer die meisten Fehler hatte, fährt den Bus: 5 Karten, jedes Mal höher oder tiefer; bei einem Fehler von vorn.</small></div><div class="sh-box"><b>Fehler</b>' + ws.map(u => '<div class="sh-row">' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + ((pl[u] || {}).w || 0) + '</b></div>').join('') + '</div>';
+  } else {
+    const mine = cur === me, mc = (pl[cur] || {}).c || [];
+    h += '<div class="sh-box" style="text-align:center">' + (mine ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Frage ' + (d + 1) + ' von 4<div style="margin-top:8px">' + mc.map(cardHTML).join(' ') + '</div></div>';
+    if (mine) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map(o => '<button class="sbtn pri" data-mp="bus" data-a="' + o[0] + '" style="flex:1;min-width:46%;padding:12px">' + o[1] + '</button>').join('') + '</div></div>';
+    else if (g.host === me && Date.now() - (g.tt || 0) > 30000) h += '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>';
+  }
+  return h + leave;
+}
+function busAnswer(a) {
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || MP.busy) return; const order = g.order || [], n = order.length; if (order[g.tu || 0] !== MP.uid) return;
+  const d = g.d || 0, mine = (g.pl || {})[MP.uid] || { c: [], w: 0 }, c = g.deck[g.rd || 0], ok = busEval(d, a, mine.c, c), nm = { c: mine.c.concat([c]), w: mine.w + (ok ? 0 : 1) };
+  const upd = { ['pl.' + MP.uid]: nm, rd: (g.rd || 0) + 1, v: (g.v || 0) + 1, tt: Date.now(), last: { u: MP.uid, d, c, ok } };
+  if (d >= 3) { upd.d = 0; upd.tu = ((g.tu || 0) + 1) % n; if ((g.tu || 0) + 1 >= n) { upd.st = 'done'; const all = Object.assign({}, g.pl || {}, { [MP.uid]: nm }); let best = order[0], bw = -1; order.forEach(u => { const w = (all[u] || {}).w || 0; if (w > bw) { bw = w; best = u; } }); upd.win = best; } } else upd.d = d + 1;
+  MP.busy = true; F.updateDoc(dref('mpgames', g.id), upd).catch(e => { console.warn(e); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
 const MINI = [
@@ -11918,14 +12009,20 @@ const MINI = [
   { k: 'run', t: 'Narrenlauf', i: '🏃', d: 'Allein, wie Temple Run durch die Gasse' },
   { k: 'match', t: 'Narren-Match', i: '🧩', d: 'Allein, drei gleiche Figuren in einer Reihe' }
 ];
+const MINI18 = [
+  { k: 'nie', t: 'Ich hab noch nie', i: '🙊', d: 'Bis 10 Spieler, jeder am eigenen Handy' },
+  { k: 'eher', t: 'Wer würde eher', i: '👉', d: 'Bis 10 Spieler, alle stimmen ab' },
+  { k: 'kings', t: 'Kings Cup', i: '👑', d: 'Bis 10 Spieler, Karten mit Regeln' },
+  { k: 'bus', t: 'Busfahrer', i: '🚌', d: 'Bis 10 Spieler, Kartenfragen reihum' }
+];
 let MN = null;
-function miniOpen() {
+function miniOpen(adult) {
   if (!S.user || !S.meDoc) return;
   closeModal();
   let el = $('mini');
   if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
-  MN = { uid: S.user.uid, lobby: [], mpl: [], top: null, arc: {}, unsubs: [], timer: setInterval(miniRender, 10000) };
+  MN = { adult: !!adult, uid: S.user.uid, lobby: [], mpl: [], top: null, arc: {}, unsubs: [], timer: setInterval(miniRender, 10000) };
   MN.unsubs.push(F.onSnapshot(F.query(col('shiplobby')), snap => { MN.lobby = snap.docs.map(d => d.data()); miniRender(); }, err => console.warn('mini', err)));
   MN.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(1)), snap => { MN.top = snap.docs.length ? snap.docs[0].data() : null; miniRender(); }, err => console.warn('mini', err)));
   MN.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MN.mpl = snap.docs.map(d => d.data()).filter(mpFresh); miniRender(); }, err => console.warn('mini', err)));
@@ -11948,7 +12045,7 @@ function miniHide(k) {
 }
 // Super-Admin: ganze Bestenliste eines Spiels leeren
 async function miniReset(k) {
-  if (!S.isSuper) return; const g = MINI.find(x => x.k === k); if (!g) return;
+  if (!S.isSuper) return; const g = MINI.concat(MINI18).find(x => x.k === k); if (!g) return;
   if (!await ask('Die gesamte Bestenliste von „' + g.t + '“ löschen? Das kann nicht rückgängig gemacht werden.', { title: 'Bestenliste zurücksetzen', ok: 'Löschen', danger: true })) return;
   try {
     const snap = await F.getDocs(k === 'race' ? F.query(col('racescores')) : F.query(col('gamescores'), F.where('game', '==', k)));
@@ -11958,8 +12055,8 @@ async function miniReset(k) {
 }
 function miniRender() {
   const el = $('mini'); if (!el || el.hidden || !MN) return; const now = Date.now();
-  const off = S.gamesOff || [];
-  const cards = MINI.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
+  const off = S.gamesOff || [], LIST = MN.adult ? MINI18 : MINI;
+  const cards = LIST.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
     let st;
     if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(MN.top.name || '') : 'Noch keine Fahrt – sei der Erste!';
     else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(t.name || '') : 'Noch niemand – sei der Erste!'; }
@@ -11971,7 +12068,7 @@ function miniRender() {
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>' + (MN.adult ? 'Minigames ab 18' : 'Minigames') + '</h2></div><p class="sh-rule">' + (MN.adult ? 'Partyspiele für Erwachsene. Jeder spielt am eigenen Handy mit.' : 'Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.') + '</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + LIST.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
