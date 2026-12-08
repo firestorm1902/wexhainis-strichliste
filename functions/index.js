@@ -12,11 +12,15 @@
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
    „Nicht stören“ (App ab v2.43.0): Handys in der Pause (prefs/{Nutzer-ID}.pushDnd) bekommen bis zum Ende nichts.
+   Ab v2.48.1 (nur Server): Was in der Pause nicht zugestellt wurde, merkt sich der Server in pushHeld/{Nutzer-ID}_{Handy-Kürzel}
+   und schickt am Ende der Pause eine Sammel-Push (11./12. unten). Ohne Änderung an der App.
    Die Handys tragen ihre Kennung selbst in pushTokens/{Nutzer-ID} ein (App ab v2.40.0). */
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
+const { FieldValue } = require('firebase-admin/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 
 initializeApp();
 const db = getFirestore();
@@ -42,14 +46,28 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 async function pname(id) { try { const d = await db.collection('products').doc(String(id)).get(); return (d.exists && d.data().name) || '(Getränk)'; } catch (e) { return '(Getränk)'; } }
 const reqTxt = async r => (r.type === 'del' ? '−' : '+') + r.n + '× ' + await pname(r.p);
 
+const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_'); // Kürzel der Kennung (wie in der App)
+// Während „Nicht stören“ nicht zugestellte Push merken (pro Handy), damit am Ende der Pause eine Sammel-Push kommt
+async function holdPushes(held, p) {
+  if (!held.length) return;
+  const item = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), t: Date.now() };
+  await Promise.all(held.map(h => db.collection('pushHeld').doc(h.uid + '_' + h.key)
+    .set({ uid: h.uid, key: h.key, until: h.until, items: FieldValue.arrayUnion(item) }, { merge: true })
+    .catch(e => console.warn('pushHeld', e))));
+}
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
   const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
   // „Nicht stören“ (pro Handy): prefs/{uid}.pushDnd[Kürzel der Kennung] = Ende der Pause in ms
   const dnd = {}; prefs.forEach(p => { if (p.exists) dnd[p.id] = p.data().pushDnd || {}; });
-  const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_'), now = Date.now();
-  const owner = {}, tokens = [];
-  snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t] && !((dnd[s.id] || {})[dKey(t)] > now)) { owner[t] = s.id; tokens.push(t); } }); });
+  const now = Date.now(), owner = {}, tokens = [], held = [];
+  snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
+    if (typeof t !== 'string' || owner[t]) return;
+    const end = (dnd[s.id] || {})[dKey(t)];
+    if (end > now) { held.push({ uid: s.id, key: dKey(t), until: end }); return; }
+    owner[t] = s.id; tokens.push(t);
+  }); });
+  await holdPushes(held, p);
   if (!tokens.length) return;
   const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') };
   for (let i = 0; i < tokens.length; i += 500) {
@@ -149,4 +167,33 @@ exports.pushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'bcmsg/{id}'
   else uids = await activeUids();
   uids = uids.filter(u => u !== b.by);
   await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (b.byName || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc:' + event.params.id });
+});
+
+// 11. + 12. „Nicht stören“ vorbei → Sammel-Push mit dem, was in der Pause nicht zugestellt wurde (einmal pro Handy, danach gelöscht)
+async function flushHeld(ref, snap) {
+  const h = snap.data(), now = Date.now();
+  const [pf, tk] = await Promise.all([db.collection('prefs').doc(h.uid).get(), db.collection('pushTokens').doc(h.uid).get()]);
+  const end = ((pf.exists && pf.data().pushDnd) || {})[h.key] || 0;
+  if (end > now) { if (end !== h.until) await ref.update({ until: end }); return; } // Pause wurde verlängert
+  const items = (h.items || []).filter(i => i && now - i.t < 25 * 3600000).sort((a, b) => a.t - b.t);
+  const token = ((tk.exists && tk.data().tokens) || []).find(t => typeof t === 'string' && dKey(t) === h.key);
+  await ref.delete(); // erst löschen, dann senden: lieber einmal zu wenig als doppelt
+  if (!token || !items.length) return;
+  const n = items.length, one = items[0];
+  const data = n === 1
+    ? { title: cut(one.title, 60), body: cut(one.body, 160), go: one.go || '', tag: 'dnd-end' }
+    : { title: '🔔 ' + n + ' Meldungen während „Nicht stören“', body: cut(items.slice(-3).map(i => i.title).join(' · ') + (n > 3 ? ' …' : ''), 160), go: '', tag: 'dnd-end' };
+  await getMessaging().send({ token, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } })
+    .catch(e => console.warn('dnd-end', e && e.code));
+}
+// Pause ist von selbst abgelaufen (kein Schreibvorgang) → alle paar Minuten nachsehen
+exports.pushNachNichtStoeren = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
+  const s = await db.collection('pushHeld').where('until', '<=', Date.now()).get();
+  await Promise.all(s.docs.map(d => flushHeld(d.ref, d).catch(e => console.warn('flushHeld', e))));
+});
+// Pause wurde in der App vorzeitig beendet („Jetzt beenden“) → sofort zustellen
+exports.pushNachNichtStoerenEnde = onDocumentWritten({ ...opt, document: 'prefs/{uid}' }, async event => {
+  const b = ((event.data.before && event.data.before.data()) || {}).pushDnd || {}, a = ((event.data.after && event.data.after.data()) || {}).pushDnd || {}, now = Date.now();
+  const keys = Object.keys(a).filter(k => (+a[k] || 0) <= now && (+b[k] || 0) > now);
+  await Promise.all(keys.map(async k => { const ref = db.collection('pushHeld').doc(event.params.uid + '_' + k), s = await ref.get(); if (s.exists) await flushHeld(ref, s); }));
 });
