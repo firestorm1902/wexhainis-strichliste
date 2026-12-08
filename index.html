@@ -936,6 +936,41 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 [data-theme=dark] .dpl{border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dpl.pa,[data-theme=dark] .dc.pa{background:#6b2a2a}[data-theme=dark] .dpl.pb,[data-theme=dark] .dc.pb{background:#6b5a14}
 [data-theme=dark] .dgrid{background:#232a4a;border-color:#8da2ff}[data-theme=dark] .dc{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dc.tap:active{background:#2a3050}
 [data-theme=dark] .rc-wrap{border-color:#f5c000}[data-theme=dark] .rc-msg{background:rgba(0,0,0,.9);color:#f5c000}[data-theme=dark] .sh-row.me{background:#5a4b12}
+/* ---- Schiffe versenken / Vier gewinnt / Tic Tac Toe: aufgehübscht ---- */
+.sh-status{font-weight:600;border-radius:14px}.sh-status.my{background:linear-gradient(135deg,#1b2a6b,#3a4fd0);animation:stpulse 1.6s infinite}
+@keyframes stpulse{0%{box-shadow:0 0 0 0 rgba(58,79,208,.5)}70%{box-shadow:0 0 0 10px rgba(58,79,208,0)}100%{box-shadow:0 0 0 0 rgba(58,79,208,0)}}
+.sgrid{background:linear-gradient(180deg,#a8dcff,#2f7fd1);border-color:#0b3a7a;border-radius:12px;padding:4px;box-shadow:0 4px 0 #0b3a7a,0 8px 14px rgba(0,0,0,.25)}
+.sgrid>b{color:#0b3a7a}
+.sc{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4)}
+.sc.tap{cursor:crosshair}.sc.tap:active{background:rgba(255,255,255,.55)}
+.sc.ship{background:linear-gradient(180deg,#a7b2c4,#5e6b80);border-color:#44505f;border-radius:5px}
+.sc.miss::after{content:'';width:46%;height:46%;border:2px solid #fff;border-radius:50%;background:rgba(255,255,255,.35);color:transparent}
+.sc.hit{background:radial-gradient(circle,#ffcc80,#e53935 75%);border-color:#b71c1c}.sc.hit::after{content:'💥';color:inherit;font-size:1.05em}
+.sc.sunk{background:linear-gradient(180deg,#6d4c41,#2b1b17);border-color:#2b1b17}.sc.sunk::after{content:'🔥';left:auto;right:auto;top:auto;border:0;font-size:1.05em}
+.sc.pend{background:#ffe9a8}
+.sc.sclast{outline:3px solid #ffd54f;outline-offset:-3px;animation:scpulse .7s 3}.sc.sclast::after{animation:dcpop .45s both}
+@keyframes scpulse{50%{filter:brightness(1.35)}}
+@keyframes dcpop{0%{transform:scale(.2);opacity:0}65%{transform:scale(1.35);opacity:1}100%{transform:scale(1)}}
+@keyframes dcdrop{0%{transform:translateY(calc((var(--r) + 1) * -112%))}68%{transform:translateY(0)}80%{transform:translateY(-14%)}90%{transform:translateY(0)}95%{transform:translateY(-4%)}100%{transform:translateY(0)}}
+@keyframes dcwin{to{transform:scale(1.14);filter:brightness(1.25)}}
+.dgrid.c4{background:linear-gradient(180deg,#2f6bea,#123a9e);border-color:#0b2a78;border-radius:18px;gap:6px;padding:10px;box-shadow:0 6px 0 #0b2a78,0 12px 20px rgba(0,0,0,.3)}
+.dgrid.c4 .dc{border:0;background:radial-gradient(circle at 50% 35%,#0e1f5c,#091540);box-shadow:inset 0 4px 7px rgba(0,0,0,.65);font-size:min(4.4vw,19px);overflow:visible}
+.dgrid.c4 .dc.tap{cursor:pointer}.dgrid.c4 .dc.tap:active{background:radial-gradient(circle at 50% 35%,#27439b,#12286f)}
+.dgrid.c4 .dc.pa{background:radial-gradient(circle at 35% 30%,#ff9a92,#e53935 55%,#a31515);box-shadow:inset 0 -4px 6px rgba(0,0,0,.35),0 2px 3px rgba(0,0,0,.45)}
+.dgrid.c4 .dc.pb{background:radial-gradient(circle at 35% 30%,#fff9b0,#fbc02d 55%,#c18f00);box-shadow:inset 0 -4px 6px rgba(0,0,0,.3),0 2px 3px rgba(0,0,0,.45)}
+.dgrid.c4 .dc.lst{outline:none;animation:dcdrop .55s both}.dgrid.c4 .dc.win{outline:4px solid #fff;outline-offset:1px;animation:dcwin .6s infinite alternate}
+.dgrid.ttt{background:#fffaf0;border:3px solid #1b2a6b;border-radius:16px;gap:0;padding:0;overflow:hidden;box-shadow:0 5px 0 #1b2a6b}
+.dgrid.ttt .dc{border:0;border-right:3px solid #1b2a6b;border-bottom:3px solid #1b2a6b;border-radius:0;background:transparent;font-size:min(15vw,60px)}
+.dgrid.ttt .dc:nth-child(3n){border-right:0}.dgrid.ttt .dc:nth-child(n+7){border-bottom:0}
+.dgrid.ttt .dc.pa{background:#ffd9d6}.dgrid.ttt .dc.pb{background:#fff0b3}.dgrid.ttt .dc.tap:active{background:#dfe9ff}
+.dgrid.ttt .dc.lst{outline:none;animation:dcpop .4s both}.dgrid.ttt .dc.win{outline:none;background:#b9f1c8;animation:dcwin .6s infinite alternate}
+[data-theme=dark] .sh-status.my{background:linear-gradient(135deg,#8da2ff,#b8c4ff)}
+[data-theme=dark] .sgrid{background:linear-gradient(180deg,#1f5588,#0d2547);border-color:#8da2ff}
+[data-theme=dark] .sgrid>b{color:#b8c8ff}
+[data-theme=dark] .sc{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2)}
+[data-theme=dark] .sc.ship{background:linear-gradient(180deg,#7d8aa0,#47536a)}[data-theme=dark] .sc.hit{background:radial-gradient(circle,#ffb74d,#c62828 75%)}[data-theme=dark] .sc.sunk{background:linear-gradient(180deg,#5d4037,#1c110e)}[data-theme=dark] .sc.pend{background:#5a4b12}
+[data-theme=dark] .dgrid.ttt{background:#1b1e29;border-color:#8da2ff;box-shadow:0 5px 0 #8da2ff}[data-theme=dark] .dgrid.ttt .dc{border-color:#8da2ff;background:transparent}[data-theme=dark] .dgrid.ttt .dc.pa{background:#6b2a2a}[data-theme=dark] .dgrid.ttt .dc.pb{background:#6b5a14}[data-theme=dark] .dgrid.ttt .dc.win{background:#1f6b3a}
+[data-theme=dark] .dgrid.c4{border-color:#0b2a78}[data-theme=dark] .dgrid.c4 .dc{background:radial-gradient(circle at 50% 35%,#0e1f5c,#091540);color:#fff}[data-theme=dark] .dgrid.c4 .dc.pa{background:radial-gradient(circle at 35% 30%,#ff9a92,#e53935 55%,#a31515)}[data-theme=dark] .dgrid.c4 .dc.pb{background:radial-gradient(circle at 35% 30%,#fff9b0,#fbc02d 55%,#c18f00)}
 .mini-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:2px solid #1b2a6b;border-radius:14px;padding:12px;margin:10px 0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .mini-card:active{background:#e8efff}.mini-ic{font-size:2rem}.mini-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.mini-tx small{color:#4a5a96}.mini-st{font-size:.85rem;margin-top:2px}
 [data-theme=dark] .mini-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .mini-card:active{background:#2a3050}[data-theme=dark] .mini-tx small{color:#8d9acb}
@@ -1131,7 +1166,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.60.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.61.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7334,8 +7369,9 @@ function shipRender() {
   const el = $('ship'); if (!el || el.hidden || !SH) return;
   const g = SH.game; let body;
   if (!g) body = shipLobbyHTML(); else if (g.st === 'invite') body = shipInviteHTML(g); else if (g.st === 'place') body = shipPlaceHTML(g); else body = shipPlayHTML(g);
-  const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-sh="back">‹ Zurück</button><h2>Schiffe versenken</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  const sc = el.scrollTop, html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-sh="back">‹ Zurück</button><h2>Schiffe versenken</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  if (el.__k === html && el.firstChild) return; // unverändert: nicht neu zeichnen (sonst gehen Taps verloren)
+  el.__k = html; el.innerHTML = html;
   el.scrollTop = sc;
 }
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
@@ -7454,7 +7490,7 @@ function duelBoardHTML(g, C, myTurn) {
     const u = C.grid[r][c], m = g.gm === 'c4' ? c : r * 3 + c; let cls = 'dc' + (u ? (u === g.a ? ' pa' : ' pb') : '');
     if (hl[r + ',' + c]) cls += ' win'; else if (C.last && C.last[0] === r && C.last[1] === c) cls += ' lst';
     if (myTurn && (g.gm === 'c4' ? !C.grid[0][c] : !u)) cls += ' tap';
-    h += '<button type="button" class="' + cls + '" data-m="' + m + '" aria-label="' + (g.gm === 'c4' ? 'Spalte ' + (c + 1) : 'Feld ' + (m + 1)) + '">' + (u ? duSym(g, u) : '') + '</button>';
+    h += '<button type="button" class="' + cls + '" data-m="' + m + '"' + (cls.includes(' lst') ? ' style="--r:' + r + '"' : '') + ' aria-label="' + (g.gm === 'c4' ? 'Spalte ' + (c + 1) : 'Feld ' + (m + 1)) + '">' + (u ? duSym(g, u) : '') + '</button>';
   }
   return h + '</div>';
 }
@@ -7480,8 +7516,9 @@ function duelRender() {
     ? '<div class="sh-box"><p><b>' + esc(g.aN) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
     : '<div class="sh-box"><p>Warte auf <b>' + esc(g.bN) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
   else body = duelPlayHTML(g);
-  const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-du="back">‹ Zurück</button><h2>' + DUEL[DU.gm].title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  const sc = el.scrollTop, html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-du="back">‹ Zurück</button><h2>' + DUEL[DU.gm].title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  if (el.__k === html && el.firstChild) return; // unverändert: nicht neu zeichnen (sonst gehen Taps verloren)
+  el.__k = html; el.innerHTML = html;
   el.scrollTop = sc;
 }
 
