@@ -912,7 +912,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .dgrid.ttt .dc{border-radius:14px;font-size:min(14vw,56px)}
 .dc.tap{cursor:pointer}.dc.tap:active{background:#e8efff}.dc.lst{outline:3px solid #f5a000;outline-offset:1px}.dc.win{outline:4px solid #2e9d4f;outline-offset:1px}
 .rc-hud{display:flex;justify-content:space-between;font-weight:600;margin:4px 2px}
-.rc-wrap{position:relative;max-width:360px;margin:0 auto;border:2px solid #141414;border-radius:12px;overflow:hidden;touch-action:manipulation}
+.rc-wrap{position:relative;max-width:min(100%,calc((100vh - var(--rcx,200px)) * .692));max-width:min(100%,calc((100dvh - var(--rcx,200px)) * .692));min-width:min(100%,240px);margin:0 auto;border:2px solid #141414;border-radius:12px;overflow:hidden;touch-action:manipulation}
 .rc-wrap canvas{display:block;width:100%;height:auto;touch-action:none}
 .rc-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:rgba(20,20,20,.9);color:#f5c000;padding:16px;line-height:1.5}.rc-msg[hidden]{display:none}
 .rc-big{font-size:2.2rem;font-weight:700}.sh-row.me{background:#fff0b3}
@@ -1114,7 +1114,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.54.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.55.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7481,7 +7481,7 @@ function raceOpen() {
   RC.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(60)), snap => { RC.board = snap.docs.map(d => d.data()); const m = RC.board.find(x => x.uid === RC.uid); RC.best = m ? m.best : 0; const bb = $('rcBest'); if (bb) bb.textContent = RC.best ? 'Bestleistung: ' + RC.best + ' m' : ''; raceBoard(); }, err => console.warn('race', err)));
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-rc="close">‹ Zurück</button><h2>Fasnets-Umzug</h2></div>' +
     '<div class="rc-hud"><span id="rcScore">0 m</span><span id="rcBest"></span></div>' +
-    '<div class="rc-wrap"><canvas id="rcCv" width="360" height="520" aria-label="Umzugsstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
+    '<div class="rc-wrap" style="--rcx:190px"><canvas id="rcCv" width="360" height="520" aria-label="Umzugsstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
     '<div class="sh-btns"><button class="sbtn" data-rc="L" style="flex:1;font-size:1.4rem">◀</button><button class="sbtn" data-rc="R" style="flex:1;font-size:1.4rem">▶</button></div>' +
     '<div id="rcBoard"></div></div><div id="shToast" class="shtoast" role="status"></div>';
   raceMsg('<b>Fasnets-Umzug</b><br>Fahre den Narrenwagen deiner Gruppe und weiche Taubentalhexen, Gloggenglauern, Hofgoischd und der Wespenwache aus. Tippe links oder rechts, oder nutze ◀ ▶.<br><button class="sbtn pri" data-rc="go">Start</button>');
@@ -7764,7 +7764,7 @@ function arcOpen(g) {
     : G.ctrl === 'dir' ? '<div class="sh-btns"><button class="sbtn" data-ac="up" style="flex:1;font-size:1.3rem">▲</button></div><div class="sh-btns"><button class="sbtn" data-ac="left" style="flex:1;font-size:1.3rem">◀</button><button class="sbtn" data-ac="down" style="flex:1;font-size:1.3rem">▼</button><button class="sbtn" data-ac="right" style="flex:1;font-size:1.3rem">▶</button></div>' : '';
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-ac="close">‹ Zurück</button><h2>' + G.title + '</h2></div>' +
     '<div class="rc-hud"><span id="acScore"></span><span id="acBest"></span></div>' +
-    '<div class="rc-wrap"><canvas id="acCv" width="360" height="520" aria-label="' + G.title + '"></canvas><div id="acMsg" class="rc-msg"></div></div>' + ctrl + '<div id="acBoard"></div></div><div id="shToast" class="shtoast" role="status"></div>';
+    '<div class="rc-wrap" style="--rcx:' + (G.ctrl === 'dir' ? 240 : G.ctrl === 'tap' ? 185 : 130) + 'px"><canvas id="acCv" width="360" height="520" aria-label="' + G.title + '"></canvas><div id="acMsg" class="rc-msg"></div></div>' + ctrl + '<div id="acBoard"></div></div><div id="shToast" class="shtoast" role="status"></div>';
   ARC.s = G.init(); arcHud(); arcMsg('<b>' + G.title + '</b><br>' + G.rule + '<br><button class="sbtn pri" data-ac="go">Start</button>');
   G.draw($('acCv').getContext('2d'), ARC.s); arcBoard();
 }
