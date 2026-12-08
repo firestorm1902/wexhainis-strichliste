@@ -807,23 +807,13 @@ service cloud.firestore {
     }
     match /mpgames/{id} {
       // Gäste lesen nur die Runde, zu der sie eingeladen wurden (offene Runde oder eigene)
-      allow read: if slActive() || (guestOn() && (resource == null || resource.data.st == 'lobby' || request.auth.uid in resource.data.p));
+      allow read: if (guestOn() && (resource == null || resource.data.st == 'lobby' || request.auth.uid in resource.data.p)) || slActive();
       allow create: if slActive() && request.resource.data.keys().hasOnly(['gm', 'host', 'hN', 'st', 'p', 'hb', 't'])
         && request.resource.data.gm in ['nsp', 'men', 'bot', 'nie', 'eher', 'kings', 'bus'] && request.resource.data.host == request.auth.uid
         && (!(request.resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || profile().get('minor', false) != true)
         && request.resource.data.hN == profile().get('name', '') && request.resource.data.st == 'lobby'
         && request.resource.data.p.size() == 1 && request.auth.uid in request.resource.data.p;
-      allow update: if (slActive() && (
-        (resource.data.host == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl', 'ph', 'py', 'pr', 'bd', 'br', 'bi', 'bf', 'bl'])
-          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4))
-        || (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
-          && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
-          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
-          && (!(resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || profile().get('minor', false) != true)
-          && (!(request.auth.uid in request.resource.data.p) || request.resource.data.p[request.auth.uid].n == profile().get('name', '')))
-        || mpPlayOk()))
-        || (guestOn() && (
+      allow update: if (guestOn() && (
         (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
           && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
@@ -833,6 +823,16 @@ service cloud.firestore {
                 && request.resource.data.p[request.auth.uid].n is string
                 && request.resource.data.p[request.auth.uid].n.size() >= 1 && request.resource.data.p[request.auth.uid].n.size() <= 20
                 && request.resource.data.p[request.auth.uid].g is string && request.resource.data.p[request.auth.uid].g.size() <= 40)))
+        || mpPlayOk()))
+        || (slActive() && (
+        (resource.data.host == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl', 'ph', 'py', 'pr', 'bd', 'br', 'bi', 'bf', 'bl'])
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4))
+        || (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
+          && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
+          && (!(resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || profile().get('minor', false) != true)
+          && (!(request.auth.uid in request.resource.data.p) || request.resource.data.p[request.auth.uid].n == profile().get('name', '')))
         || mpPlayOk()));
       allow delete: if isSuper() || (signedIn() && resource.data.host == request.auth.uid);
     }
