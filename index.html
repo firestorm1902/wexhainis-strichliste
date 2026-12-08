@@ -1114,7 +1114,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.54.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.54.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7478,7 +7478,7 @@ function raceOpen() {
   let lb = 0; try { lb = +localStorage.getItem('race_best_' + S.user.uid) || 0; } catch (e) {}
   RC = { uid: S.user.uid, board: [], best: lb, state: 'ready', run: null, raf: 0, unsubs: [], key: ev => { if (ev.key === 'ArrowLeft') raceLane(-1); if (ev.key === 'ArrowRight') raceLane(1); if (ev.key === ' ' || ev.key === 'Enter') { if (RC.state !== 'run') raceStart(); } } };
   document.addEventListener('keydown', RC.key);
-  RC.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(60)), snap => { RC.board = snap.docs.map(d => d.data()); const m = RC.board.find(x => x.uid === RC.uid); if (m && m.best > RC.best) RC.best = m.best; raceBoard(); }, err => console.warn('race', err)));
+  RC.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(60)), snap => { RC.board = snap.docs.map(d => d.data()); const m = RC.board.find(x => x.uid === RC.uid); RC.best = m ? m.best : 0; const bb = $('rcBest'); if (bb) bb.textContent = RC.best ? 'Bestleistung: ' + RC.best + ' m' : ''; raceBoard(); }, err => console.warn('race', err)));
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-rc="close">‹ Zurück</button><h2>Fasnets-Umzug</h2></div>' +
     '<div class="rc-hud"><span id="rcScore">0 m</span><span id="rcBest"></span></div>' +
     '<div class="rc-wrap"><canvas id="rcCv" width="360" height="520" aria-label="Umzugsstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
@@ -7759,7 +7759,7 @@ function arcOpen(g) {
   let lb = 0; try { lb = +localStorage.getItem('arc_best_' + g + '_' + S.user.uid) || 0; } catch (e) {}
   ARC = { g, uid: S.user.uid, board: [], best: lb, state: 'ready', s: null, raf: 0, last: 0, p0: null, unsubs: [], key: arcKey };
   document.addEventListener('keydown', ARC.key);
-  ARC.unsubs.push(F.onSnapshot(F.query(col('gamescores'), F.where('game', '==', g)), snap => { ARC.board = snap.docs.map(d => d.data()); const m = ARC.board.find(x => x.uid === ARC.uid); if (m && m.best > ARC.best) ARC.best = m.best; arcBoard(); }, err => console.warn('arc', err)));
+  ARC.unsubs.push(F.onSnapshot(F.query(col('gamescores'), F.where('game', '==', g)), snap => { ARC.board = snap.docs.map(d => d.data()); const m = ARC.board.find(x => x.uid === ARC.uid); ARC.best = m ? m.best : 0; arcHud(); arcBoard(); }, err => console.warn('arc', err)));
   const ctrl = G.ctrl === 'tap' ? '<div class="sh-btns"><button class="sbtn pri" data-ac="tap" style="flex:1;font-size:1.3rem;padding:16px">Tippen</button></div>'
     : G.ctrl === 'dir' ? '<div class="sh-btns"><button class="sbtn" data-ac="up" style="flex:1;font-size:1.3rem">▲</button></div><div class="sh-btns"><button class="sbtn" data-ac="left" style="flex:1;font-size:1.3rem">◀</button><button class="sbtn" data-ac="down" style="flex:1;font-size:1.3rem">▼</button><button class="sbtn" data-ac="right" style="flex:1;font-size:1.3rem">▶</button></div>' : '';
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-ac="close">‹ Zurück</button><h2>' + G.title + '</h2></div>' +
@@ -7852,9 +7852,19 @@ function miniClose() {
   MN = null; const el = $('mini'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
 }
 function miniClick(e) {
-  if (!MN) return; const b = e.target.closest('[data-mini]'); if (!b) return;
+  if (!MN) return; const r = e.target.closest('[data-mini-reset]'); if (r) { miniReset(r.dataset.miniReset); return; } const b = e.target.closest('[data-mini]'); if (!b) return;
   if (b.dataset.mini === 'close') { miniClose(); return; }
   const k = b.dataset.mini; miniClose(); gameOpen(k);
+}
+// Super-Admin: ganze Bestenliste eines Spiels leeren
+async function miniReset(k) {
+  if (!S.isSuper) return; const g = MINI.find(x => x.k === k); if (!g) return;
+  if (!await ask('Die gesamte Bestenliste von „' + g.t + '“ löschen? Das kann nicht rückgängig gemacht werden.', { title: 'Bestenliste zurücksetzen', ok: 'Löschen', danger: true })) return;
+  try {
+    const snap = await F.getDocs(k === 'race' ? F.query(col('racescores')) : F.query(col('gamescores'), F.where('game', '==', k)));
+    await Promise.all(snap.docs.map(d => F.deleteDoc(dref(k === 'race' ? 'racescores' : 'gamescores', d.id))));
+    toast('Bestenliste von „' + g.t + '“ geleert (' + snap.docs.length + ' Einträge)');
+  } catch (e) { console.warn(e); toast('Zurücksetzen fehlgeschlagen'); }
 }
 function miniRender() {
   const el = $('mini'); if (!el || el.hidden || !MN) return; const now = Date.now();
@@ -7869,7 +7879,7 @@ function miniRender() {
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + st + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen zu zweit siehst du, wer gerade in der Lobby wartet.</p>' + cards + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen zu zweit siehst du, wer gerade in der Lobby wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
