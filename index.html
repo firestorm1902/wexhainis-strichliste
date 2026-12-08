@@ -911,6 +911,22 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .dc{aspect-ratio:1;min-width:0;border:2px solid #1b2a6b;border-radius:50%;background:#fff;padding:0;margin:0;display:flex;align-items:center;justify-content:center;font:inherit;font-size:min(6.4vw,26px);line-height:1;color:inherit;cursor:default;-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .dgrid.ttt .dc{border-radius:14px;font-size:min(14vw,56px)}
 .dc.tap{cursor:pointer}.dc.tap:active{background:#e8efff}.dc.lst{outline:3px solid #f5a000;outline-offset:1px}.dc.win{outline:4px solid #2e9d4f;outline-offset:1px}
+.nsp-box{background:#fff;border:2px solid #1b2a6b;border-radius:14px;padding:12px;margin:10px 0}.nsp-t{font-size:1.15rem;font-weight:700;text-align:center;margin:4px 0}.nsp-s{text-align:center;margin:6px 0;opacity:.8;font-size:.92rem}
+.nsp-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.nsp-top b{font-size:1.1rem}.nsp-top span{font-size:.9rem}
+.nsp-bar{height:10px;border-radius:6px;background:#d9defa;margin:8px 0 10px;overflow:hidden}.nsp-bar i{display:block;height:100%;border-radius:6px;transition:width 1s linear}
+.nsp-pls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.nsp-pl{display:flex;flex-direction:column;align-items:center;width:62px;font-size:.72rem;position:relative}.nsp-pl b{max-width:62px;overflow:hidden;white-space:nowrap}.nsp-pl i{font-style:normal;font-size:.9rem;min-height:1.1em}
+.nsp-pl.ok .av{box-shadow:0 0 0 3px #43a047}.nsp-pl.out{opacity:.35;filter:grayscale(1)}
+.nsp-cyc{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px;font-size:.85rem}.nsp-cyc span{background:#eef0ff;border-radius:10px;padding:2px 8px}
+.nsp-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}.nsp-card{font:inherit;color:inherit;background:#fff;border:3px solid #1b2a6b;border-radius:16px;padding:14px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;box-shadow:0 4px 0 #1b2a6b;transition:transform .08s,box-shadow .08s}.nsp-card:active{transform:translateY(4px);box-shadow:0 0 0 #1b2a6b}.nsp-card .e{font-size:3rem;line-height:1.1}.nsp-card b{font-size:1rem}.nsp-card small{font-size:.7rem;opacity:.75}
+.nsp-mine{display:flex;flex-direction:column;align-items:center;animation:nsppop .35s both}.nsp-mine span{font-size:4rem;line-height:1.1}.nsp-mine b{font-size:1.1rem}
+.nsp-res{background:#fff8dc;border:2px dashed #b8860b;border-radius:14px;padding:10px;margin:10px 0;color:#3a2a00}.nsp-rh{font-weight:700;text-align:center;margin-bottom:8px}.nsp-rt{text-align:center;margin-top:8px;font-size:.92rem}
+.nsp-rvs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.nsp-rv{display:flex;flex-direction:column;align-items:center;width:64px;font-size:.72rem;animation:nspflip .5s var(--d) both}.nsp-rv .sy{font-size:2.2rem;line-height:1.1}.nsp-rv.lose{animation:nspflip .5s var(--d) both,nsplose .5s calc(var(--d) + .8s) both}
+.nsp-win{text-align:center;animation:nsppop .5s both;background:#fff3b0;color:#3a2a00}.nsp-win .tr{font-size:3.4rem;animation:nspbounce .9s infinite alternate}
+@keyframes nspflip{0%{transform:rotateY(90deg) scale(.5);opacity:0}60%{transform:rotateY(-12deg) scale(1.18);opacity:1}100%{transform:none;opacity:1}}
+@keyframes nsplose{to{filter:grayscale(1);opacity:.4;transform:rotate(-6deg) scale(.9)}}
+@keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
+@keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
+[data-theme=dark] .nsp-box,[data-theme=dark] .nsp-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .nsp-card{box-shadow:0 4px 0 #8da2ff}[data-theme=dark] .nsp-bar{background:#2c3150}[data-theme=dark] .nsp-cyc span{background:#2c3150}
 .mp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mp-chip{border:1.5px solid #1b2a6b;border-radius:14px;padding:2px 8px;font-size:.9rem}[data-theme=dark] .mp-chip{border-color:#8da2ff}
 .rc-hud{display:flex;justify-content:space-between;font-weight:600;margin:4px 2px}
 .rc-wrap{position:relative;max-width:min(100%,calc((100vh - var(--rcx,200px)) * .692));max-width:min(100%,calc((100dvh - var(--rcx,200px)) * .692));min-width:min(100%,240px);margin:0 auto;border:2px solid #141414;border-radius:12px;overflow:hidden;touch-action:manipulation}
@@ -1115,7 +1131,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.59.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.60.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7930,21 +7946,37 @@ function mpPick(c) {
   const g = MP.g; if (!g || g.st !== 'play' || !(g.alive || []).includes(MP.uid) || (g.ch && g.ch[MP.uid] && g.ch[MP.uid].r === g.rd)) return;
   F.updateDoc(dref('mpgames', g.id), { ['ch.' + MP.uid]: { r: g.rd, c } }).catch(e => { console.warn(e); shipToast('Wahl nicht gespeichert'); });
 }
+const NSP_WHY = { h: 'schlägt Wache', w: 'schlägt Geist', g: 'schlägt Hexe' };
+const nspShort = n => { n = String(n || ''); return esc(n.length > 9 ? n.slice(0, 8) + '…' : n); };
+function nspPlayers(g, ids) {
+  const al = g.alive || [];
+  return '<div class="nsp-pls">' + ids.map(u => {
+    const live = g.st === 'lobby' || al.includes(u), pk = g.st === 'play' && g.ch && g.ch[u] && g.ch[u].r === g.rd;
+    return '<div class="nsp-pl' + (live ? '' : ' out') + (pk ? ' ok' : '') + '">' + mpAv(g, u, 40) + '<b>' + nspShort(mpName(g, u)) + '</b><i>' + (g.st === 'lobby' ? (u === g.host ? '👑' : '') : !live ? '✗' : pk ? '✓' : '…') + '</i></div>';
+  }).join('') + '</div>';
+}
+function nspReveal(g, L) {
+  const el = Date.now() - (g.rt || 0), dl = i => (el > 4500 ? -9999 : Math.round(i * 150 - el)) + 'ms', out = L.out || [], picks = L.pk || {}, ids = Object.keys(picks);
+  const cards = ids.concat(out.filter(u => !(u in picks))).map((u, k) => '<div class="nsp-rv' + (out.includes(u) ? ' lose' : '') + '" style="--d:' + dl(k) + '"><span class="sy">' + (picks[u] ? NSP_SYM[picks[u]][0] : '💤') + '</span>' + mpAv(g, u, 30) + '<b>' + nspShort(mpName(g, u)) + '</b></div>').join('');
+  const syms = [...new Set(ids.map(u => picks[u]))]; let head = '';
+  if (syms.length === 2) { const w = NSP_BEATS[syms[0]] === syms[1] ? syms[0] : syms[1], l = w === syms[0] ? syms[1] : syms[0]; head = NSP_SYM[w][0] + ' ' + NSP_SYM[w][1] + ' schlägt ' + NSP_SYM[l][0] + ' ' + NSP_SYM[l][1] + '!'; }
+  else if (L.dr) head = syms.length === 3 ? 'Alle drei Figuren – unentschieden!' : 'Alle gleich – unentschieden!';
+  const tail = out.length ? 'Raus: ' + out.map(u => esc(mpName(g, u))).join(', ') : (L.dr ? 'Nochmal!' : 'Niemand scheidet aus.');
+  return '<div class="nsp-res"><div class="nsp-rh">Runde ' + L.r + (head ? ' · ' + head : '') + '</div><div class="nsp-rvs">' + cards + '</div><div class="nsp-rt">' + tail + '</div></div>';
+}
 function nspHTML(g) {
-  const me = MP.uid, ids = Object.keys(g.p);
-  if (g.st === 'lobby') return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.nsp.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
-    (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
-  const L = g.last; let res = '';
-  if (L) {
-    const pk = Object.keys(L.pk || {}).map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + NSP_SYM[L.pk[u]][0] + ' ' + NSP_SYM[L.pk[u]][1] + '</b></div>').join('');
-    res = '<div class="sh-box"><b>Runde ' + L.r + '</b>' + pk + '<p>' + (L.dr ? 'Unentschieden, nochmal.' : (L.out || []).length ? 'Ausgeschieden: ' + L.out.map(u => esc(mpName(g, u))).join(', ') : 'Niemand ausgeschieden.') + '</p></div>';
-  }
-  if (g.st === 'done') return '<div class="sh-box"><p style="font-size:1.4rem">' + (g.win ? '🏆 <b>' + esc(mpName(g, g.win)) + '</b> gewinnt!' : 'Niemand hat gewonnen.') + '</p></div>' + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
-  const alive = g.alive || [], mine = alive.includes(me), done = g.ch && g.ch[me] && g.ch[me].r === g.rd, left = Math.max(0, 25 - Math.floor((Date.now() - (g.rt || 0)) / 1000));
-  const status = alive.map(u => '<span class="mp-chip">' + mpAv(g, u, 22) + ' ' + esc(mpName(g, u)) + (g.ch && g.ch[u] && g.ch[u].r === g.rd ? ' ✓' : ' …') + '</span>').join('');
-  const ctl = !mine ? '<p><b>Du bist ausgeschieden.</b> Du schaust zu.</p>' : done ? '<p>Gewählt. Warte auf die anderen …</p>' :
-    '<div class="sh-btns">' + ['h', 'w', 'g'].map(c => '<button class="sbtn pri" data-mp="pick" data-c="' + c + '" style="flex:1;font-size:1.1rem;padding:14px 4px">' + NSP_SYM[c][0] + '<br><small>' + NSP_SYM[c][1] + '</small></button>').join('') + '</div>';
-  return '<div class="sh-box"><b>Runde ' + g.rd + '</b> · noch ' + alive.length + ' im Spiel · <span id="mpLeft">' + left + '</span> s<div class="mp-chips">' + status + '</div></div>' + ctl + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  const me = MP.uid, ids = Object.keys(g.p), L = g.last, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  const cyc = '<div class="nsp-cyc"><span>🧹 Hexe</span>›<span>🛡️ Wache</span>›<span>👻 Geist</span>›<span>🧹</span></div>';
+  if (g.st === 'lobby') return '<div class="nsp-box"><div class="nsp-t">Warteraum</div><p class="nsp-s">' + ids.length + ' von ' + MPG.nsp.max + ' Spielern</p>' + nspPlayers(g, ids) + cyc +
+    (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1;font-size:1.1rem;padding:14px">Starten</button></div>' : '<p class="nsp-s">Warte, bis der Eröffner startet …</p>') + '</div>';
+  if (g.st === 'done') return '<div class="nsp-box nsp-win"><div class="tr">🏆</div>' + (g.win ? mpAv(g, g.win, 64) + '<div class="nsp-t"><b>' + esc(mpName(g, g.win)) + '</b> gewinnt!</div>' : '<div class="nsp-t">Niemand hat gewonnen.</div>') + '</div>' + (L ? nspReveal(g, L) : '') + nspPlayers(g, ids) + leave;
+  const alive = g.alive || [], mine = alive.includes(me), my = g.ch && g.ch[me] && g.ch[me].r === g.rd ? g.ch[me].c : '', waitN = alive.filter(u => !(g.ch && g.ch[u] && g.ch[u].r === g.rd)).length;
+  const secs = Math.max(0, 25 - (Date.now() - (g.rt || 0)) / 1000), pct = Math.round(secs / 25 * 100), left = Math.ceil(secs);
+  let ctl;
+  if (!mine) ctl = '<div class="nsp-box"><div class="nsp-t">Du bist raus</div><p class="nsp-s">Du schaust zu, wer gewinnt.</p></div>';
+  else if (my) ctl = '<div class="nsp-box"><div class="nsp-t">Deine Wahl</div><div class="nsp-mine"><span>' + NSP_SYM[my][0] + '</span><b>' + NSP_SYM[my][1] + '</b></div><p class="nsp-s">Warte auf ' + waitN + (waitN === 1 ? ' Spieler' : ' Spieler') + ' …</p></div>';
+  else ctl = '<div class="nsp-t" style="text-align:center">Wähle deine Figur!</div><div class="nsp-pick">' + ['h', 'w', 'g'].map(c => '<button type="button" class="nsp-card" data-mp="pick" data-c="' + c + '"><span class="e">' + NSP_SYM[c][0] + '</span><b>' + NSP_SYM[c][1] + '</b><small>' + NSP_WHY[c] + '</small></button>').join('') + '</div>';
+  return '<div class="nsp-box"><div class="nsp-top"><b>Runde ' + g.rd + '</b><span>noch ' + alive.length + ' im Spiel</span><span><span id="mpLeft">' + left + '</span> s</span></div><div class="nsp-bar"><i id="mpBar" style="width:' + pct + '%;background:' + (pct < 25 ? '#e53935' : '#1b2a6b') + '"></i></div>' + nspPlayers(g, ids) + '</div>' + ctl + (L ? nspReveal(g, L) : '') + leave;
 }
 /* --- Mensch ärgere dich nicht: Feld 0–39 je Spieler ab dem eigenen Start, 40–43 Ziel, -1 Haus --- */
 const menAbs = (seat, r) => (seat * 10 + r) % 40;
@@ -8103,8 +8135,8 @@ function mpRender() {
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : menHTML(g));
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
-  const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1');
-  if (MP.key === key && el.firstChild) { const l = $('mpLeft'), m = /<span id="mpLeft">([^<]*)/.exec(html); if (l && m && l.textContent !== m[1]) l.textContent = m[1]; if (g && g.gm === 'men' && g.st !== 'lobby') menDraw(); return; }
+  const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1').replace(/(id="mpBar" style=")[^"]*/, '$1').replace(/--d:[^;"]*/g, '--d:');
+  if (MP.key === key && el.firstChild) { const l = $('mpLeft'), m = /<span id="mpLeft">([^<]*)/.exec(html); if (l && m && l.textContent !== m[1]) l.textContent = m[1]; const bar = $('mpBar'); if (bar && g && g.gm === 'nsp') { const pc = Math.round(Math.max(0, 25 - (Date.now() - (g.rt || 0)) / 1000) / 25 * 100); bar.style.width = pc + '%'; bar.style.background = pc < 25 ? '#e53935' : '#1b2a6b'; } if (g && g.gm === 'men' && g.st !== 'lobby') menDraw(); return; }
   MP.key = key; el.innerHTML = html;
   el.scrollTop = sc; if (g && g.gm === 'men' && g.st !== 'lobby') menDraw();
 }
@@ -8120,7 +8152,7 @@ function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
   if (a === 'close') mpClose(); else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave(); else if (a === 'start') mpStart();
-  else if (a === 'pick') mpPick(b.dataset.c); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip();
+  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip();
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
 const MINI = [
