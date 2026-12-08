@@ -4,22 +4,6 @@ rules_version = '2';
 // Wichtig: Diese Datei enthält beide Apps. Beim Veröffentlichen ersetzt sie die bisherigen Regeln komplett.
 // In der Firebase-Konsole unter Firestore → Regeln komplett einfügen und „Veröffentlichen“.
 //
-// Rollen:
-//   Super-Admin – steht unten in superUids(); darf alles, ernennt Admins, sperrt und entfernt Konten
-//   Getränke-Admin – Rolle 'admin', vom Super-Admin ernannt; verwaltet Tage, Getränke, Abgleich
-//   Vorstand       – Rolle 'vorstand'; darf Tage, Buchungen, Personen und Getränke nur LESEN (für Excel-Auswertungen)
-//   Kassenwart     – Rolle 'kasse' (seit Strichliste v2.25.0); liest Personen und Buchungen und bucht Zahlungen (pays); sonst nichts.
-//                    Der Super-Admin darf dasselbe; der Vorstand liest die Zahlungen nur (seit v2.25.1).
-//                    Anträge der Mitglieder auf Begleichung liegen in payreq (seit v2.28.0): Mitglied stellt/zieht zurück, Kassenwart und Super-Admin entscheiden.
-//                    Zahlungsaufforderungen an Mitglieder liegen in payask (seit v2.29.0): Kassenwart und Super-Admin senden, das Mitglied liest.
-//                    Rechnungen mit laufender Nummer liegen in rechnungen (seit v2.30.0): nur Kassenwart und Super-Admin legen an, Vorstand liest.
-//                    Zahlungsbelege mit laufender Nummer liegen in belege (seit v2.33.0): wie rechnungen, nur Kassenwart und Super-Admin legen an, Vorstand liest.
-//                    Getränke-Admins haben auf die Kasse (pays) keinen Zugriff, außer auf ihre eigenen Zahlungen (seit v2.27.0).
-//                    Rechnungsangaben (config/kasse: Absender, IBAN) schreiben Kassenwart und Super-Admin (seit v2.26.0)
-//   Mitglied       – bucht für sich selbst
-//   Seit Strichliste v2.14.0: Der Super-Admin kann Getränke-Admins pro Bereich auf „nur ansehen“ setzen (config/perms.admin.<bereich>
-//   = 'read' oder 'hide'; Bereiche: days, bus, bookings, drinks, lager, people). Fehlt config/perms, dürfen Admins alles wie bisher.
-//
 // Stundentracker (zusätzliche Felder im Dokument users/{uid}, nur der Super-Admin setzt sie):
 //   std = true        – für den Stundentracker freigegeben (eigene Stunden erfassen, ändern, löschen)
 //   sr  = 'vorstand'  – darf im Stundentracker die Stunden aller Mitglieder lesen (Excel-Auswertung)
@@ -162,11 +146,8 @@ service cloud.firestore {
         || (d.get('status', 'offen') != 'offen' && d.get('okBy', '') == request.auth.uid
             && d.get('okByName', '') == profile().get('name', '') && d.get('okAt', null) is number);
     }
-    // Zählerfelder: alle Getränke, Bier und je eine Sorte
     function counterKeys() { return ['all', 'beer', 'c_radler', 'c_alkfrei', 'c_wein', 'c_wasser', 'c_soft', 'c_schnaps', 'c_sonst']; }
 
-    // Gegen Schummeln: Mitglieder dürfen einen Zähler pro Schreibvorgang nur um genau 1 ändern
-    // (Buchen +1, Rückgängig −1). Admin-Handys gleichen die Zähler zusätzlich mit den Buchungen ab.
     function oldData() { return resource == null ? {} : resource.data; }
     function step1(a, b, k) {
       return b.get(k, 0) is int && b.get(k, 0) - a.get(k, 0) <= 1 && b.get(k, 0) - a.get(k, 0) >= -1;
@@ -182,7 +163,6 @@ service cloud.firestore {
         && ('at' in d) && (d.at is timestamp) && request.time < d.at + duration.value(c.get('secs', 10) + 120, 's');
     }
     function boardEntryOk(a, b) { return step1(a, b, 'all') && step1(a, b, 'beer') && step1(a, b, 'na'); }
-    // Bestenliste: nur der eigene Eintrag und die eigene Gruppe, jeweils ±1
     function boardOk(o, n) {
       let me = request.auth.uid;
       let grp = profile().get('grp', '');
@@ -194,27 +174,23 @@ service cloud.firestore {
         && boardEntryOk(op.get(me, {}), np.get(me, {})) && boardEntryOk(og.get(grp, {}), ng.get(grp, {}));
     }
 
-    // Getränke, Tage und „aktiver Tag“: alle lesen, nur Admins ändern
     function metaStatePath() { return /databases/$(database)/documents/meta/state; }
     match /products/{id} {
       allow read: if signedIn();
       allow create, delete: if adminCan('drinks');
-      // Lager darf Bestand und Mindestbestand ändern, auch wenn „Getränke“ eingeschränkt ist
       allow update: if adminCan('drinks') || (adminCan('lager') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'min']));
     }
     match /days/{id} {
       allow read: if signedIn();
       allow create: if adminCan('days');
-      // Lager bucht pro Tag ab/zurück (stockOut, stockBack), Bus-Check-in richtet days.bus ein – auch wenn „Tage“ eingeschränkt ist
       allow update: if adminCan('days')
         || (adminCan('lager') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockOut', 'stockBack']))
-        || (adminCan('bus') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bus']));
-      // löschen: Super-Admin immer; Getränke-Admin mit Recht „Tage“ nur einen Tag, der nie freigegeben wurde
-      // (nicht abgeschlossen, nicht beendet, nicht der aktive Tag) – „Tag verwerfen“ in der App
+        || (adminCan('bus') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bus', 'busCost']))
+        || ((isCash() || isBoard()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['busCost'])
+            && request.resource.data.get('busCost', 0) is number && request.resource.data.get('busCost', 0) >= 0 && request.resource.data.get('busCost', 0) <= 1000);
       allow delete: if isSuper() || (adminCan('days') && resource.data.get('closed', false) != true && !('ended' in resource.data)
         && (!exists(metaStatePath()) || get(metaStatePath()).data.get('active', null) != id));
     }
-    // aktiver Tag: Admins; Easter Eggs an/aus und Zurücksetzen (eggs, epoch): nur Super-Admins
     match /meta/{id} {
       allow read: if signedIn();
       allow write: if isSuper() || (adminCan('days') && (resource == null
@@ -222,18 +198,14 @@ service cloud.firestore {
         : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eggs', 'epoch'])));
     }
 
-    // Nur zum Prüfen der eigenen Rechte
     match /admincheck/{id} { allow read: if isAdmin(); }
     match /supercheck/{id} { allow read: if isSuper(); }
     match /boardcheck/{id} { allow read: if isBoard(); }
     match /cashcheck/{id} { allow read: if isCash(); }
 
-    // Personen: Name einmal selbst festlegen, danach ändern nur Admins
     match /users/{uid} {
       allow read: if isReader() || isCash() || isStdAdmin() || isStdBoard() || (signedIn() && request.auth.uid == uid);
 
-      // neue Konten warten auf Freischaltung (pending = true)
-      // Super-Admin: auch beim Wiederherstellen eines Backups
       allow create: if isSuper() || (signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 't', 'pending', 'grp', 'dsgvo'])
         && request.resource.data.pending == true
@@ -244,26 +216,20 @@ service cloud.firestore {
         && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email.lower()));
 
       allow update: if
-        // Super-Admin: alles (Rolle, Sperre, Entfernen, Name)
         isSuper()
-        // Stunden-Admin: nur Stundentracker-Freigabe (std) und Vorstand (sr) bei freigeschalteten Konten,
-        // nicht bei sich selbst, nicht bei anderen Admins, keine neuen Admins
         || (isStdAdmin() && request.auth.uid != uid
             && resource.data.get('pending', false) != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['std', 'sr'])
             && resource.data.get('sr', '') in ['', 'vorstand']
             && request.resource.data.get('sr', '') in ['', 'vorstand']
             && request.resource.data.get('std', false) is bool)
-        // Admin: Name korrigieren, freischalten, Jugendschutz, Gruppe (Strichliste-Bereich „Personen“)
         || (adminCan('people')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'pending', 'minor', 'grp'])
             && request.resource.data.name is string
             && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
             && (!('pending' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.pending == false))
-        // Admin: eine wartende Anmeldung ablehnen
         || (adminCan('people') && resource.data.get('pending', false) == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'deleted', 'blocked']))
-        // Mitglied: eigene E-Mail nachtragen, Datenschutz bestätigen, Löschung beantragen, Easter Eggs für sich aus/an
         || (signedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'delreq', 'eggoff'])
             && (!('email' in request.resource.data.diff(resource.data).affectedKeys())
@@ -272,36 +238,30 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
-    // Easter Eggs: Zähler für die Gruppe (pro Tag und gesamt) – alle Mitglieder zählen mit
     match /gstats/{id} {
       allow read: if canSee();
       allow write: if isAdmin() || (slActive()
         && request.resource.data.keys().hasOnly(counterKeys())
         && countersOk(oldData(), request.resource.data));
     }
-    // Easter Eggs: eigene Gesamtzahl
     match /ustats/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow write: if isAdmin() || (slActive() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(counterKeys())
         && countersOk(oldData(), request.resource.data));
     }
-    // Easter Eggs: Gruppen-Meldungen, die alle Handys anzeigen (eine pro Meilenstein)
     match /live/{id} {
       allow read: if canSee();
-      // löschen: Admins; der Auslöser selbst, wenn er die Buchung zurücknimmt
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if slActive()
         && request.resource.data.keys().hasOnly(['id', 'day', 'title', 'sub', 'uid', 'name', 't', 'alc', 'rid'])
         && request.resource.data.uid == request.auth.uid
-        // echter Name aus dem eigenen Konto (kein fremder Name); die App zeigt nur Texte, die zu einem Easter Egg passen
         && request.resource.data.name == profile().get('name', '')
         && request.resource.data.rid is string
         && request.resource.data.title is string && request.resource.data.title.size() <= 80
         && request.resource.data.sub is string && request.resource.data.sub.size() <= 160;
     }
 
-    // Easter Eggs: eigener Verlauf pro Tag (Dokument-ID = Nutzer-ID + "_" + Tag)
     match /ueggs/{id} {
       allow read: if isAdmin() || (signedIn() && id.matches(request.auth.uid + '_.+'));
       allow write: if isAdmin() || (slActive() && id.matches(request.auth.uid + '_.+')
@@ -310,8 +270,6 @@ service cloud.firestore {
         && request.resource.data.items is list && request.resource.data.items.size() <= 200);
     }
 
-    // Profilbilder: kleines JPEG als Text, freigeschaltete Mitglieder dürfen sehen, nur man selbst ändern; Admins dürfen entfernen
-    // Gemeinsam für Strichliste und Stundentracker: ändern darf, wer in einer der beiden Apps aktiv ist
     match /avatars/{uid} {
       allow read: if canSee();
       allow create, update: if isSuper() || ((slActive() || stdActive()) && request.auth.uid == uid
@@ -322,18 +280,15 @@ service cloud.firestore {
       allow delete: if adminCan('people') || (signedIn() && request.auth.uid == uid);
     }
 
-    // Bestenliste (Personen und Gruppen, pro Tag und gesamt)
     match /gboard/{id} {
       allow read: if canSee();
       allow write: if isAdmin() || (slActive() && request.resource.data.keys().hasOnly(['g', 'p'])
         && boardOk(oldData(), request.resource.data));
     }
-    // Sammelalbum: welche Easter Eggs man hatte
     match /album/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow write: if isAdmin() || (slActive() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['r']));
     }
-    // Fahrer-Modus pro Tag (Dokument-ID = Nutzer-ID + "_" + Tag)
     match /drv/{id} {
       allow read: if isReader() || (signedIn() && id.matches(request.auth.uid + '_.+'));
       allow create, update: if isSuper() || (slActive() && id.matches(request.auth.uid + '_.+')
@@ -342,7 +297,6 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && id.matches(request.auth.uid + '_.+'));
     }
 
-    // Rechnungsangaben der Kasse (IBAN, Absender): nur diese Felder, begrenzte Längen
     function kasseCfgOk(d) {
       return d.keys().hasOnly(['name', 'addr', 'iban', 'bic', 'bank', 'note', 'days', 't', 'by'])
         && d.get('name', '') is string && d.get('name', '').size() <= 60
@@ -354,24 +308,18 @@ service cloud.firestore {
         && d.get('days', 0) is number && d.get('days', 0) >= 0 && d.get('days', 0) <= 90;
     }
 
-    // Easter-Egg-Regeln, Gruppen, Sichtbarkeit, Kontakt, Bestenliste: alle lesen, nur Super-Admins ändern
-    // Gruppen, Kontakt, Datenschutz, die Links zu anderen Apps und der Schalter für den Übungsmodus (demo) sind schon vor der Anmeldung lesbar (Anmeldeseite)
     match /config/{id} {
-      allow read: if signedIn() || id in ['groups', 'contact', 'privacy', 'theme', 'texts', 'applinks', 'demo'];
-      // Partymodus dürfen auch Getränke-Admins starten und beenden – aber nur, wenn der Super-Admin ihn erlaubt hat
-      // Datum des letzten Backups dürfen alle Admins setzen
+      allow read: if signedIn() || id in ['groups', 'contact', 'privacy', 'theme', 'texts', 'applinks', 'demo', 'guests'];
       allow write: if isSuper() || (id == 'backup' && isAdmin()) || (id == 'packlist' && adminCan('days')) || (id == 'kasse' && isCash() && kasseCfgOk(request.resource.data)) || (id == 'party' && isAdmin()
         && get(/databases/$(database)/documents/config/features).data.get('partyOk', false) == true);
     }
 
-    // Gebucht pro Getränk am Tag (für die Buchungsgrenze): Mitglieder zählen ihr Getränk um genau 1 hoch oder runter
     match /dused/{id} {
       allow read: if canSee();
       allow write: if isAdmin() || (slActive() && request.resource.data.get('last', null) is string
         && request.resource.data.diff(oldData()).affectedKeys().hasOnly([request.resource.data.last, 'last'])
         && step1(oldData(), request.resource.data, request.resource.data.last));
     }
-    // Rückgängig-Protokoll: wer wann was zurückgenommen hat (Admins und Vorstand lesen, nur der Super-Admin löscht)
     match /undos/{id} {
       allow read: if isReader();
       allow create: if slActive() && request.resource.data.uid == request.auth.uid
@@ -380,7 +328,6 @@ service cloud.firestore {
       allow create, update: if isSuper();
       allow delete: if isSuper();
     }
-    // Rückfragen der Admins an Mitglieder (bei fehlenden Getränken): Admins schreiben, das Mitglied liest und antwortet
     match /asks/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if adminCan('bookings') && request.resource.data.by == request.auth.uid
@@ -393,25 +340,16 @@ service cloud.firestore {
         && request.resource.data.status == 'answered');
       allow delete: if adminCan('bookings');
     }
-    // Lager: Bewegungen (Eingang, Entnahme, Inventur, Tag) – Admins schreiben, Admins und Vorstand lesen
     match /stockmv/{id} {
       allow read: if isReader();
       allow create: if adminCan('lager') && request.resource.data.by == request.auth.uid;
       allow update, delete: if isSuper();
     }
-    // Persönliche Einstellungen (z. B. Reihenfolge der Admin-Bereiche): nur man selbst
     match /prefs/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
-      // Super-Admin: sieht, wer im TooDruck-Modus ist, und darf ihn bei anderen beenden (nur das Feld td)
       allow read: if isSuper();
       allow update: if isSuper() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['td']);
     }
-    // Strichliste – Bus-Check-in. Zwei Wege, beide prüft der Server:
-    //  1. Standort: Pro Bus teilt ein Bus-Leiter (days.bus.buses.{Bus}.leader) seinen Standort (busloc). Ein Mitglied
-    //     schreibt busgeo (sein Standort) und checkins in einem Zug; erlaubt nur, wenn es nahe beim Bus-Leiter ist
-    //     (ca. 400 m, Leiter-Standort höchstens 3 Minuten alt) und der Check-in offen ist. Standorte lesen nur Admins.
-    //  2. QR-Code: Der Admin zeigt einen Code, der alle 20 Sekunden wechselt (buscode, nur Admins lesen).
-    // Bus-Leiter dürfen in ihrem Bus registrierte Personen ohne Handy eintragen (nur aus days.bus.roster) und Einträge entfernen.
     function busCfg(day) { return get(/databases/$(database)/documents/days/$(day)).data.get('bus', {}); }
     function busIsOpen(day) { let b = busCfg(day); return b.get('open', false) == true && request.time.toMillis() < b.get('until', 0); }
     function busLeaderOf(day, bus) { return busCfg(day).get('buses', {}).get(bus, {}).get('leader', '') == request.auth.uid; }
@@ -444,7 +382,6 @@ service cloud.firestore {
     match /busgeo/{id} {
       allow read: if isAdmin();
       allow delete: if adminCan('bus');
-      // update: ein alter eigener Standort (z. B. nach Entfernen aus dem Check-in) darf überschrieben werden
       allow create, update: if slActive()
         && request.resource.data.keys().hasOnly(['uid', 'day', 'bus', 'lat', 'lng', 't'])
         && request.resource.data.uid == request.auth.uid
@@ -455,42 +392,43 @@ service cloud.firestore {
         && geoNear(request.resource.data, get(/databases/$(database)/documents/busloc/$(request.resource.data.day + '_' + request.resource.data.bus)).data);
     }
     match /checkins/{id} {
-      // Anwesenheit sehen alle freigeschalteten Mitglieder (ohne Standort)
       allow read: if canSee();
       allow create: if adminCan('bus')
-        // QR-Code
         || (slActive() && request.resource.data.day is string
             && id == request.resource.data.day + '_' + request.auth.uid && busOk(request.resource.data))
-        // Standort: nur zusammen mit busgeo im selben Schreibvorgang
         || (slActive() && request.resource.data.day is string && request.resource.data.how == 'geo'
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'bus', 't', 'how'])
             && id == request.resource.data.day + '_' + request.auth.uid
             && getAfter(/databases/$(database)/documents/busgeo/$(id)).data.bus == request.resource.data.bus)
-        // Bus-Leiter trägt jemanden (oder sich selbst) in seinen Bus ein
         || (slActive() && request.resource.data.how == 'leader'
             && request.resource.data.day is string && request.resource.data.bus is string && request.resource.data.uid is string
             && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'bus', 't', 'how', 'by', 'byName'])
             && request.resource.data.by == request.auth.uid
             && id == request.resource.data.day + '_' + request.resource.data.uid
             && busLeaderOf(request.resource.data.day, request.resource.data.bus) && busIsOpen(request.resource.data.day)
-            // nur registrierte, nicht gesperrte Mitglieder (Liste days.bus.roster, beim Start vom Admin gespeichert)
             && request.resource.data.uid in busCfg(request.resource.data.day).get('roster', {})
             && request.resource.data.name == busCfg(request.resource.data.day).get('roster', {})[request.resource.data.uid]);
       allow update: if false;
       allow delete: if adminCan('bus') || (slActive() && busLeaderOf(resource.data.day, resource.data.get('bus', '')));
     }
-    // Tageszusammenfassungen für die tägliche Zählerprüfung: nur der Super-Admin
     match /dsum/{id} { allow read, write: if isSuper(); }
-    // Strichliste – Nachrichten vom Super-Admin (an alle, an Admins und Vorstand oder an einzelne Mitglieder).
-    // Jeder liest nur, was für ihn bestimmt ist; schreiben und löschen nur der Super-Admin.
+    function bcBoardOk(d) {
+      return d.keys().hasOnly(['title', 'text', 'to', 'uids', 'until', 't', 'by', 'byName', 'byRole'])
+        && d.to == 'all' && d.uids is list && d.uids.size() == 0
+        && d.by == request.auth.uid && d.byName == profile().get('name', '') && d.byRole == 'Vorstand'
+        && d.get('title', '') is string && d.get('title', '').size() <= 60
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 500
+        && d.until is number && d.until > request.time.toMillis() && d.until <= request.time.toMillis() + 2764800000
+        && d.t is number;
+    }
     match /bcmsg/{id} {
       allow read: if isSuper() || (signedIn() && (resource.data.to == 'all'
         || (resource.data.to == 'staff' && isReader())
         || request.auth.uid in resource.data.get('uids', [])));
       allow write: if isSuper();
+      allow create: if isBoard() && bcBoardOk(request.resource.data);
     }
-    // Strichliste – Lesebestätigung für Nachrichten (bcmsg): jeder nur seine eigene, nur der Super-Admin liest und löscht
     match /bcread/{id} {
       allow read, delete: if isSuper();
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
@@ -498,8 +436,6 @@ service cloud.firestore {
         && request.resource.data.bc is string && id == request.resource.data.bc + '_' + request.auth.uid;
     }
 
-    // Strichliste – „zuletzt aktiv“ / „gerade online“: jedes Mitglied schreibt nur sein eigenes Dokument (Uhrzeit vom Server),
-    // Admins lesen die Liste; löschen nur der Super-Admin
     match /slseen/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid
@@ -511,11 +447,8 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
-    // Protokoll aller Änderungen: jeder schreibt eigene Einträge, nur Super-Admins lesen, niemand ändert sie.
-    // Löschen darf nur der Super-Admin (Strichliste: „Zurücksetzen / Werkszustand“ mit Passwort und Backup vorher).
     match /log/{id} {
       allow read: if isSuper();
-      // Super-Admin: fehlende Einträge aus einem Backup ergänzen (ändern bleibt unmöglich)
       allow create: if isSuper() || (signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['t', 'date', 'uid', 'who', 'type', 'text', 'day'])
@@ -525,8 +458,6 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
-    // Posteingang: Nachrichten, Fehlermeldungen und Feedback an den Super-Admin.
-    // Absendername und E-Mail kommen aus dem Konto (kein Fremdname möglich). Auch wartende oder gesperrte Konten dürfen schreiben.
     match /msgs/{id} {
       allow read: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (signedIn() && hasProfile()
@@ -541,7 +472,6 @@ service cloud.firestore {
       allow update, delete: if isSuper();
     }
 
-    // Korrektur- und Nachbuchungsanträge: Mitglieder stellen, Admins entscheiden
     match /reqs/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (slActive()
@@ -552,24 +482,18 @@ service cloud.firestore {
         && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 20
         && request.resource.data.note is string && request.resource.data.note.size() <= 200
         && request.resource.data.p is string && request.resource.data.day is string
-        // Jugendschutz: kein Alkohol nachbuchen
         && (request.resource.data.type == 'del' || profile().get('minor', false) != true || !productIsAlc(request.resource.data.p)));
       allow update: if isSuper() || adminCan('bookings')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'by', 'byName', 'at', 'reason'])
         && request.resource.data.status in ['ok', 'no'];
-      // löschen: Super-Admin alle; Mitglieder ziehen eigene offene Anträge zurück
       allow delete: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
     }
 
-    // Wexhainer Stundentracker: Arbeitsstunden mit Genehmigung
-    // Mitglieder senden Einträge (status 'offen'), Admins genehmigen oder lehnen ab und werden dabei vermerkt.
-    // Stunden-Admins entscheiden nie über eigene Einträge (Vier-Augen-Prinzip); der Super-Admin darf alles.
     match /stunden/{id} {
       allow read: if isSuper() || isStdAdmin() || isStdBoard() || (stdActive() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (stdActive() && stundeOk(request.resource.data) && stundeOffen(request.resource.data)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name == profile().get('name', ''))
-        // Einsatz-Gutschrift: Planer schreiben anderen geleistete Schichten als genehmigt gut (eigene schreibt ein anderer Planer gut)
         || (einsStaff() && request.resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
             && request.resource.data.get('status', '') == 'ok'
             && request.resource.data.get('eins', '').size() > 0
@@ -579,16 +503,13 @@ service cloud.firestore {
             && request.resource.data.okAt is number
             && request.resource.data.name == get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('name', ''));
       allow update: if isSuper()
-        // Stunden-Admin: fremde Einträge ändern, genehmigen oder ablehnen; Person und Name bleiben gleich
         || (isStdAdmin() && resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
             && request.resource.data.uid == resource.data.uid && request.resource.data.name == resource.data.name
             && entscheidungOk(request.resource.data))
-        // Mitglied: eigene wartende oder abgelehnte Einträge ändern; sie gehen erneut zur Genehmigung
         || (stdActive() && resource.data.uid == request.auth.uid && resource.data.get('status', 'ok') != 'ok'
             && stundeOk(request.resource.data) && stundeOffen(request.resource.data)
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.name == profile().get('name', ''))
-        // Mitglied: in der Strichliste geänderten Namen übernehmen
         || (stdActive() && resource.data.uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
             && request.resource.data.name == profile().get('name', ''));
@@ -688,10 +609,9 @@ service cloud.firestore {
       allow delete: if einsStaff() || (stdActive() && resource.data.uid == request.auth.uid && einsOpen(resource.data.eid));
     }
 
-    // Strichliste – Zahlungen (Rolle Kassenwart; Getränke-Admins ausgeschlossen): offen = Kosten − Zahlungen. Mitglieder lesen nur ihre eigenen.
-    // Eine Zahlung ist unveränderlich; Storno = Löschen (Kassenwart, Super-Admin).
     function payOk(d) {
-      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'by', 'byName', 'note'])
+      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'by', 'byName', 'note', 'kind'])
+        && d.get('kind', 'pay') in ['pay', 'bonus']
         && d.uid is string && d.name is string && d.name.size() <= 40
         && d.amt is number && d.amt > 0 && d.amt <= 10000
         && d.t is number && d.by == request.auth.uid
@@ -705,8 +625,6 @@ service cloud.firestore {
       allow delete: if isSuper() || isCash();
     }
 
-    // Strichliste – Anträge der Mitglieder auf Begleichung (offener Betrag oder eigener Betrag): das Mitglied stellt und zieht zurück,
-    // Kassenwart und Super-Admin entscheiden (Zahlung wird danach als pays gebucht); Vorstand liest nur.
     function payReqOk(d) {
       return d.keys().hasOnly(['uid', 'name', 'amt', 'full', 'note', 't', 'status'])
         && d.uid == request.auth.uid && d.status == 'open'
@@ -722,8 +640,6 @@ service cloud.firestore {
       allow delete: if isSuper() || isCash() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
     }
 
-    // Strichliste – Zahlungsaufforderungen: Kassenwart und Super-Admin fordern eine Person zur Zahlung auf (ein Dokument je Person, ID = Nutzer-ID);
-    // die Person liest nur ihre eigene und bestätigt sie als gelesen (readAt); Vorstand liest nur.
     function payAskOk(d, id) {
       return d.keys().hasOnly(['uid', 'name', 'amt', 'note', 't', 'by', 'byName'])
         && d.uid == id && d.name is string && d.name.size() <= 40
@@ -734,7 +650,6 @@ service cloud.firestore {
     match /payask/{id} {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (isCash() && payAskOk(request.resource.data, id));
-      // Kassenwart ersetzt die Aufforderung; das Mitglied setzt nur seine Lesebestätigung (readAt)
       allow update: if isSuper() || (isCash() && payAskOk(request.resource.data, id))
         || (signedIn() && resource.data.uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
@@ -742,8 +657,6 @@ service cloud.firestore {
       allow delete: if isSuper() || isCash();
     }
 
-    // Strichliste – erstellte Rechnungen mit laufender Nummer (ID = Rechnungsnummer, z. B. R-2026-0001): nur Kassenwart und Super-Admin legen an;
-    // eine bestehende Nummer lässt sich nicht überschreiben (kein Update), so vergibt niemand dieselbe Nummer zweimal. Vorstand liest nur.
     function invOk(d, id) {
       return d.keys().hasOnly(['nr', 'year', 'seq', 'uid', 'name', 'sum', 'open', 'pay', 'paid', 't', 'by', 'byName'])
         && d.nr == id && id.matches('^R-[0-9]{4}-[0-9]{4,}$')
@@ -759,8 +672,6 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
-    // Strichliste – Zahlungsbelege mit laufender Nummer (ID = Belegnummer, z. B. B-2026-0001): wie Rechnungen – nur Kassenwart und Super-Admin legen an,
-    // kein Update (eine Nummer wird nie zweimal vergeben), Vorstand liest nur.
     function belegOk(d, id) {
       return d.keys().hasOnly(['nr', 'year', 'seq', 'uid', 'name', 'paid', 'n', 't', 'by', 'byName'])
         && d.nr == id && id.matches('^B-[0-9]{4}-[0-9]{4,}$')
@@ -776,9 +687,28 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
-    // Strichliste – Push-Nachrichten (seit v2.40.0): jedes Handy trägt seine FCM-Kennung in pushTokens/{eigene Nutzer-ID} ein;
-    // gelesen wird nur von der eigenen Person (der Server-Teil in functions/ liest mit Admin-Rechten und braucht keine Regel).
-    // WexSuperAdmin (seit v1.9.0): der Super-Admin liest, wer Push aktiviert hat (Anzahl Geräte, Zeitpunkt) – nur lesen, nichts ändern.
+    function busCostOk(d, id) {
+      return d.keys().hasOnly(['uid', 'name', 'day', 'amt', 't', 'how', 'bus', 'by', 'byName'])
+        && d.uid is string && d.day is string && id == d.day + '_' + d.uid
+        && d.name is string && d.name.size() <= 40
+        && d.amt is number && d.amt > 0 && d.amt <= 1000
+        && d.amt == get(/databases/$(database)/documents/days/$(d.day)).data.get('busCost', 0)
+        && d.t is number && d.how in ['checkin', 'drink']
+        && d.get('bus', '') is string && d.get('bus', '').size() <= 40
+        && d.get('by', request.auth.uid) == request.auth.uid
+        && d.get('byName', '') is string && d.get('byName', '').size() <= 40;
+    }
+    match /buscosts/{id} {
+      allow read: if isSuper() || isReader() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if busCostOk(request.resource.data, id) && (isSuper() || adminCan('bus') || isCash()
+        || (slActive() && request.resource.data.uid == request.auth.uid && !request.resource.data.keys().hasAny(['by', 'byName'])
+            && request.resource.data.name == profile().get('name', ''))
+        || (slActive() && request.resource.data.how == 'checkin' && busLeaderOf(request.resource.data.day, request.resource.data.get('bus', ''))
+            && exists(/databases/$(database)/documents/checkins/$(id))));
+      allow update: if false;
+      allow delete: if isSuper() || isCash() || adminCan('bus') || (slActive() && busLeaderOf(resource.data.day, resource.data.get('bus', '')));
+    }
+
     match /pushTokens/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow read: if isSuper();
@@ -788,12 +718,120 @@ service cloud.firestore {
         && request.resource.data.t is number;
     }
 
-    // Buchungen
+    match /shiplobby/{uid} {
+      allow read: if slActive();
+      allow create, update: if slActive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'grp', 't', 'gm']) && request.resource.data.get('gm', 'ship') in ['ship', 'c4', 'ttt']
+        && request.resource.data.uid == uid && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.grp is string && request.resource.data.grp.size() <= 40 && request.resource.data.t is number;
+      allow delete: if isSuper() || (signedIn() && request.auth.uid == uid);
+    }
+    match /shipgames/{id} {
+      allow read: if isSuper() || (slActive() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid));
+      allow create: if slActive() && request.resource.data.a == request.auth.uid
+        && request.resource.data.keys().hasOnly(['a', 'b', 'aN', 'bN', 'aG', 'bG', 'st', 'first', 'rdy', 'sh', 'hb', 't', 'tu', 'gm', 'mv'])
+        && request.resource.data.get('gm', 'ship') in ['ship', 'c4', 'ttt'] && request.resource.data.get('mv', []).size() == 0
+        && request.resource.data.b is string && request.resource.data.b != request.auth.uid
+        && request.resource.data.aN == profile().get('name', '')
+        && request.resource.data.bN is string && request.resource.data.bN.size() <= 40
+        && request.resource.data.aG is string && request.resource.data.bG is string
+        && request.resource.data.st == 'invite' && request.resource.data.first in [request.auth.uid, request.resource.data.b]
+        && request.resource.data.sh.size() == 0;
+      allow update: if slActive() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'rdy', 'sh', 'hb', 'tu', 'fl', 'win', 'res', 'mv'])
+        && request.resource.data.get('mv', []).size() <= 50
+        && request.resource.data.st in ['invite', 'place', 'play', 'done']
+        && request.resource.data.sh.size() <= 220;
+      allow delete: if isSuper() || (slActive() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid));
+    }
+
+    match /racescores/{uid} {
+      allow read: if slActive();
+      allow create, update: if slActive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'grp', 'best', 't'])
+        && request.resource.data.uid == uid && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.grp is string && request.resource.data.grp.size() <= 40
+        && request.resource.data.best is int && request.resource.data.best > 0 && request.resource.data.best <= 50000 && request.resource.data.t is number
+        && (resource == null || request.resource.data.best > resource.data.best);
+      allow delete: if isSuper();
+    }
+
+    match /gamescores/{id} {
+      allow read: if slActive();
+      allow create, update: if slActive()
+        && request.resource.data.keys().hasOnly(['uid', 'game', 'name', 'grp', 'best', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.game in ['wasp', 'mug', 'snake', 'flap', 'run', 'match']
+        && id == request.resource.data.game + '_' + request.auth.uid
+        && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.grp is string && request.resource.data.grp.size() <= 40
+        && request.resource.data.best is int && request.resource.data.best > 0 && request.resource.data.best <= 9999 && request.resource.data.t is number
+        && (resource == null || request.resource.data.best > resource.data.best);
+      allow delete: if isSuper();
+    }
+
+    // Strichliste – Mehrspieler (seit v2.56.0): Narren-Stein-Papier (nsp, bis 10) und Mensch ärgere dich nicht (men, bis 4), Flaschendrehen (bot, bis 10); ab v2.68.0 Spiele ab 18 (nie, eher, kings, bus und bot, bis 10, nicht für Minderjährige); eine Runde = ein Dokument
+    // Seit v2.69.0: Gäste ohne Konto (anonyme Anmeldung über Einladungslink) dürfen einer offenen Runde beitreten und mitspielen,
+    // wenn der Super-Admin das in config/guests erlaubt hat (on = Gäste zugelassen, u18 = auch Spiele ab 18). Sie legen keine Runden an.
+    function guestOn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && exists(/databases/$(database)/documents/config/guests)
+        && get(/databases/$(database)/documents/config/guests).data.get('on', false) == true;
+    }
+    function guestU18() { return get(/databases/$(database)/documents/config/guests).data.get('u18', false) == true; }
+    // Zug in einer laufenden Runde (Mitglieder und Gäste gleich): nur eigener Eintrag bzw. nur wer dran ist
+    function mpPlayOk() {
+      return (resource.data.st == 'play' && resource.data.gm in ['nsp', 'nie', 'eher'] && request.auth.uid in resource.data.p
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ch'])
+          && request.resource.data.get('ch', {}).diff(resource.data.get('ch', {})).affectedKeys().hasOnly([request.auth.uid]))
+        || (resource.data.st == 'play' && resource.data.gm == 'men' && request.auth.uid in resource.data.p
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pos', 'tu', 'd', 'tr', 'v', 'last', 'tt', 'st', 'win']))
+        || (resource.data.st == 'play' && resource.data.gm == 'kings' && request.auth.uid in resource.data.p
+          && resource.data.order[resource.data.tu] == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rd', 'tu', 'v', 'tt', 'last', 'st', 'win']))
+        || (resource.data.st == 'play' && resource.data.gm == 'bus' && request.auth.uid in resource.data.p
+          && resource.data.order[resource.data.tu] == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pl', 'rd', 'tu', 'd', 'v', 'tt', 'last', 'st', 'win'])
+          && request.resource.data.pl.diff(resource.data.pl).affectedKeys().hasOnly([request.auth.uid]))
+        || (resource.data.st == 'play' && resource.data.gm == 'bot' && request.auth.uid in resource.data.p
+          && resource.data.order[resource.data.tu] == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['d', 'tu', 'v', 'tt', 'rd', 'last']));
+    }
+    match /mpgames/{id} {
+      // Gäste lesen nur die Runde, zu der sie eingeladen wurden (offene Runde oder eigene)
+      allow read: if slActive() || (guestOn() && (resource == null || resource.data.st == 'lobby' || request.auth.uid in resource.data.p));
+      allow create: if slActive() && request.resource.data.keys().hasOnly(['gm', 'host', 'hN', 'st', 'p', 'hb', 't'])
+        && request.resource.data.gm in ['nsp', 'men', 'bot', 'nie', 'eher', 'kings', 'bus'] && request.resource.data.host == request.auth.uid
+        && (!(request.resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || profile().get('minor', false) != true)
+        && request.resource.data.hN == profile().get('name', '') && request.resource.data.st == 'lobby'
+        && request.resource.data.p.size() == 1 && request.auth.uid in request.resource.data.p;
+      allow update: if (slActive() && (
+        (resource.data.host == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl'])
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4))
+        || (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
+          && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
+          && (!(resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || profile().get('minor', false) != true)
+          && (!(request.auth.uid in request.resource.data.p) || request.resource.data.p[request.auth.uid].n == profile().get('name', '')))
+        || mpPlayOk()))
+        || (guestOn() && (
+        (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
+          && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
+          && (!(resource.data.gm in ['nie', 'eher', 'kings', 'bus', 'bot']) || guestU18())
+          && (!(request.auth.uid in request.resource.data.p)
+            || (request.resource.data.p[request.auth.uid].keys().hasOnly(['n', 'g'])
+                && request.resource.data.p[request.auth.uid].n is string
+                && request.resource.data.p[request.auth.uid].n.size() >= 1 && request.resource.data.p[request.auth.uid].n.size() <= 20
+                && request.resource.data.p[request.auth.uid].g is string && request.resource.data.p[request.auth.uid].g.size() <= 40)))
+        || mpPlayOk()));
+      allow delete: if isSuper() || (signedIn() && resource.data.host == request.auth.uid);
+    }
+
     match /scans/{id} {
-      // Mitglieder sehen nur ihre eigenen Buchungen, Admins und Vorstand alle
       allow read: if isReader() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
 
-      // Mitglieder buchen für sich selbst; Admins dürfen auch nachtragen (Bereich „Buchungen“)
       allow create: if adminCan('bookings') || (
         slActive()
         && request.resource.data.uid == request.auth.uid
@@ -803,14 +841,10 @@ service cloud.firestore {
         && request.resource.data.t is number
         && request.resource.data.who is string
         && request.resource.data.who.size() <= 40
-        // Zeitstempel muss vom Server kommen (sonst ließe sich das Rückgängig-Zeitfenster umgehen)
         && request.resource.data.at == request.time
-        // Jugendschutz: Minderjährige dürfen keinen Alkohol buchen
         && (profile().get('minor', false) != true || !productIsAlc(request.resource.data.p))
       );
 
-      // Eigene Buchung zurücknehmen – nur wenn der Super-Admin „Rückgängig“ erlaubt und nur kurz nach dem Buchen
-      // (eingestellte Sekunden + 2 Minuten Spielraum für langsames Netz); Admins dürfen alles
       allow delete: if adminCan('bookings') || (slActive() && resource.data.uid == request.auth.uid && undoOk(resource.data));
       allow update: if adminCan('bookings');
     }

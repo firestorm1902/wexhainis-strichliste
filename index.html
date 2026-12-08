@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.13'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.69.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4510,6 +4510,8 @@ async function byIds(c, ids) {
 }
 const groupBy = (list, key) => { const m = {}; list.forEach(x => { (m[x[key]] = m[x[key]] || []).push(x); }); return m; };
 let F = {}, db, auth, pushTried = false;
+// Gäste: Einladungslink ?gast=<Runde>&g=<Spiel> (anonyme Anmeldung, nur Mehrspieler-Runden)
+let GP = (() => { try { const id = new URLSearchParams(location.search).get('gast'); return id && /^[A-Za-z0-9_-]{8,40}$/.test(id) ? { id, gm: new URLSearchParams(location.search).get('g') || '' } : null; } catch (e) { return null; } })(), GU = null;
 async function initFirebase() {
   const [appM, authM, fsM] = await Promise.all([
     import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
@@ -4523,11 +4525,19 @@ async function initFirebase() {
   }
   auth = F.getAuth(app);
   F.onAuthStateChanged(auth, async u => {
+    if (u && u.isAnonymous) {
+      // Gast: kein Mitglied – nur für die eingeladene Runde angemeldet
+      if (!GP && !(GU && GU.started)) { F.signOut(auth).catch(() => {}); return; }
+      S.user = null; S.authReady = true; GU = GU || {}; GU.user = u;
+      if (!GU.started) { renderAll(); guestShow(); }
+      return;
+    }
     S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.isCash = false; S.kasse = null; S.myPays = null; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
     stopAdminListeners();
-    if (!u) { stopUserListeners(); renderAll(); return; }
+    if (!u) { stopUserListeners(); renderAll(); if (GP) guestShow(); return; }
     startUserListeners();
     renderAll();
+    if (GP) guestLinkMember();
     await refreshRole(u);
   });
 }
@@ -4595,6 +4605,7 @@ function startUserListeners() {
   stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgDemo'); unsub.cfgDemo = F.onSnapshot(dref('config', 'demo'), snap => { pubCachePut('demo', snap.exists() ? snap.data() : null); S.demoCfg = snap.exists() ? snap.data() : null; demoApply(); if (S.isSuper) renderAdmin(); }, err => console.warn('demo', err));
   stop('cfgGames'); unsub.cfgGames = F.onSnapshot(dref('config', 'games'), snap => { S.gamesOff = snap.exists() ? (snap.data().off || []) : []; if (MN) miniRender(); }, err => console.warn('games', err));
+  stop('cfgGuests'); unsub.cfgGuests = F.onSnapshot(dref('config', 'guests'), snap => { S.guestCfg = snap.exists() ? snap.data() : {}; if (MP && MP.g && MP.g.st === 'lobby') mpRender(); if (MN) miniRender(); }, err => console.warn('guests', err));
   stop('cfgPack'); unsub.cfgPack = F.onSnapshot(dref('config', 'packlist'), snap => { S.packlist = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('packlist', err));
   stop('cfgPerms'); unsub.cfgPerms = F.onSnapshot(dref('config', 'perms'), snap => { S.perms = snap.exists() ? snap.data() : {}; renderAdmin(); tdApplySoon(); }, err => console.warn('perms', err));
   stop('cfgSecs'); unsub.cfgSecs = F.onSnapshot(dref('config', 'sections'), snap => { S.secTitles = snap.exists() ? (snap.data().titles || {}) : {}; S.secCfg = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('sections', err));
@@ -4730,7 +4741,7 @@ async function refreshRole(u) {
   renderAll();
 }
 function stopUserListeners() {
-  ['products', 'meta', 'activeDay', 'dused', 'mine', 'me', 'ustats', 'live', 'ueggs', 'cfg', 'cfgGroups', 'cfgFeat', 'cfgContact', 'cfgBest', 'cfgPriv', 'cfgCats', 'cfgParty', 'cfgTheme', 'cfgTitles', 'cfgBackup', 'cfgUndo', 'cfgSecs', 'cfgTexts', 'cfgDemo', 'cfgPack', 'prefs', 'album', 'drv', 'myReqs', 'myMsgs', 'myAsks', 'myPayReqs', 'myPayAsk', 'cashReqs'].forEach(stop); S.payFor = null; S.myPayReqs = []; S.myPayAsk = []; S.cashReqs = []; S.myReqs = []; S.myMsgs = []; S.myAsks = []; renderAskBox();
+  ['products', 'meta', 'activeDay', 'dused', 'mine', 'me', 'ustats', 'live', 'ueggs', 'cfg', 'cfgGroups', 'cfgFeat', 'cfgContact', 'cfgBest', 'cfgPriv', 'cfgCats', 'cfgParty', 'cfgTheme', 'cfgTitles', 'cfgBackup', 'cfgUndo', 'cfgSecs', 'cfgTexts', 'cfgDemo', 'cfgPack', 'cfgGuests', 'prefs', 'album', 'drv', 'myReqs', 'myMsgs', 'myAsks', 'myPayReqs', 'myPayAsk', 'cashReqs'].forEach(stop); S.payFor = null; S.myPayReqs = []; S.myPayAsk = []; S.cashReqs = []; S.myReqs = []; S.myMsgs = []; S.myAsks = []; renderAskBox();
   Object.assign(S, { products: [], active: undefined, activeDay: null, activeLoaded: false, myScans: [], pending: 0, me: null, meDoc: null, meLoaded: false });
 }
 // Admins: Buchungen des aktiven Tages für die Bestandswarnung
@@ -10283,7 +10294,7 @@ $('adminBody').addEventListener('click', async e => {
 const MSG_KINDS = [['msg', 'Nachricht'], ['bug', 'Fehler melden'], ['idea', 'Feedback / Idee']];
 const MSG_LABEL = { msg: 'Nachricht', bug: 'Fehler', idea: 'Feedback' };
 const msgSeen = () => { try { return +localStorage.getItem('strichliste_msgseen') || 0; } catch (e) { return 0; } };
-const myName = () => (S.meDoc && S.meDoc.name) || S.me || '';
+const myName = () => (S.meDoc && S.meDoc.name) || S.me || (!S.user && GU && GU.name) || '';
 function deviceInfo() {
   const ua = navigator.userAgent || '';
   const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS ' + ((ua.match(/OS (\d+[_\d]*)/) || [])[1] || '').replace(/_/g, '.') : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : (navigator.platform || '');
@@ -11414,18 +11425,107 @@ const mpFresh = g => g && g.st === 'lobby' && Date.now() - (g.hb || 0) < 50000;
 const mpName = (g, u) => ((g.p || {})[u] || {}).n || 'Spieler';
 const mpSym = (g, u) => shipSym(((g.p || {})[u] || {}).g);
 const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g, size);
+/* ---------- Gäste: ohne Konto per Einladungslink/QR-Code bei einer Runde mitspielen (seit v2.69.0) ---------- */
+function guestShow() {
+  if (!GP || $('guest')) return; const M = MPG[GP.gm];
+  const el = document.createElement('div'); el.id = 'guest'; el.className = 'shipov'; el.style.zIndex = 98; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Mitspielen');
+  el.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; if (b.dataset.g === 'go') guestGo(); else { el.remove(); document.body.style.overflow = ''; if (!M) { GP = null; try { history.replaceState(null, '', location.pathname); } catch (e2) {} } } });
+  let nm = ''; try { nm = localStorage.getItem('gast_name') || ''; } catch (e) {}
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><h2>Mitspielen</h2></div>' + (M ? '<div class="sh-box"><p>Du bist zu <b>' + esc(M.title) + '</b> eingeladen. Du brauchst kein Konto – nur einen Namen.</p>' +
+    '<input id="gName" type="text" maxlength="20" autocomplete="nickname" placeholder="Dein Name" value="' + esc(nm) + '" style="width:100%;box-sizing:border-box;padding:12px;font-size:1.1rem;border:2px solid #1b2a6b;border-radius:10px;margin:6px 0">' +
+    (M.adult ? '<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input id="gAge" type="checkbox" style="width:22px;height:22px"> <span>Ich bin mindestens 18 Jahre alt.</span></label>' : '') +
+    '<p id="gErr" style="color:#c62828;font-weight:700;margin:6px 0" hidden></p><div class="sh-btns"><button type="button" class="sbtn pri" data-g="go" style="flex:1">Mitspielen</button></div>' +
+    '<small>Du bist nur für diese Runde dabei; danach wird dein Gastzugang gelöscht.</small></div>' : '<div class="sh-box"><p>Dieser Einladungslink ist ungültig.</p></div>') +
+    '<div class="sh-btns"><button type="button" class="sbtn" data-g="login" style="flex:1">' + (M ? 'Ich bin Mitglied – anmelden' : 'Zur Anmeldung') + '</button></div></div>';
+  document.body.appendChild(el); document.body.style.overflow = 'hidden';
+}
+async function guestGo() {
+  const el = $('guest'); if (!el || !GP || (GU && GU.busy)) return; const M = MPG[GP.gm], btn = el.querySelector('[data-g=go]');
+  const err = t => { const e = $('gErr'); if (e) { e.textContent = t; e.hidden = !t; } };
+  const name = ($('gName').value || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!name) return err('Bitte gib deinen Namen ein.');
+  if (M.adult && !$('gAge').checked) return err('Dieses Spiel ist erst ab 18. Bitte bestätige dein Alter.');
+  if (!navigator.onLine) return err('Dafür wird Internet benötigt.');
+  GU = GU || {}; GU.busy = true; btn.disabled = true; err('');
+  try {
+    const snap = await F.getDoc(dref('config', 'guests')), cfg = snap.exists() ? snap.data() : {};
+    if (!cfg.on) throw { msg: 'Gäste sind derzeit nicht zugelassen.' };
+    if (M.adult && !cfg.u18) throw { msg: 'Dieses Spiel ist für Gäste nicht freigegeben.' };
+    GU.name = name; try { localStorage.setItem('gast_name', name); } catch (e) {}
+    GU.user = (await F.signInAnonymously(auth)).user;
+    await guestStart();
+  } catch (e) { console.warn(e); err((e && e.msg) || 'Beitreten nicht möglich: ' + ((e && (e.code || e.message)) || 'Fehler')); btn.disabled = false; }
+  if (GU) GU.busy = false;
+}
+async function guestStart() {
+  const id = GP.id, gm = GP.gm; GU.started = true; mpOpen(gm);
+  const fail = m => { if (MP) mpClose(); GU.started = false; throw { msg: m }; };
+  if (!MP || !MP.guest) fail('Das Spiel konnte nicht geöffnet werden.');
+  let d; try { d = await F.getDoc(dref('mpgames', id)); } catch (e) { console.warn(e); fail('Die Runde ist nicht mehr verfügbar (beendet oder schon gestartet).'); }
+  if (!d.exists()) fail('Diese Runde gibt es nicht mehr.');
+  const x = d.data(); if (x.gm !== gm) fail('Der Einladungslink passt nicht zur Runde.');
+  if (x.p && MP.uid in x.p) mpSub(id);
+  else {
+    if (x.st !== 'lobby') fail('Die Runde läuft schon.');
+    if (Object.keys(x.p || {}).length >= MPG[gm].max) fail('Die Runde ist voll.');
+    if (!await mpJoin(id)) fail((MP && MP.err) || 'Beitreten nicht möglich.');
+  }
+  const g = $('guest'); if (g) g.remove();
+}
+async function guestEnd() {
+  const u = GU && GU.user; mpClose(); const g = $('guest'); if (g) g.remove(); document.body.style.overflow = '';
+  GP = null; try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (u) { try { await F.deleteUser(u); } catch (e) { try { await F.signOut(auth); } catch (e2) {} } }
+  GU = null; renderAll(); toast('Danke fürs Mitspielen!');
+}
+// Mitglied öffnet einen Einladungslink: direkt in die Runde
+function guestLinkMember() {
+  const p = GP; GP = null; try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  const g = $('guest'); if (g) g.remove(); document.body.style.overflow = '';
+  if (!p || !MPG[p.gm]) return; let n = 0;
+  const t = setInterval(async () => {
+    if (++n > 40) { clearInterval(t); return; } if (!S.user || !S.meDoc) return; clearInterval(t);
+    if (MPG[p.gm].adult && isMinor()) { toast('Dieses Spiel ist erst ab 18'); return; }
+    mpOpen(p.gm); if (MP && MP.gm === p.gm) mpJoin(p.id);
+  }, 500);
+}
+const mpInvLink = g => location.origin + location.pathname + '?gast=' + g.id + '&g=' + g.gm;
+function inviteBox(g) {
+  const c = S.guestCfg || {}; if (!c.on || (MPG[g.gm].adult && !c.u18)) return '';
+  if (!MP.inv) return '<div class="sh-box"><b>👥 Gäste einladen</b><p>Ohne Konto per Link oder QR-Code mitspielen.</p><div class="sh-btns"><button type="button" class="sbtn" data-mp="invite" style="flex:1">Einladung anzeigen</button></div></div>';
+  return '<div class="sh-box" style="text-align:center"><b>👥 Gäste einladen</b><div id="mpQr" style="width:220px;max-width:70vw;margin:10px auto;background:#fff;padding:8px;border-radius:10px">' + (MP.qr || 'Lade …') + '</div><small style="word-break:break-all">' + esc(mpInvLink(g)) + '</small><div class="sh-btns"><button type="button" class="sbtn pri" data-mp="icopy" style="flex:1">Link teilen / kopieren</button></div></div>';
+}
+async function mpInvite() {
+  if (!MP || !MP.g) return; const link = mpInvLink(MP.g); MP.inv = true; mpRender();
+  try { await window.__zxLoad(); const svg = new ZXing.BrowserQRCodeSvgWriter().write(link, 220, 220); if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 220 220'); svg.setAttribute('width', '100%'); svg.removeAttribute('height'); if (MP) { MP.qr = svg.outerHTML; mpRender(); } }
+  catch (e) { console.warn(e); if (MP) { MP.qr = '<small>QR-Code nicht verfügbar – nutze den Link.</small>'; mpRender(); } }
+}
+function mpInvCopy() {
+  const g = MP && MP.g; if (!g) return; const url = mpInvLink(g);
+  if (navigator.share) { navigator.share({ title: MPG[g.gm].title, text: 'Spiel mit: ' + MPG[g.gm].title, url }).catch(() => {}); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => shipToast('Link kopiert'), () => shipToast(url));
+}
+function guestAdminBox() {
+  const c = S.guestCfg || {};
+  return '<div class="danger"><b>Super-Admin: Gäste zulassen</b><p style="margin:6px 0">Gäste ohne Konto spielen über einen Einladungslink bei Mehrspieler-Runden mit. Die Spiele ab 18 nur, wenn du sie ausdrücklich freigibst (Gäste bestätigen dann selbst, dass sie 18 sind).</p><div class="sh-btns" style="flex-wrap:wrap"><button type="button" class="sbtn" data-mini-guest="on">' + (c.on ? '✅ Gäste zugelassen' : '🚫 Gäste nicht zugelassen') + '</button><button type="button" class="sbtn" data-mini-guest="u18">' + (c.u18 ? '✅ auch Spiele ab 18' : '🚫 Spiele ab 18 gesperrt') + '</button></div></div>';
+}
+function guestToggle(k) {
+  if (!S.isSuper || (k !== 'on' && k !== 'u18')) return; const c = { on: !!(S.guestCfg || {}).on, u18: !!(S.guestCfg || {}).u18 }; c[k] = !c[k]; c.t = Date.now();
+  S.guestCfg = c; miniRender(); fire(F.setDoc(dref('config', 'guests'), c), 'Gäste zulassen');
+}
 function mpOpen(gm) {
-  if (!S.user || !S.meDoc || !MPG[gm] || (MPG[gm].adult && isMinor())) return;
+  const gst = !S.user && !!(GU && GU.user), me = S.user || (gst ? GU.user : null);
+  if (!me || (!gst && !S.meDoc) || !MPG[gm] || (MPG[gm].adult && isMinor())) return;
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
   closeModal();
   let el = $('mp');
   if (!el) { el = document.createElement('div'); el.id = 'mp'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', mpClick); document.body.appendChild(el); }
   el.setAttribute('aria-label', MPG[gm].title); el.hidden = false; document.body.style.overflow = 'hidden';
-  const uid = S.user.uid;
-  MP = { gm, uid, lobby: [], g: null, id: null, unsubs: [], docUn: null, busy: false, tick: 0 };
-  MP.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MP.lobby = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(g => g.gm === MP.gm); mpRender(); }, err => console.warn('mp', err)));
+  const uid = me.uid;
+  MP = { gm, uid, guest: gst, lobby: [], g: null, id: null, unsubs: [], docUn: null, busy: false, tick: 0 };
+  if (!gst) MP.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MP.lobby = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(g => g.gm === MP.gm); mpRender(); }, err => console.warn('mp', err)));
   MP.timer = setInterval(mpTick, 1000);
-  let cur = ''; try { cur = localStorage.getItem('mp_cur_' + uid + '_' + gm) || ''; } catch (e) {}
+  let cur = ''; if (!gst) try { cur = localStorage.getItem('mp_cur_' + uid + '_' + gm) || ''; } catch (e) {}
   if (cur) mpSub(cur);
   mpRender();
 }
@@ -11433,7 +11533,7 @@ function mpClose() {
   if (!MP) return; m3Dispose(); clearInterval(MP.timer); MP.unsubs.forEach(u => { try { u(); } catch (e) {} }); if (MP.docUn) MP.docUn();
   MP = null; const el = $('mp'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
 }
-function mpCur(id) { try { const k = 'mp_cur_' + MP.uid + '_' + MP.gm; if (id) localStorage.setItem(k, id); else localStorage.removeItem(k); } catch (e) {} }
+function mpCur(id) { if (MP.guest) return; try { const k = 'mp_cur_' + MP.uid + '_' + MP.gm; if (id) localStorage.setItem(k, id); else localStorage.removeItem(k); } catch (e) {} }
 function mpSub(id) {
   if (MP.docUn) MP.docUn(); MP.id = id; mpCur(id);
   MP.docUn = F.onSnapshot(dref('mpgames', id), snap => {
@@ -11442,7 +11542,7 @@ function mpSub(id) {
     MP.g = Object.assign({ id }, snap.data());
     if (!(MP.uid in (MP.g.p || {}))) { MP.g = null; MP.id = null; mpCur(''); if (MP.docUn) { MP.docUn(); MP.docUn = null; } mpRender(); return; }
     mpAuto(); mpRender();
-  }, err => { console.warn('mp', err); mpCur(''); });
+  }, err => { console.warn('mp', err); mpCur(''); if (MP && MP.guest && MP.id === id) { MP.g = null; MP.id = null; if (MP.docUn) { MP.docUn(); MP.docUn = null; } mpRender(); } });
 }
 async function mpCreate() {
   if (!MP || MP.creating) return;
@@ -11460,8 +11560,8 @@ async function mpCreate() {
   if (MP) { MP.creating = false; mpRender(); }
 }
 async function mpJoin(id) {
-  try { await F.updateDoc(dref('mpgames', id), { ['p.' + MP.uid]: { n: myName(), g: myGroup() || '' } }); mpSub(id); }
-  catch (e) { console.warn(e); if (MP) { MP.err = 'Beitreten nicht möglich: ' + ((e && (e.code || e.message)) || 'Fehler'); mpRender(); } }
+  try { await F.updateDoc(dref('mpgames', id), { ['p.' + MP.uid]: { n: myName(), g: myGroup() || '' } }); mpSub(id); return true; }
+  catch (e) { console.warn(e); if (MP) { MP.err = 'Beitreten nicht möglich: ' + ((e && (e.code || e.message)) || 'Fehler'); mpRender(); } return false; }
 }
 async function mpLeave() {
   const g = MP.g; if (!g) return true;
@@ -11957,11 +12057,13 @@ function ugWrap(gm, body) {
 function mpRender0() {
   const el = $('mp'); if (!el || el.hidden || !MP) return; const g = MP.g, M = MPG[MP.gm], sc = el.scrollTop; let body;
   if (MP.gl && !(g && g.gm === 'men' && g.st !== 'lobby')) m3Dispose();
-  if (!g) {
+  if (!g && MP.guest) body = '<div class="sh-box" style="text-align:center"><div class="ug-big" style="font-size:2.4rem">👋</div><p><b>' + (MP.err ? esc(MP.err) : 'Die Runde ist beendet.') + '</b></p><p>Danke fürs Mitspielen!</p><div class="sh-btns"><button class="sbtn pri" data-mp="gend" style="flex:1">Fertig</button></div></div>';
+  else if (!g) {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : g.gm === 'nie' || g.gm === 'eher' ? nieHTML(g) : g.gm === 'kings' ? kingsHTML(g) : g.gm === 'bus' ? busHTML(g) : menHTML(g));
+  if (g && g.st === 'lobby' && g.host === MP.uid && !MP.guest) body += inviteBox(g);
   if (g && UG_FL[g.gm]) body = ugWrap(g.gm, body);
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
@@ -11982,7 +12084,7 @@ function mpClick(e) {
 function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
-  const ad = !!MPG[MP.gm].adult; if (a === 'close') { mpClose(); miniOpen(ad); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { mpClose(); miniOpen(ad); } }); else if (a === 'start') mpStart();
+  const ad = !!MPG[MP.gm].adult; if (MP.guest && (a === 'close' || a === 'gend')) { guestEnd(); return; } if (a === 'invite') { mpInvite(); return; } if (a === 'icopy') { mpInvCopy(); return; } if (a === 'close') { mpClose(); miniOpen(ad); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { if (MP.guest) guestEnd(); else { mpClose(); miniOpen(ad); } } }); else if (a === 'start') mpStart();
   else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'vote') partyVote(MP.gm === 'nie' ? Number(b.dataset.c) : b.dataset.c); else if (a === 'pnext') partyNext(); else if (a === 'draw') kingsDraw(); else if (a === 'bus') busAnswer(b.dataset.a); else if (a === 'partyskip') partySkip(); else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
 }
 /* ---------- Spiele ab 18 (Stichwort „minigames ü18“): Ich hab noch nie, Wer würde eher, Kings Cup, Busfahrer – jeder am eigenen Handy ---------- */
@@ -12124,7 +12226,7 @@ function miniClose() {
   MN = null; const el = $('mini'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
 }
 function miniClick(e) {
-  if (!MN) return; const hd = e.target.closest('[data-mini-hide]'); if (hd) { miniHide(hd.dataset.miniHide); return; } const r = e.target.closest('[data-mini-reset]'); if (r) { miniReset(r.dataset.miniReset); return; } const b = e.target.closest('[data-mini]'); if (!b) return;
+  if (!MN) return; const hd = e.target.closest('[data-mini-hide]'); if (hd) { miniHide(hd.dataset.miniHide); return; } const gs = e.target.closest('[data-mini-guest]'); if (gs) { guestToggle(gs.dataset.miniGuest); return; } const r = e.target.closest('[data-mini-reset]'); if (r) { miniReset(r.dataset.miniReset); return; } const b = e.target.closest('[data-mini]'); if (!b) return;
   if (b.dataset.mini === 'close') { miniClose(); return; }
   const k = b.dataset.mini; miniClose(); gameOpen(k);
 }
@@ -12158,7 +12260,7 @@ function miniRender() {
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>' + (MN.adult ? 'Minigames ab 18' : 'Minigames') + '</h2></div><p class="sh-rule">' + (MN.adult ? 'Partyspiele für Erwachsene. Jeder spielt am eigenen Handy mit.' : 'Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.') + '</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + LIST.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + (MN.adult && S.isSuper ? gamesOverview() : '') + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>' + (MN.adult ? 'Minigames ab 18' : 'Minigames') + '</h2></div><p class="sh-rule">' + (MN.adult ? 'Partyspiele für Erwachsene. Jeder spielt am eigenen Handy mit.' : 'Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.') + '</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + LIST.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + (S.isSuper ? guestAdminBox() : '') + (MN.adult && S.isSuper ? gamesOverview() : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
