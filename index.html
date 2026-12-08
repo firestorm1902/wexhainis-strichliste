@@ -864,6 +864,40 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .seeninfo{font-size:.84rem;color:var(--mu);line-height:1.45}
 .seeninfo b{color:var(--ink);font-weight:600}
 .onl{color:var(--pet);font-weight:600}
+.shipov{position:fixed;inset:0;z-index:90;overflow:auto;background:#fbfaf3 linear-gradient(#d6e4f2 1px,transparent 1px) 0 0/100% 22px;font-family:'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive,system-ui;color:#1b2a6b}
+.shipov[hidden]{display:none}
+.shipin{max-width:440px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom))}
+.shiptop{display:flex;align-items:center;gap:10px;margin-bottom:8px}.shiptop h2{margin:0;flex:1;text-align:right;font-size:1.2rem}
+.shipov h3{margin:14px 0 6px;font-size:1rem}
+.shipov .sbtn{font:inherit;font-size:.92rem;border:2px solid #1b2a6b;background:#fff;color:#1b2a6b;border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}
+.shipov .sbtn.pri{background:#1b2a6b;color:#fff}.shipov .sbtn:disabled{opacity:.4;cursor:default}
+.sgrid{display:grid;grid-template-columns:1.4em repeat(10,1fr);border:2px solid #1b2a6b;background:#fff;border-radius:6px;padding:2px;font-size:.7rem;touch-action:manipulation}
+.sgrid>b{text-align:center;font-weight:600;color:#6a7aa8;line-height:1.8em}
+.sgrid.small{width:72%;margin:0 auto}
+.sc{aspect-ratio:1;min-width:0;border:1px solid #bcd3ea;background:#fff;padding:0;margin:0;position:relative;display:flex;align-items:center;justify-content:center;font:inherit;font-size:min(4.6vw,20px);line-height:1;color:inherit;border-radius:0;cursor:default}
+.sgrid.small .sc{font-size:min(3.4vw,15px)}
+.sc.tap{cursor:pointer}.sc.tap:active{background:#e8efff}
+.sc.ship{background:#dfe9ff}
+.sc.miss::after{content:'×';color:#6a7aa8;font-size:1.5em;position:absolute}
+.sc.hit::after{content:'✖';color:#c62828;font-size:1.3em;position:absolute}
+.sc.sunk{background:#ffe3e0}.sc.sunk::after{content:'';position:absolute;left:0;right:0;top:50%;border-top:3px solid #c62828}
+.sc.pend{background:#fff3c4}.sc.pend::after{content:'…';position:absolute}
+.sc.last{outline:3px solid #f5a000;outline-offset:-3px}
+.sh-lead{font-size:1rem;margin:4px 0}.shipov .sym{font-size:1.6rem}
+.sh-row{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid #1b2a6b;border-radius:12px;background:#fff;margin:8px 0}
+.sh-empty{padding:16px;border:2px dashed #6a7aa8;border-radius:12px;background:#fff;text-align:center}
+.sh-rule{font-size:.8rem;color:#4a5a96;margin:8px 0}
+.sh-vs{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap}.sh-vs em{color:#6a7aa8;font-size:.8rem}
+.sh-box{padding:12px;border:2px solid #1b2a6b;border-radius:12px;background:#fff;margin:10px 0}.sh-box p{margin:0 0 8px}
+.sh-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sh-tray{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.sh-tray .sbtn{padding:6px 8px;min-height:40px}
+.sh-status{padding:10px 12px;border:2px solid #1b2a6b;border-radius:12px;background:#fff;margin-bottom:6px;text-align:center}
+.sh-status.my{background:#1b2a6b;color:#fff}
+.sh-chips{margin:6px 0;font-size:.82rem}.chip{display:inline-block;min-width:1.6em;text-align:center;border:2px solid #1b2a6b;border-radius:6px;margin:0 2px;background:#fff}.chip.off{text-decoration:line-through;color:#c62828;border-color:#c62828;opacity:.7}
+.shtoast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,90px);background:#1b2a6b;color:#fff;padding:10px 16px;border-radius:999px;font-size:.88rem;transition:transform .2s;z-index:92}.shtoast.show{transform:translate(-50%,0)}
+.sh-conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:91}.sh-conf span{position:absolute;top:-40px;font-size:2rem;animation:shfall 3.2s linear forwards}
+@keyframes shfall{to{transform:translateY(110vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
 </style>
 </head>
 <body>
@@ -1054,7 +1088,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.49.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.50.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7001,6 +7035,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') msgMine();
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
+    if (eggsOn() && !isPending() && shipKeyword(text)) { shipOpen(); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
@@ -7008,6 +7043,247 @@ document.addEventListener('click', e => {
     setTimeout(() => offerNotify('eine Antwort da ist'), 1200);
   }
 });
+/* ---------- Easter Egg „Schiffe versenken“ ----------
+   Aufruf: im Formular „Kontakt & Feedback“ nur das Stichwort schreiben – dann wird nichts gesendet (kein Posteingang).
+   Lobby (shiplobby) zeigt, wer gerade spielen will; das Spiel läuft über ein gemeinsames Dokument (shipgames).
+   Jeder sieht nur sein eigenes Feld: das Handy des Verteidigers meldet Wasser, Treffer oder versenkt. Treffer = nochmal schießen. */
+const SHIP_SYM = { wefzg: '🐝', wache: '🛡️', glauer: '🔔', goischd: '👻', hexe: '🧹' };
+const shipSym = g => SHIP_SYM[g] || '⛵';
+const SHIP_LENS = [5, 4, 3, 3, 2], SHIP_L = 'ABCDEFGHIJ';
+const shipKeyword = t => String(t || '').toLowerCase().replace(/[^a-zäöüß]/g, '') === 'schiffeversenken';
+let SH = null;
+const shipOther = g => g.a === SH.uid ? g.b : g.a;
+const shipGName = (g, uid) => (uid === g.a ? g.aN : g.bN) || 'Spieler';
+const shipGSym = (g, uid) => shipSym(uid === g.a ? g.aG : g.bG);
+function shipToast(m) { const t = $('shToast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(shipToast.t); shipToast.t = setTimeout(() => t.classList.remove('show'), 2400); }
+function shipOpen() {
+  if (!S.user || !S.meDoc) return;
+  if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
+  closeModal();
+  let el = $('ship');
+  if (!el) { el = document.createElement('div'); el.id = 'ship'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Schiffe versenken'); el.addEventListener('click', shipClick); document.body.appendChild(el); }
+  el.hidden = false; document.body.style.overflow = 'hidden';
+  const uid = S.user.uid;
+  SH = { uid, gA: [], gB: [], lobby: [], game: null, fleet: null, draft: null, lock: false, unsubs: [], timers: [] };
+  const sub = (q, fn) => SH.unsubs.push(F.onSnapshot(q, fn, err => console.warn('schiffe', err)));
+  sub(F.query(col('shiplobby')), snap => { SH.lobby = snap.docs.map(d => d.data()); shipRender(); });
+  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); shipSync(); });
+  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); shipSync(); });
+  shipBeat(); SH.timers.push(setInterval(shipBeat, 15000), setInterval(shipRender, 10000));
+  shipRender();
+}
+function shipClose() {
+  if (!SH) return;
+  SH.unsubs.forEach(u => { try { u(); } catch (e) {} }); SH.timers.forEach(clearInterval);
+  F.deleteDoc(dref('shiplobby', SH.uid)).catch(() => {});
+  SH = null; const el = $('ship'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
+}
+function shipBeat() {
+  if (!SH) return; const g = SH.game, now = Date.now();
+  if (g && (g.st === 'place' || g.st === 'play')) F.updateDoc(dref('shipgames', g.id), { ['hb.' + SH.uid]: now }).catch(() => {});
+  else if (!g || g.st === 'invite') F.setDoc(dref('shiplobby', SH.uid), { uid: SH.uid, name: myName(), grp: myGroup() || '', t: now }).catch(() => {});
+}
+function shipSync() {
+  if (!SH) return; const now = Date.now();
+  const all = SH.gA.concat(SH.gB).sort((x, y) => (y.tu || y.t || 0) - (x.tu || x.t || 0));
+  all.forEach(g => { // alte Reste aufräumen
+    const age = now - (g.tu || g.t || 0);
+    if ((g.st === 'invite' && age > 180000) || (g.st === 'done' && age > 3600000) || age > 21600000) F.deleteDoc(dref('shipgames', g.id)).catch(() => {});
+  });
+  const live = all.filter(g => g.st !== 'invite' || now - g.t < 180000);
+  const prev = SH.game;
+  let g = prev && live.find(x => x.id === prev.id);
+  if (!g) g = live.find(x => x.st === 'place' || x.st === 'play') || live.find(x => x.st === 'invite') || null;
+  if (prev && !g && prev.st !== 'done') shipToast('Das Spiel wurde beendet.');
+  if (!g || (prev && prev.id !== g.id)) { SH.fleet = null; SH.draft = null; }
+  SH.game = g;
+  if (g) {
+    if (!SH.fleet) { try { SH.fleet = JSON.parse(localStorage.getItem('ship_fl_' + g.id) || 'null'); } catch (e) {} }
+    if (g.st === 'place' && !prev) F.deleteDoc(dref('shiplobby', SH.uid)).catch(() => {});
+    if (g.st === 'place' && g.a === SH.uid && (g.rdy || {})[g.a] && (g.rdy || {})[g.b]) F.updateDoc(dref('shipgames', g.id), { st: 'play', tu: now }).catch(() => {});
+    if (g.st === 'play') shipAnswer(g);
+    if (g.st === 'done' && SH.fleet && !(g.fl || {})[SH.uid]) F.updateDoc(dref('shipgames', g.id), { ['fl.' + SH.uid]: SH.fleet.flatMap((s, i) => s.cells.map(([r, c]) => r + ',' + c + ',' + i)) }).catch(() => {});
+  } else if (prev) shipBeat();
+  shipRender();
+}
+function shipTurn(g) {
+  const sh = g.sh || []; if (!sh.length) return g.first;
+  const l = sh[sh.length - 1]; if (!l.x) return null;
+  return l.x === 'w' ? (l.by === g.a ? g.b : g.a) : l.by;
+}
+function shipAnswer(g) {
+  const sh = g.sh || [], idx = sh.length - 1, last = sh[idx];
+  if (!last || last.x || last.by === SH.uid || !SH.fleet || SH.lock) return;
+  const got = new Set(sh.filter(s => s.by !== SH.uid).map(s => s.r + ',' + s.c));
+  const ship = SH.fleet.find(s => s.cells.some(([r, c]) => r === last.r && c === last.c));
+  let x = 'w', sk = '';
+  if (ship) { x = 'h'; if (ship.cells.every(([r, c]) => got.has(r + ',' + c))) { x = 's'; sk = ship.cells.map(c => c.join(',')).join(';'); } }
+  const all = SH.fleet.every(s => s.cells.every(([r, c]) => got.has(r + ',' + c)));
+  const nsh = sh.slice(); nsh[idx] = Object.assign({}, last, { x }, sk ? { sk } : {});
+  const upd = { sh: nsh, tu: Date.now() }; if (all) { upd.st = 'done'; upd.win = last.by; }
+  SH.lock = true;
+  F.updateDoc(dref('shipgames', g.id), upd).catch(e => { console.warn(e); shipToast('Antwort nicht gesendet'); }).finally(() => { SH.lock = false; });
+}
+function shipShoot(r, c) {
+  const g = SH.game; if (!g || g.st !== 'play' || SH.lock || shipTurn(g) !== SH.uid) return;
+  const sh = g.sh || []; if (sh.some(s => s.by === SH.uid && s.r === r && s.c === c)) return;
+  SH.lock = true;
+  F.updateDoc(dref('shipgames', g.id), { sh: sh.concat([{ by: SH.uid, r, c }]), tu: Date.now() }).catch(e => { console.warn(e); shipToast('Schuss nicht gesendet'); }).finally(() => { SH.lock = false; });
+}
+function shipRandom() {
+  const occ = new Set(), pl = {};
+  SHIP_LENS.forEach((len, i) => {
+    for (let k = 0; k < 500; k++) {
+      const v = Math.random() < .5, r = Math.floor(Math.random() * (v ? 10 - len + 1 : 10)), c = Math.floor(Math.random() * (v ? 10 : 10 - len + 1));
+      const cells = Array.from({ length: len }, (_, j) => v ? [r + j, c] : [r, c + j]);
+      if (cells.some(([a, b]) => occ.has(a + ',' + b))) continue;
+      cells.forEach(([a, b]) => occ.add(a + ',' + b)); pl[i] = cells; break;
+    }
+  });
+  return pl;
+}
+function shipCell(kind, r, c) {
+  const g = SH.game; if (!g) return;
+  if (kind === 'enemy') { shipShoot(r, c); return; }
+  if (kind !== 'place' || g.st !== 'place' || (g.rdy || {})[SH.uid]) return;
+  const d = SH.draft || (SH.draft = { pl: {}, sel: 0, v: false });
+  const own = Object.keys(d.pl).find(i => d.pl[i].some(([a, b]) => a === r && b === c));
+  if (own !== undefined && +own !== d.sel) { d.sel = +own; delete d.pl[own]; shipRender(); return; }
+  if (d.sel === null || d.sel === undefined) { shipToast('Erst ein Schiff unten wählen'); return; }
+  const len = SHIP_LENS[d.sel], r0 = d.v ? Math.min(r, 10 - len) : r, c0 = d.v ? c : Math.min(c, 10 - len);
+  const cells = Array.from({ length: len }, (_, j) => d.v ? [r0 + j, c0] : [r0, c0 + j]);
+  const occ = new Set(); Object.keys(d.pl).forEach(i => { if (+i !== d.sel) d.pl[i].forEach(([a, b]) => occ.add(a + ',' + b)); });
+  if (cells.some(([a, b]) => occ.has(a + ',' + b))) { shipToast('Da liegt schon ein Schiff'); return; }
+  d.pl[d.sel] = cells; const nx = SHIP_LENS.findIndex((_, i) => !d.pl[i]); d.sel = nx < 0 ? null : nx; shipRender();
+}
+function shipClick(e) {
+  if (!SH) return;
+  const cell = e.target.closest('.sc');
+  if (cell) { const bd = cell.closest('[data-b]'); if (bd) shipCell(bd.dataset.b, +cell.dataset.r, +cell.dataset.c); return; }
+  const b = e.target.closest('[data-sh]'); if (!b) return;
+  const a = b.dataset.sh, g = SH.game, gd = id => dref('shipgames', id);
+  const fail = x => { console.warn(x); shipToast('Das hat nicht geklappt'); };
+  if (a === 'back') {
+    if (!g) { shipClose(); return; }
+    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); SH.game = null; shipBeat(); shipRender(); return; }
+    if (g.st === 'done') { SH.game = null; SH.fleet = null; shipBeat(); shipRender(); return; }
+    ask('Spiel verlassen? Das zählt als Aufgabe.', { ok: 'Aufgeben', danger: true }).then(ok => { if (ok && SH && SH.game) F.updateDoc(gd(g.id), { st: 'done', win: shipOther(g), res: 'aufgabe', tu: Date.now() }).catch(fail); });
+  }
+  if (a === 'close') shipClose();
+  if (a === 'inv') {
+    const p = SH.lobby.find(x => x.uid === b.dataset.u); if (!p) return;
+    const now = Date.now();
+    F.setDoc(dref('shipgames', newId('shipgames')), { a: SH.uid, b: p.uid, aN: myName(), bN: p.name || '', aG: myGroup() || '', bG: p.grp || '', st: 'invite', first: Math.random() < .5 ? SH.uid : p.uid, rdy: {}, sh: [], hb: {}, t: now, tu: now }).catch(fail);
+  }
+  if (a === 'yes' && g) F.updateDoc(gd(g.id), { st: 'place', tu: Date.now() }).catch(fail);
+  if (a === 'no' && g) { F.deleteDoc(gd(g.id)).catch(fail); SH.game = null; shipBeat(); shipRender(); }
+  if (a === 'sel' && SH.draft !== undefined) { const d = SH.draft || (SH.draft = { pl: {}, sel: 0, v: false }), i = +b.dataset.i; delete d.pl[i]; d.sel = i; shipRender(); }
+  if (a === 'rot') { const d = SH.draft || (SH.draft = { pl: {}, sel: 0, v: false }); d.v = !d.v; shipRender(); }
+  if (a === 'rnd') { SH.draft = { pl: shipRandom(), sel: null, v: false }; shipRender(); }
+  if (a === 'clr') { SH.draft = { pl: {}, sel: 0, v: false }; shipRender(); }
+  if (a === 'rdy' && g) {
+    const d = SH.draft; if (!d || SHIP_LENS.some((_, i) => !d.pl[i])) return;
+    SH.fleet = SHIP_LENS.map((len, i) => ({ len, cells: d.pl[i] }));
+    try { localStorage.setItem('ship_fl_' + g.id, JSON.stringify(SH.fleet)); } catch (e) {}
+    F.updateDoc(gd(g.id), { ['rdy.' + SH.uid]: true, tu: Date.now() }).catch(fail); shipRender();
+  }
+  if (a === 'end' && g) F.updateDoc(gd(g.id), { st: 'done', win: SH.uid, res: 'weg', tu: Date.now() }).catch(fail);
+}
+function shipBoard(kind, cellFn, small) {
+  let h = '<div class="sgrid' + (small ? ' small' : '') + '" data-b="' + kind + '"><i></i>' + SHIP_L.split('').map(l => '<b>' + l + '</b>').join('');
+  for (let r = 0; r < 10; r++) {
+    h += '<b>' + (r + 1) + '</b>';
+    for (let c = 0; c < 10; c++) { const o = cellFn(r, c); h += '<button type="button" class="sc ' + (o.cls || '') + '" data-r="' + r + '" data-c="' + c + '" aria-label="' + SHIP_L[c] + (r + 1) + (o.label ? ', ' + o.label : '') + '">' + (o.html || '') + '</button>'; }
+  }
+  return h + '</div>';
+}
+function shipMap(fleet) { const m = {}; (fleet || []).forEach((s, i) => s.cells.forEach(([r, c]) => { m[r + ',' + c] = i; })); return m; }
+function shipFlMap(g, uid) { const m = {}; ((g.fl || {})[uid] || []).forEach(s => { const p = s.split(','); m[p[0] + ',' + p[1]] = +p[2]; }); return m; }
+function shipOwnBoard(g, fleetMap, small) {
+  const sym = shipGSym(g, SH.uid), sh = (g.sh || []).filter(s => s.by !== SH.uid), last = (g.sh || [])[(g.sh || []).length - 1];
+  const at = {}; sh.forEach(s => { at[s.r + ',' + s.c] = s; });
+  return shipBoard('own', (r, c) => {
+    const k = r + ',' + c, s = at[k], has = k in fleetMap; let cls = has ? 'ship' : '', lab = has ? 'dein Schiff' : '';
+    if (s) { if (!s.x) cls += ' pend'; else if (s.x === 'w') { cls += ' miss'; lab = 'Wasser'; } else { cls += ' hit'; lab = 'getroffen'; } }
+    if (last && last.by !== SH.uid && last.r === r && last.c === c) cls += ' last';
+    return { cls, html: has ? sym : '', label: lab };
+  }, small);
+}
+function shipEnemyBoard(g, play, reveal) {
+  const opp = shipOther(g), sym = shipGSym(g, opp), mine = (g.sh || []).filter(s => s.by === SH.uid), last = (g.sh || [])[(g.sh || []).length - 1];
+  const at = {}, sunk = {}; mine.forEach(s => { at[s.r + ',' + s.c] = s; if (s.sk) s.sk.split(';').forEach(p => { sunk[p] = 1; }); });
+  const rv = reveal || {};
+  return shipBoard('enemy', (r, c) => {
+    const k = r + ',' + c, s = at[k]; let cls = '', html = '', lab = '';
+    if (k in sunk) { cls = 'sunk'; html = sym; lab = 'versenkt'; }
+    else if (s) { if (!s.x) { cls = 'pend'; lab = 'wartet'; } else if (s.x === 'w') { cls = 'miss'; lab = 'Wasser'; } else { cls = 'hit'; lab = 'Treffer'; } }
+    else if (k in rv) { cls = 'ship'; html = sym; lab = 'Schiff'; }
+    if (last && last.by === SH.uid && last.r === r && last.c === c) cls += ' last';
+    if (play && !s) cls += ' tap';
+    return { cls, html, label: lab };
+  });
+}
+function shipHead(g) {
+  const o = shipOther(g);
+  return '<div class="sh-vs"><span>' + shipGSym(g, SH.uid) + ' <b>' + esc(shipGName(g, SH.uid)) + '</b></span><em>gegen</em><span>' + shipGSym(g, o) + ' <b>' + esc(shipGName(g, o)) + '</b></span></div>';
+}
+function shipLobbyHTML() {
+  const now = Date.now(), L = SH.lobby.filter(p => p.uid !== SH.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
+  return '<p class="sh-lead">Du bist in der Lobby: <span class="sym">' + shipSym(myGroup()) + '</span> <b>' + esc(myName()) + '</b></p>' +
+    '<h3>Wer will noch spielen?</h3>' +
+    (L.length ? L.map(p => '<div class="sh-row"><span class="sym">' + shipSym(p.grp) + '</span><span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+      : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand das Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
+    '<p class="sh-rule">Klassisch 10×10 mit 5 Schiffen. Wer trifft, darf nochmal schießen.</p>';
+}
+function shipInviteHTML(g) {
+  const me = g.b === SH.uid;
+  return shipHead(g) + (me
+    ? '<div class="sh-box"><p><b>' + esc(g.aN) + '</b> möchte gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-sh="yes">Annehmen</button><button class="sbtn" data-sh="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(g.bN) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+}
+function shipPlaceHTML(g) {
+  const o = shipOther(g), ready = (g.rdy || {})[SH.uid], sym = shipGSym(g, SH.uid);
+  if (ready && SH.fleet) return shipHead(g) + '<div class="sh-box"><p>Du bist bereit. Warte, bis <b>' + esc(shipGName(g, o)) + '</b> die Schiffe gesetzt hat …</p></div>' + shipBoard('own', (r, c) => { const k = shipMap(SH.fleet); return { cls: (r + ',' + c) in k ? 'ship' : '', html: (r + ',' + c) in k ? sym : '' }; }, true);
+  if (ready) return shipHead(g) + '<div class="sh-box"><p>Dein Feld ist verloren gegangen (App neu geladen?). Bitte das Spiel verlassen und neu starten.</p></div>';
+  const d = SH.draft || (SH.draft = { pl: {}, sel: 0, v: false }), mp = {};
+  Object.keys(d.pl).forEach(i => d.pl[i].forEach(([r, c]) => { mp[r + ',' + c] = 1; }));
+  const done = SHIP_LENS.every((_, i) => d.pl[i]);
+  return shipHead(g) + '<p class="sh-rule">Setze deine Flotte: Schiff unten wählen, dann ins Feld tippen. Ein Tipp auf ein gesetztes Schiff nimmt es wieder auf.</p>' +
+    shipBoard('place', (r, c) => ({ cls: (r + ',' + c) in mp ? 'ship' : '', html: (r + ',' + c) in mp ? sym : '', label: (r + ',' + c) in mp ? 'Schiff' : '' })) +
+    '<div class="sh-tray">' + SHIP_LENS.map((len, i) => '<button class="sbtn' + (d.sel === i ? ' pri' : '') + '" data-sh="sel" data-i="' + i + '" aria-label="Schiff mit ' + len + ' Feldern">' + sym.repeat(len) + (d.pl[i] ? ' ✓' : '') + '</button>').join('') + '</div>' +
+    '<div class="sh-btns"><button class="sbtn" data-sh="rot">↻ ' + (d.v ? 'senkrecht' : 'waagerecht') + '</button><button class="sbtn" data-sh="rnd">🎲 Zufällig</button><button class="sbtn" data-sh="clr">Leeren</button></div>' +
+    '<div class="sh-btns"><button class="sbtn pri" data-sh="rdy" style="flex:1"' + (done ? '' : ' disabled') + '>Bereit</button></div>';
+}
+function shipPlayHTML(g) {
+  const me = SH.uid, o = shipOther(g), done = g.st === 'done', turn = shipTurn(g), sh = g.sh || [], last = sh[sh.length - 1];
+  const sunkLens = sh.filter(s => s.by === me && s.sk).map(s => s.sk.split(';').length), rest = SHIP_LENS.slice();
+  sunkLens.forEach(l => { const i = rest.indexOf(l); if (i >= 0) rest.splice(i, 1); });
+  const chips = '<div class="sh-chips">Gegner-Flotte: ' + SHIP_LENS.map(l => { const i = rest.indexOf(l); if (i >= 0) { rest.splice(i, 1); return '<span class="chip">' + l + '</span>'; } return '<span class="chip off">' + l + '</span>'; }).join('') + '</div>';
+  const hbO = (g.hb || {})[o], lost = !done && hbO && Date.now() - hbO > 75000 && Date.now() - (g.tu || 0) > 75000;
+  let msg;
+  if (done) msg = g.win === me ? '🎉 <b>Gewonnen!</b>' : '💥 <b>Verloren.</b>';
+  else if (turn === me) msg = '<b>Du bist dran.</b> Treffer = nochmal schießen.';
+  else if (turn === null && last && last.by === me) msg = 'Schuss auf ' + SHIP_L[last.c] + (last.r + 1) + ' … warte auf Antwort';
+  else msg = esc(shipGName(g, o)) + ' schießt …';
+  if (done && g.res === 'aufgabe') msg += '<br><small>' + (g.win === me ? esc(shipGName(g, o)) + ' hat aufgegeben.' : 'Du hast aufgegeben.') + '</small>';
+  if (done && g.res === 'weg') msg += '<br><small>Das Spiel wurde beendet, weil ein Spieler weg war.</small>';
+  const fl = shipMap(SH.fleet || []);
+  const enemyRv = done ? shipFlMap(g, o) : null;
+  let h = shipHead(g) + '<div class="sh-status' + (turn === me && !done ? ' my' : '') + '">' + msg + '</div>';
+  if (!done && !SH.fleet) h += '<div class="sh-box"><p>Dein Feld ist verloren gegangen (App neu geladen?). Du kannst nur noch aufgeben.</p></div>';
+  if (lost) h += '<div class="sh-box"><p>' + esc(shipGName(g, o)) + ' antwortet nicht mehr.</p><button class="sbtn pri" data-sh="end">Spiel beenden</button></div>';
+  h += '<h3>Gegnerisches Feld</h3>' + shipEnemyBoard(g, !done && turn === me, enemyRv) + chips + '<h3>Dein Feld</h3>' + shipOwnBoard(g, fl, true);
+  if (done) h += '<div class="sh-btns" style="margin-top:12px"><button class="sbtn pri" data-sh="back" style="flex:1">Zur Lobby</button><button class="sbtn" data-sh="close">Schließen</button></div>' + (g.win === me ? '<div class="sh-conf" aria-hidden="true">' + Array.from({ length: 14 }, (_, i) => '<span style="left:' + (i * 7 + 2) + '%;animation-delay:' + (i % 5) * .25 + 's">' + shipGSym(g, me) + '</span>').join('') + '</div>' : '');
+  return h;
+}
+function shipRender() {
+  const el = $('ship'); if (!el || el.hidden || !SH) return;
+  const g = SH.game; let body;
+  if (!g) body = shipLobbyHTML(); else if (g.st === 'invite') body = shipInviteHTML(g); else if (g.st === 'place') body = shipPlaceHTML(g); else body = shipPlayHTML(g);
+  const sc = el.scrollTop;
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-sh="back">‹ Zurück</button><h2>Schiffe versenken</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  el.scrollTop = sc;
+}
 function listenMyMsgs() {
   stop('myMsgs'); S.myMsgs = [];
   if (!S.user) return;
