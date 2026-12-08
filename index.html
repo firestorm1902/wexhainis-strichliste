@@ -912,13 +912,13 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .dgrid.ttt .dc{border-radius:14px;font-size:min(14vw,56px)}
 .dc.tap{cursor:pointer}.dc.tap:active{background:#e8efff}.dc.lst{outline:3px solid #f5a000;outline-offset:1px}.dc.win{outline:4px solid #2e9d4f;outline-offset:1px}
 .rc-hud{display:flex;justify-content:space-between;font-weight:600;margin:4px 2px}
-.rc-wrap{position:relative;max-width:360px;margin:0 auto;border:2px solid #1b2a6b;border-radius:12px;overflow:hidden;touch-action:manipulation}
+.rc-wrap{position:relative;max-width:360px;margin:0 auto;border:2px solid #141414;border-radius:12px;overflow:hidden;touch-action:manipulation}
 .rc-wrap canvas{display:block;width:100%;height:auto}
-.rc-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:rgba(251,250,243,.88);color:#1b2a6b;padding:16px;line-height:1.5}.rc-msg[hidden]{display:none}
+.rc-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:rgba(20,20,20,.9);color:#f5c000;padding:16px;line-height:1.5}.rc-msg[hidden]{display:none}
 .rc-big{font-size:2.2rem;font-weight:700}.sh-row.me{background:#fff0b3}
 [data-theme=dark] .dpl{border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dpl.pa,[data-theme=dark] .dc.pa{background:#6b2a2a}[data-theme=dark] .dpl.pb,[data-theme=dark] .dc.pb{background:#6b5a14}
 [data-theme=dark] .dgrid{background:#232a4a;border-color:#8da2ff}[data-theme=dark] .dc{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dc.tap:active{background:#2a3050}
-[data-theme=dark] .rc-wrap{border-color:#8da2ff}[data-theme=dark] .rc-msg{background:rgba(21,22,27,.9);color:#dbe3ff}[data-theme=dark] .sh-row.me{background:#5a4b12}
+[data-theme=dark] .rc-wrap{border-color:#f5c000}[data-theme=dark] .rc-msg{background:rgba(0,0,0,.9);color:#f5c000}[data-theme=dark] .sh-row.me{background:#5a4b12}
 .mini-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:2px solid #1b2a6b;border-radius:14px;padding:12px;margin:10px 0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .mini-card:active{background:#e8efff}.mini-ic{font-size:2rem}.mini-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.mini-tx small{color:#4a5a96}.mini-st{font-size:.85rem;margin-top:2px}
 [data-theme=dark] .mini-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .mini-card:active{background:#2a3050}[data-theme=dark] .mini-tx small{color:#8d9acb}
@@ -1114,7 +1114,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.52.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.53.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7464,25 +7464,27 @@ function duelRender() {
   el.scrollTop = sc;
 }
 
-/* ---------- Autorennen: allein gegen die Strecke, Bestenliste in racescores (beste Fahrt pro Person) ---------- */
+/* ---------- Fasnets-Umzug (Autorennen): allein gegen die Strecke, Bestenliste in racescores (beste Fahrt pro Person) ---------- */
 let RC = null;
-const RC_X = [90, 180, 270], RC_COL = ['#2e7d32', '#1565c0', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457'];
+const RC_X = [90, 180, 270], RC_FIG = ['hexe', 'glauer', 'goischd', 'wache'];
+// Wagenfarben pro Gruppe: [Hauptfarbe, Zweitfarbe]
+const RC_CAR = { wefzg: ['#f5c000', '#141414'], hexe: ['#2e7d32', '#6d4c2b'], glauer: ['#f4f1e6', '#c9a24a'], goischd: ['#3a6fb5', '#8d97a3'], wache: ['#c62828', '#ffffff'] };
 function raceOpen() {
   if (!S.user || !S.meDoc) return;
   closeModal();
   let el = $('race');
-  if (!el) { el = document.createElement('div'); el.id = 'race'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Autorennen'); el.addEventListener('click', raceClick); el.addEventListener('pointerdown', racePoint); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'race'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Fasnets-Umzug'); el.addEventListener('click', raceClick); el.addEventListener('pointerdown', racePoint); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
   let lb = 0; try { lb = +localStorage.getItem('race_best_' + S.user.uid) || 0; } catch (e) {}
   RC = { uid: S.user.uid, board: [], best: lb, state: 'ready', run: null, raf: 0, unsubs: [], key: ev => { if (ev.key === 'ArrowLeft') raceLane(-1); if (ev.key === 'ArrowRight') raceLane(1); if (ev.key === ' ' || ev.key === 'Enter') { if (RC.state !== 'run') raceStart(); } } };
   document.addEventListener('keydown', RC.key);
   RC.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(60)), snap => { RC.board = snap.docs.map(d => d.data()); const m = RC.board.find(x => x.uid === RC.uid); if (m && m.best > RC.best) RC.best = m.best; raceBoard(); }, err => console.warn('race', err)));
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-rc="close">‹ Zurück</button><h2>Autorennen</h2></div>' +
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-rc="close">‹ Zurück</button><h2>Fasnets-Umzug</h2></div>' +
     '<div class="rc-hud"><span id="rcScore">0 m</span><span id="rcBest"></span></div>' +
-    '<div class="rc-wrap"><canvas id="rcCv" width="360" height="520" aria-label="Rennstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
+    '<div class="rc-wrap"><canvas id="rcCv" width="360" height="520" aria-label="Umzugsstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
     '<div class="sh-btns"><button class="sbtn" data-rc="L" style="flex:1;font-size:1.4rem">◀</button><button class="sbtn" data-rc="R" style="flex:1;font-size:1.4rem">▶</button></div>' +
     '<div id="rcBoard"></div></div><div id="shToast" class="shtoast" role="status"></div>';
-  raceMsg('<b>Autorennen</b><br>Weiche den Autos und Absperrungen aus. Tippe links oder rechts, oder nutze ◀ ▶.<br><button class="sbtn pri" data-rc="go">Start</button>');
+  raceMsg('<b>Fasnets-Umzug</b><br>Fahre den Narrenwagen deiner Gruppe und weiche Taubentalhexen, Gloggenglauern, Hofgoischd und der Wespenwache aus. Tippe links oder rechts, oder nutze ◀ ▶.<br><button class="sbtn pri" data-rc="go">Start</button>');
   raceDraw(); raceBoard();
 }
 function raceClose() {
@@ -7506,7 +7508,7 @@ function raceStart() {
   RC.raf = requestAnimationFrame(raceFrame);
 }
 function raceHit(r) {
-  return r.obs.some(o => Math.abs(RC_X[o.lane] - r.x) < 34 && Math.abs(o.y - 440) < (o.kind === 'cone' ? 48 : 64));
+  return r.obs.some(o => Math.abs(RC_X[o.lane] - r.x) < 34 && Math.abs(o.y - 440) < 60);
 }
 function raceFrame(now) {
   if (!RC || RC.state !== 'run') return;
@@ -7517,7 +7519,7 @@ function raceFrame(now) {
   if (r.spawn <= 0) {
     const a = Math.floor(Math.random() * 3), two = Math.random() < Math.min(.45, r.t / 60), lanes = [a];
     if (two) lanes.push((a + 1 + Math.floor(Math.random() * 2)) % 3);
-    lanes.forEach(l => r.obs.push({ lane: l, y: -70, kind: Math.random() < .3 ? 'cone' : 'car', col: RC_COL[Math.floor(Math.random() * RC_COL.length)] }));
+    lanes.forEach(l => r.obs.push({ lane: l, y: -70, kind: RC_FIG[Math.floor(Math.random() * RC_FIG.length)] }));
     r.spawn = (two ? 380 : 230) + Math.random() * 170;
   }
   r.obs.forEach(o => { o.y += v * dt; }); r.obs = r.obs.filter(o => o.y < 620);
@@ -7526,19 +7528,65 @@ function raceFrame(now) {
   if (raceHit(r)) { raceOver(Math.floor(r.dist / 10)); return; }
   RC.raf = requestAnimationFrame(raceFrame);
 }
-function raceCar(ctx, x, y, col, sym) {
-  ctx.fillStyle = '#111'; ctx.fillRect(x - 25, y - 38, 8, 20); ctx.fillRect(x + 17, y - 38, 8, 20); ctx.fillRect(x - 25, y + 18, 8, 20); ctx.fillRect(x + 17, y + 18, 8, 20);
-  ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - 20, y - 44, 40, 88, 9); else ctx.rect(x - 20, y - 44, 40, 88); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x - 14, y - 26, 28, 12); ctx.fillRect(x - 14, y + 18, 28, 8);
-  if (sym) { ctx.font = '22px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sym, x, y + 1); }
+// Narrenwagen in den Farben der Gruppe, Gruppensymbol auf dem Dach
+function raceCar(ctx, x, y, grp) {
+  const c = RC_CAR[grp] || RC_CAR.wefzg, a = c[0], b = c[1];
+  ctx.fillStyle = '#111'; ctx.fillRect(x - 27, y - 36, 8, 20); ctx.fillRect(x + 19, y - 36, 8, 20); ctx.fillRect(x - 27, y + 18, 8, 20); ctx.fillRect(x + 19, y + 18, 8, 20);
+  ctx.fillStyle = a; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - 22, y - 44, 44, 88, 10); else ctx.rect(x - 22, y - 44, 44, 88); ctx.fill();
+  ctx.strokeStyle = '#141414'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = b; ctx.fillRect(x - 22, y + 8, 44, 8); ctx.fillRect(x - 22, y + 26, 44, 8);
+  ctx.fillStyle = 'rgba(207,230,245,.9)'; ctx.fillRect(x - 16, y - 36, 32, 10);
+  ctx.fillStyle = b; ctx.beginPath(); ctx.arc(x, y - 6, 15, 0, 7); ctx.fill();
+  ctx.font = '20px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(shipSym(grp), x, y - 5);
+}
+// Hindernisse: die vier Narrenfiguren (y = Mitte)
+function raceFig(ctx, kind, x, y) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 28, 17, 5, 0, 0, 7); ctx.fill();
+  const poly = (col, pts) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); };
+  const circ = (col, cx, cy, r) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); };
+  if (kind === 'hexe') {
+    poly('#4b2a6b', [[-14, 28], [-9, 0], [9, 0], [14, 28]]); circ('#d9b48f', 0, -6, 9);
+    poly('#2b1a3d', [[-13, -8], [0, -36], [13, -8]]); ctx.fillStyle = '#2b1a3d'; ctx.fillRect(-16, -9, 32, 4);
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(17, -4, 3, 36); poly('#c9a24a', [[13, 32], [24, 32], [26, 40], [11, 40]]);
+  } else if (kind === 'glauer') {
+    ctx.fillStyle = '#c9a24a'; ctx.beginPath(); ctx.moveTo(-16, 28); ctx.bezierCurveTo(-16, 10, -10, 0, 0, 0); ctx.bezierCurveTo(10, 0, 16, 10, 16, 28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8c6d1f'; ctx.fillRect(-18, 26, 36, 5); circ('#8c6d1f', 0, -4, 4); circ('#4a2f12', 0, 33, 4);
+    poly('#c62828', [[-14, -18], [-6, -8], [0, -20], [6, -8], [14, -18], [12, -2], [-12, -2]]);
+  } else if (kind === 'goischd') {
+    ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.moveTo(-15, 30); ctx.lineTo(-15, 2); ctx.bezierCurveTo(-15, -16, 15, -16, 15, 2); ctx.lineTo(15, 30); ctx.lineTo(10, 24); ctx.lineTo(5, 30); ctx.lineTo(0, 24); ctx.lineTo(-5, 30); ctx.lineTo(-10, 24); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8d97a3'; ctx.lineWidth = 1.5; ctx.stroke();
+    circ('#141414', -6, 2, 3.5); circ('#141414', 6, 2, 3.5); ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.ellipse(0, 13, 3, 4, 0, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = '#141414'; ctx.fillRect(-12, 8, 24, 24); ctx.fillStyle = '#f5c000'; ctx.fillRect(-12, 15, 24, 5); ctx.fillRect(-12, 24, 24, 5);
+    circ('#d9b48f', 0, 0, 9); ctx.fillStyle = '#f5c000'; ctx.beginPath(); ctx.moveTo(-10, -2); ctx.bezierCurveTo(-10, -16, 10, -16, 10, -2); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#141414'; ctx.fillRect(-10, -3, 20, 3);
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(14, -6, 3, 38); poly('#9aa0a6', [[15.5, -16], [19, -6], [12, -6]]);
+  }
+  ctx.restore();
 }
 function raceDraw() {
-  const cv = $('rcCv'); if (!cv || !RC) return; const ctx = cv.getContext('2d'), r = RC.run || { road: 0, obs: [], x: RC_X[1] };
-  ctx.fillStyle = '#4c9a52'; ctx.fillRect(0, 0, 360, 520); ctx.fillStyle = '#5b5f66'; ctx.fillRect(45, 0, 270, 520);
-  ctx.fillStyle = '#fff'; ctx.fillRect(41, 0, 4, 520); ctx.fillRect(315, 0, 4, 520);
-  for (let y = -60 + r.road; y < 520; y += 60) { ctx.fillRect(133, y, 4, 30); ctx.fillRect(223, y, 4, 30); }
-  r.obs.forEach(o => { if (o.kind === 'cone') { ctx.font = '40px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚧', RC_X[o.lane], o.y); } else raceCar(ctx, RC_X[o.lane], o.y, o.col, ''); });
-  raceCar(ctx, r.x, 440, '#c62828', shipSym(myGroup()));
+  const cv = $('rcCv'); if (!cv || !RC) return; const ctx = cv.getContext('2d'), r = RC.run || { road: 0, obs: [], x: RC_X[1], dist: 0 };
+  // Strasse mit Kopfsteinpflaster
+  ctx.fillStyle = '#8b857a'; ctx.fillRect(45, 0, 270, 520);
+  const off = r.dist % 20;
+  for (let row = -1; row < 27; row++) {
+    const y = row * 20 + off, k = Math.floor((r.dist - off) / 20) - row;
+    for (let i = 0; i < 9; i++) {
+      const h = ((k * 7 + i * 13) & 7), sx = 47 + i * 30 + ((k & 1) ? 15 : 0);
+      ctx.fillStyle = ['#7a746a', '#847e73', '#6f695f', '#908a7e', '#7a746a', '#857f74', '#756f65', '#8a8478'][h]; ctx.fillRect(sx, y + 1, 27, 17);
+    }
+  }
+  // Fachwerkhaeuser links und rechts
+  ctx.fillStyle = '#e8dcc0'; ctx.fillRect(0, 0, 45, 520); ctx.fillRect(315, 0, 45, 520);
+  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(42, 0, 3, 520); ctx.fillRect(315, 0, 3, 520); ctx.fillRect(20, 0, 3, 520); ctx.fillRect(337, 0, 3, 520);
+  for (let y = -60 + r.road; y < 520; y += 60) { ctx.fillRect(0, y, 45, 3); ctx.fillRect(315, y, 45, 3); ctx.fillStyle = '#f5c000'; ctx.fillRect(8, y + 14, 10, 14); ctx.fillRect(342, y + 14, 10, 14); ctx.fillStyle = '#6b4a2b'; }
+  // Konfetti
+  for (let i = 0; i < 14; i++) { const cy = ((i * 97 + r.dist * .6) % 540) - 10, cx = 52 + ((i * 53) % 256); ctx.fillStyle = ['#c62828', '#f5c000', '#1f6b3b', '#141414'][i % 4]; ctx.fillRect(cx, cy, 5, 3); }
+  r.obs.forEach(o => raceFig(ctx, o.kind, RC_X[o.lane], o.y));
+  raceCar(ctx, r.x, 440, myGroup());
+  // Girlande am oberen Rand
+  ctx.strokeStyle = '#141414'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 6); ctx.quadraticCurveTo(180, 40, 360, 6); ctx.stroke();
+  for (let i = 0; i < 10; i++) { const t = (i + .5) / 10, gx = 360 * t, gy = 6 + 34 * 2 * t * (1 - t); ctx.fillStyle = ['#f5c000', '#c62828', '#141414'][i % 3]; ctx.beginPath(); ctx.moveTo(gx - 6, gy); ctx.lineTo(gx + 6, gy); ctx.lineTo(gx, gy + 13); ctx.closePath(); ctx.fill(); }
 }
 function raceOver(score) {
   RC.state = 'over'; const rec = score > RC.best && score > 0;
@@ -7546,23 +7594,20 @@ function raceOver(score) {
     RC.best = score; try { localStorage.setItem('race_best_' + RC.uid, String(score)); } catch (e) {}
     F.setDoc(dref('racescores', RC.uid), { uid: RC.uid, name: myName(), grp: myGroup() || '', best: Math.min(50000, score), t: Date.now() }).catch(e => { console.warn(e); shipToast('Bestleistung nicht gespeichert'); });
   }
-  raceMsg('💥 <b>Crash!</b><br><span class="rc-big">' + score + ' m</span>' + (rec ? '<br>🏆 Neue Bestleistung!' : '') + '<br><button class="sbtn pri" data-rc="go">Nochmal fahren</button>');
+  raceMsg('💥 <b>Zusammenstoß!</b><br><span class="rc-big">' + score + ' m</span>' + (rec ? '<br>🏆 Neue Bestleistung!' : '') + '<br><button class="sbtn pri" data-rc="go">Nochmal fahren</button>');
   raceBoard();
 }
 function raceBoard() {
   const box = $('rcBoard'); if (!box || !RC) return;
-  const B = RC.board.slice().sort((x, y) => y.best - x.best), grp = {};
-  B.forEach(x => { const k = x.grp || ''; if (!grp[k] || x.best > grp[k].best) grp[k] = x; });
-  const G = Object.values(grp).sort((x, y) => y.best - x.best);
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>') +
-    (G.length ? '<h3>Gruppen</h3>' + G.slice(0, 6).map((x, i) => '<div class="sh-row"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(gname(x.grp) || 'Ohne Gruppe') + '<br><small>' + esc(x.name || '') + '</small></span><b>' + x.best + ' m</b></div>').join('') : '');
+  const B = RC.board.slice().sort((x, y) => y.best - x.best);
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
 const MINI = [
   { k: 'ship', t: 'Schiffe versenken', i: '⚓', d: 'Zu zweit, 10×10 mit 5 Schiffen' },
   { k: 'c4', t: 'Vier gewinnt', i: '🔴', d: 'Zu zweit, vier in einer Reihe' },
   { k: 'ttt', t: 'Tic Tac Toe', i: '❌', d: 'Zu zweit, drei in einer Reihe' },
-  { k: 'race', t: 'Autorennen', i: '🏎️', d: 'Allein, mit Bestenliste' }
+  { k: 'race', t: 'Fasnets-Umzug', i: '🎭', d: 'Allein, Narrenwagen mit Bestenliste' }
 ];
 let MN = null;
 function miniOpen() {
