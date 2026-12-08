@@ -866,8 +866,9 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .onl{color:var(--pet);font-weight:600}
 .shipov{position:fixed;inset:0;z-index:90;overflow:auto;background:#fbfaf3 linear-gradient(#d6e4f2 1px,transparent 1px) 0 0/100% 22px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1b2a6b}
 .shipov[hidden]{display:none}
-.shipin{max-width:440px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom))}
-.shiptop{display:flex;align-items:center;gap:10px;margin-bottom:8px}.shiptop h2{margin:0;flex:1;text-align:right;font-size:1.2rem}
+.shipin{max-width:440px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));box-sizing:border-box;min-height:100%;display:flex;flex-direction:column}
+.shipin>canvas,.shipin>svg,.shipin>img{align-self:center;max-width:100%}.shipin>*{flex-shrink:0}
+.shiptop{display:flex;align-items:center;gap:10px;margin-bottom:auto;padding-bottom:8px}.shiptop h2{margin:0;flex:1;text-align:right;font-size:1.2rem}
 .shipov h3{margin:14px 0 6px;font-size:1rem}
 .shipov .sbtn{font:inherit;font-size:.92rem;border:2px solid #1b2a6b;background:#fff;color:#1b2a6b;border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}
 .shipov .sbtn.pri{background:#1b2a6b;color:#fff}.shipov .sbtn:disabled{opacity:.4;cursor:default}
@@ -4356,7 +4357,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.10'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.11'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
