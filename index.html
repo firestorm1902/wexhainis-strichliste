@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.70.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.70.8'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11484,8 +11484,9 @@ async function guestEnd() {
 // Abschied für Gäste: keine Anmelde- oder Registrierungsseite, nur ein Dankeschön
 function guestBye() {
   if ($('guestBye')) return; const el = document.createElement('div'); el.id = 'guestBye'; el.className = 'shipov'; el.style.zIndex = 99; el.setAttribute('role', 'dialog');
-  el.innerHTML = '<div class="shipin"><div class="sh-box" style="text-align:center;margin-top:30vh"><div class="ug-big" style="font-size:2.6rem">👋</div><p><b>Danke fürs Mitspielen!</b></p><p style="font-size:.9rem">Dein Gastzugang wurde gelöscht. Du kannst diese Seite jetzt schließen.</p></div></div>';
+  el.innerHTML = '<div class="shipin"><div class="sh-box" style="text-align:center;margin-top:30vh"><div class="ug-big" style="font-size:2.6rem">👋</div><p><b>Danke fürs Mitspielen!</b></p><p style="font-size:.9rem">Dein Gastzugang wurde gelöscht. In 5 Sekunden geht es zur Vereinswebsite.</p><p><a href="https://wexhainer.de/" style="font-weight:700">Jetzt zur Website</a></p></div></div>';
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  setTimeout(() => { location.href = 'https://wexhainer.de/'; }, 5000);
 }
 // Mitglied öffnet einen Einladungslink: direkt in die Runde
 function guestLinkMember() {
