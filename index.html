@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.65.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.65.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11368,7 +11368,7 @@ function menMoves(g, seat, d) {
   if (home > 0 && own.has(0)) { const f = res.filter(m => ps[m.i] === 0); if (f.length) return f; }
   return res;
 }
-function menApply(g, seat, mv, d, base) {
+function menApply(g, seat, mv, d, base, pick) {
   const uid = g.order[seat], ps = g.pos[uid].slice(), n = g.order.length; ps[mv.i] = mv.to;
   const upd = Object.assign({}, base, { ['pos.' + uid]: ps, d: null, tr: 3 }); let hit = false;
   if (mv.to < 40) {
@@ -11377,7 +11377,7 @@ function menApply(g, seat, mv, d, base) {
   }
   const win = ps.every(r => r >= 40);
   if (win) { upd.st = 'done'; upd.win = uid; } else upd.tu = d === 6 ? seat : (seat + 1) % n;
-  upd.last = { u: uid, d, t: hit ? 'schlägt' : 'zieht' };
+  upd.last = pick ? { u: uid, d, t: hit ? 'schlägt' : 'zieht', pk: 1 } : { u: uid, d, t: hit ? 'schlägt' : 'zieht' };
   return upd;
 }
 function menRoll() {
@@ -11395,7 +11395,7 @@ function menTap(e) {
   let best = null, bd = 22 * 22;
   menMoves(g, seat, g.d).forEach(m => { const p = menXY(seat, g.pos[MP.uid][m.i], m.i), dd = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (dd < bd) { bd = dd; best = m; } });
   if (!best) return; MP.busy = true;
-  F.updateDoc(dref('mpgames', g.id), menApply(g, seat, best, g.d, { v: (g.v || 0) + 1, tt: Date.now() })).catch(err => { console.warn(err); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
+  F.updateDoc(dref('mpgames', g.id), menApply(g, seat, best, g.d, { v: (g.v || 0) + 1, tt: Date.now() }, true)).catch(err => { console.warn(err); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
 }
 function menSkip() {
   const g = MP.g; if (!g || g.st !== 'play' || Date.now() - (g.tt || 0) < 45000) return;
@@ -11457,7 +11457,7 @@ function menPaint(now) {
   x.clearRect(0, 0, 360, 360); x.drawImage(menBg(), 0, 0);
   // Würfel-Zustand
   let D = MP.dice; if (!D) D = MP.dice = { v: g.v || 0, t0: -1e9, d: (g.last && g.last.d) || 0, u: g.last ? g.last.u : null };
-  if ((g.v || 0) !== D.v) { D.v = g.v || 0; D.d = (g.last && g.last.d) || 0; D.u = g.last ? g.last.u : null; D.t0 = D.d ? now : -1e9; }
+  if ((g.v || 0) !== D.v && g.last && g.last.pk) D.v = g.v || 0; else if ((g.v || 0) !== D.v) { D.v = g.v || 0; D.d = (g.last && g.last.d) || 0; D.u = g.last ? g.last.u : null; D.t0 = D.d ? now : -1e9; }
   const dt = now - D.t0, rolling = dt < 900; if (rolling) more = true; MP.diceEnd = D.t0 + 900;
   // Namen
   g.order.forEach((u, sIdx) => {
@@ -11653,7 +11653,7 @@ function m3Paint(now) {
   const g = MP && MP.g, gl = MP && MP.gl; if (!g || !gl || g.gm !== 'men') return false; const T = window.THREE; let more = false;
   if (!M3_FQ) M3_FQ = M3_FACE();
   let D = MP.dice; if (!D) D = MP.dice = { v: g.v || 0, t0: -1e9, d: (g.last && g.last.d) || 0, u: g.last ? g.last.u : null };
-  if ((g.v || 0) !== D.v) { D.v = g.v || 0; D.d = (g.last && g.last.d) || 0; D.u = g.last ? g.last.u : null; D.t0 = D.d ? now : -1e9; D.ax = [Math.random() - .5, Math.random() - .5, Math.random() - .5]; D.yaw = Math.random() * 6.28; }
+  if ((g.v || 0) !== D.v && g.last && g.last.pk) D.v = g.v || 0; else if ((g.v || 0) !== D.v) { D.v = g.v || 0; D.d = (g.last && g.last.d) || 0; D.u = g.last ? g.last.u : null; D.t0 = D.d ? now : -1e9; D.ax = [Math.random() - .5, Math.random() - .5, Math.random() - .5]; D.yaw = Math.random() * 6.28; }
   const dt = now - D.t0, rolling = dt < 900; if (rolling) more = true; MP.diceEnd = D.t0 + 900;
   const my = g.order.indexOf(MP.uid), mine = g.order[g.tu] === MP.uid && g.d != null, legal = mine && !rolling ? menMoves(g, g.tu, g.d) : [];
   const pulse = .5 + .5 * Math.sin(now / 160);
@@ -11704,7 +11704,7 @@ function m3Tap(e) {
   const scr = (x, y, z) => { v.set(x, y, z).project(gl.cam); return [(v.x + 1) / 2 * rc.width, (1 - v.y) / 2 * rc.height]; };
   menMoves(g, seat, g.d).forEach(m => { const a = m3XZ(seat, g.pos[MP.uid][m.i], m.i), b = m3XZ(seat, m.to, m.i); [scr(a[0], .7, a[1]), scr(b[0], .2, b[1])].forEach(s => { const dd = (s[0] - px) ** 2 + (s[1] - py) ** 2; if (dd < bd) { bd = dd; best = m; } }); });
   if (!best) return; MP.busy = true;
-  F.updateDoc(dref('mpgames', g.id), menApply(g, seat, best, g.d, { v: (g.v || 0) + 1, tt: Date.now() })).catch(err => { console.warn(err); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
+  F.updateDoc(dref('mpgames', g.id), menApply(g, seat, best, g.d, { v: (g.v || 0) + 1, tt: Date.now() }, true)).catch(err => { console.warn(err); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
 }
 function menHTML(g) {
   const me = MP.uid, n = g.order.length, seat = g.order.indexOf(me), mine = g.order[g.tu] === me;
