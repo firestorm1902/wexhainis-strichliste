@@ -1054,7 +1054,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.47.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.48.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1135,9 +1135,9 @@ try { const c = JSON.parse(localStorage.getItem('strichliste_seasons') || 'null'
 /* Preisverlauf: Ändert ein Admin den Preis „ab jetzt“, merkt sich das Getränk den alten Preis (ph = [{u: bis wann (ms), v: Preis}]).
    Eine Buchung wird mit dem Preis berechnet, der zu ihrem Zeitpunkt galt. Ohne Verlauf gilt der aktuelle Preis (wie bisher). */
 const priceAt = (pid, t) => { const p = S.products.find(x => x.id === pid); if (!p) return 0; if (t != null && Array.isArray(p.ph)) { const e = p.ph.filter(x => t < x.u).sort((a, b) => a.u - b.u)[0]; if (e) return +e.v || 0; } return p.price || 0; };
-const spr = s => priceAt(s.p, s.t);
+const spr = s => s._bus != null ? s._bus : priceAt(s.p, s.t); // _bus: Buskosten als Posten (aus buscosts), kein echtes Getränk
 // Schlüssel „Getränk“ oder „Getränk@Preis“ (wenn zur Buchungszeit ein anderer Preis galt als heute) – so lassen sich Mengen je Preis zusammenzählen
-const pkOf = s => { const v = spr(s), c = ((S.products.find(x => x.id === s.p) || {}).price || 0); return Math.abs(v - c) < 0.005 ? s.p : s.p + '@' + v; };
+const pkOf = s => { if (s._bus != null) return '__bus@' + s._bus; const v = spr(s), c = ((S.products.find(x => x.id === s.p) || {}).price || 0); return Math.abs(v - c) < 0.005 ? s.p : s.p + '@' + v; };
 const pkId = k => String(k).split('@')[0];
 const pkPrice = k => { const i = String(k).indexOf('@'); return i < 0 ? ((S.products.find(x => x.id === k) || {}).price || 0) : +String(k).slice(i + 1); };
 const byCode = code => S.products.find(p => (p.codes || []).includes(norm(code)));
@@ -1335,7 +1335,7 @@ function listenActiveDay() {
   // eigene Easter Eggs des Tages
   unsub.drv = F.onSnapshot(dref('drv', uid + '_' + dayId), snap => { S.driver = snap.exists(); renderScan(); }, err => console.warn('drv', err));
   stop('myBus'); S.myBus = null; stop('myChecks'); S.myChecksFor = null; S.myChecks = null;
-  unsub.myBus = F.onSnapshot(dref('checkins', dayId + '_' + uid), snap => { S.myBus = snap.exists() ? snap.data() : null; renderBusBox(); }, err => console.warn('checkin', err));
+  unsub.myBus = F.onSnapshot(dref('checkins', dayId + '_' + uid), snap => { S.myBus = snap.exists() ? snap.data() : null; renderBusBox(); busCostCheck(); }, err => console.warn('checkin', err));
   unsub.ueggs = F.onSnapshot(dref('ueggs', uid + '_' + dayId), snap => {
     const prev = S.myEggs || [];
     S.myEggs = snap.exists() ? (snap.data().items || []).slice().sort((a, b) => a.t - b.t) : [];
@@ -1349,7 +1349,7 @@ function listenActiveDay() {
       if (S.isAdmin && navigator.onLine) fire(F.setDoc(dref('meta', 'state'), { active: null }, { merge: true }), 'Scannen beenden');
       S.activeDay = null;
     }
-    S.activeLoaded = true; renderAll(); renderBusBox(); checkLowStock(); checkOverScan(); checkSoldOut();
+    S.activeLoaded = true; renderAll(); renderBusBox(); busCostCheck(); checkLowStock(); checkOverScan(); checkSoldOut();
   }, fail('activeDay'));
   const q = F.query(col('scans'), F.where('uid', '==', S.user.uid), F.where('day', '==', S.active));
   unsub.mine = F.onSnapshot(q, { includeMetadataChanges: true }, snap => {
@@ -1460,8 +1460,8 @@ function logEv(type, text, dayId) {
   if (!S.user || !db) return;
   fire(F.setDoc(dref('log', newId('log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || S.user.email || '', type, text: String(text).slice(0, 300), day: dayId || null }), 'Protokoll');
 }
-const pname = id => (P(pkId(id)) || {}).name || '(Getränk)';
-const pnl = k => pname(k) + (String(k).indexOf('@') >= 0 ? ' (à ' + eur(pkPrice(k)) + ')' : '');
+const pname = id => pkId(id) === '__bus' ? 'Bus' : (P(pkId(id)) || {}).name || '(Getränk)';
+const pnl = k => pname(k) + (String(k).indexOf('@') >= 0 && pkId(k) !== '__bus' ? ' (à ' + eur(pkPrice(k)) + ')' : '');
 const uname = id => (S.users[id] || {}).name || '(Person)';
 // Easter-Egg-Zähler mitziehen, wenn Admins buchen oder stornieren
 function adjustCounters(uid, dayId, pid, d) {
@@ -3042,7 +3042,7 @@ setTimeout(dailyRecount, 45000);
    die Historie (laut Regeln unlöschbar) und persönliche Ansichten bleiben immer erhalten. */
 const RESET_PARTS = [
   { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
-  { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum'], needs: ['bus'] },
+  { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Buskosten, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum', 'buscosts'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
   { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen, Rechnungen und Belege', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen', 'belege'] },
   { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
@@ -3365,6 +3365,8 @@ $('extra').addEventListener('click', e => {
   if (a === 'kExcel') kontoExcel();
   if (a === 'kaRefresh') kasseLoad(true);
   if (a === 'kaExcel') kasseExcel();
+  if (a === 'kaBusDel') kasseBusDel(b.dataset.id);
+  if (a === 'busCostEdit') busCostEdit(b.dataset.id);
   if (a === 'kaInv') kasseInvoice(b.dataset.u, +b.dataset.amt || 0);
   if (a === 'kaRcpt') kasseReceipt(b.dataset.u);
   if (a === 'kaCfgSave') kasseCfgSave();
@@ -3405,7 +3407,9 @@ async function loadMine() {
   try {
     const list = (await F.getDocs(F.query(col('scans'), F.where('uid', '==', S.user.uid)))).docs.map(d => d.data());
     S.dayInfo = S.dayInfo || {};
-    const need = [...new Set(list.map(x => x.day))].filter(id => !S.dayInfo[id]);
+    let bc = []; try { bc = (await F.getDocs(F.query(col('buscosts'), F.where('uid', '==', S.user.uid)))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('buscosts', e); bc = S.myBusC || []; }
+    S.myBusC = bc;
+    const need = [...new Set(list.map(x => x.day).concat(bc.map(x => x.day)))].filter(id => !S.dayInfo[id]);
     try { const got = groupBy(await byIds('days', need), '_id'); need.forEach(id => { S.dayInfo[id] = got[id] ? Object.assign({ id }, got[id][0]) : { id, date: '', place: '' }; }); }
     catch (e) { need.forEach(id => { S.dayInfo[id] = { id, date: '', place: '' }; }); }
     S.myAll = list.sort((a, b) => a.t - b.t); S.myAllT = Date.now();
@@ -3632,11 +3636,16 @@ $('dsNote').addEventListener('click', e => {
   if (b.dataset.ds === 'ok') confirmDs();
 });
 
+// Buskosten der Person als Posten (wie ein Getränk mit eigenem Preis), im Zeitraum nach dem Datum des Tages
+function myBusItems(period) {
+  const se = season(), B = (S.myBusC || []).map(x => ({ _bus: +x.amt || 0, p: '__bus', day: x.day, t: x.t, uid: x.uid }));
+  return period === 'all' ? B : B.filter(s => { const d = dayDate(s); return d >= se.from && d <= se.to; });
+}
 function kontoData(period) {
-  const L = mineIn(period), price = pkPrice;
+  const L = mineIn(period), B = myBusItems(period), A = L.concat(B), price = pkPrice;
   const byP = {}, byDay = {};
-  L.forEach(s => { const k = pkOf(s); byP[k] = (byP[k] || 0) + 1; (byDay[s.day] = byDay[s.day] || []).push(s); });
-  return { L, byP, byDay, cost: L.reduce((a, s) => a + spr(s), 0), price };
+  A.forEach(s => { const k = pkOf(s); byP[k] = (byP[k] || 0) + 1; (byDay[s.day] = byDay[s.day] || []).push(s); });
+  return { L, B, byP, byDay, cost: A.reduce((a, s) => a + spr(s), 0), price };
 }
 function myPaysLoad() {
   if (!S.user || S.myPaysFor === S.user.uid) return;
@@ -3769,12 +3778,12 @@ function renderKonto() {
   const open = (S.myReqs || []).filter(r => r.status === 'open').length;
   h += '<div class="reqbox" style="margin:0 0 10px"><span>Stimmt etwas nicht?</span><button class="b sm" data-req="new">Korrektur beantragen</button>' + ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + '</button>' : '') + '</div>';
   h = bcH + h;
-  if (!K.L.length) return h + '<div class="empty">In diesem Zeitraum keine Buchungen.</div>' + myChecksHTML();
+  if (!K.L.length && !K.B.length) return h + '<div class="empty">In diesem Zeitraum keine Buchungen.</div>' + myChecksHTML();
   h += '<h2 style="font-size:1.05rem">Nach Getränk</h2>' + Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]).map(id => '<div class="rw"><span></span><span>' + esc(pnl(id)) + '</span><small>' + K.byP[id] + '× · ' + money(K.byP[id] * K.price(id)) + '</small></div>').join('');
   h += '<h2 style="font-size:1.05rem;margin-top:14px">Nach Tag</h2><div class="tabhint" style="margin-bottom:2px">Tag antippen für die Details</div>' + Object.keys(K.byDay).sort((a, b) => dayDate(K.byDay[b][0]).localeCompare(dayDate(K.byDay[a][0]))).map(id => {
     const l = K.byDay[id], di = (S.dayInfo || {})[id] || {}, m = {};
     l.forEach(s => { const k = pkOf(s); m[k] = (m[k] || 0) + 1; });
-    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? dayRange(di) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
+    return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? dayRange(di) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.filter(s => s._bus == null).length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
       Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
@@ -3879,14 +3888,17 @@ async function kasseLoad(force) {
   try {
     const [us, sc, pa, ds] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays')), F.getDocs(col('days'))]);
     const users = {}, cost = {}, cnt = {}, items = {}, days = {};
-    ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '', dateEnd: x.dateEnd || '' }; });
+    ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '', dateEnd: x.dateEnd || '', busCost: +x.busCost || 0 }; });
     us.docs.forEach(d => { users[d.id] = d.data(); });
     sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + spr(x); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: pkOf(x) }); });
+    // Buskosten (pro Person und Tag einmal) zählen wie ein Posten „🚌 Bus“ zu den Kosten
+    let bus = []; try { bus = (await F.getDocs(col('buscosts'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('buscosts', e); }
+    bus.forEach(x => { const a = +x.amt || 0; cost[x.uid] = (cost[x.uid] || 0) + a; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: '__bus@' + a }); });
     const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
     let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
     let asks = {}; try { (await F.getDocs(col('payask'))).docs.forEach(d => { asks[d.id] = Object.assign({ id: d.id }, d.data()); }); } catch (e) { console.warn('payask', e); }
     let invs = []; try { invs = (await F.getDocs(col('rechnungen'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('rechnungen', e); }
-    S.kasse = { users, cost, cnt, items, days, pays, reqs, asks, invs, t: Date.now() };
+    S.kasse = { users, cost, cnt, items, days, pays, reqs, asks, invs, bus, t: Date.now() };
     try { const cs = await F.getDoc(dref('config', 'kasse')); S.kasseCfg = cs.exists() ? cs.data() : {}; } catch (e) { S.kasseCfg = S.kasseCfg || {}; }
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
@@ -3918,8 +3930,24 @@ function kasseDetail(r) {
     return '<div class="rw"><span></span><span><b>' + esc(dd(id) ? fmtDate(dd(id)) : '?') + '</b>' + ((K.days[id] || {}).place ? ' · ' + esc(K.days[id].place) : '') + '<br><small>' + Object.keys(m).map(p => m[p] + '× ' + esc(pnl(p))).join(', ') + '</small></span><small>' + money(c) + '<br>' + st + '</small></div>';
   }).join('');
   const drinks = Object.keys(byP).sort((a, b) => byP[b] - byP[a]).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + byP[p] + '× · ' + money(byP[p] * price(p)) + '</small></div>').join('');
-  return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
+  const bl = (K.bus || []).filter(x => x.uid === r.uid).sort((a, b) => dd(a.day).localeCompare(dd(b.day)));
+  const busH = bl.length ? '<h3 class="sub3" style="margin:10px 0 2px">🚌 Buskosten</h3>' + bl.map(x => '<div class="rw"><span></span><span>' + esc(dd(x.day) ? fmtDate(dd(x.day)) : '?') + '<br><small>' + (x.how === 'drink' ? 'beim ersten Getränk' : 'Bus-Check-in') + '</small></span><small>' + money(x.amt) + (kasseCanPay() ? ' <button class="b sm" data-xa="kaBusDel" data-id="' + esc(x.id) + '" aria-label="Buskosten entfernen">✕</button>' : '') + '</small></div>').join('') : '';
+  return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + busH + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
     '<div style="font-size:.76rem;color:var(--mu);margin:4px 0 0">Zahlungen werden zuerst auf die ältesten Tage angerechnet.</div></div>';
+}
+function kasseBusHTML() {
+  const D = S.kasse.days || {}, ids = Object.keys(D).sort((a, b) => (D[b].date || '').localeCompare(D[a].date || '') || a.localeCompare(b)).slice(0, 12), can = !!(S.isCash || S.isSuper || S.isBoard);
+  if (!ids.length) return '';
+  return '<details class="pc" data-k="kaBus"><summary><span><b>🚌 Buskosten pro Tag</b></span><small>' + ids.filter(i => D[i].busCost > 0).length + ' mit Kosten</small></summary>' +
+    '<div style="font-size:.78rem;color:var(--mu);padding:0 14px 4px">Pro Person und Tag einmal, automatisch beim Bus-Check-in oder beim ersten Getränk. Nur die letzten 12 Tage.</div>' +
+    ids.map(i => '<div class="rw"><span></span><span>' + esc(D[i].date ? fmtDate(D[i].date) : '?') + (D[i].place ? ' · ' + esc(D[i].place) : '') + '</span><small>' + (D[i].busCost > 0 ? money(D[i].busCost) : 'keine') + (can ? ' <button class="b sm" data-xa="busCostEdit" data-id="' + esc(i) + '">Ändern</button>' : '') + '</small></div>').join('') + '</details>';
+}
+async function kasseBusDel(id) {
+  if (!kasseCanPay()) return;
+  const x = ((S.kasse && S.kasse.bus) || []).find(y => y.id === id); if (!x) return;
+  if (!await ask('Buskosten ' + money(x.amt) + ' von ' + (x.name || 'dieser Person') + ' entfernen?', { ok: 'Entfernen', danger: true })) return;
+  try { await F.deleteDoc(dref('buscosts', id)); logEv('buchung', 'Buskosten ' + money(x.amt) + ' von ' + (x.name || '') + ' entfernt', x.day); toast('Buskosten entfernt'); kasseLoad(true); }
+  catch (err) { console.error('Buskosten', err); toast('Entfernen nicht möglich'); }
 }
 function kassePrHTML() {
   const L = S.kasse.reqs || []; if (!L.length) return '';
@@ -3958,7 +3986,7 @@ function renderKasse() {
   const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
   h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
   h += kassePrHTML();
-  h += prSwitchHTML() + kasseCfgHTML();
+  h += prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
   h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, Preis zum Zeitpunkt der Buchung. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
   h += '<input id="kaFind" type="search" placeholder="🔎 Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink);font:inherit;margin:0 0 8px">';
@@ -4654,6 +4682,48 @@ function usedCheckSoon() {
 const bookAt = {};
 const cooldownSecs = () => { const uc = undoCfg(); return uc.on ? uc.secs : 6; };
 const cooldownLeft = (dayId, pid) => { const t = bookAt[dayId + '|' + pid]; return t ? Math.ceil((t + cooldownSecs() * 1000 - Date.now()) / 1000) : 0; };
+/* ---------- Buskosten: pro Tag festgelegt (days.busCost), pro Person und Tag einmal in buscosts/{Tag}_{Person} ----------
+   Gebucht wird automatisch beim Bus-Check-in oder beim ersten Getränk des Tages – was zuerst kommt. Die Regeln prüfen den Betrag gegen den Tag. */
+S.busCostDone = S.busCostDone || {};
+async function busCostWrite(day, uid, name, how, bus, byOther) {
+  if (!day || !(+day.busCost > 0) || !uid) return false;
+  const id = day.id + '_' + uid;
+  const v = { uid, name: String(name || '').slice(0, 40), day: day.id, amt: Math.round(+day.busCost * 100) / 100, t: Date.now(), how };
+  if (bus) v.bus = String(bus).slice(0, 40);
+  if (byOther) { v.by = S.user.uid; v.byName = String(S.me || '').slice(0, 40); }
+  try {
+    await F.setDoc(dref('buscosts', id), v);
+    if (S.user && uid === S.user.uid) { S.myBusC = (S.myBusC || []).filter(x => x.id !== id).concat([Object.assign({ id }, v)]); if (S.myAll) S.myAllT = 0; }
+    logEv('buchung', 'Buskosten ' + money(v.amt) + ' für ' + (v.name || 'Person') + (how === 'drink' ? ' (beim ersten Getränk)' : ' (Bus-Check-in)'), day.id);
+    return true;
+  } catch (err) { if (!(err && err.code === 'permission-denied')) console.warn('Buskosten', err); return false; } // permission-denied: für diese Person und diesen Tag schon gebucht (kein Update erlaubt)
+}
+function busCostAuto(day, how) {
+  if (!S.user || !S.me || !day || !(+day.busCost > 0)) return;
+  const id = day.id + '_' + S.user.uid;
+  if (S.busCostDone[id] === +day.busCost) return; S.busCostDone[id] = +day.busCost;
+  if ((S.myBusC || []).some(x => x.id === id)) return;
+  busCostWrite(day, S.user.uid, S.me, how, how === 'checkin' && S.myBus ? S.myBus.bus : '', false).then(ok => { if (ok) toast('🚌 Buskosten ' + money(day.busCost) + ' gebucht'); });
+}
+function busCostCheck() { const d = S.activeDay; if (d && S.myBus && S.active === d.id) busCostAuto(d, 'checkin'); }
+// Check-in wird entfernt: nur die beim Check-in gebuchten Buskosten nehmen wir zurück (nicht die vom Getränk)
+async function busCostRevoke(day, uid) {
+  try { const r = dref('buscosts', day + '_' + uid), x = await F.getDoc(r); if (x.exists() && x.data().how === 'checkin') await F.deleteDoc(r); } catch (e) { console.warn('Buskosten zurück', e); }
+}
+// Buskosten eines Tages festlegen (Admin, Kassenwart, Vorstand, Super-Admin)
+async function busCostEdit(dayId) {
+  const di = (S.days || []).find(x => x.id === dayId) || ((S.kasse && S.kasse.days) || {})[dayId] || (S.dayInfo || {})[dayId] || {};
+  const v = await askText('Buskosten pro Person für diesen Tag in € (0 = keine). Sie werden automatisch beim Bus-Check-in oder beim ersten Getränk gebucht – pro Person nur einmal.', di.busCost ? String(di.busCost).replace('.', ',') : '', { title: '🚌 Buskosten', ok: 'Speichern', num: true });
+  if (v == null) return;
+  const amt = String(v).trim() === '' ? 0 : fnum(v);
+  if (!(amt >= 0) || amt > 1000) { toast('Bitte einen Betrag von 0 bis 1000 € eingeben'); return; }
+  try {
+    await F.updateDoc(dref('days', dayId), { busCost: amt });
+    const x = (S.days || []).find(y => y.id === dayId); if (x) x.busCost = amt; if (S.activeDay && S.activeDay.id === dayId) S.activeDay.busCost = amt;
+    if (S.kasse && S.kasse.days && S.kasse.days[dayId]) S.kasse.days[dayId].busCost = amt;
+    logEv('tag', 'setzt die Buskosten auf ' + (amt ? money(amt) : 'keine'), dayId); toast(amt ? 'Buskosten ' + money(amt) : 'Keine Buskosten'); renderAll(); if (typeof renderAdmin === 'function') renderAdmin(); renderExtra();
+  } catch (err) { console.error('Buskosten', err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Nicht gespeichert'); }
+}
 async function book(pid, src) {
   const day = S.activeDay; if (!day || !S.user) return;
   if (!S.me || isPending()) return;
@@ -4677,6 +4747,7 @@ async function book(pid, src) {
   bookAt[day.id + '|' + pid] = data.t;
   // optimistisch: sofort als gebucht zeigen; lehnt der Server ab, alles zurückrollen (Zähler, Sperre, Easter Eggs, Meldung)
   F.setDoc(dref('scans', id), data).catch(err => { console.error('Buchung', err); bookRollback(day.id, pid, id, err); });
+  busCostAuto(day, 'drink');
   usedInc(day.id, pid, 1);
   eggsAfterBook(pid, id).catch(err => console.warn('Easter Egg', err));
   const p = P(pid), notLoaded = !((day.load || {})[pid] > 0);
@@ -5070,13 +5141,14 @@ $('busBox').addEventListener('click', e => {
   }
   if (e.target.closest('[data-busgeo]')) { busGeoCheckin(); return; }
   const rm = e.target.closest('[data-busrm]');
-  if (rm) { const x = (S.activeBus || []).find(c => c.id === rm.dataset.busrm); if (x) ask((x.name || 'Person') + ' aus dem Bus-Check-in entfernen?', { ok: 'Entfernen', danger: true }).then(ok => { if (ok) { fire(F.deleteDoc(dref('checkins', x.id)), 'Check-in'); logEv('person', 'Bus-Leiter entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day); } }); return; }
+  if (rm) { const x = (S.activeBus || []).find(c => c.id === rm.dataset.busrm); if (x) ask((x.name || 'Person') + ' aus dem Bus-Check-in entfernen?', { ok: 'Entfernen', danger: true }).then(ok => { if (ok) { fire(F.deleteDoc(dref('checkins', x.id)), 'Check-in'); busCostRevoke(x.day, x.uid); logEv('person', 'Bus-Leiter entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day); } }); return; }
   const pk = e.target.closest('[data-pick]');
   if (pk && pk.dataset.pickfor === 'lb') {
     const d = S.activeDay, lead = myLeadBus(d), uid = pk.dataset.pick, R = (d && d.bus && d.bus.roster) || {};
     const nm = R[uid] || (S.isAdmin && busEligible((S.users || {})[uid]) ? uname(uid) : '');
     if (!d || !lead || !nm) return;
     fire(F.setDoc(dref('checkins', d.id + '_' + uid), { uid, name: nm, day: d.id, bus: lead, t: Date.now(), how: 'leader', by: S.user.uid, byName: S.me || '' }), 'Check-in');
+    busCostWrite(d, uid, nm, 'checkin', lead, true);
     logEv('person', 'Bus-Leiter trägt ' + nm + ' als im ' + busName(d, lead) + ' ein', d.id); toast(nm + ' eingetragen');
     $('lbFind').value = ''; busPickFill('lb');
   }
@@ -5216,8 +5288,9 @@ async function busCheckin(raw, typed) {
 /* ---------- Admin: Bus-Check-in starten, Busse und Bus-Leiter festlegen, Liste ---------- */
 let busDraft = null; // { dur, buses: [{ name, leader }] }
 function busListen() {
-  stop('dayBus'); S.dayBus = [];
+  stop('dayBus'); S.dayBus = []; stop('dayBusC'); S.dayBusC = [];
   if (!S.selDay) return;
+  unsub.dayBusC = F.onSnapshot(F.query(col('buscosts'), F.where('day', '==', S.selDay)), snap => { S.dayBusC = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); renderAdmin(); }, err => console.warn('buscosts', err));
   unsub.dayBus = F.onSnapshot(F.query(col('checkins'), F.where('day', '==', S.selDay)), snap => { S.dayBus = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => a.t - b.t); renderAdmin(); if (!$('modal').hidden && $('busQr')) busQrInfo(); }, err => console.warn('checkins', err));
 }
 function busSection(day) {
@@ -5225,7 +5298,9 @@ function busSection(day) {
   const L = S.dayBus || [], open = busOpen(day), ids = new Set(L.map(x => x.uid)), buses = busList(day);
   const booked = [...new Set((S.dayScans || []).map(x => x.uid))].filter(u => u && !ids.has(u));
   const members = Object.keys(S.users || {}).filter(k => busEligible(S.users[k])).sort((a, b) => uname(a).localeCompare(uname(b), 'de'));
+  const bcL = S.dayBusC || [], bcSum = bcL.reduce((a, x) => a + (+x.amt || 0), 0);
   let h = '<section><h2>Bus-Check-in (' + L.length + ')</h2>';
+  h += '<div class="note" style="margin-bottom:8px">🚌 Buskosten pro Person: <b>' + (day.busCost > 0 ? money(day.busCost) : 'keine') + '</b>' + (bcL.length ? ' · gebucht bei ' + bcL.length + ' Personen (' + money(bcSum) + ')' : '') + ' <button class="b sm" data-act="busCost">Ändern</button><div style="font-size:.76rem;color:var(--mu);margin-top:3px">Wird automatisch beim Bus-Check-in oder beim ersten Getränk gebucht, pro Person nur einmal.</div></div>';
   if (open) {
     h += '<div class="note ok" style="margin-bottom:8px">Läuft bis ' + fmtTime(day.bus.until) + ' Uhr' + (day.bus.byName ? ' · gestartet von ' + esc(day.bus.byName) : '') + '<br>' +
       buses.map(b => '<b>' + esc(b.name) + '</b>: Leiter ' + esc(b.leaderName || uname(b.leader)) + ' · ' + L.filter(x => x.bus === b.id).length + ' eingecheckt').join('<br>') + '</div>';
@@ -7860,6 +7935,7 @@ async function buildReport(from, to) {
   // Bus-Check-in
   const bgr = groupBy(await byField('checkins', 'day', days.map(d => d.id)).catch(() => []), 'day');
   const busByDay = {}; days.forEach(d => { busByDay[d.id] = (bgr[d.id] || []).sort((a, b) => a.t - b.t); });
+  const bcg = groupBy(await byField('buscosts', 'day', days.map(d => d.id)).catch(() => []), 'day'); // Buskosten je Tag
   const bc = [[H('Datum'), H('Ziel'), H('Bus'), H('Name'), H('Uhrzeit'), H('Art'), H('Hat gebucht')]];
   days.forEach(d => {
     const bookedU = new Set(byDay[d.id].map(s => s.uid)), inU = new Set(busByDay[d.id].map(x => x.uid));
@@ -7889,9 +7965,9 @@ async function buildReport(from, to) {
     ...(withKasse && S.kasse ? (() => { const kr = kasseRows(); return [['Kasse: Kosten gesamt (alle Tage)', E(kr.reduce((a, r) => a + r.cost, 0))], ['Kasse: bezahlt', E(kr.reduce((a, r) => a + r.paid, 0))], ['Kasse: Gutschriften', E(kr.reduce((a, r) => a + (r.bonus || 0), 0))], ['Kasse: offen', E(kr.reduce((a, r) => a + Math.max(0, r.open), 0))]]; })() : []),
     [],
     [{ v: 'Tage im Zeitraum', s: 3 }],
-    [H('Datum'), H('Ziel'), H('Getränke gebucht'), H('Wert'), H('Personen'), H('Abgeschlossen'), H('Im Bus eingecheckt')]
+    [H('Datum'), H('Ziel'), H('Getränke gebucht'), H('Wert'), H('Personen'), H('Abgeschlossen'), H('Im Bus eingecheckt'), H('Buskosten')]
   ];
-  days.forEach(d => { const l = byDay[d.id]; ov.push([D(d.date), d.place || '', l.length, E(l.reduce((a, s) => a + spr(s), 0)), new Set(l.map(s => s.uid)).size, d.closed ? 'ja' : 'nein', busByDay[d.id].length || null]); });
+  days.forEach(d => { const l = byDay[d.id]; ov.push([D(d.date), d.place || '', l.length, E(l.reduce((a, s) => a + spr(s), 0)), new Set(l.map(s => s.uid)).size, d.closed ? 'ja' : 'nein', busByDay[d.id].length || null, (bcg[d.id] || []).length ? E((bcg[d.id] || []).reduce((a, x) => a + (+x.amt || 0), 0)) : null]); });
   ov.push([]);
   ov.push([{ v: 'Hinweis: Kosten mit dem Preis zum Zeitpunkt der Buchung berechnet.', s: 0 }]);
 
@@ -7902,6 +7978,7 @@ async function buildReport(from, to) {
     { name: 'Person pro Tag', rows: ppt, widths: [12, 22, 24, 24, 16, 9, 10, 11], freeze: 1, filter: 1 },
     { name: 'Abgleich pro Tag', rows: abg, widths: [12, 22, 24, 16, 13, 10, 10, 10, 10, 10, 13, 14], freeze: 1, filter: 1 },
     { name: 'Bus-Check-in', rows: bc, widths: [12, 22, 12, 24, 9, 26, 12], freeze: 1, filter: 1 },
+    { name: 'Buskosten', rows: [[H('Datum'), H('Ziel'), H('Name'), H('Betrag'), H('Gebucht durch')]].concat(days.flatMap(d => (bcg[d.id] || []).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')).map(x => [D(d.date), d.place || '', x.name || '', E(x.amt), x.how === 'drink' ? 'erstes Getränk' : 'Bus-Check-in']))), widths: [12, 22, 24, 11, 18], freeze: 1, filter: 1 },
     ...anwSheets(anwCalc(days, byDay, busByDay), H, D),
     { name: 'Buchungen', rows: bk, widths: [12, 9, 22, 24, 24, 16, 10, 14], freeze: 1, filter: 1 },
     { name: 'Getränke', rows: gt, widths: [26, 18, 10, 11, 26, 40], freeze: 1, filter: 1 }
@@ -7918,11 +7995,11 @@ async function dsExport(uid) {
   const u = Object.assign({ uid, name: '' }, S.users[uid] || {}), name = u.name || '(ohne Namen)';
   if (!await ask('Datenauskunft für „' + name + '“ erstellen? Die ZIP-Datei enthält alle gespeicherten Daten dieser Person (Excel, Rohdaten, Profilbild). Bitte nur an die Person selbst weitergeben.', { title: '📄 Datenauskunft', ok: 'Erstellen' })) return;
   prog.open('Datenauskunft: ' + name);
-  const steps = 17; let n = 0; const tick = l => prog.set(l, ++n, steps), fail = [];
+  const steps = 18; let n = 0; const tick = l => prog.set(l, ++n, steps), fail = [];
   const q = async (c, f) => { try { const r = (await F.getDocs(F.query(col(c), F.where(f || 'uid', '==', uid)))).docs.map(d => Object.assign({ _id: d.id }, d.data())); tick('Lese ' + c + ' …'); return r; } catch (e) { fail.push(c); tick(c + ' nicht lesbar'); return []; } };
   const g = async c => { try { const d = await F.getDoc(dref(c, uid)); tick('Lese ' + c + ' …'); return d.exists() ? d.data() : null; } catch (e) { fail.push(c); tick(c + ' nicht lesbar'); return null; } };
   try {
-    const [scans, reqs, msgs, checkins, drv, ueggs, undos, asks, bcread] = await Promise.all(['scans', 'reqs', 'msgs', 'checkins', 'drv', 'ueggs', 'undos', 'asks', 'bcread'].map(c => q(c)));
+    const [scans, reqs, msgs, checkins, drv, ueggs, undos, asks, bcread, buscosts] = await Promise.all(['scans', 'reqs', 'msgs', 'checkins', 'drv', 'ueggs', 'undos', 'asks', 'bcread', 'buscosts'].map(c => q(c)));
     const [user, album, avatar, seen, prefs, ustats] = await Promise.all(['users', 'album', 'avatars', 'slseen', 'prefs', 'ustats'].map(c => g(c)));
     let bc = [], logs = [];
     try { const role = (user || u).role; bc = (await F.getDocs(col('bcmsg'))).docs.map(d => Object.assign({ _id: d.id }, d.data())).filter(b => b.to === 'all' || (b.to === 'staff' && ['admin', 'vorstand'].includes(role)) || (b.uids || []).includes(uid)); } catch (e) { fail.push('bcmsg'); }
@@ -7943,7 +8020,7 @@ async function dsExport(uid) {
       [H('Nutzung'), H('')], ['App zuletzt geöffnet', seen ? dt(ms(seen.open)) : 'nicht erfasst'], ['Letzte Anmeldung', seen && seen.login ? dt(seen.login) : 'nicht erfasst'], ['App-Version zuletzt', seen ? seen.v || '' : ''],
       ['Profilbild', avatar && avatar.img ? 'ja – liegt als profilbild.jpg bei' : 'keins'], [],
       [H('Umfang'), H('Anzahl')], ['Buchungen', scans.length], ['Wert der Buchungen (Preis zum Zeitpunkt der Buchung)', { v: Math.round(sum * 100) / 100, s: 2 }], ['Korrekturanträge', reqs.length], ['Nachrichten an den Verein', msgs.length],
-      ['Nachrichten vom Verein', bc.length], ['Rückfragen', asks.length], ['Bus-Check-ins', checkins.length], ['Fahrer-Markierungen', drv.length], ['Rückgängig gemacht', undos.length],
+      ['Nachrichten vom Verein', bc.length], ['Rückfragen', asks.length], ['Bus-Check-ins', checkins.length], ['Buskosten', buscosts.length], ['Fahrer-Markierungen', drv.length], ['Rückgängig gemacht', undos.length],
       ['Easter-Egg-Verläufe (Tage)', ueggs.length], ['Historie-Einträge', logs.length], [],
       ['Hinweis', 'Alle Rohdaten stehen vollständig in daten.json (maschinenlesbar). Kosten mit dem Preis zum Zeitpunkt der Buchung.']].concat(fail.length ? [['⚠️ Nicht lesbar (bitte prüfen)', fail.join(', ')]] : []);
     const sheets = [{ name: 'Übersicht', rows: ov, widths: [38, 48] },
@@ -7952,6 +8029,7 @@ async function dsExport(uid) {
       { name: 'Nachrichten an Verein', rows: [[H('Gesendet'), H('Art'), H('Text'), H('Antwort'), H('Antwort von'), H('Antwort am')]].concat(msgs.map(m => [dt(m.t), m.kind || '', m.text || '', m.reply || '', m.replyBy || '', dt(m.replyAt)])), widths: [18, 12, 50, 40, 18, 18], freeze: 1 },
       { name: 'Nachrichten vom Verein', rows: [[H('Gesendet'), H('An'), H('Titel'), H('Text'), H('Von'), H('Gelesen am')]].concat(bc.map(b => { const r = bcread.find(x => x.bc === b._id); return [dt(b.t), b.to === 'all' ? 'alle' : b.to === 'staff' ? 'Admins/Vorstand' : 'persönlich', b.title || '', b.text || '', (b.byName || '') + (b.byRole ? ' (' + b.byRole + ')' : ''), r ? dt(r.t) : 'nicht gelesen']; })), widths: [18, 14, 24, 50, 24, 18], freeze: 1 },
       { name: 'Rückfragen', rows: [[H('Gestellt'), H('Tag'), H('Von'), H('Frage'), H('Antwort'), H('Status')]].concat(asks.map(a => [dt(a.t), dayOf(a.day), a.byName || '', a.text || '', a.answer || '', a.status || ''])), widths: [18, 28, 18, 50, 40, 12], freeze: 1 },
+      { name: 'Buskosten', rows: [[H('Tag'), H('Betrag'), H('Art')]].concat(buscosts.map(c => [dayOf(c.day), c.amt, c.how === 'drink' ? 'erstes Getränk' : 'Bus-Check-in'])), widths: [30, 10, 18] },
       { name: 'Bus-Check-ins', rows: [[H('Tag'), H('Zeit'), H('Bus'), H('Wie'), H('Eingetragen von')]].concat(checkins.map(c => { const d = S.days.find(x => x.id === c.day); return [dayOf(c.day), dt(c.t), d && c.bus ? busName(d, c.bus) : c.bus || '', c.how || '', c.byName || '']; })), widths: [30, 18, 14, 12, 20], freeze: 1 },
       { name: 'Fahrer', rows: [[H('Tag'), H('Markiert am')]].concat(drv.map(x => [dayOf(x.day), dt(x.t)])), widths: [30, 20] },
       { name: 'Rückgängig', rows: [[H('Tag'), H('Getränk'), H('Zeit')]].concat(undos.map(x => [dayOf(x.day), pname(x.p), dt(x.t)])), widths: [30, 22, 20] },
@@ -7959,7 +8037,7 @@ async function dsExport(uid) {
       { name: 'Historie', rows: [[H('Zeit'), H('Von'), H('Bereich'), H('Eintrag')]].concat(logs.map(l => [dt(l.t), l.who || '', l.type || '', l.text || ''])), widths: [18, 20, 12, 70], freeze: 1, filter: 1 }];
     const xlsx = new Uint8Array(await XL.build(sheets).arrayBuffer());
     const raw = { erstellt: new Date().toISOString(), erstelltVon: S.me || '', person: Object.assign({ uid }, user || {}), zuletztAktiv: seen, einstellungen: prefs, sammelalbum: album, zaehler: ustats,
-      buchungen: scans, korrekturantraege: reqs, nachrichtenAnVerein: msgs, nachrichtenVomVerein: bc, gelesen: bcread, rueckfragen: asks, busCheckins: checkins, fahrer: drv, rueckgaengig: undos, eastereggs: ueggs, historie: logs,
+      buchungen: scans, korrekturantraege: reqs, nachrichtenAnVerein: msgs, nachrichtenVomVerein: bc, gelesen: bcread, rueckfragen: asks, busCheckins: checkins, buskosten: buscosts, fahrer: drv, rueckgaengig: undos, eastereggs: ueggs, historie: logs,
       profilbild: avatar && avatar.img ? 'profilbild.jpg' : null };
     const files = [{ name: 'Datenauskunft.xlsx', data: xlsx }, { name: 'daten.json', data: JSON.stringify(raw, (k, v) => v && typeof v === 'object' && typeof v.toMillis === 'function' ? new Date(v.toMillis()).toISOString() : v, 2) }];
     if (avatar && avatar.img && /^data:image\/\w+;base64,/.test(avatar.img)) { const b = atob(avatar.img.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); files.push({ name: 'profilbild.jpg', data: a }); }
@@ -8122,6 +8200,7 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'busPlus') { busDraft = busDraft || { dur: 30, buses: [{ name: 'Bus 1', leader: S.user.uid }] }; busDraft.buses.push({ name: 'Bus ' + (busDraft.buses.length + 1), leader: S.user.uid }); renderAdmin(); }
   else if (a === 'busMinus') { if (busDraft && busDraft.buses.length > 1) busDraft.buses.pop(); renderAdmin(); }
+  else if (a === 'busCost' && day) { busCostEdit(day.id); }
   else if (a === 'busStart' && day) {
     const dr = busDraft || { dur: 30, buses: [{ name: 'Bus 1', leader: S.user.uid }] }, buses = {};
     dr.buses.forEach((b, i) => { buses['b' + (i + 1)] = { name: b.name || 'Bus ' + (i + 1), leader: b.leader, leaderName: uname(b.leader) }; });
@@ -8145,12 +8224,13 @@ adminBody.addEventListener('click', async e => {
     const uid = id; if (!uid || !busEligible(S.users[uid])) { toast('Nur registrierte, nicht gesperrte Mitglieder'); return; }
     const bsel = $('busAddBus'), bus = bsel ? bsel.value : (busList(day)[0] || {}).id;
     fire(F.setDoc(dref('checkins', day.id + '_' + uid), Object.assign({ uid, name: uname(uid), day: day.id, t: Date.now(), how: 'admin', by: S.user.uid, byName: S.me || '' }, bus ? { bus } : {})), 'Check-in');
+    busCostWrite(day, uid, uname(uid), 'checkin', bus, true);
     logEv('person', 'trägt ' + uname(uid) + ' als im Bus ein', day.id); toast(uname(uid) + ' eingetragen');
     if ($('abFind')) { $('abFind').value = ''; busPickFill('ab'); }
   }
   else if (a === 'busDel' && id) {
     const x = (S.dayBus || []).find(c => c.id === id); if (!x || !await ask((x.name || 'Person') + ' aus dem Bus-Check-in entfernen?', { ok: 'Entfernen', danger: true })) return;
-    fire(F.deleteDoc(dref('checkins', id)), 'Check-in'); F.deleteDoc(dref('busgeo', id)).catch(() => {}); logEv('person', 'entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day);
+    fire(F.deleteDoc(dref('checkins', id)), 'Check-in'); busCostRevoke(x.day, x.uid); F.deleteDoc(dref('busgeo', id)).catch(() => {}); logEv('person', 'entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day);
   }
   else if (a === 'packSave') {
     const items = [...new Set(($('packTxt').value || '').split('\n').map(x => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 40);
@@ -8467,7 +8547,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -9040,6 +9120,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.48.0', d: '2026-12-07', i: [
+    ['a', 'Buskosten: Jeder Tag kann Buskosten haben (Betrag pro Person). Sie werden automatisch gebucht, sobald jemand beim Bus-Check-in dabei ist oder sein erstes Getränk des Tages bucht – pro Person und Tag nur einmal. Den Betrag legen Super-Admin, Getränke-Admins, Kassenwart und Vorstand fest (beim Bus-Check-in des Tages oder in der Kasse unter „🚌 Buskosten pro Tag“). Die Kosten erscheinen im Konto, in der Kasse, auf Rechnung und Beleg und in den Excel-Listen. Dafür müssen die Firestore-Regeln neu veröffentlicht werden.']
+  ] },
   { v: '2.47.0', d: '2026-12-07', i: [
     ['a', 'Vorstand: Auf dem Hauptbildschirm gibt es jetzt „📢 Nachricht an alle“. Der Vorstand kann damit eine Nachricht an alle Mitglieder schicken (nur an alle, sichtbar 1 bis 30 Tage). Dafür müssen die Firestore-Regeln neu veröffentlicht werden.']
   ] },
