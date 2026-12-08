@@ -1097,7 +1097,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.50.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.50.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7144,17 +7144,21 @@ function shipShoot(r, c) {
   SH.lock = true;
   F.updateDoc(dref('shipgames', g.id), upd).catch(e => { console.warn(e); shipToast('Schuss nicht gesendet'); }).finally(() => { SH.lock = false; });
 }
+const shipTouch = (cells, occ) => cells.some(([a, b]) => { for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (occ.has((a + x) + ',' + (b + y))) return true; return false; });
 function shipRandom() {
-  const occ = new Set(), pl = {};
-  SHIP_LENS.forEach((len, i) => {
-    for (let k = 0; k < 500; k++) {
-      const v = Math.random() < .5, r = Math.floor(Math.random() * (v ? 10 - len + 1 : 10)), c = Math.floor(Math.random() * (v ? 10 : 10 - len + 1));
-      const cells = Array.from({ length: len }, (_, j) => v ? [r + j, c] : [r, c + j]);
-      if (cells.some(([a, b]) => occ.has(a + ',' + b))) continue;
-      cells.forEach(([a, b]) => occ.add(a + ',' + b)); pl[i] = cells; break;
-    }
-  });
-  return pl;
+  for (let t = 0; t < 100; t++) {
+    const occ = new Set(), pl = {};
+    SHIP_LENS.forEach((len, i) => {
+      for (let k = 0; k < 200; k++) {
+        const v = Math.random() < .5, r = Math.floor(Math.random() * (v ? 10 - len + 1 : 10)), c = Math.floor(Math.random() * (v ? 10 : 10 - len + 1));
+        const cells = Array.from({ length: len }, (_, j) => v ? [r + j, c] : [r, c + j]);
+        if (shipTouch(cells, occ)) continue;
+        cells.forEach(([a, b]) => occ.add(a + ',' + b)); pl[i] = cells; break;
+      }
+    });
+    if (SHIP_LENS.every((_, i) => pl[i])) return pl;
+  }
+  return {};
 }
 function shipCell(kind, r, c) {
   const g = SH.game; if (!g) return;
@@ -7168,6 +7172,7 @@ function shipCell(kind, r, c) {
   const cells = Array.from({ length: len }, (_, j) => d.v ? [r0 + j, c0] : [r0, c0 + j]);
   const occ = new Set(); Object.keys(d.pl).forEach(i => { if (+i !== d.sel) d.pl[i].forEach(([a, b]) => occ.add(a + ',' + b)); });
   if (cells.some(([a, b]) => occ.has(a + ',' + b))) { shipToast('Da liegt schon ein Schiff'); return; }
+  if (shipTouch(cells, occ)) { shipToast('Schiffe dürfen sich nicht berühren'); return; }
   d.pl[d.sel] = cells; const nx = SHIP_LENS.findIndex((_, i) => !d.pl[i]); d.sel = nx < 0 ? null : nx; shipRender();
 }
 function shipClick(e) {
@@ -7261,7 +7266,7 @@ function shipPlaceHTML(g) {
   const d = SH.draft || (SH.draft = { pl: {}, sel: 0, v: false }), mp = {};
   Object.keys(d.pl).forEach(i => d.pl[i].forEach(([r, c]) => { mp[r + ',' + c] = 1; }));
   const done = SHIP_LENS.every((_, i) => d.pl[i]);
-  return shipHead(g) + '<p class="sh-rule">Setze deine Flotte: Schiff unten wählen, dann ins Feld tippen. Ein Tipp auf ein gesetztes Schiff nimmt es wieder auf.</p>' +
+  return shipHead(g) + '<p class="sh-rule">Setze deine Flotte: Schiff unten wählen, dann ins Feld tippen. Schiffe dürfen sich auch nicht an den Ecken berühren. Ein Tipp auf ein gesetztes Schiff nimmt es wieder auf.</p>' +
     shipBoard('place', (r, c) => ({ cls: (r + ',' + c) in mp ? 'ship' : '', html: (r + ',' + c) in mp ? sym : '', label: (r + ',' + c) in mp ? 'Schiff' : '' })) +
     '<div class="sh-tray">' + SHIP_LENS.map((len, i) => '<button class="sbtn' + (d.sel === i ? ' pri' : '') + '" data-sh="sel" data-i="' + i + '" aria-label="Schiff mit ' + len + ' Feldern">' + sym.repeat(len) + (d.pl[i] ? ' ✓' : '') + '</button>').join('') + '</div>' +
     '<div class="sh-btns"><button class="sbtn" data-sh="rot">↻ ' + (d.v ? 'senkrecht' : 'waagerecht') + '</button><button class="sbtn" data-sh="rnd">🎲 Zufällig</button><button class="sbtn" data-sh="clr">Leeren</button></div>' +
