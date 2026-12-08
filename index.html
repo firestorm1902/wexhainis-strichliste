@@ -1115,7 +1115,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.57.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.57.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7869,16 +7869,23 @@ function mpSub(id) {
   }, err => { console.warn('mp', err); mpCur(''); });
 }
 async function mpCreate() {
-  const id = newId(), uid = MP.uid;
-  // Lobby sofort lokal anzeigen (nicht auf die Server-Bestätigung warten); Fehler melden
-  const pr = F.setDoc(dref('mpgames', id), { gm: MP.gm, host: uid, hN: myName(), st: 'lobby', p: { [uid]: { n: myName(), g: myGroup() || '' } }, hb: Date.now(), t: Date.now() });
-  mpSub(id);
-  try { await Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj({ code: 'timeout' }), 8000))]); }
-  catch (e) { console.warn(e); if (MP && MP.id === id) { if (MP.docUn) { MP.docUn(); MP.docUn = null; } MP.g = null; MP.id = null; mpCur(''); mpRender(); } shipToast('Runde konnte nicht eröffnet werden (' + (e && e.code || 'Fehler') + ')'); }
+  if (!MP || MP.creating) return;
+  MP.creating = true; MP.err = ''; mpRender();
+  const uid = MP.uid, gm = MP.gm;
+  try {
+    const id = newId(), me = { n: myName() || 'Spieler', g: myGroup() || '' };
+    const pr = F.setDoc(dref('mpgames', id), { gm, host: uid, hN: me.n, st: 'lobby', p: { [uid]: me }, hb: Date.now(), t: Date.now() });
+    mpSub(id);
+    await Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj({ code: 'timeout' }), 8000))]);
+  } catch (e) {
+    console.warn(e);
+    if (MP) { if (MP.docUn) { MP.docUn(); MP.docUn = null; } MP.g = null; MP.id = null; mpCur(''); MP.err = 'Runde konnte nicht eröffnet werden: ' + ((e && (e.code || e.message)) || 'Fehler'); }
+  }
+  if (MP) { MP.creating = false; mpRender(); }
 }
 async function mpJoin(id) {
   try { await F.updateDoc(dref('mpgames', id), { ['p.' + MP.uid]: { n: myName(), g: myGroup() || '' } }); mpSub(id); }
-  catch (e) { console.warn(e); shipToast('Beitreten nicht möglich (' + (e && e.code || 'Fehler') + ')'); }
+  catch (e) { console.warn(e); if (MP) { MP.err = 'Beitreten nicht möglich: ' + ((e && (e.code || e.message)) || 'Fehler'); mpRender(); } }
 }
 async function mpLeave() {
   const g = MP.g; if (!g) return;
@@ -8014,7 +8021,7 @@ function mpRender() {
   const el = $('mp'); if (!el || el.hidden || !MP) return; const g = MP.g, M = MPG[MP.gm], sc = el.scrollTop; let body;
   if (!g) {
     const open = MP.lobby.filter(mpFresh);
-    body = '<p class="sh-rule">' + M.rule + '</p><div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1">Neue Runde eröffnen</button></div><h3>Offene Runden</h3>' +
+    body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row"><span class="sym">' + shipSym((x.p[x.host] || {}).g) + '</span><span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : menHTML(g));
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
@@ -8030,6 +8037,9 @@ function lobbyMen(g) {
     (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
 }
 function mpClick(e) {
+  try { mpClick2(e); } catch (er) { console.warn(er); if (MP) { MP.err = 'Fehler: ' + (er && (er.code || er.message) || er); mpRender(); } }
+}
+function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
   if (a === 'close') mpClose(); else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave(); else if (a === 'start') mpStart();
