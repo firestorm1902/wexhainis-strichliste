@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.69.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.70.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11415,7 +11415,7 @@ const MPG = {
   nie: { title: 'Ich hab noch nie', max: 10, adult: true, rule: 'Eine Aussage erscheint: „Ich hab noch nie …“. Alle antworten gleichzeitig am eigenen Handy. Wer es schon getan hat, trinkt. Der Eröffner schaltet zur nächsten Aussage weiter.' },
   eher: { title: 'Wer würde eher', max: 10, adult: true, rule: 'Eine Frage erscheint. Alle wählen gleichzeitig am eigenen Handy, wer es am ehesten tun würde. Wer die meisten Stimmen hat, trinkt.' },
   kings: { title: 'Kings Cup', max: 10, adult: true, rule: 'Reihum zieht jeder eine Karte, jede Karte hat eine Regel. Wer den vierten König zieht, trinkt 5 Schlücke (das Königsglas ist voll).' },
-  bus: { title: 'Busfahrer', max: 10, adult: true, rule: 'Jeder beantwortet reihum vier Kartenfragen (Farbe, höher/tiefer, innerhalb/außerhalb, Symbol). Wer am Ende die meisten Fehler hat, ist Busfahrer.' },
+  bus: { title: 'Busfahrer', max: 9, adult: true, rule: 'Phase 1: Alle raten reihum viermal (Rot/Schwarz, höher/tiefer, dazwischen/außerhalb, Symbol); ein Fehler kostet einen Schluck. Phase 2: In der Pyramide legst du passende Karten ab und verteilst Schlücke (unten 1, oben 4). Phase 3: Wer die meisten Karten übrig hat, fährt Bus: fünf Karten, bei Bildkarte trinken und von vorn.' },
   men: { title: 'Mensch ärgere dich nicht', max: 4, rule: 'Mit einer 6 kommt eine Figur raus und du würfelst nochmal. Ohne Figur auf dem Feld hast du drei Versuche. Wer auf eine fremde Figur zieht, schlägt sie. Ziehen ist Pflicht. Wer zuerst alle vier Figuren im Ziel hat, gewinnt.' }
 };
 const NSP_SYM = { h: ['🧹', 'Hexe'], w: ['🛡️', 'Wache'], g: ['👻', 'Geist'] }, NSP_BEATS = { h: 'w', w: 'g', g: 'h' };
@@ -11574,7 +11574,7 @@ function mpStart() {
   if (ids.length < 2) { shipToast('Es braucht mindestens zwei Spieler'); return; }
   if (g.gm === 'bot') { const order = ids.slice().sort(() => Math.random() - .5); F.updateDoc(dref('mpgames', g.id), { st: 'play', order, tu: Math.floor(Math.random() * order.length), d: 0, v: 0, rd: 0, tt: Date.now(), last: null }).catch(e => console.warn(e)); }
   else if (g.gm === 'nie' || g.gm === 'eher') F.updateDoc(dref('mpgames', g.id), { st: 'play', order: ids, deck: shuffleN((g.gm === 'nie' ? NIE_TXT : EHER_TXT).length).slice(0, 25), rd: 0, ch: {}, tt: Date.now(), last: null }).catch(e => console.warn(e));
-  else if (g.gm === 'kings' || g.gm === 'bus') { const order = ids.slice().sort(() => Math.random() - .5), upd = { st: 'play', order, deck: shuffleN(52), tu: 0, d: 0, rd: 0, v: 0, tt: Date.now(), last: null }; if (g.gm === 'bus') { upd.pl = {}; order.forEach(u => { upd.pl[u] = { c: [], w: 0 }; }); } F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e)); }
+  else if (g.gm === 'kings' || g.gm === 'bus') { const order = ids.slice().sort(() => Math.random() - .5), upd = { st: 'play', order, deck: shuffleN(52), tu: 0, d: 0, rd: 0, v: 0, tt: Date.now(), last: null }; if (g.gm === 'bus') { upd.ph = 1; upd.pl = {}; order.forEach(u => { upd.pl[u] = { c: [], w: 0 }; }); } F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e)); }
   else if (g.gm === 'nsp') F.updateDoc(dref('mpgames', g.id), { st: 'play', rd: 1, alive: ids, rt: Date.now(), ch: {}, last: null }).catch(e => console.warn(e));
   else {
     const order = ids.slice().sort(() => Math.random() - .5), pos = {}; order.forEach(u => { pos[u] = [-1, -1, -1, -1]; });
@@ -12085,7 +12085,7 @@ function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
   const ad = !!MPG[MP.gm].adult; if (MP.guest && (a === 'close' || a === 'gend')) { guestEnd(); return; } if (a === 'invite') { mpInvite(); return; } if (a === 'icopy') { mpInvCopy(); return; } if (a === 'close') { mpClose(); miniOpen(ad); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { if (MP.guest) guestEnd(); else { mpClose(); miniOpen(ad); } } }); else if (a === 'start') mpStart();
-  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'vote') partyVote(MP.gm === 'nie' ? Number(b.dataset.c) : b.dataset.c); else if (a === 'pnext') partyNext(); else if (a === 'draw') kingsDraw(); else if (a === 'bus') busAnswer(b.dataset.a); else if (a === 'partyskip') partySkip(); else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
+  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'vote') partyVote(MP.gm === 'nie' ? Number(b.dataset.c) : b.dataset.c); else if (a === 'pnext') partyNext(); else if (a === 'draw') kingsDraw(); else if (a === 'bus') busAnswer(b.dataset.a); else if (a === 'busrev') busReveal(); else if (a === 'buslay') busLay(); else if (a === 'busgo') busGo(); else if (a === 'busflip') busFlip(); else if (a === 'partyskip') partySkip(); else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
 }
 /* ---------- Spiele ab 18 (Stichwort „minigames ü18“): Ich hab noch nie, Wer würde eher, Kings Cup, Busfahrer – jeder am eigenen Handy ---------- */
 const NIE_TXT = ["eine Fasnet verschlafen.", "bei einem Umzug die Gruppe verloren.", "auf einer Feier getanzt, obwohl ich es nicht kann.", "den Namen von jemandem vergessen, mit dem ich schon lange rede.", "bei einem Test gespickt.", "mich in der Verkleidung selbst nicht erkannt.", "ein Geschenk weiterverschenkt.", "so getan, als würde ich ein Lied kennen.", "in einem Verein gefehlt und eine Ausrede erfunden.", "eine Nachricht an die falsche Person geschickt.", "bei einem Spiel absichtlich verloren.", "ein Essen gekocht und danach alles angebrannt.", "jemandem etwas Wichtiges vergessen auszurichten.", "ein ganzes Wochenende ohne Handy verbracht.", "beim Kinofilm geweint.", "bei einer Hochzeit getanzt.", "mit Absicht zu spät gekommen.", "einen Tag lang krank gespielt.", "ein Instrument gelernt und wieder aufgegeben.", "mich auf einer Feier versteckt.", "beim Karaoke gesungen.", "etwas Peinliches in einer Gruppe geschrieben.", "Streit wegen eines Brettspiels gehabt.", "einen Kuchen gekauft und als selbstgebacken ausgegeben.", "beim Bäcker das falsche Brötchen mitgenommen.", "einen Termin komplett vergessen.", "mich verkleidet und es bereut.", "beim Aufräumen Dinge hinter die Couch geschoben.", "mein Handy in der Toilette fallen lassen.", "auf einer Feier eingeschlafen.", "ein Passwort so oft vergessen, dass ich es zurücksetzen musste.", "jemanden mit dem falschen Namen angesprochen.", "bei einem Wettbewerb geschummelt.", "zu viel Süßes an einem Tag gegessen.", "einem Tier einen peinlichen Namen gegeben.", "beim Zahnarzt gemogelt, wie oft ich putze.", "beim Tippen auf dem Handy jemandem aus Versehen Herzen geschickt.", "ein Selfie mit einem Prominenten gemacht.", "jemanden mit einem Prominenten verwechselt.", "einen Fremden nach dem Weg gefragt und dann doch das Handy benutzt.", "gegen eine Glastür gelaufen.", "auf Eis ausgerutscht, und alle haben es gesehen.", "bei einem Konzert alle Texte mitgesungen.", "in der Schule geschwänzt.", "beim Abschreiben erwischt worden.", "einen ganzen Tag nur Süßes gegessen.", "um Mitternacht den Kühlschrank geplündert.", "mir die Zunge am Essen verbrannt.", "etwas bestellt und beim Auspacken vergessen, was es war.", "Social Media gelöscht und nach einer Woche wieder installiert.", "mein Essen fotografiert, bevor ich es gegessen habe.", "mich selbst gegoogelt.", "eine Sprachnachricht abgehört und nie beantwortet.", "jemandem im Gruppenchat etwas Privates geschickt.", "beim Videoanruf stumm geschaltet geredet.", "einen Geburtstag vergessen.", "ein Geschenk zuhause vergessen.", "mich aus meiner Wohnung ausgesperrt.", "ein Wort jahrelang falsch ausgesprochen.", "einen Witz erzählt, den keiner verstanden hat.", "ein Lied heimlich geliebt, das mir peinlich war.", "über jemanden gelästert, und er stand hinter mir.", "in einer Prüfung einen Blackout gehabt.", "im Kino allein laut gelacht.", "im Restaurant das Essen zurückgehen lassen.", "ein Wort in einer Fremdsprache falsch benutzt und für Verwirrung gesorgt.", "mich eine Stunde zu früh am Treffpunkt eingefunden.", "jemandem auf der Straße zugewinkt, der gar nicht mich meinte.", "einen Fan-Schal oder ein Trikot getragen, ohne den Verein zu kennen.", "beim Karten- oder Brettspiel einen Spielzug zurückgenommen.", "ein Rätsel gelöst und es niemandem erzählt.", "mir einen Spitznamen selbst ausgedacht.", "ein Gedicht oder Lied für jemanden geschrieben.", "eine Wette verloren und die Strafe bezahlt.", "beim Wefzg rauslassa am 5. Januar dabei gewesen.", "bei einem Nachtumzug im Fackelschein mitgelaufen.", "bei einer Narrentaufe mit der Klobürste getauft worden.", "den Narrenruf der Wexhainer Narrenzunft mitgerufen.", "Sticker der Narrenzunft getauscht.", "mein Häs bei einer Fasnet als viel zu warm empfunden.", "nach dem Umzug Abdrücke von der Larve im Gesicht gehabt.", "bei einem Narrensprung mitgesprungen.", "bei der Dorfkirbe in Wetzgau mitgefeiert.", "beim Fasnetsfeuer am Himmelsgarten gestanden.", "einen Ohrwurm von der Guggenmusik tagelang nicht losgeworden.", "bei einem Weihnachtsmarkt am Stand mitgeholfen.", "in einem Fernsehbericht über die Fasnet vorgekommen.", "in der Larve geschwitzt und kaum Luft bekommen."];
@@ -12150,7 +12150,7 @@ function kingsDraw() {
 }
 function partySkip() {
   const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'play' || Date.now() - (g.tt || 0) < 30000) return; const n = (g.order || []).length;
-  const upd = { tu: ((g.tu || 0) + 1) % n, v: (g.v || 0) + 1, tt: Date.now() }; if (g.gm === 'bus') upd.d = 0;
+  const upd = { tu: ((g.tu || 0) + 1) % n, v: (g.v || 0) + 1, tt: Date.now() }; if (g.gm === 'bus') { if ((g.ph || 1) !== 1) return; if (upd.tu === 0) { upd.d = (g.d || 0) + 1; busEnd(g, upd.tu, upd.d, upd); } }
   F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e));
 }
 const BUS_Q = [['Rot oder Schwarz?', [['r', '🟥 Rot'], ['s', '⬛ Schwarz']]], ['Höher oder tiefer als die erste Karte?', [['h', '⬆️ Höher'], ['t', '⬇️ Tiefer']]], ['Innerhalb oder außerhalb der beiden Karten?', [['i', '🎯 Innerhalb'], ['o', '↔️ Außerhalb']]], ['Welche Farbe hat die nächste Karte?', [['0', '♠ Pik'], ['1', '♥ Herz'], ['2', '♦ Karo'], ['3', '♣ Kreuz']]]];
@@ -12162,28 +12162,76 @@ function busEval(d, a, cards, c) {
   if (d === 2) { const lo = Math.min(r1, r2), hi = Math.max(r1, r2); return r !== lo && r !== hi && (a === 'i' ? r > lo && r < hi : r < lo || r > hi); }
   return String(s) === a;
 }
+// Busfahrer in drei Phasen: 1 Raten (vier Runden, jeder tippt), 2 Pyramide (4-3-2-1, von unten nach oben, Schlücke verteilen), 3 Busfahren (5 Karten, Bildkarte = trinken und von vorn)
+const BUS_ROW = k => k < 4 ? 1 : k < 7 ? 2 : k < 9 ? 3 : 4, busFace = c => cardR(c) >= 11;
+const busBack = (extra) => '<span style="display:inline-block;min-width:54px;padding:8px 6px;border-radius:9px;background:#1b2a6b;border:2px solid #141414;color:#fff;font-weight:800;font-size:1.5rem;text-align:center;' + (extra || '') + '">?</span>';
 function busHTML(g) {
-  const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], d = g.d || 0, L = g.last, pl = g.pl || {}, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
-  const lk = g.id + ':' + (g.rd || 0);
-  let h = deckRing(g, (L ? '<div ' + ug('card', lk, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - (g.rd || 0)) + ' übrig</small>');
-  if (L) {
-    h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div ' + ug('vd', lk, L.ok ? 'ug-good' : 'ug-shake', 500, '', 'font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + ';') + '>' + (L.ok ? '✅ Richtig! Verteile ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.') : '❌ Falsch! Trink ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.')) + '</div></div>'; }
-  if (g.st === 'done') { const w = g.win, ws = order.slice().sort((a, b) => ((pl[b] || {}).w || 0) - ((pl[a] || {}).w || 0)), mxw = Math.max(1, (pl[ws[0]] || {}).w || 0);
-    h += '<div class="sh-box" style="text-align:center"><div class="ug-road"><span class="ug-bus">🚌</span></div><div ' + ug('win', g.id, 'ug-pop', 200, '', 'font-size:1.1rem;font-weight:800;') + '>🚌 Busfahrer: ' + esc(mpName(g, w)) + '</div><small>Wer die meisten Fehler hatte, fährt den Bus: 5 Karten, jedes Mal höher oder tiefer; bei einem Fehler von vorn.</small></div><div class="sh-box"><b>Fehler</b>' + ws.map((u, i) => '<div ' + ug('wr', g.id, 'ug-in', 300 + i * 90, 'sh-row' + (u === w ? ' ug-glow' : '')) + '>' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '<div ' + ug('wb', g.id, 'ug-bar', 500 + i * 90, '', 'width:' + Math.round(((pl[u] || {}).w || 0) / mxw * 100) + '%;') + '></div></span><b>' + ((pl[u] || {}).w || 0) + '</b></div>').join('') + '</div>';
+  const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], d = g.d || 0, L = g.last, pl = g.pl || {}, ph = g.ph || 1, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  const lk = g.id + ':' + (g.rd || 0), host = g.host === me, hand = ((pl[me] || {}).c || []);
+  const bar = '<div style="text-align:center;font-weight:800;margin:4px 0">' + ['1 · Raten', '2 · Pyramide', '3 · Busfahren'].map((t, i) => '<span style="opacity:' + (i + 1 === ph ? 1 : .4) + ';margin:0 6px;font-size:.85rem">' + t + '</span>').join('') + '</div>';
+  const mine = hand.length ? '<div class="sh-box" style="text-align:center"><small>Deine Karten</small><div style="margin-top:6px">' + hand.map(cardHTML).join(' ') + '</div></div>' : '';
+  let h = bar;
+  if (ph === 1) {
+    h += deckRing(g, (L ? '<div ' + ug('card', lk, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - (g.rd || 0)) + ' übrig</small>');
+    if (L) h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div ' + ug('vd', lk, L.ok ? 'ug-good' : 'ug-shake', 500, '', 'font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + ';') + '>' + (L.ok ? '✅ Richtig!' : '❌ Falsch! Ein Schluck.') + '</div></div>';
+    const dots = [0, 1, 2, 3].map(i => '<span class="ug-dot' + (i < d ? ' on' : i === d ? ' cur' : '') + '"></span>').join('');
+    h += '<div class="sh-box' + (cur === me ? ' ug-glow' : '') + '" style="text-align:center">' + (cur === me ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Runde ' + (d + 1) + ' von 4<div class="ug-dots4">' + dots + '</div></div>' + mine;
+    if (cur === me) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map((o, i) => '<button ' + ug('bq' + i, g.id + ':' + (g.rd || 0), 'ug-in', 150 + i * 70, 'sbtn pri', 'flex:1;min-width:46%;padding:12px;') + ' data-mp="bus" data-a="' + o[0] + '">' + o[1] + '</button>').join('') + '</div></div>';
+    else if (host && Date.now() - (g.tt || 0) > 30000) h += '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>';
+  } else if (ph === 2) {
+    const py = g.py || [], pr = g.pr || 0, k = pr - 1, rows = [[9], [7, 8], [4, 5, 6], [0, 1, 2, 3]];
+    h += '<div class="sh-box" style="text-align:center"><small>Pyramide – von unten nach oben aufdecken</small>' + rows.map(r => '<div style="display:flex;justify-content:center;align-items:center;gap:6px;margin-top:6px">' + r.map(x => x < pr ? '<span ' + (x === k ? ug('py' + x, g.id + ':' + pr, 'ug-flip', 0, 'ug-cardw') : 'class="ug-cardw"') + '>' + cardHTML(py[x]) + '</span>' : busBack(x === pr ? 'box-shadow:0 0 0 3px #ffd54f;' : '')).join('') + '<small style="width:2.2em;text-align:left">×' + BUS_ROW(r[0]) + '</small></div>').join('') + '</div>' + mine;
+    if (k >= 0) {
+      const card = py[k], r = cardR(card), rv = BUS_ROW(k), cnt = hand.filter(x => cardR(x) === r).length, lays = order.filter(u => ((pl[u] || {}).l || {}).k === k && ((pl[u] || {}).l || {}).n);
+      h += '<div class="sh-box" style="text-align:center"><b>' + esc(cardTxt(card)) + '</b> – wer diesen Wert hat, legt ab und verteilt <b>' + rv + (rv === 1 ? ' Schluck' : ' Schlücke') + '</b> pro Karte.' + (cnt ? '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="buslay" style="flex:1;padding:12px">Ablegen (' + cnt + '×) und ' + cnt * rv + ' verteilen</button></div>' : '') +
+        lays.map(u => '<div class="sh-row">' + mpAv(g, u, 26) + '<span style="flex:1">' + esc(mpName(g, u)) + ' legt ' + pl[u].l.n + '× ab</span><b>verteilt ' + pl[u].l.n * rv + ' 🍻</b></div>').join('') + '</div>';
+    }
+    h += '<div class="sh-box"><b>Karten auf der Hand</b>' + order.map(u => '<div class="sh-row">' + mpAv(g, u, 26) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + ((pl[u] || {}).c || []).length + ' 🃏</b></div>').join('') + '<small>Wer am Ende die meisten Karten übrig hat, fährt den Bus.</small></div>';
+    if (host) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="' + (pr >= 10 ? 'busgo' : 'busrev') + '" style="flex:1;padding:12px">' + (pr >= 10 ? '🚌 Busfahrer ermitteln' : pr ? 'Nächste Karte aufdecken' : 'Erste Karte aufdecken') + '</button></div>';
+    else h += '<small style="display:block;text-align:center">Der Eröffner deckt die nächste Karte auf.</small>';
   } else {
-    const mine = cur === me, mc = (pl[cur] || {}).c || [], dots = [0, 1, 2, 3].map(i => '<span class="ug-dot' + (i < d ? ' on' : i === d ? ' cur' : '') + '"></span>').join('');
-    h += '<div class="sh-box" style="text-align:center">' + (mine ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Frage ' + (d + 1) + ' von 4<div class="ug-dots4">' + dots + '</div><div style="margin-top:8px">' + mc.map(cardHTML).join(' ') + '</div></div>';
-    if (mine) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map((o, i) => '<button ' + ug('bq' + i, g.id + ':' + (g.rd || 0), 'ug-in', 150 + i * 70, 'sbtn pri', 'flex:1;min-width:46%;padding:12px;') + ' data-mp="bus" data-a="' + o[0] + '">' + o[1] + '</button>').join('') + '</div></div>';
-    else if (g.host === me && Date.now() - (g.tt || 0) > 30000) h += '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>';
+    const bd = g.bd, br = g.br || [], bi = g.bi || 0, B = g.bl, done = g.st === 'done', isMe = bd === me;
+    h += '<div class="sh-box" style="text-align:center"><div class="ug-road"><span class="ug-bus">🚌</span></div><b>' + (isMe ? 'Du bist der Busfahrer!' : esc(mpName(g, bd)) + ' ist der Busfahrer') + '</b><div style="font-size:.85rem;margin-top:4px">Zahlenkarte: weiter. Bube, Dame, König oder Ass: trinken und von vorn.</div>' +
+      '<div style="display:flex;justify-content:center;gap:6px;margin-top:10px">' + br.map((c, i) => (i < bi || (done && i <= bi)) ? cardHTML(c) : busBack(i === bi && !done ? 'box-shadow:0 0 0 3px #ffd54f;' : '')).join('') + '</div></div>';
+    if (B && !done) h += '<div class="sh-box" style="text-align:center">' + (B.bad ? '<div ' + ug('bl', g.v || 0, 'ug-shake', 0, '', 'font-weight:800;color:#ff8a80;') + '>💥 Bildkarte ' + esc(cardTxt(B.c)) + '! ' + esc(mpName(g, bd)) + ' trinkt und fährt von vorn.</div>' : '<div style="font-weight:800;color:#69f0ae">✅ ' + esc(cardTxt(B.c)) + ' – weiter!</div>') + '</div>';
+    if (done) h += '<div ' + ug('win', g.id, 'ug-pop', 200, 'sh-box', 'text-align:center;font-weight:800;') + '><div class="ug-big">🎉</div>' + esc(mpName(g, bd)) + ' hat es geschafft!<div style="font-size:.85rem;font-weight:600">' + ((g.bf || 0) ? (g.bf + (g.bf === 1 ? ' Fehlversuch' : ' Fehlversuche') + ' auf dem Weg.') : 'Ohne einen einzigen Fehlversuch!') + '</div></div>';
+    else {
+      h += '<div style="text-align:center;font-size:.85rem">Fehlversuche: <b>' + (g.bf || 0) + '</b></div>';
+      if (isMe) h += '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="busflip" style="flex:1;font-size:1.15rem;padding:14px">🃏 Nächste Karte umdrehen</button></div>';
+    }
   }
   return h + leave;
 }
+function busEnd(g, nt, nd, upd) {
+  // Ende der Raterunde: Pyramide mit 10 Karten legen (4-3-2-1)
+  if (nd >= 4) { upd.ph = 2; upd.py = g.deck.slice(upd.rd !== undefined ? upd.rd : (g.rd || 0), (upd.rd !== undefined ? upd.rd : (g.rd || 0)) + 10); upd.pr = 0; upd.d = 0; upd.tu = 0; }
+  return upd;
+}
 function busAnswer(a) {
-  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || MP.busy) return; const order = g.order || [], n = order.length; if (order[g.tu || 0] !== MP.uid) return;
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 1 || MP.busy) return; const order = g.order || [], n = order.length; if (order[g.tu || 0] !== MP.uid) return;
   const d = g.d || 0, mine = (g.pl || {})[MP.uid] || { c: [], w: 0 }, c = g.deck[g.rd || 0], ok = busEval(d, a, mine.c, c), nm = { c: mine.c.concat([c]), w: mine.w + (ok ? 0 : 1) };
-  const upd = { ['pl.' + MP.uid]: nm, rd: (g.rd || 0) + 1, v: (g.v || 0) + 1, tt: Date.now(), last: { u: MP.uid, d, c, ok } };
-  if (d >= 3) { upd.d = 0; upd.tu = ((g.tu || 0) + 1) % n; if ((g.tu || 0) + 1 >= n) { upd.st = 'done'; const all = Object.assign({}, g.pl || {}, { [MP.uid]: nm }); let best = order[0], bw = -1; order.forEach(u => { const w = (all[u] || {}).w || 0; if (w > bw) { bw = w; best = u; } }); upd.win = best; } } else upd.d = d + 1;
-  MP.busy = true; F.updateDoc(dref('mpgames', g.id), upd).catch(e => { console.warn(e); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
+  const nt = ((g.tu || 0) + 1) % n, nd = nt === 0 ? d + 1 : d;
+  const upd = busEnd(g, nt, nd, { ['pl.' + MP.uid]: nm, rd: (g.rd || 0) + 1, v: (g.v || 0) + 1, tt: Date.now(), last: { u: MP.uid, d, c, ok }, tu: nt, d: nd });
+  busSend(g, upd);
+}
+function busSend(g, upd) { MP.busy = true; F.updateDoc(dref('mpgames', g.id), upd).catch(e => { console.warn(e); shipToast('Zug nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; }); }
+// Pyramide: der Eröffner deckt auf, jeder legt für sich ab
+function busReveal() { const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 2 || g.host !== MP.uid || MP.busy || (g.pr || 0) >= 10) return; busSend(g, { pr: (g.pr || 0) + 1, v: (g.v || 0) + 1, tt: Date.now() }); }
+function busLay() {
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 2 || !(g.pr > 0) || MP.busy) return; const k = g.pr - 1, r = cardR(g.py[k]), mine = (g.pl || {})[MP.uid]; if (!mine) return;
+  const keep = mine.c.filter(x => cardR(x) !== r), n = mine.c.length - keep.length; if (!n) return;
+  busSend(g, { ['pl.' + MP.uid]: { c: keep, w: mine.w, l: { k, n } }, v: (g.v || 0) + 1 });
+}
+function busGo() {
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 2 || g.host !== MP.uid || (g.pr || 0) < 10 || MP.busy) return; const order = g.order || [], pl = g.pl || {}, left = u => ((pl[u] || {}).c || []).length, wr = u => (pl[u] || {}).w || 0;
+  const mx = Math.max.apply(null, order.map(left)); let t = order.filter(u => left(u) === mx); const mw = Math.max.apply(null, t.map(wr)); t = t.filter(u => wr(u) === mw);
+  const bd = t[Math.floor(Math.random() * t.length)], from = (g.rd || 0) + 10;
+  busSend(g, { ph: 3, bd, br: g.deck.slice(from, from + 5), bi: 0, bf: 0, bl: null, v: (g.v || 0) + 1, tt: Date.now() });
+}
+function busFlip() {
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 3 || g.bd !== MP.uid || MP.busy) return; const i = g.bi || 0, c = (g.br || [])[i]; if (c === undefined) return; const bad = busFace(c), upd = { v: (g.v || 0) + 1, tt: Date.now() };
+  if (bad) { upd.bi = 0; upd.bf = (g.bf || 0) + 1; upd.bl = { i, c, bad: true }; } else { upd.bi = i + 1; upd.bl = { i, c, bad: false }; if (i + 1 >= (g.br || []).length) { upd.st = 'done'; upd.win = MP.uid; } }
+  busSend(g, upd);
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
 const MINI = [
@@ -12205,7 +12253,7 @@ const MINI18 = [
   { k: 'nie', t: 'Ich hab noch nie', i: '🙊', d: 'Bis 10 Spieler, jeder am eigenen Handy' },
   { k: 'eher', t: 'Wer würde eher', i: '👉', d: 'Bis 10 Spieler, alle stimmen ab' },
   { k: 'kings', t: 'Kings Cup', i: '👑', d: 'Bis 10 Spieler, Karten mit Regeln' },
-  { k: 'bus', t: 'Busfahrer', i: '🚌', d: 'Bis 10 Spieler, Kartenfragen reihum' }
+  { k: 'bus', t: 'Busfahrer', i: '🚌', d: 'Bis 9 Spieler, Raten, Pyramide und Busfahrt' }
 ];
 let MN = null;
 function miniOpen(adult) {

@@ -771,6 +771,7 @@ service cloud.firestore {
     }
 
     // Strichliste – Mehrspieler (seit v2.56.0): Narren-Stein-Papier (nsp, bis 10) und Mensch ärgere dich nicht (men, bis 4), Flaschendrehen (bot, bis 10); ab v2.68.0 Spiele ab 18 (nie, eher, kings, bus und bot, bis 10, nicht für Minderjährige); eine Runde = ein Dokument
+    // Busfahrer (bus) seit v2.70.0 in drei Phasen (ph 1 Raten, 2 Pyramide, 3 Busfahrt): Pyramide py/pr und Busfahrt bd/br/bi/bf/bl; in Phase 2 legt jeder Mitspieler nur eigene Karten ab, in Phase 3 spielt nur der Busfahrer
     // Seit v2.69.0: Gäste ohne Konto (anonyme Anmeldung über Einladungslink) dürfen einer offenen Runde beitreten und mitspielen,
     // wenn der Super-Admin das in config/guests erlaubt hat (on = Gäste zugelassen, u18 = auch Spiele ab 18). Sie legen keine Runden an.
     function guestOn() {
@@ -790,9 +791,16 @@ service cloud.firestore {
           && resource.data.order[resource.data.tu] == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rd', 'tu', 'v', 'tt', 'last', 'st', 'win']))
         || (resource.data.st == 'play' && resource.data.gm == 'bus' && request.auth.uid in resource.data.p
-          && resource.data.order[resource.data.tu] == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pl', 'rd', 'tu', 'd', 'v', 'tt', 'last', 'st', 'win'])
+          && resource.data.get('ph', 1) == 1 && resource.data.order[resource.data.tu] == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pl', 'rd', 'tu', 'd', 'v', 'tt', 'last', 'st', 'win', 'ph', 'py', 'pr'])
           && request.resource.data.pl.diff(resource.data.pl).affectedKeys().hasOnly([request.auth.uid]))
+        || (resource.data.st == 'play' && resource.data.gm == 'bus' && request.auth.uid in resource.data.p
+          && resource.data.get('ph', 1) == 2
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pl', 'v'])
+          && request.resource.data.pl.diff(resource.data.pl).affectedKeys().hasOnly([request.auth.uid]))
+        || (resource.data.st == 'play' && resource.data.gm == 'bus' && resource.data.get('ph', 1) == 3
+          && resource.data.get('bd', '') == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bi', 'bf', 'bl', 'v', 'tt', 'st', 'win']))
         || (resource.data.st == 'play' && resource.data.gm == 'bot' && request.auth.uid in resource.data.p
           && resource.data.order[resource.data.tu] == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['d', 'tu', 'v', 'tt', 'rd', 'last']));
@@ -807,7 +815,7 @@ service cloud.firestore {
         && request.resource.data.p.size() == 1 && request.auth.uid in request.resource.data.p;
       allow update: if (slActive() && (
         (resource.data.host == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl', 'ph', 'py', 'pr', 'bd', 'br', 'bi', 'bf', 'bl'])
           && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4))
         || (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
           && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
