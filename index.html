@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.70.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.70.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -12193,7 +12193,7 @@ function busHTML(g) {
     if (host) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="' + (pr >= 10 ? 'busgo' : 'busrev') + '" style="flex:1;padding:12px">' + (pr >= 10 ? '🚌 Busfahrer ermitteln' : pr ? 'Nächste Karte aufdecken' : 'Erste Karte aufdecken') + '</button></div>';
     else h += '<small style="display:block;text-align:center">Der Eröffner deckt die nächste Karte auf.</small>';
   } else {
-    const bd = g.bd, br = g.br || [], bi = g.bi || 0, B = g.bl, done = g.st === 'done', isMe = bd === me;
+    const bd = g.bd, br = busRow(g), bi = g.bi || 0, B = g.bl, done = g.st === 'done', isMe = bd === me;
     h += '<div class="sh-box" style="text-align:center"><div class="ug-road"><span class="ug-bus">🚌</span></div><b>' + (isMe ? 'Du bist der Busfahrer!' : esc(mpName(g, bd)) + ' ist der Busfahrer') + '</b><div style="font-size:.85rem;margin-top:4px">Zahlenkarte: weiter. Bube, Dame, König oder Ass: trinken und von vorn.</div>' +
       '<div style="display:flex;justify-content:center;gap:6px;margin-top:10px">' + br.map((c, i) => (i < bi || (done && i <= bi)) ? cardHTML(c) : busBack(i === bi && !done ? 'box-shadow:0 0 0 3px #ffd54f;' : '')).join('') + '</div></div>';
     if (B && !done) h += '<div class="sh-box" style="text-align:center">' + (B.bad ? '<div ' + ug('bl', g.v || 0, 'ug-shake', 0, '', 'font-weight:800;color:#ff8a80;') + '>💥 Bildkarte ' + esc(cardTxt(B.c)) + '! ' + esc(mpName(g, bd)) + ' trinkt und fährt von vorn.</div>' : '<div style="font-weight:800;color:#69f0ae">✅ ' + esc(cardTxt(B.c)) + ' – weiter!</div>') + '</div>';
@@ -12225,15 +12225,17 @@ function busLay() {
   const keep = mine.c.filter(x => cardR(x) !== r), n = mine.c.length - keep.length; if (!n) return;
   busSend(g, { ['pl.' + MP.uid]: { c: keep, w: mine.w, l: { k, n } }, v: (g.v || 0) + 1 });
 }
+const busRow = g => (g.bl && g.bl.row) || (g.br || []).slice(0, 5);
 function busGo() {
   const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 2 || g.host !== MP.uid || (g.pr || 0) < 10 || MP.busy) return; const order = g.order || [], pl = g.pl || {}, left = u => ((pl[u] || {}).c || []).length, wr = u => (pl[u] || {}).w || 0;
   const mx = Math.max.apply(null, order.map(left)); let t = order.filter(u => left(u) === mx); const mw = Math.max.apply(null, t.map(wr)); t = t.filter(u => wr(u) === mw);
   const bd = t[Math.floor(Math.random() * t.length)], from = (g.rd || 0) + 10;
-  busSend(g, { ph: 3, bd, br: g.deck.slice(from, from + 5), bi: 0, bf: 0, bl: null, v: (g.v || 0) + 1, tt: Date.now() });
+  busSend(g, { ph: 3, bd, br: g.deck.slice(from, from + 5).concat(Array.from({ length: 60 }, () => Math.floor(Math.random() * 52))), bi: 0, bf: 0, bl: null, v: (g.v || 0) + 1, tt: Date.now() });
 }
 function busFlip() {
-  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 3 || g.bd !== MP.uid || MP.busy) return; const i = g.bi || 0, c = (g.br || [])[i]; if (c === undefined) return; const bad = busFace(c), upd = { v: (g.v || 0) + 1, tt: Date.now() };
-  if (bad) { upd.bi = 0; upd.bf = (g.bf || 0) + 1; upd.bl = { i, c, bad: true }; } else { upd.bi = i + 1; upd.bl = { i, c, bad: false }; if (i + 1 >= (g.br || []).length) { upd.st = 'done'; upd.win = MP.uid; } }
+  const g = MP.g; if (!g || g.gm !== 'bus' || g.st !== 'play' || (g.ph || 1) !== 3 || g.bd !== MP.uid || MP.busy) return; const row = busRow(g).slice(), i = g.bi || 0, c = row[i]; if (c === undefined) return; const bad = busFace(c), upd = { v: (g.v || 0) + 1, tt: Date.now() };
+  // Bildkarte: trinken und von vorn – die Bildkarte wird durch eine neue ersetzt, die übrigen Karten bleiben liegen (merken!)
+  if (bad) { const f = g.bf || 0, pool = g.br || [], nc = pool.length > 5 ? pool[5 + (f % (pool.length - 5))] : Math.floor(Math.random() * 52); row[i] = nc; upd.bi = 0; upd.bf = f + 1; upd.bl = { i, c, bad: true, row }; } else { upd.bi = i + 1; upd.bl = { i, c, bad: false, row }; if (i + 1 >= row.length) { upd.st = 'done'; upd.win = MP.uid; } }
   busSend(g, upd);
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
