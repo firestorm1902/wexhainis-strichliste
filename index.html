@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.65.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.65.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10404,9 +10404,9 @@ function shipClick(e) {
   const a = b.dataset.sh, g = SH.game, gd = id => dref('shipgames', id);
   const fail = x => { console.warn(x); shipToast('Das hat nicht geklappt'); };
   if (a === 'back') {
-    if (!g) { shipClose(); return; }
-    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); SH.game = null; shipBeat(); shipRender(); return; }
-    if (g.st === 'done') { SH.game = null; SH.fleet = null; shipBeat(); shipRender(); return; }
+    if (!g) { shipClose(); miniOpen(); return; }
+    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); shipClose(); miniOpen(); return; }
+    if (g.st === 'done') { shipClose(); miniOpen(); return; }
     ask('Spiel verlassen? Das zählt als Aufgabe.', { ok: 'Aufgeben', danger: true }).then(ok => { if (ok && SH && SH.game) F.updateDoc(gd(g.id), { st: 'done', win: shipOther(g), res: 'aufgabe', tu: Date.now() }).catch(fail); });
   }
   if (a === 'close') shipClose();
@@ -10608,9 +10608,9 @@ function duelClick(e) {
   const a = b.dataset.du, g = DU.game, gd = id => dref('shipgames', id), fail = x => { console.warn(x); shipToast('Das hat nicht geklappt'); };
   if (a === 'close') { duelClose(); return; }
   if (a === 'back') {
-    if (!g) { duelClose(); return; }
-    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); DU.game = null; duelBeat(); duelRender(); return; }
-    if (g.st === 'done') { DU.game = null; duelBeat(); duelRender(); return; }
+    if (!g) { duelClose(); miniOpen(); return; }
+    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); duelClose(); miniOpen(); return; }
+    if (g.st === 'done') { duelClose(); miniOpen(); return; }
     ask('Spiel verlassen? Das zählt als Aufgabe.', { ok: 'Aufgeben', danger: true }).then(ok => { if (ok && DU && DU.game) F.updateDoc(gd(g.id), { st: 'done', win: duOther(g), res: 'aufgabe', tu: Date.now() }).catch(fail); });
   }
   if (a === 'inv') {
@@ -10707,7 +10707,7 @@ function racePoint(e) {
 }
 function raceClick(e) {
   if (!RC) return; const b = e.target.closest('[data-rc]'); if (!b) return;
-  if (b.dataset.rc === 'close') raceClose(); else if (b.dataset.rc === 'go') raceStart();
+  if (b.dataset.rc === 'close') { raceClose(); miniOpen(); } else if (b.dataset.rc === 'go') raceStart();
 }
 function raceStart() {
   if (!RC || !$('rcCv')) return; cancelAnimationFrame(RC.raf);
@@ -11198,7 +11198,7 @@ function arcMove(e) {
 function arcUp() { if (ARC) ARC.p0 = null; }
 function arcClick(e) {
   if (!ARC) return; const b = e.target.closest('[data-ac]'); if (!b) return;
-  if (b.dataset.ac === 'close') arcClose(); else if (b.dataset.ac === 'go') arcStart();
+  if (b.dataset.ac === 'close') { arcClose(); miniOpen(); } else if (b.dataset.ac === 'go') arcStart();
 }
 function arcStart() {
   if (!ARC || !$('acCv')) return; cancelAnimationFrame(ARC.raf); ARC.s = AG[ARC.g].init(); ARC.state = 'run'; ARC.last = performance.now(); arcMsg('');
@@ -11289,10 +11289,10 @@ async function mpJoin(id) {
   catch (e) { console.warn(e); if (MP) { MP.err = 'Beitreten nicht möglich: ' + ((e && (e.code || e.message)) || 'Fehler'); mpRender(); } }
 }
 async function mpLeave() {
-  const g = MP.g; if (!g) return;
-  if (g.host === MP.uid) { if (g.st === 'play' && !await ask('Die Runde für alle beenden?', { ok: 'Beenden', danger: true })) return; try { await F.deleteDoc(dref('mpgames', g.id)); } catch (e) { console.warn(e); } }
+  const g = MP.g; if (!g) return true;
+  if (g.host === MP.uid) { if (g.st === 'play' && !await ask('Die Runde für alle beenden?', { ok: 'Beenden', danger: true })) return false; try { await F.deleteDoc(dref('mpgames', g.id)); } catch (e) { console.warn(e); } }
   else if (g.st === 'lobby') { try { await F.updateDoc(dref('mpgames', g.id), { ['p.' + MP.uid]: F.deleteField() }); } catch (e) { console.warn(e); } }
-  if (!MP) return; if (MP.docUn) { MP.docUn(); MP.docUn = null; } MP.g = null; MP.id = null; mpCur(''); mpRender();
+  if (!MP) return false; if (MP.docUn) { MP.docUn(); MP.docUn = null; } MP.g = null; MP.id = null; mpCur(''); return true;
 }
 function mpStart() {
   const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'lobby') return; const ids = Object.keys(g.p);
@@ -11744,7 +11744,7 @@ function mpClick(e) {
 function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
-  if (a === 'close') mpClose(); else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave(); else if (a === 'start') mpStart();
+  if (a === 'close') { mpClose(); miniOpen(); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { mpClose(); miniOpen(); } }); else if (a === 'start') mpStart();
   else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
@@ -11814,7 +11814,7 @@ function miniRender() {
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
