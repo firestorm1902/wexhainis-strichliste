@@ -1115,7 +1115,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.57.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.57.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7870,12 +7870,15 @@ function mpSub(id) {
 }
 async function mpCreate() {
   const id = newId(), uid = MP.uid;
-  try { await F.setDoc(dref('mpgames', id), { gm: MP.gm, host: uid, hN: myName(), st: 'lobby', p: { [uid]: { n: myName(), g: myGroup() || '' } }, hb: Date.now(), t: Date.now() }); mpSub(id); }
-  catch (e) { console.warn(e); shipToast('Runde konnte nicht eröffnet werden'); }
+  // Lobby sofort lokal anzeigen (nicht auf die Server-Bestätigung warten); Fehler melden
+  const pr = F.setDoc(dref('mpgames', id), { gm: MP.gm, host: uid, hN: myName(), st: 'lobby', p: { [uid]: { n: myName(), g: myGroup() || '' } }, hb: Date.now(), t: Date.now() });
+  mpSub(id);
+  try { await Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj({ code: 'timeout' }), 8000))]); }
+  catch (e) { console.warn(e); if (MP && MP.id === id) { if (MP.docUn) { MP.docUn(); MP.docUn = null; } MP.g = null; MP.id = null; mpCur(''); mpRender(); } shipToast('Runde konnte nicht eröffnet werden (' + (e && e.code || 'Fehler') + ')'); }
 }
 async function mpJoin(id) {
   try { await F.updateDoc(dref('mpgames', id), { ['p.' + MP.uid]: { n: myName(), g: myGroup() || '' } }); mpSub(id); }
-  catch (e) { console.warn(e); shipToast('Beitreten nicht möglich'); }
+  catch (e) { console.warn(e); shipToast('Beitreten nicht möglich (' + (e && e.code || 'Fehler') + ')'); }
 }
 async function mpLeave() {
   const g = MP.g; if (!g) return;
