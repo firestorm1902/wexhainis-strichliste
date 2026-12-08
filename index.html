@@ -905,6 +905,20 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 [data-theme=dark] .sc.ship{background:#2c3a6e}[data-theme=dark] .sc.pend{background:#5a4b12}[data-theme=dark] .sc.sunk{background:#5a2323}
 [data-theme=dark] .sc.tap:active{background:#2a3050}[data-theme=dark] .sc.miss::after{color:#8d9acb}[data-theme=dark] .sc.hit::after{color:#ff7a70}
 [data-theme=dark] .chip.off{color:#ff7a70;border-color:#ff7a70}
+.dpl{padding:3px 10px;border-radius:999px;border:2px solid #1b2a6b}.dpl.pa,.dc.pa{background:#ffd9d6}.dpl.pb,.dc.pb{background:#fff0b3}
+.dgrid{display:grid;gap:5px;padding:6px;border:2px solid #1b2a6b;border-radius:12px;background:#dfe9ff;margin:8px 0}
+.dgrid.c4{grid-template-columns:repeat(7,1fr)}.dgrid.ttt{grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+.dc{aspect-ratio:1;min-width:0;border:2px solid #1b2a6b;border-radius:50%;background:#fff;padding:0;margin:0;display:flex;align-items:center;justify-content:center;font:inherit;font-size:min(6.4vw,26px);line-height:1;color:inherit;cursor:default;-webkit-appearance:none;appearance:none;touch-action:manipulation}
+.dgrid.ttt .dc{border-radius:14px;font-size:min(14vw,56px)}
+.dc.tap{cursor:pointer}.dc.tap:active{background:#e8efff}.dc.lst{outline:3px solid #f5a000;outline-offset:1px}.dc.win{outline:4px solid #2e9d4f;outline-offset:1px}
+.rc-hud{display:flex;justify-content:space-between;font-weight:600;margin:4px 2px}
+.rc-wrap{position:relative;max-width:360px;margin:0 auto;border:2px solid #1b2a6b;border-radius:12px;overflow:hidden;touch-action:manipulation}
+.rc-wrap canvas{display:block;width:100%;height:auto}
+.rc-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:rgba(251,250,243,.88);color:#1b2a6b;padding:16px;line-height:1.5}.rc-msg[hidden]{display:none}
+.rc-big{font-size:2.2rem;font-weight:700}.sh-row.me{background:#fff0b3}
+[data-theme=dark] .dpl{border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dpl.pa,[data-theme=dark] .dc.pa{background:#6b2a2a}[data-theme=dark] .dpl.pb,[data-theme=dark] .dc.pb{background:#6b5a14}
+[data-theme=dark] .dgrid{background:#232a4a;border-color:#8da2ff}[data-theme=dark] .dc{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dc.tap:active{background:#2a3050}
+[data-theme=dark] .rc-wrap{border-color:#8da2ff}[data-theme=dark] .rc-msg{background:rgba(21,22,27,.9);color:#dbe3ff}[data-theme=dark] .sh-row.me{background:#5a4b12}
 @keyframes shfall{to{transform:translateY(110vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
 </style>
@@ -1097,7 +1111,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.50.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.51.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7044,7 +7058,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') msgMine();
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
-    if (!isPending() && shipKeyword(text)) { shipOpen(); return; } // Easter Egg: keine Nachricht an den Posteingang
+    const gk = gameKeyword(text); if (!isPending() && gk) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
@@ -7075,9 +7089,9 @@ function shipOpen() {
   const uid = S.user.uid;
   SH = { uid, gA: [], gB: [], lobby: [], game: null, fleet: null, draft: null, lock: false, unsubs: [], timers: [] };
   const sub = (q, fn) => SH.unsubs.push(F.onSnapshot(q, fn, err => console.warn('schiffe', err)));
-  sub(F.query(col('shiplobby')), snap => { SH.lobby = snap.docs.map(d => d.data()); shipRender(); });
-  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); shipSync(); });
-  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); shipSync(); });
+  sub(F.query(col('shiplobby')), snap => { SH.lobby = snap.docs.map(d => d.data()).filter(x => !x.gm || x.gm === 'ship'); shipRender(); });
+  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
+  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
   shipBeat(); SH.timers.push(setInterval(shipBeat, 15000), setInterval(shipRender, 10000));
   shipRender();
 }
@@ -7300,6 +7314,245 @@ function shipRender() {
   const sc = el.scrollTop;
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-sh="back">‹ Zurück</button><h2>Schiffe versenken</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   el.scrollTop = sc;
+}
+/* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
+   Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
+   Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
+const GAME_KW = { schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race' };
+const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
+function gameOpen(k) { if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else duelOpen(k); }
+const DUEL = { c4: { title: 'Vier gewinnt', rule: 'Tippe auf eine Spalte, der Stein fällt nach unten. Wer zuerst vier in einer Reihe hat, gewinnt.' }, ttt: { title: 'Tic Tac Toe', rule: 'Wer zuerst drei in einer Reihe hat, gewinnt.' } };
+let DU = null;
+const duOther = g => g.a === DU.uid ? g.b : g.a;
+const duName = (g, u) => (u === g.a ? g.aN : g.bN) || 'Spieler';
+const duSym = (g, u) => shipSym(u === g.a ? g.aG : g.bG);
+function duelOpen(gm) {
+  if (!S.user || !S.meDoc) return;
+  if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
+  closeModal();
+  let el = $('duel');
+  if (!el) { el = document.createElement('div'); el.id = 'duel'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', duelClick); document.body.appendChild(el); }
+  el.setAttribute('aria-label', DUEL[gm].title); el.hidden = false; document.body.style.overflow = 'hidden';
+  const uid = S.user.uid, mine = x => (x.gm || 'ship') === gm;
+  DU = { gm, uid, lobby: [], gA: [], gB: [], game: null, lock: false, unsubs: [], timers: [] };
+  const sub = (q, fn) => DU.unsubs.push(F.onSnapshot(q, fn, err => console.warn('duel', err)));
+  sub(F.query(col('shiplobby')), snap => { DU.lobby = snap.docs.map(d => d.data()).filter(mine); duelRender(); });
+  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { DU.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(mine); duelSync(); });
+  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { DU.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(mine); duelSync(); });
+  duelBeat(); DU.timers.push(setInterval(duelBeat, 15000), setInterval(duelRender, 10000));
+  duelRender();
+}
+function duelClose() {
+  if (!DU) return;
+  DU.unsubs.forEach(u => { try { u(); } catch (e) {} }); DU.timers.forEach(clearInterval);
+  F.deleteDoc(dref('shiplobby', DU.uid)).catch(() => {});
+  DU = null; const el = $('duel'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
+}
+function duelBeat() {
+  if (!DU) return; const g = DU.game, now = Date.now();
+  if (g && g.st === 'play') F.updateDoc(dref('shipgames', g.id), { ['hb.' + DU.uid]: now }).catch(() => {});
+  else if (!g || g.st === 'invite') F.setDoc(dref('shiplobby', DU.uid), { uid: DU.uid, name: myName(), grp: myGroup() || '', t: now, gm: DU.gm }).catch(() => {});
+}
+function duelSync() {
+  if (!DU) return; const now = Date.now(); DU.lock = false;
+  const all = DU.gA.concat(DU.gB).sort((x, y) => (y.tu || y.t || 0) - (x.tu || x.t || 0));
+  all.forEach(g => { const age = now - (g.tu || g.t || 0); if ((g.st === 'invite' && age > 180000) || (g.st === 'done' && age > 3600000) || age > 21600000) F.deleteDoc(dref('shipgames', g.id)).catch(() => {}); });
+  const live = all.filter(g => g.st !== 'invite' || now - g.t < 180000), prev = DU.game;
+  let g = prev && live.find(x => x.id === prev.id);
+  if (!g) g = live.find(x => x.st === 'play') || live.find(x => x.st === 'invite') || null;
+  if (prev && !g && prev.st !== 'done') shipToast('Das Spiel wurde beendet.');
+  DU.game = g;
+  if (g && g.st === 'play' && (!prev || prev.id !== g.id || prev.st !== 'play')) F.deleteDoc(dref('shiplobby', DU.uid)).catch(() => {});
+  else if (!g && prev) duelBeat();
+  duelRender();
+}
+// Spielstand aus den Zügen (mv): c4 = Spaltennummer 0–6, ttt = Feld 0–8; wer anfängt, steht in first
+function duelCalc(g) {
+  const mv = g.mv || [], two = [g.first, g.first === g.a ? g.b : g.a], c4 = g.gm === 'c4', W = c4 ? 7 : 3, H = c4 ? 6 : 3, N = c4 ? 4 : 3;
+  const grid = Array.from({ length: H }, () => Array(W).fill(null)); let win = null, line = [], last = null;
+  mv.forEach((m, i) => {
+    if (win) return; const u = two[i % 2]; let r, c;
+    if (c4) { c = m; r = H - 1; while (r >= 0 && grid[r][c]) r--; if (r < 0) return; } else { r = Math.floor(m / 3); c = m % 3; }
+    grid[r][c] = u; last = [r, c];
+    [[0, 1], [1, 0], [1, 1], [1, -1]].forEach(([dr, dc]) => {
+      const cells = [[r, c]];
+      [1, -1].forEach(sg => { let a = r + dr * sg, b = c + dc * sg; while (a >= 0 && a < H && b >= 0 && b < W && grid[a][b] === u) { cells.push([a, b]); a += dr * sg; b += dc * sg; } });
+      if (cells.length >= N) { win = u; line = cells; }
+    });
+  });
+  const full = mv.length >= W * H;
+  return { grid, win, line, last, draw: !win && full, turn: win || full ? null : two[mv.length % 2], W, H };
+}
+function duelMove(m) {
+  const g = DU.game; if (!g || g.st !== 'play' || DU.lock) return;
+  const C = duelCalc(g); if (C.turn !== DU.uid) return;
+  if (g.gm === 'c4' ? C.grid[0][m] : C.grid[Math.floor(m / 3)][m % 3]) return;
+  const nmv = (g.mv || []).concat([m]), upd = { mv: nmv, tu: Date.now() }, C2 = duelCalc(Object.assign({}, g, { mv: nmv }));
+  if (C2.win || C2.draw) { upd.st = 'done'; upd.win = C2.win || 'draw'; }
+  DU.lock = true;
+  F.updateDoc(dref('shipgames', g.id), upd).catch(e => { console.warn(e); shipToast('Zug nicht gesendet'); DU.lock = false; });
+}
+function duelClick(e) {
+  if (!DU) return;
+  const cell = e.target.closest('.dc'); if (cell) { duelMove(+cell.dataset.m); return; }
+  const b = e.target.closest('[data-du]'); if (!b) return;
+  const a = b.dataset.du, g = DU.game, gd = id => dref('shipgames', id), fail = x => { console.warn(x); shipToast('Das hat nicht geklappt'); };
+  if (a === 'close') { duelClose(); return; }
+  if (a === 'back') {
+    if (!g) { duelClose(); return; }
+    if (g.st === 'invite') { F.deleteDoc(gd(g.id)).catch(fail); DU.game = null; duelBeat(); duelRender(); return; }
+    if (g.st === 'done') { DU.game = null; duelBeat(); duelRender(); return; }
+    ask('Spiel verlassen? Das zählt als Aufgabe.', { ok: 'Aufgeben', danger: true }).then(ok => { if (ok && DU && DU.game) F.updateDoc(gd(g.id), { st: 'done', win: duOther(g), res: 'aufgabe', tu: Date.now() }).catch(fail); });
+  }
+  if (a === 'inv') {
+    const p = DU.lobby.find(x => x.uid === b.dataset.u); if (!p) return; const now = Date.now();
+    F.setDoc(dref('shipgames', newId('shipgames')), { gm: DU.gm, a: DU.uid, b: p.uid, aN: myName(), bN: p.name || '', aG: myGroup() || '', bG: p.grp || '', st: 'invite', first: Math.random() < .5 ? DU.uid : p.uid, mv: [], sh: [], rdy: {}, hb: {}, t: now, tu: now }).catch(fail);
+  }
+  if (a === 'yes' && g) F.updateDoc(gd(g.id), { st: 'play', tu: Date.now() }).catch(fail);
+  if (a === 'no' && g) { F.deleteDoc(gd(g.id)).catch(fail); DU.game = null; duelBeat(); duelRender(); }
+  if (a === 'end' && g) F.updateDoc(gd(g.id), { st: 'done', win: DU.uid, res: 'weg', tu: Date.now() }).catch(fail);
+}
+function duelHead(g) {
+  const o = duOther(g), pc = u => u === g.a ? 'pa' : 'pb';
+  return '<div class="sh-vs"><span class="dpl ' + pc(DU.uid) + '">' + duSym(g, DU.uid) + ' <b>' + esc(duName(g, DU.uid)) + '</b></span><em>gegen</em><span class="dpl ' + pc(o) + '">' + duSym(g, o) + ' <b>' + esc(duName(g, o)) + '</b></span></div>';
+}
+function duelLobbyHTML() {
+  const now = Date.now(), L = DU.lobby.filter(p => p.uid !== DU.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
+  return '<p class="sh-lead">Du bist in der Lobby: <span class="sym">' + shipSym(myGroup()) + '</span> <b>' + esc(myName()) + '</b></p><h3>Wer will noch spielen?</h3>' +
+    (L.length ? L.map(p => '<div class="sh-row"><span class="sym">' + shipSym(p.grp) + '</span><span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+      : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand dasselbe Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
+    '<p class="sh-rule">' + DUEL[DU.gm].rule + '</p>';
+}
+function duelBoardHTML(g, C, myTurn) {
+  const hl = {}; (C.win ? C.line : []).forEach(([r, c]) => { hl[r + ',' + c] = 1; });
+  let h = '<div class="dgrid ' + g.gm + '" role="grid">';
+  for (let r = 0; r < C.H; r++) for (let c = 0; c < C.W; c++) {
+    const u = C.grid[r][c], m = g.gm === 'c4' ? c : r * 3 + c; let cls = 'dc' + (u ? (u === g.a ? ' pa' : ' pb') : '');
+    if (hl[r + ',' + c]) cls += ' win'; else if (C.last && C.last[0] === r && C.last[1] === c) cls += ' lst';
+    if (myTurn && (g.gm === 'c4' ? !C.grid[0][c] : !u)) cls += ' tap';
+    h += '<button type="button" class="' + cls + '" data-m="' + m + '" aria-label="' + (g.gm === 'c4' ? 'Spalte ' + (c + 1) : 'Feld ' + (m + 1)) + '">' + (u ? duSym(g, u) : '') + '</button>';
+  }
+  return h + '</div>';
+}
+function duelPlayHTML(g) {
+  const me = DU.uid, o = duOther(g), done = g.st === 'done', C = duelCalc(g), turn = done ? null : C.turn, myTurn = turn === me;
+  let msg;
+  if (done) msg = g.win === me ? '🎉 <b>Gewonnen!</b>' : g.win === 'draw' ? '🤝 <b>Unentschieden.</b>' : '💥 <b>Verloren.</b>';
+  else msg = myTurn ? '<b>Du bist dran.</b>' : esc(duName(g, o)) + ' ist dran …';
+  if (done && g.res === 'aufgabe') msg += '<br><small>' + (g.win === me ? esc(duName(g, o)) + ' hat aufgegeben.' : 'Du hast aufgegeben.') + '</small>';
+  if (done && g.res === 'weg') msg += '<br><small>Das Spiel wurde beendet, weil ein Spieler weg war.</small>';
+  const hbO = (g.hb || {})[o], lost = !done && hbO && Date.now() - hbO > 75000 && Date.now() - (g.tu || 0) > 75000;
+  let h = duelHead(g) + '<div class="sh-status' + (myTurn ? ' my' : '') + '">' + msg + '</div>';
+  if (lost) h += '<div class="sh-box"><p>' + esc(duName(g, o)) + ' antwortet nicht mehr.</p><button class="sbtn pri" data-du="end">Spiel beenden</button></div>';
+  h += duelBoardHTML(g, C, myTurn && !done);
+  if (done) h += '<div class="sh-btns" style="margin-top:12px"><button class="sbtn pri" data-du="back" style="flex:1">Zur Lobby</button><button class="sbtn" data-du="close">Schließen</button></div>' + (g.win === me ? '<div class="sh-conf" aria-hidden="true">' + Array.from({ length: 14 }, (_, i) => '<span style="left:' + (i * 7 + 2) + '%;animation-delay:' + (i % 5) * .25 + 's">' + duSym(g, me) + '</span>').join('') + '</div>' : '');
+  return h;
+}
+function duelRender() {
+  const el = $('duel'); if (!el || el.hidden || !DU) return;
+  const g = DU.game; let body;
+  if (!g) body = duelLobbyHTML();
+  else if (g.st === 'invite') body = duelHead(g) + (g.b === DU.uid
+    ? '<div class="sh-box"><p><b>' + esc(g.aN) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(g.bN) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+  else body = duelPlayHTML(g);
+  const sc = el.scrollTop;
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-du="back">‹ Zurück</button><h2>' + DUEL[DU.gm].title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  el.scrollTop = sc;
+}
+
+/* ---------- Autorennen: allein gegen die Strecke, Bestenliste in racescores (beste Fahrt pro Person) ---------- */
+let RC = null;
+const RC_X = [90, 180, 270], RC_COL = ['#2e7d32', '#1565c0', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457'];
+function raceOpen() {
+  if (!S.user || !S.meDoc) return;
+  closeModal();
+  let el = $('race');
+  if (!el) { el = document.createElement('div'); el.id = 'race'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Autorennen'); el.addEventListener('click', raceClick); el.addEventListener('pointerdown', racePoint); document.body.appendChild(el); }
+  el.hidden = false; document.body.style.overflow = 'hidden';
+  let lb = 0; try { lb = +localStorage.getItem('race_best_' + S.user.uid) || 0; } catch (e) {}
+  RC = { uid: S.user.uid, board: [], best: lb, state: 'ready', run: null, raf: 0, unsubs: [], key: ev => { if (ev.key === 'ArrowLeft') raceLane(-1); if (ev.key === 'ArrowRight') raceLane(1); if (ev.key === ' ' || ev.key === 'Enter') { if (RC.state !== 'run') raceStart(); } } };
+  document.addEventListener('keydown', RC.key);
+  RC.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(60)), snap => { RC.board = snap.docs.map(d => d.data()); const m = RC.board.find(x => x.uid === RC.uid); if (m && m.best > RC.best) RC.best = m.best; raceBoard(); }, err => console.warn('race', err)));
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-rc="close">‹ Zurück</button><h2>Autorennen</h2></div>' +
+    '<div class="rc-hud"><span id="rcScore">0 m</span><span id="rcBest"></span></div>' +
+    '<div class="rc-wrap"><canvas id="rcCv" width="360" height="520" aria-label="Rennstrecke"></canvas><div id="rcMsg" class="rc-msg"></div></div>' +
+    '<div class="sh-btns"><button class="sbtn" data-rc="L" style="flex:1;font-size:1.4rem">◀</button><button class="sbtn" data-rc="R" style="flex:1;font-size:1.4rem">▶</button></div>' +
+    '<div id="rcBoard"></div></div><div id="shToast" class="shtoast" role="status"></div>';
+  raceMsg('<b>Autorennen</b><br>Weiche den Autos und Absperrungen aus. Tippe links oder rechts, oder nutze ◀ ▶.<br><button class="sbtn pri" data-rc="go">Start</button>');
+  raceDraw(); raceBoard();
+}
+function raceClose() {
+  if (!RC) return; cancelAnimationFrame(RC.raf); document.removeEventListener('keydown', RC.key); RC.unsubs.forEach(u => { try { u(); } catch (e) {} });
+  RC = null; const el = $('race'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
+}
+function raceMsg(h) { const m = $('rcMsg'); if (!m) return; m.innerHTML = h || ''; m.hidden = !h; const b = $('rcBest'); if (b && RC) b.textContent = RC.best ? 'Bestleistung: ' + RC.best + ' m' : ''; }
+function raceLane(d) { if (!RC || RC.state !== 'run') return; RC.run.lane = Math.max(0, Math.min(2, RC.run.lane + d)); }
+function racePoint(e) {
+  if (!RC || RC.state !== 'run') return;
+  const b = e.target.closest('[data-rc]'); if (b && (b.dataset.rc === 'L' || b.dataset.rc === 'R')) { raceLane(b.dataset.rc === 'L' ? -1 : 1); return; }
+  const cv = e.target.closest('#rcCv'); if (cv) { const r = cv.getBoundingClientRect(); raceLane(e.clientX < r.left + r.width / 2 ? -1 : 1); }
+}
+function raceClick(e) {
+  if (!RC) return; const b = e.target.closest('[data-rc]'); if (!b) return;
+  if (b.dataset.rc === 'close') raceClose(); else if (b.dataset.rc === 'go') raceStart();
+}
+function raceStart() {
+  if (!RC || !$('rcCv')) return; cancelAnimationFrame(RC.raf);
+  RC.run = { lane: 1, x: RC_X[1], obs: [], t: 0, dist: 0, spawn: 300, road: 0, last: performance.now() }; RC.state = 'run'; raceMsg('');
+  RC.raf = requestAnimationFrame(raceFrame);
+}
+function raceHit(r) {
+  return r.obs.some(o => Math.abs(RC_X[o.lane] - r.x) < 34 && Math.abs(o.y - 440) < (o.kind === 'cone' ? 48 : 64));
+}
+function raceFrame(now) {
+  if (!RC || RC.state !== 'run') return;
+  const r = RC.run, dt = Math.min(.04, (now - r.last) / 1000); r.last = now; r.t += dt;
+  const v = Math.min(560, 200 + r.t * 9); r.dist += v * dt; r.road = (r.road + v * dt) % 60;
+  r.x += (RC_X[r.lane] - r.x) * Math.min(1, dt * 14);
+  r.spawn -= v * dt;
+  if (r.spawn <= 0) {
+    const a = Math.floor(Math.random() * 3), two = Math.random() < Math.min(.45, r.t / 60), lanes = [a];
+    if (two) lanes.push((a + 1 + Math.floor(Math.random() * 2)) % 3);
+    lanes.forEach(l => r.obs.push({ lane: l, y: -70, kind: Math.random() < .3 ? 'cone' : 'car', col: RC_COL[Math.floor(Math.random() * RC_COL.length)] }));
+    r.spawn = (two ? 380 : 230) + Math.random() * 170;
+  }
+  r.obs.forEach(o => { o.y += v * dt; }); r.obs = r.obs.filter(o => o.y < 620);
+  $('rcScore').textContent = Math.floor(r.dist / 10) + ' m';
+  raceDraw();
+  if (raceHit(r)) { raceOver(Math.floor(r.dist / 10)); return; }
+  RC.raf = requestAnimationFrame(raceFrame);
+}
+function raceCar(ctx, x, y, col, sym) {
+  ctx.fillStyle = '#111'; ctx.fillRect(x - 25, y - 38, 8, 20); ctx.fillRect(x + 17, y - 38, 8, 20); ctx.fillRect(x - 25, y + 18, 8, 20); ctx.fillRect(x + 17, y + 18, 8, 20);
+  ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - 20, y - 44, 40, 88, 9); else ctx.rect(x - 20, y - 44, 40, 88); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x - 14, y - 26, 28, 12); ctx.fillRect(x - 14, y + 18, 28, 8);
+  if (sym) { ctx.font = '22px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sym, x, y + 1); }
+}
+function raceDraw() {
+  const cv = $('rcCv'); if (!cv || !RC) return; const ctx = cv.getContext('2d'), r = RC.run || { road: 0, obs: [], x: RC_X[1] };
+  ctx.fillStyle = '#4c9a52'; ctx.fillRect(0, 0, 360, 520); ctx.fillStyle = '#5b5f66'; ctx.fillRect(45, 0, 270, 520);
+  ctx.fillStyle = '#fff'; ctx.fillRect(41, 0, 4, 520); ctx.fillRect(315, 0, 4, 520);
+  for (let y = -60 + r.road; y < 520; y += 60) { ctx.fillRect(133, y, 4, 30); ctx.fillRect(223, y, 4, 30); }
+  r.obs.forEach(o => { if (o.kind === 'cone') { ctx.font = '40px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚧', RC_X[o.lane], o.y); } else raceCar(ctx, RC_X[o.lane], o.y, o.col, ''); });
+  raceCar(ctx, r.x, 440, '#c62828', shipSym(myGroup()));
+}
+function raceOver(score) {
+  RC.state = 'over'; const rec = score > RC.best && score > 0;
+  if (rec) {
+    RC.best = score; try { localStorage.setItem('race_best_' + RC.uid, String(score)); } catch (e) {}
+    F.setDoc(dref('racescores', RC.uid), { uid: RC.uid, name: myName(), grp: myGroup() || '', best: Math.min(50000, score), t: Date.now() }).catch(e => { console.warn(e); shipToast('Bestleistung nicht gespeichert'); });
+  }
+  raceMsg('💥 <b>Crash!</b><br><span class="rc-big">' + score + ' m</span>' + (rec ? '<br>🏆 Neue Bestleistung!' : '') + '<br><button class="sbtn pri" data-rc="go">Nochmal fahren</button>');
+  raceBoard();
+}
+function raceBoard() {
+  const box = $('rcBoard'); if (!box || !RC) return;
+  const B = RC.board.slice().sort((x, y) => y.best - x.best), grp = {};
+  B.forEach(x => { const k = x.grp || ''; if (!grp[k] || x.best > grp[k].best) grp[k] = x; });
+  const G = Object.values(grp).sort((x, y) => y.best - x.best);
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>') +
+    (G.length ? '<h3>Gruppen</h3>' + G.slice(0, 6).map((x, i) => '<div class="sh-row"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(gname(x.grp) || 'Ohne Gruppe') + '<br><small>' + esc(x.name || '') + '</small></span><b>' + x.best + ' m</b></div>').join('') : '');
 }
 function listenMyMsgs() {
   stop('myMsgs'); S.myMsgs = [];
