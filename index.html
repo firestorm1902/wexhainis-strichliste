@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.65.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.65.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11037,7 +11037,7 @@ const AG = {
     }
   },
   run: {
-    title: 'Narrenlauf', icon: '🏃', unit: 'Punkte', desc: 'Allein, wie Temple Run durch die Gasse', ctrl: 'dir',
+    title: 'Narrenlauf', icon: '🏃', once: true, unit: 'Punkte', desc: 'Allein, wie Temple Run durch die Gasse', ctrl: 'dir',
     rule: 'Wische nach links oder rechts (oder Pfeile) für die Spur, nach oben zum Springen, nach unten zum Rutschen. Weiche den Hindernissen aus und sammle Münzen.',
     init: () => ({ dist: 0, lane: 0, px: 0, jh: 0, jv: 0, slide: 0, coins: 0, obs: [], nextW: 40, t: 0, speed: 14 }),
     row(s) {
@@ -11192,7 +11192,8 @@ function arcPoint(e) {
 function arcMove(e) {
   if (!ARC || ARC.state !== 'run' || !ARC.p0 || AG[ARC.g].ctrl !== 'dir') return;
   const dx = e.clientX - ARC.p0[0], dy = e.clientY - ARC.p0[1];
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return; ARC.p0 = [e.clientX, e.clientY];
+  const one = AG[ARC.g].once; // Narrenlauf: ein Wisch = genau eine Bewegung
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < (one ? 30 : 16)) return; ARC.p0 = one ? null : [e.clientX, e.clientY];
   AG[ARC.g].dir(ARC.s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
 }
 function arcUp() { if (ARC) ARC.p0 = null; }
