@@ -1054,7 +1054,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.48.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.49.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3366,6 +3366,9 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaRefresh') kasseLoad(true);
   if (a === 'kaExcel') kasseExcel();
   if (a === 'kaBusDel') kasseBusDel(b.dataset.id);
+  if (a === 'kaBusAll') kasseBusAll(b.dataset.id);
+  if (a === 'kaBusAllDel') kasseBusAllDel(b.dataset.id);
+  if (a === 'kaBusPers') kasseBusPers(b.dataset.u, b.closest('.rw').querySelector('select'));
   if (a === 'busCostEdit') busCostEdit(b.dataset.id);
   if (a === 'kaInv') kasseInvoice(b.dataset.u, +b.dataset.amt || 0);
   if (a === 'kaRcpt') kasseReceipt(b.dataset.u);
@@ -3931,7 +3934,9 @@ function kasseDetail(r) {
   }).join('');
   const drinks = Object.keys(byP).sort((a, b) => byP[b] - byP[a]).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + byP[p] + '× · ' + money(byP[p] * price(p)) + '</small></div>').join('');
   const bl = (K.bus || []).filter(x => x.uid === r.uid).sort((a, b) => dd(a.day).localeCompare(dd(b.day)));
-  const busH = bl.length ? '<h3 class="sub3" style="margin:10px 0 2px">🚌 Buskosten</h3>' + bl.map(x => '<div class="rw"><span></span><span>' + esc(dd(x.day) ? fmtDate(dd(x.day)) : '?') + '<br><small>' + (x.how === 'drink' ? 'beim ersten Getränk' : 'Bus-Check-in') + '</small></span><small>' + money(x.amt) + (kasseCanPay() ? ' <button class="b sm" data-xa="kaBusDel" data-id="' + esc(x.id) + '" aria-label="Buskosten entfernen">✕</button>' : '') + '</small></div>').join('') : '';
+  const busFree = kasseCanPay() ? Object.keys(K.days).filter(i => K.days[i].busCost > 0 && !(K.bus || []).some(x => x.id === i + '_' + r.uid)).sort((a, b) => dd(b).localeCompare(dd(a))).slice(0, 12) : [];
+  const busAdd = busFree.length ? '<div class="rw"><span></span><span><select class="in" style="max-width:100%" aria-label="Tag für Buskosten">' + busFree.map(i => '<option value="' + esc(i) + '">' + esc(dd(i) ? fmtDate(dd(i)) : '?') + (K.days[i].place ? ' · ' + esc(K.days[i].place) : '') + ' · ' + money(K.days[i].busCost) + '</option>').join('') + '</select></span><small><button class="b sm" data-xa="kaBusPers" data-u="' + esc(r.uid) + '">🚌 Buchen</button></small></div>' : '';
+  const busH = (bl.length || busAdd) ? '<h3 class="sub3" style="margin:10px 0 2px">🚌 Buskosten</h3>' + busAdd + bl.map(x => '<div class="rw"><span></span><span>' + esc(dd(x.day) ? fmtDate(dd(x.day)) : '?') + '<br><small>' + (x.how === 'drink' ? 'beim ersten Getränk' : 'Bus-Check-in') + '</small></span><small>' + money(x.amt) + (kasseCanPay() ? ' <button class="b sm" data-xa="kaBusDel" data-id="' + esc(x.id) + '" aria-label="Buskosten entfernen">✕</button>' : '') + '</small></div>').join('') : '';
   return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + busH + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
     '<div style="font-size:.76rem;color:var(--mu);margin:4px 0 0">Zahlungen werden zuerst auf die ältesten Tage angerechnet.</div></div>';
 }
@@ -3940,7 +3945,49 @@ function kasseBusHTML() {
   if (!ids.length) return '';
   return '<details class="pc" data-k="kaBus"><summary><span><b>🚌 Buskosten pro Tag</b></span><small>' + ids.filter(i => D[i].busCost > 0).length + ' mit Kosten</small></summary>' +
     '<div style="font-size:.78rem;color:var(--mu);padding:0 14px 4px">Pro Person und Tag einmal, automatisch beim Bus-Check-in oder beim ersten Getränk. Nur die letzten 12 Tage.</div>' +
-    ids.map(i => '<div class="rw"><span></span><span>' + esc(D[i].date ? fmtDate(D[i].date) : '?') + (D[i].place ? ' · ' + esc(D[i].place) : '') + '</span><small>' + (D[i].busCost > 0 ? money(D[i].busCost) : 'keine') + (can ? ' <button class="b sm" data-xa="busCostEdit" data-id="' + esc(i) + '">Ändern</button>' : '') + '</small></div>').join('') + '</details>';
+    ids.map(i => '<div class="rw"><span></span><span>' + esc(D[i].date ? fmtDate(D[i].date) : '?') + (D[i].place ? ' · ' + esc(D[i].place) : '') + '</span><small>' + (D[i].busCost > 0 ? money(D[i].busCost) : 'keine') + (can ? ' <button class="b sm" data-xa="busCostEdit" data-id="' + esc(i) + '">Ändern</button>' : '') + (kasseCanPay() && D[i].busCost > 0 ? '<br><button class="b sm" data-xa="kaBusAll" data-id="' + esc(i) + '">Alle buchen</button> <button class="b sm" data-xa="kaBusAllDel" data-id="' + esc(i) + '">Alle entfernen</button>' : '') + '</small></div>').join('') + '</details>';
+}
+// Nachträglich buchen/entfernen (Kassenwart, Super-Admin) – auch für abgeschlossene Tage. Betrag = days.busCost, pro Person und Tag einmal.
+async function kasseBusPut(dayId, uids) {
+  const K = S.kasse, day = K.days[dayId], amt = day ? Math.round(+day.busCost * 100) / 100 : 0;
+  if (!(amt > 0)) { toast('Für diesen Tag sind keine Buskosten festgelegt'); return 0; }
+  let ok = 0, ci = new Set();
+  try { (await F.getDocs(F.query(col('checkins'), F.where('day', '==', dayId)))).docs.forEach(d => ci.add(d.data().uid)); } catch (e) { console.warn('checkins', e); }
+  for (const uid of uids) {
+    const id = dayId + '_' + uid; if ((K.bus || []).some(x => x.id === id)) continue;
+    const u = K.users[uid] || {}, v = { uid, name: String(u.name || '').slice(0, 40), day: dayId, amt, t: Date.now(), how: ci.has(uid) ? 'checkin' : 'drink', by: S.user.uid, byName: String(S.me || '').slice(0, 40) };
+    try { await F.setDoc(dref('buscosts', id), v); ok++; logEv('buchung', 'Buskosten ' + money(amt) + ' für ' + (v.name || 'Person') + ' nachgebucht', dayId); }
+    catch (err) { console.warn('Buskosten', err); }
+  }
+  return ok;
+}
+async function kasseBusPers(uid, sel) {
+  if (!kasseCanPay() || !sel || !sel.value) return;
+  const K = S.kasse, d = K.days[sel.value] || {}, nm = (K.users[uid] || {}).name || 'dieser Person';
+  if (!await ask('Buskosten ' + money(d.busCost) + ' für ' + nm + ' am ' + (d.date ? fmtDate(d.date) : '?') + ' buchen?', { ok: 'Buchen' })) return;
+  const n = await kasseBusPut(sel.value, [uid]);
+  toast(n ? 'Buskosten gebucht' : 'Nicht gebucht (schon vorhanden oder keine Berechtigung – Regeln veröffentlicht?)'); kasseLoad(true);
+}
+async function kasseBusAll(dayId) {
+  if (!kasseCanPay()) return;
+  const K = S.kasse, d = K.days[dayId] || {};
+  const set = new Set(); Object.keys(K.items).forEach(uid => { if (K.items[uid].some(x => x.day === dayId && String(x.p).indexOf('__bus@') !== 0)) set.add(uid); });
+  try { (await F.getDocs(F.query(col('checkins'), F.where('day', '==', dayId)))).docs.forEach(x => set.add(x.data().uid)); } catch (e) { console.warn('checkins', e); }
+  const uids = [...set].filter(uid => K.users[uid] && !goneSL(K.users[uid]) && !(K.bus || []).some(x => x.id === dayId + '_' + uid));
+  if (!uids.length) { toast('Bei allen Personen mit Check-in oder Buchung sind die Buskosten schon gebucht'); return; }
+  const names = uids.map(u => K.users[u].name || '(Person)').sort((a, b) => a.localeCompare(b, 'de'));
+  if (!await ask('Buskosten ' + money(d.busCost) + ' am ' + (d.date ? fmtDate(d.date) : '?') + ' für ' + uids.length + ' Personen buchen (' + money(d.busCost * uids.length) + ' gesamt)? – ' + names.join(', '), { ok: 'Buchen' })) return;
+  const n = await kasseBusPut(dayId, uids);
+  toast(n + ' von ' + uids.length + ' gebucht'); kasseLoad(true);
+}
+async function kasseBusAllDel(dayId) {
+  if (!kasseCanPay()) return;
+  const K = S.kasse, d = K.days[dayId] || {}, L = (K.bus || []).filter(x => x.day === dayId);
+  if (!L.length) { toast('Für diesen Tag sind keine Buskosten gebucht'); return; }
+  if (!await ask('Alle Buskosten am ' + (d.date ? fmtDate(d.date) : '?') + ' entfernen (' + L.length + ' Personen, ' + money(L.reduce((a, x) => a + (+x.amt || 0), 0)) + ')?', { ok: 'Alle entfernen', danger: true })) return;
+  let n = 0;
+  for (const x of L) { try { await F.deleteDoc(dref('buscosts', x.id)); n++; } catch (err) { console.warn('Buskosten', err); } }
+  logEv('buchung', 'Buskosten von ' + n + ' Personen entfernt', dayId); toast(n + ' von ' + L.length + ' entfernt'); kasseLoad(true);
 }
 async function kasseBusDel(id) {
   if (!kasseCanPay()) return;
