@@ -1088,7 +1088,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.50.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.50.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7035,7 +7035,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') msgMine();
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
-    if (eggsOn() && !isPending() && shipKeyword(text)) { shipOpen(); return; } // Easter Egg: keine Nachricht an den Posteingang
+    if (!isPending() && shipKeyword(text)) { shipOpen(); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
