@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.65.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.66.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10526,7 +10526,7 @@ function shipRender() {
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
    Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
-const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
+const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', narrenmatch: 'match', match: 'match', match3: 'match', candycrush: 'match', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
 const gameOff = k => !!(S.gamesOff && S.gamesOff.includes(k) && !S.isSuper);
 function gameOpen(k) { if (k !== 'hub' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
@@ -11149,7 +11149,114 @@ const AG = {
       arcFxDraw(ctx, s); arcPopDraw(ctx, s); ctx.restore();
       ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.28 + 0.4, r1 = 120 + ((tt * 300 + k * 60) % 220), r2 = r1 + 20 + s.speed; ctx.beginPath(); ctx.moveTo(180 + Math.cos(a) * r1, 330 + Math.sin(a) * r1 * .8); ctx.lineTo(180 + Math.cos(a) * r2, 330 + Math.sin(a) * r2 * .8); ctx.stroke(); }
     }
+  },
+  match: {
+    title: 'Narren-Match', icon: '🧩', unit: 'Punkte', desc: 'Allein, drei gleiche Figuren in einer Reihe', ctrl: 'tap', drag: true,
+    rule: 'Tippe eine Figur und dann eine Nachbarfigur, oder ziehe sie mit dem Finger. Drei oder mehr gleiche in einer Reihe verschwinden. Du hast 25 Züge.',
+    N: 8, X0: 20, Y0: 112, C: 40, KINDS: ['hexe', 'glauer', 'goischd', 'wefzg', 'krug'], COL: ['#9c27b0', '#ffd54f', '#eceff1', '#f5c000', '#ffb300'],
+    init() {
+      const s = { g: [], off: [], sel: null, ph: 'idle', pt: 0, moves: 25, score: 0, combo: 0, sw: null, clr: null, fall: 0, end: 0 }, N = AG.match.N;
+      for (let r = 0; r < N; r++) { s.g.push([]); s.off.push(new Array(N).fill(0)); }
+      AG.match.fill(s); return s;
+    },
+    fill(s) {
+      const N = AG.match.N, rnd = () => Math.floor(Math.random() * 5);
+      do { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { let v, k = 0; do { v = rnd(); k++; } while (k < 20 && ((c > 1 && s.g[r][c - 1] === v && s.g[r][c - 2] === v) || (r > 1 && s.g[r - 1][c] === v && s.g[r - 2][c] === v))); s.g[r][c] = v; } } while (!AG.match.hasMove(s.g));
+    },
+    find(g) {
+      const N = AG.match.N, m = new Set();
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const v = g[r][c]; if (v < 0) continue;
+        if (c + 2 < N && g[r][c + 1] === v && g[r][c + 2] === v) { let k = c; while (k < N && g[r][k] === v) m.add(r * N + k++); }
+        if (r + 2 < N && g[r + 1][c] === v && g[r + 2][c] === v) { let k = r; while (k < N && g[k][c] === v) m.add(k++ * N + c); }
+      }
+      return m;
+    },
+    hasMove(g) {
+      const N = AG.match.N, sw = (a, b, c, d) => { const t = g[a][b]; g[a][b] = g[c][d]; g[c][d] = t; };
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const r2 = r + dr, c2 = c + dc; if (r2 >= N || c2 >= N) continue;
+        sw(r, c, r2, c2); const ok = AG.match.find(g).size > 0; sw(r, c, r2, c2); if (ok) return true;
+      }
+      return false;
+    },
+    swap(s, a, b) { s.sel = null; s.sw = { a, b, ok: null }; s.ph = 'swap'; s.pt = 0; },
+    cell(x, y) { const A = AG.match, c = Math.floor((x - A.X0) / A.C), r = Math.floor((y - A.Y0) / A.C); return c < 0 || r < 0 || c >= A.N || r >= A.N ? null : [r, c]; },
+    tap(s, x, y) {
+      if (s.ph !== 'idle' || x == null) return; const p = AG.match.cell(x, y); if (!p) { s.sel = null; return; }
+      if (!s.sel) { s.sel = p; return; }
+      const d = Math.abs(s.sel[0] - p[0]) + Math.abs(s.sel[1] - p[1]);
+      if (d === 1) AG.match.swap(s, s.sel, p); else if (d === 0) s.sel = null; else s.sel = p;
+    },
+    drag(s, dir) {
+      if (s.ph !== 'idle' || !s.sel) return; const [r, c] = s.sel, v = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[dir], N = AG.match.N;
+      const r2 = r + v[0], c2 = c + v[1]; if (r2 < 0 || c2 < 0 || r2 >= N || c2 >= N) return; AG.match.swap(s, [r, c], [r2, c2]);
+    },
+    step(s, dt) {
+      const A = AG.match, N = A.N, g = s.g; s.pt += dt;
+      if (s.ph === 'swap') {
+        if (s.pt >= .18) {
+          const { a, b } = s.sw, t = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = t;
+          const m = A.find(g);
+          if (m.size) { s.moves--; s.combo = 0; s.sw = null; A.clear(s, m); } else { s.sw.ok = false; s.ph = 'back'; s.pt = 0; const t2 = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = t2; }
+        }
+      } else if (s.ph === 'back') { if (s.pt >= .18) { s.sw = null; s.ph = 'idle'; } }
+      else if (s.ph === 'clear') {
+        if (s.pt >= .26) {
+          s.clr.forEach(i => { g[Math.floor(i / N)][i % N] = -1; }); s.clr = null;
+          for (let c = 0; c < N; c++) {
+            let w = N - 1; for (let r = N - 1; r >= 0; r--) if (g[r][c] >= 0) { if (w !== r) { g[w][c] = g[r][c]; s.off[w][c] = (w - r) * A.C; g[r][c] = -1; } w--; }
+            for (let r = w; r >= 0; r--) { g[r][c] = Math.floor(Math.random() * 5); s.off[r][c] = (w + 1) * A.C; }
+          }
+          s.ph = 'fall'; s.pt = 0;
+        }
+      } else if (s.ph === 'fall') {
+        let any = false, v = 260 + 1500 * s.pt;
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (s.off[r][c] > 0) { s.off[r][c] = Math.max(0, s.off[r][c] - v * dt); if (s.off[r][c] > 0) any = true; }
+        if (!any) { const m = A.find(g); if (m.size) { s.combo++; A.clear(s, m); } else if (!A.hasMove(g)) { A.fill(s); arcPop(s, 180, 260, 'Neu gemischt!', '#fff', 24); s.ph = 'idle'; } else s.ph = 'idle'; }
+      } else if (s.ph === 'idle' && s.moves <= 0) { s.end += dt; if (s.end > .5) return true; }
+      return false;
+    },
+    clear(s, m) {
+      const A = AG.match, N = A.N; s.clr = m; s.ph = 'clear'; s.pt = 0; const n = m.size, pts = n * 10 * (1 + s.combo) + (n > 3 ? (n - 3) * 15 : 0); s.score += pts;
+      let sx = 0, sy = 0; m.forEach(i => { const r = Math.floor(i / N), c = i % N, x = A.X0 + c * A.C + 20, y = A.Y0 + r * A.C + 20; sx += x; sy += y; arcFx(s, x, y, [A.COL[s.g[r][c]], '#fff'], 4, 120); });
+      arcPop(s, sx / n, sy / n, '+' + pts + (s.combo ? ' ×' + (s.combo + 1) : ''), '#fff176', 20 + Math.min(10, s.combo * 3));
+    },
+    spr(k) {
+      const A = AG.match, c = (A.sp || (A.sp = {}));
+      if (!c[k]) { const cv = document.createElement('canvas'); cv.width = 44; cv.height = 52; const x = cv.getContext('2d');
+        if (k === 4) { x.font = '30px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🍺', 22, 27); }
+        else { x.translate(22, 25); x.scale(.55, .55); raceFig(x, A.KINDS[k], 0, 0); }
+        c[k] = cv; }
+      return c[k];
+    },
+    score: s => s.score, hud: s => 'Punkte: ' + s.score + ' · Züge: ' + s.moves,
+    draw(ctx, s) {
+      const A = AG.match, N = A.N, C = A.C, tt = performance.now() / 1000;
+      if (!A.bg) { const cv = document.createElement('canvas'); cv.width = 360; cv.height = 520; const b = cv.getContext('2d');
+        const g = b.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, '#4d3a8c'); g.addColorStop(1, '#1b1240'); b.fillStyle = g; b.fillRect(0, 0, 360, 520);
+        b.fillStyle = 'rgba(0,0,0,.35)'; b.beginPath(); b.roundRect(A.X0 - 6, A.Y0 - 6, N * C + 12, N * C + 12, 12); b.fill();
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { b.fillStyle = (r + c) % 2 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.05)'; b.beginPath(); b.roundRect(A.X0 + c * C + 1, A.Y0 + r * C + 1, C - 2, C - 2, 6); b.fill(); }
+        b.fillStyle = '#fff'; b.font = 'bold 22px system-ui,sans-serif'; b.textAlign = 'center'; b.fillText('Narren-Match', 180, 48); b.font = '12px system-ui,sans-serif'; b.fillStyle = 'rgba(255,255,255,.7)'; b.fillText('Drei gleiche Figuren in einer Reihe', 180, 70);
+        A.bg = cv; }
+      ctx.drawImage(A.bg, 0, 0);
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.roundRect(A.X0, 84, N * C, 10, 5); ctx.fill();
+      ctx.fillStyle = s.moves <= 5 ? '#ff5252' : '#ffd54f'; ctx.beginPath(); ctx.roundRect(A.X0, 84, Math.max(8, N * C * s.moves / 25), 10, 5); ctx.fill();
+      const sw = s.sw, hl = s.sel; ctx.save(); ctx.beginPath(); ctx.rect(A.X0 - 2, A.Y0 - 2, N * C + 4, N * C + 4); ctx.clip();
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const v = s.g[r][c]; if (v < 0) continue; let x = A.X0 + c * C, y = A.Y0 + r * C - s.off[r][c], sc = 1, al = 1;
+        if (sw) { const k = Math.min(1, s.pt / .18), e = sw.ok === false && s.ph === 'back' ? 1 - k : k, ph = s.ph === 'swap' || s.ph === 'back';
+          if (ph) { const isA = sw.a[0] === r && sw.a[1] === c, isB = sw.b[0] === r && sw.b[1] === c;
+            if (isA) { const kk = s.ph === 'swap' ? k : 1 - k; x += (sw.b[1] - sw.a[1]) * C * kk; y += (sw.b[0] - sw.a[0]) * C * kk; }
+            else if (isB) { const kk = s.ph === 'swap' ? k : 1 - k; x += (sw.a[1] - sw.b[1]) * C * kk; y += (sw.a[0] - sw.b[0]) * C * kk; } } }
+        if (s.clr && s.clr.has(r * N + c)) { const k = Math.min(1, s.pt / .26); sc = 1 - k * .8; al = 1 - k; }
+        if (hl && hl[0] === r && hl[1] === c && s.ph === 'idle') { ctx.fillStyle = 'rgba(255,241,118,' + (.35 + .2 * Math.sin(tt * 8)) + ')'; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, C - 2, C - 2, 7); ctx.fill(); ctx.strokeStyle = '#fff176'; ctx.lineWidth = 2; ctx.stroke(); sc = 1.08; }
+        ctx.globalAlpha = al; ctx.save(); ctx.translate(x + C / 2, y + C / 2); ctx.scale(sc, sc); ctx.drawImage(A.spr(v), -22, -26); ctx.restore(); ctx.globalAlpha = 1;
+      }
+      ctx.restore(); arcFxDraw(ctx, s); arcPopDraw(ctx, s);
+    }
   }
+
 };
 function arcOpen(g) {
   if (!S.user || !S.meDoc || !AG[g]) return;
@@ -11161,7 +11268,7 @@ function arcOpen(g) {
   ARC = { g, uid: S.user.uid, board: [], best: lb, state: 'ready', s: null, raf: 0, last: 0, p0: null, unsubs: [], key: arcKey };
   document.addEventListener('keydown', ARC.key);
   ARC.unsubs.push(F.onSnapshot(F.query(col('gamescores'), F.where('game', '==', g)), snap => { ARC.board = snap.docs.map(d => d.data()); const m = ARC.board.find(x => x.uid === ARC.uid); ARC.best = m ? m.best : 0; arcHud(); arcBoard(); }, err => console.warn('arc', err)));
-  const ctrl = G.ctrl === 'tap' ? '<div class="sh-btns"><button class="sbtn pri" data-ac="tap" style="flex:1;font-size:1.3rem;padding:16px">Tippen</button></div>'
+  const ctrl = G.ctrl === 'tap' && G.drag ? '' : G.ctrl === 'tap' ? '<div class="sh-btns"><button class="sbtn pri" data-ac="tap" style="flex:1;font-size:1.3rem;padding:16px">Tippen</button></div>'
     : G.ctrl === 'dir' ? '<div class="sh-btns"><button class="sbtn" data-ac="up" style="flex:1;font-size:1.3rem">▲</button></div><div class="sh-btns"><button class="sbtn" data-ac="left" style="flex:1;font-size:1.3rem">◀</button><button class="sbtn" data-ac="down" style="flex:1;font-size:1.3rem">▼</button><button class="sbtn" data-ac="right" style="flex:1;font-size:1.3rem">▶</button></div>' : '';
   el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-ac="close">‹ Zurück</button><h2>' + G.title + '</h2></div>' +
     '<div class="rc-hud"><span id="acScore"></span><span id="acBest"></span></div>' +
@@ -11190,11 +11297,11 @@ function arcPoint(e) {
   ARC.p0 = [e.clientX, e.clientY]; if (AG[ARC.g].ctrl === 'dir') return; arcAct(x, y);
 }
 function arcMove(e) {
-  if (!ARC || ARC.state !== 'run' || !ARC.p0 || AG[ARC.g].ctrl !== 'dir') return;
+  if (!ARC || ARC.state !== 'run' || !ARC.p0 || (AG[ARC.g].ctrl !== 'dir' && !AG[ARC.g].drag)) return;
   const dx = e.clientX - ARC.p0[0], dy = e.clientY - ARC.p0[1];
-  const one = AG[ARC.g].once; // Narrenlauf: ein Wisch = genau eine Bewegung
+  const one = AG[ARC.g].once || AG[ARC.g].drag; // Narrenlauf: ein Wisch = genau eine Bewegung
   if (Math.max(Math.abs(dx), Math.abs(dy)) < (one ? 30 : 16)) return; ARC.p0 = one ? null : [e.clientX, e.clientY];
-  AG[ARC.g].dir(ARC.s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  const G = AG[ARC.g]; (G.drag || G.dir)(ARC.s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
 }
 function arcUp() { if (ARC) ARC.p0 = null; }
 function arcClick(e) {
@@ -11760,7 +11867,8 @@ const MINI = [
   { k: 'mug', t: 'Bierkrug stapeln', i: '🍺', d: 'Allein, so hoch wie möglich stapeln' },
   { k: 'snake', t: 'Konfetti-Schlange', i: '🎊', d: 'Allein, Girlande wächst beim Fressen' },
   { k: 'flap', t: 'Flappy-Wespe', i: '🐝', d: 'Allein, durch die Lücken fliegen' },
-  { k: 'run', t: 'Narrenlauf', i: '🏃', d: 'Allein, wie Temple Run durch die Gasse' }
+  { k: 'run', t: 'Narrenlauf', i: '🏃', d: 'Allein, wie Temple Run durch die Gasse' },
+  { k: 'match', t: 'Narren-Match', i: '🧩', d: 'Allein, drei gleiche Figuren in einer Reihe' }
 ];
 let MN = null;
 function miniOpen() {
