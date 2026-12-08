@@ -1166,7 +1166,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.62.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.63.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7377,7 +7377,7 @@ function shipRender() {
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
    Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
-const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
+const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
 const gameOff = k => !!(S.gamesOff && S.gamesOff.includes(k) && !S.isSuper);
 function gameOpen(k) { if (k !== 'hub' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
@@ -7884,6 +7884,95 @@ const AG = {
       arcFxDraw(ctx, s); arcPopDraw(ctx, s);
       ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.font = '900 80px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.score, 180, 120);
     }
+  },
+  run: {
+    title: 'Narrenlauf', icon: '🏃', unit: 'Punkte', desc: 'Allein, wie Temple Run durch die Gasse', ctrl: 'dir',
+    rule: 'Wische nach links oder rechts (oder Pfeile) für die Spur, nach oben zum Springen, nach unten zum Rutschen. Weiche den Hindernissen aus und sammle Münzen.',
+    init: () => ({ dist: 0, lane: 0, px: 0, jh: 0, jv: 0, slide: 0, coins: 0, obs: [], nextW: 40, t: 0, speed: 14 }),
+    row(s) {
+      const w = s.nextW, r = Math.random(), L = [-1, 0, 1], free = L[Math.floor(Math.random() * 3)], kinds = ['hexe', 'glauer', 'goischd', 'wache'];
+      if (r < .3) L.forEach(l => { if (l !== free) s.obs.push({ w, lane: l, k: 'block', f: kinds[Math.floor(Math.random() * 4)] }); });
+      else if (r < .5) L.forEach(l => s.obs.push({ w, lane: l, k: 'low' }));
+      else if (r < .7) L.forEach(l => s.obs.push({ w, lane: l, k: 'high' }));
+      else if (r < .88) { const o = L.filter(l => l !== free); s.obs.push({ w, lane: o[0], k: 'low' }, { w, lane: o[1], k: 'block', f: kinds[Math.floor(Math.random() * 4)] }); }
+      if (r >= .88 || Math.random() < .7) for (let k = 0; k < 5; k++) s.obs.push({ w: w - 6 + k * 3, lane: r < .5 || r >= .7 ? free : L[Math.floor(Math.random() * 3)], k: 'coin' });
+      s.nextW += Math.max(17, s.speed * .8) + Math.random() * 7;
+    },
+    step(s, dt) {
+      s.t += dt; s.speed = Math.min(32, 14 + s.dist / 70); s.dist += s.speed * dt;
+      s.px += (s.lane - s.px) * Math.min(1, dt * 14);
+      if (s.jh > 0 || s.jv > 0) { s.jv -= 28 * dt; s.jh += s.jv * dt; if (s.jh <= 0) { s.jh = 0; s.jv = 0; } }
+      if (s.slide > 0) s.slide -= dt;
+      while (s.nextW < s.dist + 75) AG.run.row(s);
+      let hit = false;
+      s.obs = s.obs.filter(o => {
+        const z = o.w - s.dist; if (z < -4) return false;
+        if (z > -.7 && z < .7 && Math.abs(o.lane - s.px) < .55) {
+          if (o.k === 'coin') { s.coins++; arcFx(s, 180 + o.lane * 100, 400, ['#ffd54f', '#fff7c2'], 8); arcPop(s, 180 + o.lane * 100, 380, '+5', '#ffd54f', 20); return false; }
+          if (o.k === 'block' || (o.k === 'low' && s.jh < .6) || (o.k === 'high' && s.slide <= 0)) hit = true;
+        }
+        return true;
+      });
+      if (hit) { arcFx(s, 180 + s.px * 100, 400, ['#c62828', '#f5c000', '#fff'], 22, 220); s.shake = performance.now(); return true; }
+      return false;
+    },
+    dir(s, d) {
+      if (d === 'left') s.lane = Math.max(-1, s.lane - 1); else if (d === 'right') s.lane = Math.min(1, s.lane + 1);
+      else if (d === 'up' && s.jh === 0) { s.jv = 10; s.jh = .001; s.slide = 0; } else if (d === 'down') { if (s.jh > 0) s.jv = -22; else s.slide = .7; }
+    },
+    score: s => Math.floor(s.dist / 4) + s.coins * 5, hud: s => 'Meter: ' + Math.floor(s.dist / 2) + ' · Münzen: ' + s.coins,
+    draw(ctx, s) {
+      const tt = performance.now() / 1000, H = 150, GY = 440, sc = z => 1 / (1 + z * .1), ys = z => H + (GY - H) * sc(z), xs = (l, z) => 180 + l * 100 * sc(z), d = s.dist;
+      const sh = s.shake && performance.now() - s.shake < 300 ? (Math.random() - .5) * 10 : 0; ctx.save(); ctx.translate(sh, sh / 2);
+      const g = ctx.createLinearGradient(0, 0, 0, H + 20); g.addColorStop(0, '#4d3a8c'); g.addColorStop(1, '#ff9e80'); ctx.fillStyle = g; ctx.fillRect(-10, 0, 380, H + 20);
+      ctx.fillStyle = '#3b2a5c'; ctx.fillRect(150, H - 70, 22, 70); ctx.beginPath(); ctx.moveTo(146, H - 70); ctx.lineTo(161, H - 108); ctx.lineTo(176, H - 70); ctx.fill(); ctx.fillRect(40, H - 30, 90, 30); ctx.fillRect(200, H - 44, 120, 44); // Skyline
+      ctx.fillStyle = '#2a2145'; ctx.fillRect(-10, H, 380, 380);
+      // Straße (Kopfsteinpflaster-Streifen)
+      for (let i = 40; i >= 0; i--) {
+        const z0 = i * 2 - (d % 2), z1 = z0 + 2, a = Math.floor(d / 2) + i; if (z1 < -3) continue;
+        const y0 = ys(Math.max(z0, -3)), y1 = ys(z1), x0 = 180 - 150 * sc(Math.max(z0, -3)), x1 = 180 - 150 * sc(z1);
+        ctx.fillStyle = a % 2 ? '#8a7f74' : '#9d9084'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(360 - x0, y0); ctx.lineTo(360 - x1, y1); ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; [-.5, .5].forEach(l => { ctx.beginPath(); ctx.moveTo(xs(l, 70), ys(70)); ctx.lineTo(xs(l, -3), ys(-3)); ctx.stroke(); });
+      // Häuser links und rechts + Objekte, von weit nach nah
+      const items = [];
+      for (let k = 0; k < 8; k++) { const z = k * 12 - (d % 12), idx = Math.floor(d / 12) + k; items.push({ z: z + 6, t: 'house', idx, side: -1 }, { z: z + 6, t: 'house', idx: idx + 3, side: 1 }); }
+      s.obs.forEach(o => { const z = o.w - d; if (z < 70) items.push({ z, t: 'obs', o }); });
+      items.sort((a, b) => b.z - a.z);
+      let drawnPlayer = false;
+      const player = () => {
+        drawnPlayer = true; const x = xs(s.px, 0), jy = s.jh * 55, sl = s.slide > 0, ph = d * 1.1, col = RC_CAR[myGroup()] || ['#c62828', '#f5c000'];
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, GY + 4, 24 - jy * .15, 7, 0, 0, 7); ctx.fill();
+        ctx.save(); ctx.translate(x, GY - jy); if (sl) { ctx.translate(0, -2); ctx.scale(1.15, .55); }
+        ctx.strokeStyle = '#141414'; ctx.lineWidth = 6; ctx.lineCap = 'round'; const sw = jy > 0 ? .6 : Math.sin(ph * 2);
+        ctx.beginPath(); ctx.moveTo(-6, -22); ctx.lineTo(-6 + sw * 9, -2); ctx.moveTo(6, -22); ctx.lineTo(6 - sw * 9, -2); ctx.stroke();
+        ctx.fillStyle = col[0]; ctx.strokeStyle = '#141414'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-14, -58, 28, 40, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col[1]; ctx.fillRect(-14, -40, 28, 6);
+        ctx.strokeStyle = col[0]; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-14, -52); ctx.lineTo(-22, -42 - sw * 6); ctx.moveTo(14, -52); ctx.lineTo(22, -42 + sw * 6); ctx.stroke();
+        ctx.fillStyle = '#f2c9a0'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -68, 11, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col[0]; ctx.beginPath(); ctx.moveTo(-12, -72); ctx.lineTo(0, -98 + Math.sin(ph * 2) * 3); ctx.lineTo(12, -72); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(0, -98 + Math.sin(ph * 2) * 3, 4, 0, 7); ctx.fill();
+        ctx.restore();
+      };
+      items.forEach(it => {
+        if (!drawnPlayer && it.z <= 0) player();
+        const z = it.z; if (z < -3) return; const k = sc(Math.max(z, -3)), y = ys(Math.max(z, -3));
+        if (it.t === 'house') {
+          const x0 = 180 + it.side * 160 * k, wd = 110 * k, hh = (110 + (it.idx * 37) % 50) * k, x = it.side < 0 ? x0 - wd : x0, c = ['#d9c7a3', '#c9a98a', '#b5c4b1', '#d8b4a0'][it.idx % 4];
+          ctx.fillStyle = c; ctx.fillRect(x, y - hh, wd, hh); ctx.fillStyle = '#7a3b2e'; ctx.beginPath(); ctx.moveTo(x - 6 * k, y - hh); ctx.lineTo(x + wd / 2, y - hh - 40 * k); ctx.lineTo(x + wd + 6 * k, y - hh); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#4a2f14'; ctx.lineWidth = Math.max(1, 3 * k); ctx.strokeRect(x, y - hh, wd, hh); ctx.beginPath(); ctx.moveTo(x + wd / 2, y - hh); ctx.lineTo(x + wd / 2, y); ctx.moveTo(x, y - hh / 2); ctx.lineTo(x + wd, y - hh / 2); ctx.moveTo(x, y - hh); ctx.lineTo(x + wd, y - hh / 2); ctx.stroke();
+          ctx.fillStyle = it.idx % 3 ? '#ffd54f' : '#5a7fa8'; ctx.fillRect(x + wd * .12, y - hh * .85, wd * .22, hh * .22); ctx.fillRect(x + wd * .62, y - hh * .85, wd * .22, hh * .22);
+          return;
+        }
+        const o = it.o, x = xs(o.lane, z);
+        if (o.k === 'coin') { const w = Math.abs(Math.cos(tt * 6 + o.w)) * 11 * k + 2; ctx.fillStyle = '#f5c000'; ctx.strokeStyle = '#8a6a00'; ctx.lineWidth = 2 * k + 1; ctx.beginPath(); ctx.ellipse(x, y - 30 * k, w, 11 * k, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+        else if (o.k === 'low') { const w = 62 * k, h = 52 * k; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y, w * .6, 6 * k, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h, w, h, 10 * k); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#3b2412'; ctx.lineWidth = Math.max(1, 4 * k); [.3, .7].forEach(f => { ctx.beginPath(); ctx.moveTo(x - w / 2, y - h * f); ctx.lineTo(x + w / 2, y - h * f); ctx.stroke(); }); }
+        else if (o.k === 'high') { const w = 88 * k, yb = y - 52 * k, h = 20 * k; ctx.strokeStyle = '#141414'; ctx.lineWidth = Math.max(1, 2 * k); ctx.beginPath(); ctx.moveTo(x - w / 2 + 4 * k, yb - 70 * k); ctx.lineTo(x - w / 2 + 4 * k, yb); ctx.moveTo(x + w / 2 - 4 * k, yb - 70 * k); ctx.lineTo(x + w / 2 - 4 * k, yb); ctx.stroke(); for (let q = 0; q < 6; q++) { ctx.fillStyle = q % 2 ? '#f4f1e6' : '#c62828'; ctx.fillRect(x - w / 2 + q * w / 6, yb - h, w / 6 + 1, h); } ctx.strokeRect(x - w / 2, yb - h, w, h); }
+        else { ctx.save(); ctx.translate(x, y - 28 * k * 1.6); ctx.scale(1.6 * k, 1.6 * k); raceFig(ctx, o.f, 0, 0); ctx.restore(); }
+      });
+      if (!drawnPlayer) player();
+      arcFxDraw(ctx, s); arcPopDraw(ctx, s); ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.28 + 0.4, r1 = 120 + ((tt * 300 + k * 60) % 220), r2 = r1 + 20 + s.speed; ctx.beginPath(); ctx.moveTo(180 + Math.cos(a) * r1, 330 + Math.sin(a) * r1 * .8); ctx.lineTo(180 + Math.cos(a) * r2, 330 + Math.sin(a) * r2 * .8); ctx.stroke(); }
+    }
   }
 };
 function arcOpen(g) {
@@ -8280,7 +8369,8 @@ const MINI = [
   { k: 'wasp', t: 'Wespen fangen', i: '🐝', d: 'Allein, 30 Sekunden Wespen antippen' },
   { k: 'mug', t: 'Bierkrug stapeln', i: '🍺', d: 'Allein, so hoch wie möglich stapeln' },
   { k: 'snake', t: 'Konfetti-Schlange', i: '🎊', d: 'Allein, Girlande wächst beim Fressen' },
-  { k: 'flap', t: 'Flappy-Wespe', i: '🐝', d: 'Allein, durch die Lücken fliegen' }
+  { k: 'flap', t: 'Flappy-Wespe', i: '🐝', d: 'Allein, durch die Lücken fliegen' },
+  { k: 'run', t: 'Narrenlauf', i: '🏃', d: 'Allein, wie Temple Run durch die Gasse' }
 ];
 let MN = null;
 function miniOpen() {
