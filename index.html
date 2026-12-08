@@ -926,6 +926,46 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @keyframes nsplose{to{filter:grayscale(1);opacity:.4;transform:rotate(-6deg) scale(.9)}}
 @keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
 @keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
+/* --- ü18-Spiele: Animationen --- */
+.ug{position:relative;border-radius:16px;padding:6px;overflow:hidden;background:linear-gradient(135deg,rgba(142,36,170,.16),rgba(255,64,129,.12),rgba(255,213,79,.14),rgba(41,121,255,.12));background-size:300% 300%;animation:ugBg 10s ease-in-out infinite alternate}
+.ug>*:not(.ug-fl){position:relative;z-index:1}
+.ug-fl{position:absolute;bottom:-40px;font-size:1.6rem;opacity:0;pointer-events:none;z-index:0;animation:ugRise 11s linear infinite}
+@keyframes ugBg{to{background-position:100% 100%}}
+@keyframes ugRise{0%{transform:translateY(0) rotate(0);opacity:0}12%{opacity:.28}85%{opacity:.2}100%{transform:translateY(-640px) rotate(70deg);opacity:0}}
+.ug .sh-box{box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.ug .sbtn{transition:transform .12s}.ug .sbtn:active{transform:scale(.95)}
+.ug-in{animation:ugIn .5s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes ugIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.ug-flip{animation:ugFlip .75s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes ugFlip{0%{transform:perspective(600px) rotateY(180deg) scale(.6);opacity:0}45%{opacity:1}100%{transform:perspective(600px) rotateY(0) scale(1);opacity:1}}
+.ug-cardw{display:inline-block}
+.ug-pop{animation:ugPop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ugPop{0%{transform:scale(.2) rotate(-30deg);opacity:0}70%{transform:scale(1.25) rotate(6deg);opacity:1}100%{transform:none;opacity:1}}
+.ug-good{animation:ugGood .7s both}
+@keyframes ugGood{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.25);opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 10px rgba(105,240,174,.8)}}
+.ug-shake{animation:ugShake .6s both}
+@keyframes ugShake{0%{opacity:0;transform:translateX(0)}10%{opacity:1}20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}100%{opacity:1;transform:none}}
+.ug-glow{animation:ugGlow 1.5s ease-in-out infinite}
+@keyframes ugGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,213,79,0)}50%{box-shadow:0 0 14px 3px rgba(255,213,79,.8)}}
+@keyframes ugFilt{0%,100%{filter:drop-shadow(0 0 4px #ffd54f)}50%{filter:drop-shadow(0 0 14px #ffd54f)}}
+.ug-throb{animation:ugThrob 1.1s ease-in-out infinite}
+@keyframes ugThrob{50%{transform:scale(1.04);box-shadow:0 0 14px rgba(255,64,129,.6)}}
+.ug-bounce{display:inline-block;animation:ugBounce .8s ease-in-out infinite alternate}
+@keyframes ugBounce{to{transform:translateY(-6px) rotate(12deg)}}
+.ug-sway{display:inline-block;animation:ugSway 1.6s ease-in-out infinite}
+@keyframes ugSway{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+.ug-spin{display:inline-block;animation:partySpin 1s linear infinite}
+.ug-shim{background:linear-gradient(90deg,#8e24aa,#ff4081,#ffb300,#2979ff,#8e24aa);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:chipFlow 4s linear infinite}
+.ug-prog{height:5px;border-radius:3px;background:rgba(128,128,128,.25);overflow:hidden}.ug-prog i{display:block;height:100%;background:linear-gradient(90deg,#ff4081,#ffd54f);transition:width .6s}
+.ug-bar{height:6px;border-radius:3px;margin-top:4px;background:linear-gradient(90deg,#ff4081,#ffd54f);transform-origin:left;animation:ugBar .8s cubic-bezier(.2,.9,.3,1) both}
+@keyframes ugBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.ug-crown{display:inline-block;opacity:.22;filter:grayscale(1)}.ug-crown.on{opacity:1;filter:none}
+.ug-big{font-size:2.4rem;animation:ugBounce .8s ease-in-out infinite alternate}
+.ug-road{height:46px;overflow:hidden;position:relative}.ug-bus{position:absolute;top:0;font-size:2rem;animation:ugDrive 5s linear infinite}
+@keyframes ugDrive{0%{left:0;transform:scaleX(-1)}49%{left:calc(100% - 36px);transform:scaleX(-1)}50%{left:calc(100% - 36px);transform:scaleX(1)}99%{left:0;transform:scaleX(1)}100%{left:0;transform:scaleX(-1)}}
+.ug-dots4{display:flex;gap:6px;justify-content:center;margin-top:6px}.ug-dot{width:10px;height:10px;border-radius:50%;background:rgba(128,128,128,.35)}.ug-dot.on{background:#43a047}.ug-dot.cur{background:#ffb300;animation:ugGlow 1.2s infinite}
+.ug-ring{position:absolute;inset:4%;border-radius:50%;border:3px dashed rgba(255,213,79,.7);animation:partySpin 2.4s linear infinite;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ug,.ug *{animation:none!important}}
 [data-theme=dark] .nsp-box,[data-theme=dark] .nsp-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .nsp-card{box-shadow:0 4px 0 #8da2ff}[data-theme=dark] .nsp-bar{background:#2c3150}[data-theme=dark] .nsp-cyc span{background:#2c3150}
 .mp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mp-chip{border:1.5px solid #1b2a6b;border-radius:14px;padding:2px 8px;font-size:.9rem}[data-theme=dark] .mp-chip{border-color:#8da2ff}
 .rc-hud{display:flex;justify-content:space-between;font-weight:600;margin:4px 2px}
@@ -4315,7 +4355,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11864,16 +11904,16 @@ function botHTML(g) {
   const reveal = !B || B.v !== (g.v || 0) ? !B : performance.now() - B.t0 >= 3600;
   const target = L && reveal ? L.to : null, cur = order[tu];
   const pos = order.map((u, i) => { const a = (i * 360 / n - 90) * Math.PI / 180, x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a), on = u === target;
-    return '<div style="position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);text-align:center;width:64px;' + (on ? 'filter:drop-shadow(0 0 8px #ffd54f);' : '') + '">' + mpAv(g, u, on ? 46 : 38) + '<div style="font-size:.66rem;font-weight:' + (u === cur && !sp ? 800 : 600) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u === cur && !sp && !target ? '▶ ' : '') + esc(mpName(g, u)) + '</div></div>'; }).join('');
+    return '<div style="position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);text-align:center;width:64px;' + (on ? 'animation:ugFilt 1s ease-in-out infinite;' : '') + '">' + mpAv(g, u, on ? 46 : 38) + '<div style="font-size:.66rem;font-weight:' + (u === cur && !sp ? 800 : 600) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u === cur && !sp && !target ? '▶ ' : '') + esc(mpName(g, u)) + '</div></div>'; }).join('');
   const bottle = '<div id="botB" style="position:absolute;left:50%;top:50%;width:34px;height:130px;margin:-65px 0 0 -17px;transform:rotate(' + (g.d || 0) + 'deg);transform-origin:50% 50%"><svg viewBox="0 0 34 130" width="34" height="130"><path d="M13 2h8v8c0 4 2 6 4 10 3 6 4 10 4 18v84c0 4-3 6-7 6H12c-4 0-7-2-7-6V38c0-8 1-12 4-18 2-4 4-6 4-10z" fill="#2e7d32" stroke="#14301a" stroke-width="2"/><rect x="5" y="58" width="24" height="34" rx="3" fill="#f4f1e6"/><circle cx="17" cy="75" r="7" fill="#c62828"/><rect x="13" y="0" width="8" height="5" rx="1" fill="#c9a24a"/></svg></div>';
   let msg;
   if (L && reveal && L.to) { const T = BOT_T[L.k] || BOT_T.w, txt = (BOT_CARDS[L.k] || BOT_CARDS.w)[L.c] || '';
-    msg = '<div class="sh-box" style="text-align:center"><div style="font-size:.9rem"><b>' + esc(mpName(g, L.u)) + '</b> hat auf <b>' + esc(mpName(g, L.to)) + '</b> gedreht</div><div style="margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,213,79,.14);border:1px solid rgba(255,213,79,.5)"><div style="font-weight:800">' + T[0] + ' ' + T[1] + ' für ' + esc(mpName(g, L.to)) + '</div><div style="margin-top:6px;font-size:1.02rem">' + esc(txt.split('||')[0]) + '</div>' + (txt.indexOf('||') > -1 ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Lösung zeigen</summary><div style="margin-top:4px">' + esc(txt.split('||')[1]) + '</div></details>' : '') + '</div></div>';
-  } else msg = '<div class="sh-box" style="text-align:center">' + (sp ? 'Die Flasche dreht sich …' : cur === me ? 'Du bist dran: Dreh die Flasche!' : '<b>' + esc(mpName(g, cur)) + '</b> dreht gleich …') + '</div>';
+    msg = '<div ' + ug('bm', g.v || 0, 'ug-in', 0, 'sh-box', 'text-align:center;') + '><div style="font-size:.9rem"><b>' + esc(mpName(g, L.u)) + '</b> hat auf <b>' + esc(mpName(g, L.to)) + '</b> gedreht</div><div ' + ug('bc', g.v || 0, 'ug-flip', 250, '', 'margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,213,79,.14);border:1px solid rgba(255,213,79,.5);') + '><div style="font-weight:800">' + T[0] + ' ' + T[1] + ' für ' + esc(mpName(g, L.to)) + '</div><div style="margin-top:6px;font-size:1.02rem">' + esc(txt.split('||')[0]) + '</div>' + (txt.indexOf('||') > -1 ? '<details data-k="' + (g.v || 0) + '" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Lösung zeigen</summary><div style="margin-top:4px">' + esc(txt.split('||')[1]) + '</div></details>' : '') + '</div></div>';
+  } else msg = '<div class="sh-box" style="text-align:center">' + (sp ? '<span class="ug-spin">🍾</span> Die Flasche dreht sich …' : cur === me ? 'Du bist dran: Dreh die Flasche!' : '<b>' + esc(mpName(g, cur)) + '</b> dreht gleich …') + '</div>';
   let ctl = '';
-  if (!sp && cur === me) ctl = '<button class="sbtn pri" data-mp="spin" style="flex:1;font-size:1.2rem;padding:14px">🍾 Flasche drehen</button>';
+  if (!sp && cur === me) ctl = '<button class="sbtn pri ug-throb" data-mp="spin" style="flex:1;font-size:1.2rem;padding:14px">🍾 Flasche drehen</button>';
   else if (!sp && g.host === me && Date.now() - (g.tt || 0) > 30000) ctl = '<button class="sbtn" data-mp="botskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button>';
-  return msg + '<div style="position:relative;width:min(100%,340px);aspect-ratio:1;margin:8px auto;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(255,255,255,0) 70%)">' + pos + bottle + '</div>' +
+  return msg + '<div style="position:relative;width:min(100%,340px);aspect-ratio:1;margin:8px auto;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(255,255,255,0) 70%)">' + (sp ? '<div class="ug-ring"></div>' : '') + pos + bottle + '</div>' +
     (ctl ? '<div class="sh-btns">' + ctl + '</div>' : '') + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
 }
 function botSync() {
@@ -11883,6 +11923,15 @@ function botSync() {
   MP.botPrev = g.d || 0;
 }
 function mpRender() { mpRender0(); botSync(); }
+function ug(slot, key, cls, extra, bc, bs) {
+  const T = MP.ugT || (MP.ugT = {}), n = performance.now(); let t = T[slot]; if (!t || t.k !== String(key)) t = T[slot] = { k: String(key), t: n };
+  return 'class="' + (bc ? bc + ' ' : '') + cls + '" style="' + (bs || '') + 'animation-delay:' + Math.round((extra || 0) - Math.min(n - t.t, 5000)) + 'ms"';
+}
+const UG_FL = { nie: '🙋🍻🙅🎉', eher: '🗳️🍻👀🎉', kings: '👑🃏🍺♠️', bus: '🚌🃏🍺♥️', bot: '🍾🎭🐝🎪' };
+function ugWrap(gm, body) {
+  const E = Array.from(UG_FL[gm].match(/\p{Extended_Pictographic}️?/gu) || []);
+  return '<div class="ug">' + E.map((e, i) => '<span class="ug-fl" style="left:' + (6 + i * 24) + '%;animation-delay:-' + (i * 2.7) + 's">' + e + '</span>').join('') + body + '</div>';
+}
 function mpRender0() {
   const el = $('mp'); if (!el || el.hidden || !MP) return; const g = MP.g, M = MPG[MP.gm], sc = el.scrollTop; let body;
   if (MP.gl && !(g && g.gm === 'men' && g.st !== 'lobby')) m3Dispose();
@@ -11891,11 +11940,13 @@ function mpRender0() {
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : g.gm === 'nie' || g.gm === 'eher' ? nieHTML(g) : g.gm === 'kings' ? kingsHTML(g) : g.gm === 'bus' ? busHTML(g) : menHTML(g));
+  if (g && UG_FL[g.gm]) body = ugWrap(g.gm, body);
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
-  const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1').replace(/(id="mpBar" style=")[^"]*/, '$1').replace(/--d:[^;"]*/g, '--d:');
+  const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1').replace(/(id="mpBar" style=")[^"]*/, '$1').replace(/--d:[^;"]*/g, '--d:').replace(/animation-delay:-?\d+ms/g, 'animation-delay:');
   if (MP.key === key && el.firstChild) { const l = $('mpLeft'), m = /<span id="mpLeft">([^<]*)/.exec(html); if (l && m && l.textContent !== m[1]) l.textContent = m[1]; const bar = $('mpBar'); if (bar && g && g.gm === 'nsp') { const pc = Math.round(Math.max(0, 25 - (Date.now() - (g.rt || 0)) / 1000) / 25 * 100); bar.style.width = pc + '%'; bar.style.background = pc < 25 ? '#e53935' : '#1b2a6b'; } if (g && g.gm === 'men' && g.st !== 'lobby') menDraw(); return; }
-  MP.key = key; el.innerHTML = html;
+  const od = el.querySelector('details'), keepOpen = od && od.open ? od.dataset.k : null;
+  MP.key = key; el.innerHTML = html; if (keepOpen) { const nd = el.querySelector('details'); if (nd && nd.dataset.k === keepOpen) nd.open = true; }
   el.scrollTop = sc; if (g && g.gm === 'men' && g.st !== 'lobby') menDraw();
 }
 function lobbyMen(g) {
@@ -11929,31 +11980,34 @@ function partyNext() {
   F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e));
 }
 function nieHTML(g) {
-  if (g.st === 'done') return '<div class="sh-box" style="text-align:center;font-weight:800">Das waren alle Fragen. Danke fürs Mitspielen!</div><div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === MP.uid ? 'Runde beenden' : 'Verlassen') + '</button></div>';
-  const me = MP.uid, ids = g.order || Object.keys(g.p), r = g.rd || 0, tx = g.gm === 'nie' ? NIE_TXT[(g.deck || [])[r]] : EHER_TXT[(g.deck || [])[r]];
+  const me = MP.uid, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  if (g.st === 'done') return '<div ' + ug('done', g.id, 'ug-pop', 0, 'sh-box', 'text-align:center;font-weight:800;') + '><div class="ug-big">🎉</div>Das waren alle Fragen. Danke fürs Mitspielen!</div>' + leave;
+  const ids = g.order || Object.keys(g.p), r = g.rd || 0, tx = g.gm === 'nie' ? NIE_TXT[(g.deck || [])[r]] : EHER_TXT[(g.deck || [])[r]], qk = g.id + ':' + r;
   const votes = {}; ids.forEach(u => { if (g.ch && g.ch[u] && g.ch[u].r === r) votes[u] = g.ch[u].c; });
-  const n = ids.length, got = Object.keys(votes).length, all = got >= n, mine = votes[me], leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
-  let h = '<div class="sh-box" style="text-align:center"><div style="opacity:.7;font-size:.8rem">Frage ' + (r + 1) + ' von ' + (g.deck || []).length + '</div><div style="margin-top:8px;font-size:1.15rem;font-weight:700">' + (g.gm === 'nie' ? 'Ich hab noch nie … <br>' : '') + esc(tx || '') + '</div></div>';
+  const n = ids.length, got = Object.keys(votes).length, all = got >= n, mine = votes[me], len = (g.deck || []).length;
+  let h = '<div ' + ug('q', qk, 'ug-in', 0, 'sh-box', 'text-align:center;') + '><div class="ug-prog"><i style="width:' + Math.round((r + 1) / Math.max(1, len) * 100) + '%"></i></div><div style="opacity:.7;font-size:.8rem;margin-top:6px">Frage ' + (r + 1) + ' von ' + len + '</div><div style="margin-top:8px;font-size:1.15rem;font-weight:700">' + (g.gm === 'nie' ? '<span class="ug-shim">Ich hab noch nie …</span><br>' : '') + esc(tx || '') + '</div></div>';
   if (g.gm === 'nie') {
-    if (mine == null) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="vote" data-c="1" style="flex:1;padding:14px">🙋 Hab ich schon</button><button class="sbtn" data-mp="vote" data-c="0" style="flex:1;padding:14px">🙅 Noch nie</button></div>';
-    else h += '<div class="sh-box" style="text-align:center">' + (all ? '' : 'Du hast ' + (mine ? '„Hab ich schon“' : '„Noch nie“') + ' gewählt. Warte auf ' + (n - got) + ' Mitspieler …') + '</div>';
-    if (all) { const yes = ids.filter(u => votes[u] === 1 || votes[u] === '1'); h += '<div class="sh-box"><b>' + (yes.length ? yes.length + ' trinken:' : 'Niemand hat es schon getan.') + '</b>' + yes.map(u => '<div class="sh-row">' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span></div>').join('') + '</div>'; }
+    if (mine == null) h += '<div class="sh-btns"><button ' + ug('vb1', qk, 'ug-in', 250, 'sbtn pri', 'flex:1;padding:14px;') + ' data-mp="vote" data-c="1">🙋 Hab ich schon</button><button ' + ug('vb0', qk, 'ug-in', 350, 'sbtn', 'flex:1;padding:14px;') + ' data-mp="vote" data-c="0">🙅 Noch nie</button></div>';
+    else h += '<div class="sh-box" style="text-align:center">' + (all ? '' : '<span class="ug-sway">⏳</span> Du hast ' + (mine ? '„Hab ich schon“' : '„Noch nie“') + ' gewählt. Warte auf ' + (n - got) + ' Mitspieler …') + '</div>';
+    if (all) { const yes = ids.filter(u => votes[u] === 1 || votes[u] === '1'); h += '<div class="sh-box"><b>' + (yes.length ? '🍻 ' + yes.length + ' trinken:' : '😇 Niemand hat es schon getan.') + '</b>' + yes.map((u, i) => '<div ' + ug('res', qk, 'ug-in', i * 90, 'sh-row') + '>' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><span class="ug-bounce" style="animation-delay:' + (i * 130) + 'ms">🍻</span></div>').join('') + '</div>'; }
   } else {
-    if (mine == null) h += '<div class="sh-box"><b>Wen wählst du?</b>' + ids.map(u => '<button type="button" class="sbtn" data-mp="vote" data-c="' + u + '" style="display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left">' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span></button>').join('') + '</div>';
-    else if (!all) h += '<div class="sh-box" style="text-align:center">Du hast gewählt. Warte auf ' + (n - got) + ' Mitspieler …</div>';
+    if (mine == null) h += '<div class="sh-box"><b>Wen wählst du?</b>' + ids.map((u, i) => '<button type="button" ' + ug('vb' + i, qk, 'ug-in', 200 + i * 60, 'sbtn', 'display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left;') + ' data-mp="vote" data-c="' + u + '">' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span></button>').join('') + '</div>';
+    else if (!all) h += '<div class="sh-box" style="text-align:center"><span class="ug-sway">⏳</span> Du hast gewählt. Warte auf ' + (n - got) + ' Mitspieler …</div>';
     if (all) { const cnt = {}; ids.forEach(u => { cnt[u] = 0; }); Object.values(votes).forEach(t => { if (t in cnt) cnt[t]++; }); const mx = Math.max.apply(null, ids.map(u => cnt[u]));
-      h += '<div class="sh-box"><b>Die meisten Stimmen:</b>' + ids.slice().sort((a, b) => cnt[b] - cnt[a]).map(u => '<div class="sh-row" style="' + (cnt[u] === mx && mx > 0 ? 'outline:2px solid #ffd54f;border-radius:10px' : '') + '">' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + (cnt[u] === mx && mx > 0 ? ' 🍻 trinkt' : '') + '</span><b>' + cnt[u] + '</b></div>').join('') + '</div>'; }
+      h += '<div class="sh-box"><b>Die meisten Stimmen:</b>' + ids.slice().sort((a, b) => cnt[b] - cnt[a]).map((u, i) => { const win = cnt[u] === mx && mx > 0; return '<div ' + ug('res', qk, 'ug-in', i * 90, 'sh-row' + (win ? ' ug-glow' : '')) + '>' + mpAv(g, u, 30) + '<span style="flex:1">' + esc(mpName(g, u)) + (win ? ' <span class="ug-bounce">🍻</span> trinkt' : '') + '<div ' + ug('eb', qk, 'ug-bar', 300 + i * 90, '', 'width:' + Math.round(cnt[u] / Math.max(1, n) * 100) + '%;') + '></div></span><b>' + cnt[u] + '</b></div>'; }).join('') + '</div>'; }
   }
-  if (g.host === me) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="pnext" style="flex:1">' + (all ? 'Nächste Frage' : 'Überspringen') + '</button></div>';
+  if (g.host === me) h += '<div class="sh-btns"><button class="sbtn pri' + (all ? ' ug-throb' : '') + '" data-mp="pnext" style="flex:1">' + (all ? 'Nächste Frage' : 'Überspringen') + '</button></div>';
   return h + leave;
 }
 function kingsHTML(g) {
   const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], L = g.last, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
   const kg = (g.deck || []).slice(0, g.rd || 0).filter(c => cardR(c) === 13).length;
-  let h = '<div class="sh-box" style="text-align:center">Könige gezogen: <b>' + kg + ' von 4</b> · Karten übrig: ' + (52 - (g.rd || 0)) + '</div>';
-  if (L) { const R = KINGS_R[cardR(L.c)]; h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' hat gezogen:</div><div style="margin:8px 0">' + cardHTML(L.c) + '</div><div style="font-weight:800;font-size:1.1rem">' + esc(R[0]) + '</div><div style="margin-top:6px">' + esc(R[1]) + '</div></div>'; }
-  if (g.st === 'done') h += '<div class="sh-box" style="text-align:center;font-weight:800">' + (kg >= 4 ? '👑 Vierter König! ' + esc(mpName(g, g.win)) + ' trinkt den Becher aus!' : 'Das Deck ist leer. Ende!') + '</div>';
-  else h += '<div class="sh-box" style="text-align:center">' + (cur === me ? '<b>Du bist dran!</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + '</div>' + (cur === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="draw" style="flex:1;font-size:1.2rem;padding:14px">🃏 Karte ziehen</button></div>' : '') + (g.host === me && cur !== me && Date.now() - (g.tt || 0) > 30000 ? '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>' : '');
+  const crowns = [0, 1, 2, 3].map(i => i < kg ? '<span ' + (i === kg - 1 ? ug('crown', g.id + ':' + kg, 'ug-pop', 0, 'ug-crown on') : 'class="ug-crown on"') + '>👑</span>' : '<span class="ug-crown">👑</span>').join(' ');
+  let h = '<div class="sh-box" style="text-align:center"><div style="font-size:1.7rem">' + crowns + '</div><div class="ug-prog" style="margin:6px 0"><i style="width:' + Math.round((52 - (g.rd || 0)) / 52 * 100) + '%"></i></div><small>Könige gezogen: <b>' + kg + ' von 4</b> · Karten übrig: ' + (52 - (g.rd || 0)) + '</small></div>';
+  if (L) { const R = KINGS_R[cardR(L.c)], ck = g.id + ':' + (g.rd || 0), king = cardR(L.c) === 13;
+    h += '<div class="sh-box' + (king ? ' ug-glow' : '') + '" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' hat gezogen:</div><div ' + ug('card', ck, 'ug-flip', 0, 'ug-cardw', 'margin:8px 0;') + '>' + cardHTML(L.c) + '</div><div ' + ug('rt', ck, 'ug-in', 450, '', 'font-weight:800;font-size:1.1rem;') + '>' + esc(R[0]) + '</div><div ' + ug('rx', ck, 'ug-in', 600, '', 'margin-top:6px;') + '>' + esc(R[1]) + '</div></div>'; }
+  if (g.st === 'done') h += '<div ' + ug('end', g.id, 'ug-pop', 300, 'sh-box', 'text-align:center;font-weight:800;') + '>' + (kg >= 4 ? '<div class="ug-big">👑</div>Vierter König! ' + esc(mpName(g, g.win)) + ' trinkt den Becher aus!' : 'Das Deck ist leer. Ende!') + '</div>';
+  else h += '<div class="sh-box' + (cur === me ? ' ug-glow' : '') + '" style="text-align:center">' + (cur === me ? '<b>Du bist dran!</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + '</div>' + (cur === me ? '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="draw" style="flex:1;font-size:1.2rem;padding:14px">🃏 Karte ziehen</button></div>' : '') + (g.host === me && cur !== me && Date.now() - (g.tt || 0) > 30000 ? '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>' : '');
   return h + leave;
 }
 function kingsDraw() {
@@ -11979,13 +12033,14 @@ function busEval(d, a, cards, c) {
 function busHTML(g) {
   const me = MP.uid, order = g.order || [], n = order.length, cur = order[g.tu || 0], d = g.d || 0, L = g.last, pl = g.pl || {}, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
   let h = '';
-  if (L) h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div style="margin:6px 0">' + cardHTML(L.c) + '</div><div style="font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + '">' + (L.ok ? '✅ Richtig! Verteile ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.') : '❌ Falsch! Trink ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.')) + '</div></div>';
-  if (g.st === 'done') { const w = g.win, ws = order.slice().sort((a, b) => ((pl[b] || {}).w || 0) - ((pl[a] || {}).w || 0));
-    h += '<div class="sh-box" style="text-align:center"><div style="font-size:1.1rem;font-weight:800">🚌 Busfahrer: ' + esc(mpName(g, w)) + '</div><small>Wer die meisten Fehler hatte, fährt den Bus: 5 Karten, jedes Mal höher oder tiefer; bei einem Fehler von vorn.</small></div><div class="sh-box"><b>Fehler</b>' + ws.map(u => '<div class="sh-row">' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + ((pl[u] || {}).w || 0) + '</b></div>').join('') + '</div>';
+  if (L) { const lk = g.id + ':' + (g.rd || 0);
+    h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div ' + ug('card', lk, 'ug-flip', 0, 'ug-cardw', 'margin:6px 0;') + '>' + cardHTML(L.c) + '</div><div ' + ug('vd', lk, L.ok ? 'ug-good' : 'ug-shake', 500, '', 'font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + ';') + '>' + (L.ok ? '✅ Richtig! Verteile ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.') : '❌ Falsch! Trink ' + (L.d + 1) + (L.d ? ' Schlücke.' : ' Schluck.')) + '</div></div>'; }
+  if (g.st === 'done') { const w = g.win, ws = order.slice().sort((a, b) => ((pl[b] || {}).w || 0) - ((pl[a] || {}).w || 0)), mxw = Math.max(1, (pl[ws[0]] || {}).w || 0);
+    h += '<div class="sh-box" style="text-align:center"><div class="ug-road"><span class="ug-bus">🚌</span></div><div ' + ug('win', g.id, 'ug-pop', 200, '', 'font-size:1.1rem;font-weight:800;') + '>🚌 Busfahrer: ' + esc(mpName(g, w)) + '</div><small>Wer die meisten Fehler hatte, fährt den Bus: 5 Karten, jedes Mal höher oder tiefer; bei einem Fehler von vorn.</small></div><div class="sh-box"><b>Fehler</b>' + ws.map((u, i) => '<div ' + ug('wr', g.id, 'ug-in', 300 + i * 90, 'sh-row' + (u === w ? ' ug-glow' : '')) + '>' + mpAv(g, u, 28) + '<span style="flex:1">' + esc(mpName(g, u)) + '<div ' + ug('wb', g.id, 'ug-bar', 500 + i * 90, '', 'width:' + Math.round(((pl[u] || {}).w || 0) / mxw * 100) + '%;') + '></div></span><b>' + ((pl[u] || {}).w || 0) + '</b></div>').join('') + '</div>';
   } else {
-    const mine = cur === me, mc = (pl[cur] || {}).c || [];
-    h += '<div class="sh-box" style="text-align:center">' + (mine ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Frage ' + (d + 1) + ' von 4<div style="margin-top:8px">' + mc.map(cardHTML).join(' ') + '</div></div>';
-    if (mine) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map(o => '<button class="sbtn pri" data-mp="bus" data-a="' + o[0] + '" style="flex:1;min-width:46%;padding:12px">' + o[1] + '</button>').join('') + '</div></div>';
+    const mine = cur === me, mc = (pl[cur] || {}).c || [], dots = [0, 1, 2, 3].map(i => '<span class="ug-dot' + (i < d ? ' on' : i === d ? ' cur' : '') + '"></span>').join('');
+    h += '<div class="sh-box" style="text-align:center">' + (mine ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Frage ' + (d + 1) + ' von 4<div class="ug-dots4">' + dots + '</div><div style="margin-top:8px">' + mc.map(cardHTML).join(' ') + '</div></div>';
+    if (mine) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map((o, i) => '<button ' + ug('bq' + i, g.id + ':' + (g.rd || 0), 'ug-in', 150 + i * 70, 'sbtn pri', 'flex:1;min-width:46%;padding:12px;') + ' data-mp="bus" data-a="' + o[0] + '">' + o[1] + '</button>').join('') + '</div></div>';
     else if (g.host === me && Date.now() - (g.tt || 0) > 30000) h += '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>';
   }
   return h + leave;
