@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.70.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.70.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6578,7 +6578,7 @@ function setAvatarCache(uid, v) {
 function initials(name) { const p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
 function avatarHTML(uid, name, size) {
   if (uid && !avAsked.has(uid)) ensureAvatar(uid);
-  const v = uid && AV[uid];
+  const v = uid && S.user && AV[uid]; // Gäste (nicht angemeldet) sehen nie Profilbilder, auch nicht aus dem Zwischenspeicher
   return '<span class="av" style="--s:' + (size || 38) + 'px" aria-hidden="true">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="" width="' + (size || 38) + '" height="' + (size || 38) + '" loading="lazy" decoding="async">' : esc(initials(name))) + '</span>';
 }
 // einmal pro Sitzung frisch laden, bis dahin den gespeicherten Stand zeigen
