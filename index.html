@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11115,9 +11115,11 @@ const AG = {
           ctx.strokeStyle = '#4a2814'; ctx.lineWidth = Math.max(1, k); for (let q = 1; q < 5; q++) { const yy = y - hh - q * 9 * k; ctx.beginPath(); ctx.moveTo(x - 8 * k + q * 6 * k, yy); ctx.lineTo(x + wd + 8 * k - q * 6 * k, yy); ctx.stroke(); }
           ctx.fillStyle = '#5a3320'; [.25, .72].forEach(u => ctx.fillRect(x + wd * u, y - hh - 62 * k, 12 * k, 30 * k));
           ctx.fillStyle = '#3b2412'; ctx.fillRect(x, y - hh - 3 * k, wd, 5 * k);
-          if (k > .22) {
-            ctx.fillStyle = '#4a2f14'; ctx.fillRect(x + wd * .08, y - hh * .98, wd * .46, 15 * k);
-            ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(6, Math.round(11 * k)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Südbahnhof', x + wd * .31, y - hh * .98 + 11.5 * k);
+          if (k > .1) {
+            // großes Schild auf dem Dach, damit „Südbahnhof“ schon von Weitem lesbar ist
+            const sw = wd * .94, sh = 32 * k, sx = x + wd * .03, sy = y - hh - 34 * k;
+            ctx.fillStyle = '#2b1a0c'; ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 4 * k); ctx.fill(); ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = Math.max(1, 2 * k); ctx.stroke();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(9, Math.round(24 * k)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Südbahnhof', sx + sw / 2, sy + sh / 2 + k, sw - 10 * k); ctx.textBaseline = 'alphabetic';
           }
           [[.08, 'KÜCHE'], [.4, 'KAFFEE']].forEach(([u, lb]) => {
             const fx = x + wd * u, fy = y - hh * .72, fw = wd * .28, fh = hh * .44;
@@ -11129,7 +11131,6 @@ const AG = {
           ctx.fillStyle = '#7d8793'; ctx.fillRect(x + wd * .94, y - hh * .5, wd * .05, hh * .26);
           ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = Math.max(1, 2 * k); ctx.beginPath(); ctx.moveTo(x - 30 * k, y - 18 * k); ctx.lineTo(x + wd * .74, y - 18 * k); ctx.moveTo(x - 30 * k, y - 8 * k); ctx.lineTo(x + wd * .74, y - 8 * k); for (let q = 0; q < 9; q++) { const fx = x - 30 * k + q * (wd * .74 + 30 * k) / 8; ctx.moveTo(fx, y); ctx.lineTo(fx, y - 22 * k); } ctx.stroke();
           ctx.strokeStyle = '#5a3320'; ctx.beginPath(); ctx.moveTo(x + wd * .32, y - 2 * k); ctx.lineTo(x + wd * .32, y - 44 * k); ctx.stroke(); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.moveTo(x + wd * .32 - 24 * k, y - 38 * k); ctx.lineTo(x + wd * .32, y - 54 * k); ctx.lineTo(x + wd * .32 + 24 * k, y - 38 * k); ctx.closePath(); ctx.fill();
-          const cx = x - 26 * k; ctx.fillStyle = '#b9c0c8'; ctx.beginPath(); ctx.roundRect(cx - 34 * k, y - 22 * k, 54 * k, 16 * k, 5 * k); ctx.fill(); ctx.fillStyle = '#8fa3b8'; ctx.fillRect(cx - 24 * k, y - 32 * k, 32 * k, 11 * k); ctx.fillStyle = '#141414'; [-22, 6].forEach(u => { ctx.beginPath(); ctx.arc(cx + u * k, y - 6 * k, 5 * k, 0, 7); ctx.fill(); });
           ctx.textAlign = 'start'; return;
         }
         if (it.t === 'house') {
