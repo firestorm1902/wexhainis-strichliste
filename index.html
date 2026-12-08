@@ -919,6 +919,9 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 [data-theme=dark] .dpl{border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dpl.pa,[data-theme=dark] .dc.pa{background:#6b2a2a}[data-theme=dark] .dpl.pb,[data-theme=dark] .dc.pb{background:#6b5a14}
 [data-theme=dark] .dgrid{background:#232a4a;border-color:#8da2ff}[data-theme=dark] .dc{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .dc.tap:active{background:#2a3050}
 [data-theme=dark] .rc-wrap{border-color:#8da2ff}[data-theme=dark] .rc-msg{background:rgba(21,22,27,.9);color:#dbe3ff}[data-theme=dark] .sh-row.me{background:#5a4b12}
+.mini-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:2px solid #1b2a6b;border-radius:14px;padding:12px;margin:10px 0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.mini-card:active{background:#e8efff}.mini-ic{font-size:2rem}.mini-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.mini-tx small{color:#4a5a96}.mini-st{font-size:.85rem;margin-top:2px}
+[data-theme=dark] .mini-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .mini-card:active{background:#2a3050}[data-theme=dark] .mini-tx small{color:#8d9acb}
 @keyframes shfall{to{transform:translateY(110vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
 </style>
@@ -1111,7 +1114,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.51.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.52.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7318,9 +7321,9 @@ function shipRender() {
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
    Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
-const GAME_KW = { schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race' };
+const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
-function gameOpen(k) { if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else duelOpen(k); }
+function gameOpen(k) { if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else duelOpen(k); }
 const DUEL = { c4: { title: 'Vier gewinnt', rule: 'Tippe auf eine Spalte, der Stein fällt nach unten. Wer zuerst vier in einer Reihe hat, gewinnt.' }, ttt: { title: 'Tic Tac Toe', rule: 'Wer zuerst drei in einer Reihe hat, gewinnt.' } };
 let DU = null;
 const duOther = g => g.a === DU.uid ? g.b : g.a;
@@ -7553,6 +7556,49 @@ function raceBoard() {
   const G = Object.values(grp).sort((x, y) => y.best - x.best);
   box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>') +
     (G.length ? '<h3>Gruppen</h3>' + G.slice(0, 6).map((x, i) => '<div class="sh-row"><b>' + (i + 1) + '.</b><span class="sym">' + shipSym(x.grp) + '</span><span style="flex:1">' + esc(gname(x.grp) || 'Ohne Gruppe') + '<br><small>' + esc(x.name || '') + '</small></span><b>' + x.best + ' m</b></div>').join('') : '');
+}
+/* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
+const MINI = [
+  { k: 'ship', t: 'Schiffe versenken', i: '⚓', d: 'Zu zweit, 10×10 mit 5 Schiffen' },
+  { k: 'c4', t: 'Vier gewinnt', i: '🔴', d: 'Zu zweit, vier in einer Reihe' },
+  { k: 'ttt', t: 'Tic Tac Toe', i: '❌', d: 'Zu zweit, drei in einer Reihe' },
+  { k: 'race', t: 'Autorennen', i: '🏎️', d: 'Allein, mit Bestenliste' }
+];
+let MN = null;
+function miniOpen() {
+  if (!S.user || !S.meDoc) return;
+  closeModal();
+  let el = $('mini');
+  if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); document.body.appendChild(el); }
+  el.hidden = false; document.body.style.overflow = 'hidden';
+  MN = { uid: S.user.uid, lobby: [], top: null, unsubs: [], timer: setInterval(miniRender, 10000) };
+  MN.unsubs.push(F.onSnapshot(F.query(col('shiplobby')), snap => { MN.lobby = snap.docs.map(d => d.data()); miniRender(); }, err => console.warn('mini', err)));
+  MN.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(1)), snap => { MN.top = snap.docs.length ? snap.docs[0].data() : null; miniRender(); }, err => console.warn('mini', err)));
+  miniRender();
+}
+function miniClose() {
+  if (!MN) return; MN.unsubs.forEach(u => { try { u(); } catch (e) {} }); clearInterval(MN.timer);
+  MN = null; const el = $('mini'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
+}
+function miniClick(e) {
+  if (!MN) return; const b = e.target.closest('[data-mini]'); if (!b) return;
+  if (b.dataset.mini === 'close') { miniClose(); return; }
+  const k = b.dataset.mini; miniClose(); gameOpen(k);
+}
+function miniRender() {
+  const el = $('mini'); if (!el || el.hidden || !MN) return; const now = Date.now();
+  const cards = MINI.map(g => {
+    let st;
+    if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(MN.top.name || '') : 'Noch keine Fahrt – sei der Erste!';
+    else {
+      const w = MN.lobby.filter(p => (p.gm || 'ship') === g.k && p.uid !== MN.uid && now - p.t < 50000);
+      st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(p.name || '')).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
+    }
+    return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + st + '</span></span></button>';
+  }).join('');
+  const sc = el.scrollTop;
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen zu zweit siehst du, wer gerade in der Lobby wartet.</p>' + cards + '</div>';
+  el.scrollTop = sc;
 }
 function listenMyMsgs() {
   stop('myMsgs'); S.myMsgs = [];
