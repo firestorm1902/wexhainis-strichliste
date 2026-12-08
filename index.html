@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.66.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.67.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10526,7 +10526,7 @@ function shipRender() {
 /* ---------- Easter Eggs: Vier gewinnt, Tic Tac Toe (zu zweit) und Autorennen (mit Bestenliste) ----------
    Aufruf wie bei Schiffe versenken: nur das Stichwort ins Kontaktformular schreiben (viergewinnt, tictactoe, autorennen).
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
-const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', narrenmatch: 'match', match: 'match', match3: 'match', candycrush: 'match', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
+const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrenlauf: 'run', flaschendrehen: 'bot', flasche: 'bot', flaschedrehen: 'bot', narrenmatch: 'match', match: 'match', match3: 'match', candycrush: 'match', templerun: 'run', runner: 'run', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
 const gameOff = k => !!(S.gamesOff && S.gamesOff.includes(k) && !S.isSuper);
 function gameOpen(k) { if (k !== 'hub' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
@@ -11338,6 +11338,7 @@ function arcBoard() {
    Eine Runde = Dokument mpgames/{id}: p = Mitspieler, st = lobby|play|done. Nur der Eröffner wertet bei Stein-Papier aus; beim Brettspiel schreibt der, der dran ist. ---------- */
 const MPG = {
   nsp: { title: 'Narren-Stein-Papier', max: 10, rule: 'Alle wählen gleichzeitig: Hexe schlägt Wache, Wache schlägt Geist, Geist schlägt Hexe. Sind zwei Figuren im Spiel, scheidet die unterlegene aus. Alle drei oder nur eine: Runde wiederholen. Wer wählt nicht in 25 Sekunden, scheidet aus. Wer übrig bleibt, gewinnt.' },
+  bot: { title: 'Flaschendrehen', max: 10, rule: 'Wer dran ist, dreht die Flasche. Sie zeigt auf einen Mitspieler, der bekommt eine Karte mit Wahrheit, Pflicht oder Fasnets-Aufgabe und dreht danach als Nächster. Bis zu 10 Spieler, alle sitzen im Kreis.' },
   men: { title: 'Mensch ärgere dich nicht', max: 4, rule: 'Mit einer 6 kommt eine Figur raus und du würfelst nochmal. Ohne Figur auf dem Feld hast du drei Versuche. Wer auf eine fremde Figur zieht, schlägt sie. Ziehen ist Pflicht. Wer zuerst alle vier Figuren im Ziel hat, gewinnt.' }
 };
 const NSP_SYM = { h: ['🧹', 'Hexe'], w: ['🛡️', 'Wache'], g: ['👻', 'Geist'] }, NSP_BEATS = { h: 'w', w: 'g', g: 'h' };
@@ -11405,7 +11406,8 @@ async function mpLeave() {
 function mpStart() {
   const g = MP.g; if (!g || g.host !== MP.uid || g.st !== 'lobby') return; const ids = Object.keys(g.p);
   if (ids.length < 2) { shipToast('Es braucht mindestens zwei Spieler'); return; }
-  if (g.gm === 'nsp') F.updateDoc(dref('mpgames', g.id), { st: 'play', rd: 1, alive: ids, rt: Date.now(), ch: {}, last: null }).catch(e => console.warn(e));
+  if (g.gm === 'bot') { const order = ids.slice().sort(() => Math.random() - .5); F.updateDoc(dref('mpgames', g.id), { st: 'play', order, tu: Math.floor(Math.random() * order.length), d: 0, v: 0, rd: 0, tt: Date.now(), last: null }).catch(e => console.warn(e)); }
+  else if (g.gm === 'nsp') F.updateDoc(dref('mpgames', g.id), { st: 'play', rd: 1, alive: ids, rt: Date.now(), ch: {}, last: null }).catch(e => console.warn(e));
   else {
     const order = ids.slice().sort(() => Math.random() - .5), pos = {}; order.forEach(u => { pos[u] = [-1, -1, -1, -1]; });
     F.updateDoc(dref('mpgames', g.id), { st: 'play', order, pos, tu: 0, d: null, tr: 3, v: 0, tt: Date.now(), last: null }).catch(e => console.warn(e));
@@ -11416,7 +11418,7 @@ function mpTick() {
   if (!MP) return; const g = MP.g; MP.tick++;
   if (g && g.st === 'lobby' && g.host === MP.uid && MP.tick % 15 === 0) F.updateDoc(dref('mpgames', g.id), { hb: Date.now() }).catch(() => {});
   if (g && g.gm === 'nsp' && g.st === 'play' && g.host === MP.uid && Date.now() - (g.rt || 0) > 25000) mpNspCheck(true);
-  if (!g || (g.gm === 'nsp' && g.st === 'play') || MP.tick % 5 === 0) mpRender();
+  if (!g || (g.gm === 'nsp' && g.st === 'play') || (g.gm === 'bot' && g.st === 'play') || MP.tick % 5 === 0) mpRender();
 }
 /* --- Narren-Stein-Papier: nur der Eröffner wertet aus --- */
 function mpNspCheck(timeout) {
@@ -11826,14 +11828,59 @@ function menHTML(g) {
   return '<div class="sh-box" style="text-align:center">Du spielst <b style="color:' + MEN_COL[seat] + '">' + MEN_CN[seat] + '</b><br>' + who + (ls ? '<br><small>' + ls + '</small>' : '') + '</div><div class="rc-wrap"' + (m3On() ? ' id="mpHost"' : '') + ' style="--rcx:340px;border-color:#141414">' + (m3On() ? '' : '<canvas id="mpCv" width="360" height="360" aria-label="Spielbrett"></canvas>') + '</div>' +
     (ctl ? '<div class="sh-btns">' + ctl + '</div>' : '') + '<div class="sh-btns">' + (m3On() ? '<button class="sbtn" data-mp="cam" style="flex:1">⟲ Ansicht</button>' : '') + '<button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
 }
-function mpRender() {
+/* --- Flaschendrehen (bis 10 Spieler): wer dran ist, dreht; die Flasche zeigt auf einen Mitspieler, der bekommt eine Karte und dreht als Nächster --- */
+const BOT_CARDS = {
+  w: ['Was war dein peinlichster Moment auf einer Fasnet?', 'Wen im Raum würdest du am ehesten als Zunftmeister wählen?', 'Welche Verkleidung hast du am meisten bereut?', 'Was war deine größte Ausrede, um nicht früh heimzugehen?', 'Welches Lied kannst du heimlich komplett mitsingen?', 'Wem hier würdest du ein Geheimnis anvertrauen?', 'Was ist das Verrückteste, das du bei einer Feier erlebt hast?', 'Wen hier kennst du am längsten, und woher?', 'Welche Angewohnheit von dir nervt andere am meisten?', 'Was würdest du mit einer Million als Erstes für den Verein tun?', 'Wann hast du zuletzt so richtig gelacht, und worüber?', 'Wer im Raum tanzt am schlechtesten, und wer am besten?', 'Welches Essen kannst du nicht ausstehen?', 'Was wolltest du als Kind werden?', 'Welche Fasnetsfigur wärst du am liebsten, und warum?'],
+  p: ['Mach dein bestes Hexenlachen.', 'Gib einen Marsch auf dem Tisch trommelnd zum Besten.', 'Imitiere einen Mitspieler, die anderen raten, wen.', 'Sprich eine Minute lang nur im Flüsterton.', 'Erzähle einen Witz. Lacht keiner, nochmal.', 'Tanze 15 Sekunden ohne Musik.', 'Mach ein Selfie-Gesicht, das alle bewerten.', 'Sprich den nächsten Satz im Dialekt eines anderen Ortes.', 'Gib jedem Mitspieler ein Kompliment.', 'Halte 20 Sekunden lang den Gleichgewichtsstand auf einem Bein.', 'Singe die erste Strophe eines Fasnetsliedes oder summe sie.', 'Lass die Gruppe dir einen neuen Fasnetsnamen geben.', 'Rufe so laut du darfst „Narri Narro“ und warte auf die Antwort.', 'Verkleide dich mit dem, was du gerade dabei hast.', 'Erzähle eine Geschichte, in der jeder Satz mit dem nächsten Buchstaben beginnt.'],
+  f: ['Alle Mitspieler zeigen gleichzeitig, wer ihrer Meinung nach der größte Narr der Runde ist.', 'Die Runde bildet einen Narrensprung: alle einmal im Kreis hüpfen.', 'Wer am kürzesten ist, tauscht den Platz mit dir.', 'Gemeinsam „Hä-Hä-Hä“ im Takt rufen, bis du klatschst.', 'Nenne drei Figuren der Fasnet in zehn Sekunden.', 'Alle wählen einen Chef für die nächste Runde: Der bestimmt, wer als Nächster dreht.', 'Gemeinsam ein Hexenlachen im Chor.', 'Die Gruppe klatscht einen Rhythmus vor, du musst ihn nachklatschen.', 'Du darfst jemanden bestimmen, der dir eine Frage stellt.', 'Tauscht reihum eure Plätze, jeder um einen Platz weiter.', 'Alle prosten mit ihrem Glas, was auch immer drin ist, und rufen „Wohl bekomm’s“.', 'Zeige mit einer Pantomime einen Beruf, die anderen raten.', 'Finde in der Runde jemanden, der heute noch nichts gesagt hat, und stelle ihm eine Frage.', 'Alle schließen die Augen, du tippst jemandem auf die Schulter, er muss den nächsten Spruch sagen.', 'Wer zuletzt gelacht hat, bekommt einen Applaus.']
+};
+const BOT_T = { w: ['❓', 'Wahrheit'], p: ['🎭', 'Pflicht'], f: ['🎪', 'Fasnets-Aufgabe'] };
+function botSpinning(g) { const B = MP && MP.bot; return !!(B && ((g && B.v !== -1 && B.v !== (g.v || 0)) || performance.now() - B.t0 < 3600)); }
+function botSpin() {
+  const g = MP.g; if (!g || g.gm !== 'bot' || g.st !== 'play' || MP.busy || botSpinning(g)) return;
+  const order = g.order || [], tu = g.tu || 0; if (order[tu] !== MP.uid) return;
+  const n = order.length, others = order.map((u, i) => i).filter(i => i !== tu), ti = others[Math.floor(Math.random() * others.length)];
+  const cur = g.d || 0, ang = ti * 360 / n, delta = (((ang - (cur % 360)) % 360) + 360) % 360, nr = cur + 360 * (4 + Math.floor(Math.random() * 3)) + delta;
+  const kk = ['w', 'p', 'f'][Math.floor(Math.random() * 3)], c = Math.floor(Math.random() * BOT_CARDS[kk].length);
+  MP.busy = true;
+  F.updateDoc(dref('mpgames', g.id), { d: nr, tu: ti, v: (g.v || 0) + 1, tt: Date.now(), rd: (g.rd || 0) + 1, last: { u: MP.uid, to: order[ti], k: kk, c } }).catch(e => { console.warn(e); shipToast('Drehen nicht gespeichert'); }).then(() => { if (MP) MP.busy = false; });
+}
+function botSkip() {
+  const g = MP.g; if (!g || g.gm !== 'bot' || g.st !== 'play' || g.host !== MP.uid || Date.now() - (g.tt || 0) < 30000) return;
+  F.updateDoc(dref('mpgames', g.id), { tu: ((g.tu || 0) + 1) % (g.order || []).length, v: (g.v || 0) + 1, tt: Date.now(), last: null }).catch(e => console.warn(e));
+}
+function botHTML(g) {
+  const me = MP.uid, order = g.order || [], n = order.length, tu = g.tu || 0, B = MP.bot, sp = botSpinning(g), L = g.last;
+  const reveal = !B || B.v !== (g.v || 0) ? !B : performance.now() - B.t0 >= 3600;
+  const target = L && reveal ? L.to : null, cur = order[tu];
+  const pos = order.map((u, i) => { const a = (i * 360 / n - 90) * Math.PI / 180, x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a), on = u === target;
+    return '<div style="position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);text-align:center;width:64px;' + (on ? 'filter:drop-shadow(0 0 8px #ffd54f);' : '') + '">' + mpAv(g, u, on ? 46 : 38) + '<div style="font-size:.66rem;font-weight:' + (u === cur && !sp ? 800 : 600) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u === cur && !sp && !target ? '▶ ' : '') + esc(mpName(g, u)) + '</div></div>'; }).join('');
+  const bottle = '<div id="botB" style="position:absolute;left:50%;top:50%;width:34px;height:130px;margin:-65px 0 0 -17px;transform:rotate(' + (g.d || 0) + 'deg);transform-origin:50% 50%"><svg viewBox="0 0 34 130" width="34" height="130"><path d="M13 2h8v8c0 4 2 6 4 10 3 6 4 10 4 18v84c0 4-3 6-7 6H12c-4 0-7-2-7-6V38c0-8 1-12 4-18 2-4 4-6 4-10z" fill="#2e7d32" stroke="#14301a" stroke-width="2"/><rect x="5" y="58" width="24" height="34" rx="3" fill="#f4f1e6"/><circle cx="17" cy="75" r="7" fill="#c62828"/><rect x="13" y="0" width="8" height="5" rx="1" fill="#c9a24a"/></svg></div>';
+  let msg;
+  if (L && reveal && L.to) { const T = BOT_T[L.k] || BOT_T.w, txt = (BOT_CARDS[L.k] || BOT_CARDS.w)[L.c] || '';
+    msg = '<div class="sh-box" style="text-align:center"><div style="font-size:.9rem"><b>' + esc(mpName(g, L.u)) + '</b> hat auf <b>' + esc(mpName(g, L.to)) + '</b> gedreht</div><div style="margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,213,79,.14);border:1px solid rgba(255,213,79,.5)"><div style="font-weight:800">' + T[0] + ' ' + T[1] + ' für ' + esc(mpName(g, L.to)) + '</div><div style="margin-top:6px;font-size:1.02rem">' + esc(txt) + '</div></div></div>';
+  } else msg = '<div class="sh-box" style="text-align:center">' + (sp ? 'Die Flasche dreht sich …' : cur === me ? 'Du bist dran: Dreh die Flasche!' : '<b>' + esc(mpName(g, cur)) + '</b> dreht gleich …') + '</div>';
+  let ctl = '';
+  if (!sp && cur === me) ctl = '<button class="sbtn pri" data-mp="spin" style="flex:1;font-size:1.2rem;padding:14px">🍾 Flasche drehen</button>';
+  else if (!sp && g.host === me && Date.now() - (g.tt || 0) > 30000) ctl = '<button class="sbtn" data-mp="botskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button>';
+  return msg + '<div style="position:relative;width:min(100%,340px);aspect-ratio:1;margin:8px auto;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(255,255,255,0) 70%)">' + pos + bottle + '</div>' +
+    (ctl ? '<div class="sh-btns">' + ctl + '</div>' : '') + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+}
+function botSync() {
+  const g = MP && MP.g; if (!g || g.gm !== 'bot' || g.st !== 'play') return; const b = $('botB'); if (!b) return;
+  const B = MP.bot || (MP.bot = { v: -1, t0: -1e9 }), v = g.v || 0, tr = 'rotate(' + (g.d || 0) + 'deg)';
+  if (B.v !== v) { const first = B.v === -1; B.v = v; B.t0 = first ? -1e9 : performance.now(); b.style.transition = first ? 'none' : 'transform 3.4s cubic-bezier(.12,.7,.15,1)'; b.style.transform = first ? tr : 'rotate(' + (MP.botPrev || 0) + 'deg)'; if (!first) { void b.offsetWidth; b.style.transform = tr; } }
+  MP.botPrev = g.d || 0;
+}
+function mpRender() { mpRender0(); botSync(); }
+function mpRender0() {
   const el = $('mp'); if (!el || el.hidden || !MP) return; const g = MP.g, M = MPG[MP.gm], sc = el.scrollTop; let body;
   if (MP.gl && !(g && g.gm === 'men' && g.st !== 'lobby')) m3Dispose();
   if (!g) {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
-  } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : menHTML(g));
+  } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : menHTML(g));
   const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
   const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1').replace(/(id="mpBar" style=")[^"]*/, '$1').replace(/--d:[^;"]*/g, '--d:');
@@ -11843,7 +11890,7 @@ function mpRender() {
 }
 function lobbyMen(g) {
   const ids = Object.keys(g.p), me = MP.uid;
-  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG.men.max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
+  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG[g.gm].max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
     (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
 }
 function mpClick(e) {
@@ -11853,7 +11900,7 @@ function mpClick2(e) {
   if (!MP) return; if (e.target.closest('#mpCv')) { menTap(e); return; }
   const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return; const a = b.dataset.mp;
   if (a === 'close') { mpClose(); miniOpen(); } else if (a === 'create') mpCreate(); else if (a === 'join') mpJoin(b.dataset.id); else if (a === 'leave') mpLeave().then(ok => { if (ok && MP) { mpClose(); miniOpen(); } }); else if (a === 'start') mpStart();
-  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
+  else if (a === 'pick') { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} mpPick(b.dataset.c); } else if (a === 'spin') botSpin(); else if (a === 'botskip') botSkip(); else if (a === 'roll') menRoll(); else if (a === 'skip') menSkip(); else if (a === 'cam') { if (MP.gl) { MP.gl.off = 0; m3Draw(); } }
 }
 /* ---------- Minigames-Auswahl: Stichwort „minigames“ zeigt alle Spiele und wer gerade in welcher Lobby wartet ---------- */
 const MINI = [
@@ -11862,6 +11909,7 @@ const MINI = [
   { k: 'ttt', t: 'Tic Tac Toe', i: '❌', d: 'Zu zweit, drei in einer Reihe' },
   { k: 'nsp', t: 'Narren-Stein-Papier', i: '🧹', d: 'Bis 10 Spieler, Hexe schlägt Wache' },
   { k: 'men', t: 'Mensch ärgere dich nicht', i: '🎲', d: '2 bis 4 Spieler mit Würfel' },
+  { k: 'bot', t: 'Flaschendrehen', i: '🍾', d: 'Bis 10 Spieler, Flasche zeigt auf den Nächsten' },
   { k: 'race', t: 'Fasnets-Umzug', i: '🎭', d: 'Allein, Narrenwagen mit Bestenliste' },
   { k: 'wasp', t: 'Wespen fangen', i: '🐝', d: 'Allein, 30 Sekunden Wespen antippen' },
   { k: 'mug', t: 'Bierkrug stapeln', i: '🍺', d: 'Allein, so hoch wie möglich stapeln' },
