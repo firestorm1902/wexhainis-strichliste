@@ -926,6 +926,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @keyframes nsplose{to{filter:grayscale(1);opacity:.4;transform:rotate(-6deg) scale(.9)}}
 @keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
 @keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
+.gclist{margin:6px 0 8px;padding-left:22px;font-size:.88rem}.gclist li{margin:3px 0}details.gc{border-bottom:1px solid rgba(128,128,128,.3);padding:6px 0}details.gc summary{cursor:pointer}
 /* --- ü18-Spiele: Animationen --- */
 .ug{position:relative;border-radius:16px;padding:6px;overflow:hidden;background:linear-gradient(135deg,rgba(142,36,170,.16),rgba(255,64,129,.12),rgba(255,213,79,.14),rgba(41,121,255,.12));background-size:300% 300%;animation:ugBg 10s ease-in-out infinite alternate}
 .ug>*:not(.ug-fl){position:relative;z-index:1}
@@ -4355,7 +4356,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6114,6 +6115,18 @@ $('adminBody').addEventListener('change', e => {
   S.eggCats = C; fire(F.setDoc(dref('config', 'eggcats'), { c: C, t: Date.now() }), 'Speichern');
   logEv('egg', (CATS.find(x => x[0] === c) || [, c])[1] + ': ' + (f === 'eggs' ? 'Easter Eggs' : 'Sammelalbum') + ' ' + (t.checked ? 'an' : 'aus')); renderAdmin();
 });
+/* ---------- Super-Admin: Übersicht aller Fragen und Aufgaben (unten im Hub „Minigames ab 18“) ---------- */
+const gcOpen = {};
+function gamesOverview() {
+  if (!S.isSuper) return '';
+  const lst = a => '<ol class="gclist">' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>', B = BOT_CARDS;
+  const kr = Object.keys(KINGS_R).map(Number).sort((a, b) => a - b).map(r => (CARD_N[r] || r) + ': ' + KINGS_R[r][0] + ' – ' + KINGS_R[r][1]);
+  const bus = BUS_Q.map((q, i) => (i + 1) + '. ' + q[0] + ' (' + q[1].map(o => o[1]).join(' / ') + ')');
+  const quiz = B.q.map(x => { const p = x.split('||'); return p[0] + ' → ' + p[1]; });
+  const G = [['nie', '🙋 Ich hab noch nie', NIE_TXT.map(x => 'Ich hab noch nie ' + x)], ['eher', '🗳️ Wer würde eher', EHER_TXT], ['w', '❓ Flaschendrehen: Wahrheit', B.w], ['p', '🎭 Flaschendrehen: Pflicht', B.p], ['f', '🎪 Flaschendrehen: Fasnets-Aufgabe', B.f], ['q', '🐝 Flaschendrehen: Zunft-Quiz (Frage → Lösung)', quiz], ['kings', '👑 Kings Cup: Regel je Karte', kr], ['bus', '🚌 Busfahrer: Fragen', bus]];
+  const total = G.reduce((a, g) => a + g[2].length, 0);
+  return '<h3 style="margin:16px 0 4px">📋 Alle Fragen und Aufgaben (' + total + ')</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nur für dich als Super-Admin sichtbar. Alles, was in den ü18-Spielen vorkommen kann. Nur zum Ansehen; Änderungen kommen mit App-Updates.</div>' + G.map(g => '<details class="gc" data-gc="' + g[0] + '"' + (gcOpen[g[0]] ? ' open' : '') + '><summary><b>' + g[1] + '</b> (' + g[2].length + ')</summary>' + lst(g[2]) + '</details>').join('');
+}
 function rulesEditor() {
   const rulesAll = allRules(), rules = erCatFilter ? rulesAll.filter(r => erCatFilter === 'none' ? !ruleCats(r).length : ruleCats(r).includes(erCatFilter)) : rulesAll;
   const catOpts = (cur, withAll) => (withAll ? '<option value="all"' + (cur === 'all' ? ' selected' : '') + '>Alle Getränke</option>' : '') + CATS.map(c => '<option value="' + c[0] + '"' + (cur === c[0] ? ' selected' : '') + '>' + c[1] + '</option>').join('');
@@ -12079,7 +12092,7 @@ function miniOpen(adult) {
   if (!S.user || !S.meDoc) return;
   closeModal();
   let el = $('mini');
-  if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); el.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.gc')) gcOpen[d.dataset.gc] = d.open; }, true); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
   MN = { adult: !!adult, uid: S.user.uid, lobby: [], mpl: [], top: null, arc: {}, unsubs: [], timer: setInterval(miniRender, 10000) };
   MN.unsubs.push(F.onSnapshot(F.query(col('shiplobby')), snap => { MN.lobby = snap.docs.map(d => d.data()); miniRender(); }, err => console.warn('mini', err)));
@@ -12127,7 +12140,7 @@ function miniRender() {
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>' + (MN.adult ? 'Minigames ab 18' : 'Minigames') + '</h2></div><p class="sh-rule">' + (MN.adult ? 'Partyspiele für Erwachsene. Jeder spielt am eigenen Handy mit.' : 'Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.') + '</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + LIST.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">Verlassen</button><h2>' + (MN.adult ? 'Minigames ab 18' : 'Minigames') + '</h2></div><p class="sh-rule">' + (MN.adult ? 'Partyspiele für Erwachsene. Jeder spielt am eigenen Handy mit.' : 'Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.') + '</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + LIST.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + (MN.adult && S.isSuper ? gamesOverview() : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
