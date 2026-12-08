@@ -864,7 +864,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .seeninfo{font-size:.84rem;color:var(--mu);line-height:1.45}
 .seeninfo b{color:var(--ink);font-weight:600}
 .onl{color:var(--pet);font-weight:600}
-.shipov{position:fixed;inset:0;z-index:90;overflow:auto;background:#fbfaf3 linear-gradient(#d6e4f2 1px,transparent 1px) 0 0/100% 22px;font-family:'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive,system-ui;color:#1b2a6b}
+.shipov{position:fixed;inset:0;z-index:90;overflow:auto;background:#fbfaf3 linear-gradient(#d6e4f2 1px,transparent 1px) 0 0/100% 22px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1b2a6b}
 .shipov[hidden]{display:none}
 .shipin{max-width:440px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom))}
 .shiptop{display:flex;align-items:center;gap:10px;margin-bottom:8px}.shiptop h2{margin:0;flex:1;text-align:right;font-size:1.2rem}
@@ -874,7 +874,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .sgrid{display:grid;grid-template-columns:1.4em repeat(10,1fr);border:2px solid #1b2a6b;background:#fff;border-radius:6px;padding:2px;font-size:.7rem;touch-action:manipulation}
 .sgrid>b{text-align:center;font-weight:600;color:#6a7aa8;line-height:1.8em}
 .sgrid.small{width:72%;margin:0 auto}
-.sc{aspect-ratio:1;min-width:0;border:1px solid #bcd3ea;background:#fff;padding:0;margin:0;position:relative;display:flex;align-items:center;justify-content:center;font:inherit;font-size:min(4.6vw,20px);line-height:1;color:inherit;border-radius:0;cursor:default}
+.sc{-webkit-appearance:none;appearance:none;aspect-ratio:1;min-width:0;border:1px solid #bcd3ea;background:#fff;padding:0;margin:0;position:relative;display:flex;align-items:center;justify-content:center;font:inherit;font-size:min(4.6vw,20px);line-height:1;color:inherit;border-radius:0;cursor:default}
 .sgrid.small .sc{font-size:min(3.4vw,15px)}
 .sc.tap{cursor:pointer}.sc.tap:active{background:#e8efff}
 .sc.ship{background:#dfe9ff}
@@ -882,7 +882,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .sc.hit::after{content:'✖';color:#c62828;font-size:1.3em;position:absolute}
 .sc.sunk{background:#ffe3e0}.sc.sunk::after{content:'';position:absolute;left:0;right:0;top:50%;border-top:3px solid #c62828}
 .sc.pend{background:#fff3c4}.sc.pend::after{content:'…';position:absolute}
-.sc.last{outline:3px solid #f5a000;outline-offset:-3px}
+.sc.sclast{outline:3px solid #f5a000;outline-offset:-3px}
 .sh-lead{font-size:1rem;margin:4px 0}.shipov .sym{font-size:1.6rem}
 .sh-row{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid #1b2a6b;border-radius:12px;background:#fff;margin:8px 0}
 .sh-empty{padding:16px;border:2px dashed #6a7aa8;border-radius:12px;background:#fff;text-align:center}
@@ -896,6 +896,15 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 .sh-chips{margin:6px 0;font-size:.82rem}.chip{display:inline-block;min-width:1.6em;text-align:center;border:2px solid #1b2a6b;border-radius:6px;margin:0 2px;background:#fff}.chip.off{text-decoration:line-through;color:#c62828;border-color:#c62828;opacity:.7}
 .shtoast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,90px);background:#1b2a6b;color:#fff;padding:10px 16px;border-radius:999px;font-size:.88rem;transition:transform .2s;z-index:92}.shtoast.show{transform:translate(-50%,0)}
 .sh-conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:91}.sh-conf span{position:absolute;top:-40px;font-size:2rem;animation:shfall 3.2s linear forwards}
+[data-theme=dark] .shipov{background:#15161b linear-gradient(#232634 1px,transparent 1px) 0 0/100% 22px;color:#dbe3ff}
+[data-theme=dark] .shipov .sbtn{background:#1f2230;color:#dbe3ff;border-color:#8da2ff}
+[data-theme=dark] .shipov .sbtn.pri,[data-theme=dark] .sh-status.my{background:#8da2ff;color:#10131f;border-color:#8da2ff}
+[data-theme=dark] .sgrid,[data-theme=dark] .sh-row,[data-theme=dark] .sh-box,[data-theme=dark] .sh-status,[data-theme=dark] .sh-empty,[data-theme=dark] .chip{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}
+[data-theme=dark] .sgrid>b,[data-theme=dark] .sh-rule,[data-theme=dark] .sh-vs em{color:#8d9acb}
+[data-theme=dark] .sc{background:#1b1e29;border-color:#323753}
+[data-theme=dark] .sc.ship{background:#2c3a6e}[data-theme=dark] .sc.pend{background:#5a4b12}[data-theme=dark] .sc.sunk{background:#5a2323}
+[data-theme=dark] .sc.tap:active{background:#2a3050}[data-theme=dark] .sc.miss::after{color:#8d9acb}[data-theme=dark] .sc.hit::after{color:#ff7a70}
+[data-theme=dark] .chip.off{color:#ff7a70;border-color:#ff7a70}
 @keyframes shfall{to{transform:translateY(110vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
 </style>
@@ -1088,7 +1097,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.50.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.50.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7046,7 +7055,7 @@ document.addEventListener('click', e => {
 /* ---------- Easter Egg „Schiffe versenken“ ----------
    Aufruf: im Formular „Kontakt & Feedback“ nur das Stichwort schreiben – dann wird nichts gesendet (kein Posteingang).
    Lobby (shiplobby) zeigt, wer gerade spielen will; das Spiel läuft über ein gemeinsames Dokument (shipgames).
-   Jeder sieht nur sein eigenes Feld: das Handy des Verteidigers meldet Wasser, Treffer oder versenkt. Treffer = nochmal schießen. */
+   Beide Flotten stehen im Spiel-Dokument (nur für die zwei Spieler lesbar); jedes Handy rechnet Treffer und Sieg selbst aus den Schüssen – ein Weg über die Datenbank pro Schuss. Treffer = nochmal schießen. */
 const SHIP_SYM = { wefzg: '🐝', wache: '🛡️', glauer: '🔔', goischd: '👻', hexe: '🧹' };
 const shipSym = g => SHIP_SYM[g] || '⛵';
 const SHIP_LENS = [5, 4, 3, 3, 2], SHIP_L = 'ABCDEFGHIJ';
@@ -7084,7 +7093,7 @@ function shipBeat() {
   else if (!g || g.st === 'invite') F.setDoc(dref('shiplobby', SH.uid), { uid: SH.uid, name: myName(), grp: myGroup() || '', t: now }).catch(() => {});
 }
 function shipSync() {
-  if (!SH) return; const now = Date.now();
+  if (!SH) return; const now = Date.now(); SH.lock = false;
   const all = SH.gA.concat(SH.gB).sort((x, y) => (y.tu || y.t || 0) - (x.tu || x.t || 0));
   all.forEach(g => { // alte Reste aufräumen
     const age = now - (g.tu || g.t || 0);
@@ -7098,37 +7107,42 @@ function shipSync() {
   if (!g || (prev && prev.id !== g.id)) { SH.fleet = null; SH.draft = null; }
   SH.game = g;
   if (g) {
-    if (!SH.fleet) { try { SH.fleet = JSON.parse(localStorage.getItem('ship_fl_' + g.id) || 'null'); } catch (e) {} }
+    const mine = (g.fl || {})[SH.uid]; if (!SH.fleet && mine && mine.length) SH.fleet = shipFleetFrom(mine);
     if (g.st === 'place' && !prev) F.deleteDoc(dref('shiplobby', SH.uid)).catch(() => {});
-    if (g.st === 'place' && g.a === SH.uid && (g.rdy || {})[g.a] && (g.rdy || {})[g.b]) F.updateDoc(dref('shipgames', g.id), { st: 'play', tu: now }).catch(() => {});
-    if (g.st === 'play') shipAnswer(g);
-    if (g.st === 'done' && SH.fleet && !(g.fl || {})[SH.uid]) F.updateDoc(dref('shipgames', g.id), { ['fl.' + SH.uid]: SH.fleet.flatMap((s, i) => s.cells.map(([r, c]) => r + ',' + c + ',' + i)) }).catch(() => {});
+    if (g.st === 'place' && g.a === SH.uid && (g.fl || {})[g.a] && (g.fl || {})[g.b]) F.updateDoc(dref('shipgames', g.id), { st: 'play', tu: now }).catch(() => {});
   } else if (prev) shipBeat();
   shipRender();
 }
-function shipTurn(g) {
-  const sh = g.sh || []; if (!sh.length) return g.first;
-  const l = sh[sh.length - 1]; if (!l.x) return null;
-  return l.x === 'w' ? (l.by === g.a ? g.b : g.a) : l.by;
+function shipFleets(g) { // beide Flotten stehen im Spiel-Dokument (fl.{uid} = ["Zeile,Spalte,Schiff", …])
+  const out = {}; [g.a, g.b].forEach(u => { const m = {}; ((g.fl || {})[u] || []).forEach(x => { const q = x.split(','); m[q[0] + ',' + q[1]] = +q[2]; }); out[u] = m; });
+  return out;
 }
-function shipAnswer(g) {
-  const sh = g.sh || [], idx = sh.length - 1, last = sh[idx];
-  if (!last || last.x || last.by === SH.uid || !SH.fleet || SH.lock) return;
-  const got = new Set(sh.filter(s => s.by !== SH.uid).map(s => s.r + ',' + s.c));
-  const ship = SH.fleet.find(s => s.cells.some(([r, c]) => r === last.r && c === last.c));
-  let x = 'w', sk = '';
-  if (ship) { x = 'h'; if (ship.cells.every(([r, c]) => got.has(r + ',' + c))) { x = 's'; sk = ship.cells.map(c => c.join(',')).join(';'); } }
-  const all = SH.fleet.every(s => s.cells.every(([r, c]) => got.has(r + ',' + c)));
-  const nsh = sh.slice(); nsh[idx] = Object.assign({}, last, { x }, sk ? { sk } : {});
-  const upd = { sh: nsh, tu: Date.now() }; if (all) { upd.st = 'done'; upd.win = last.by; }
-  SH.lock = true;
-  F.updateDoc(dref('shipgames', g.id), upd).catch(e => { console.warn(e); shipToast('Antwort nicht gesendet'); }).finally(() => { SH.lock = false; });
+function shipFleetFrom(arr) { return SHIP_LENS.map((len, i) => ({ len, cells: arr.filter(x => +x.split(',')[2] === i).map(x => x.split(',').slice(0, 2).map(Number)) })); }
+// Ergebnis jedes Schusses, wer dran ist und ob jemand gewonnen hat – jedes Handy rechnet das selbst aus den Schüssen
+function shipCalc(g) {
+  const fl = shipFleets(g), res = [], cnt = { [g.a]: {}, [g.b]: {} }, tot = { [g.a]: 0, [g.b]: 0 }, size = {};
+  [g.a, g.b].forEach(u => { size[u] = {}; Object.keys(fl[u]).forEach(k => { size[u][fl[u][k]] = (size[u][fl[u][k]] || 0) + 1; }); });
+  let turn = g.first, winner = null;
+  (g.sh || []).forEach(sh => {
+    const d = sh.by === g.a ? g.b : g.a, idx = fl[d][sh.r + ',' + sh.c], r = { by: sh.by, r: sh.r, c: sh.c, x: 'w' };
+    if (idx !== undefined) {
+      cnt[sh.by][idx] = (cnt[sh.by][idx] || 0) + 1; tot[sh.by]++; r.x = 'h';
+      if (cnt[sh.by][idx] === size[d][idx]) { r.x = 's'; r.sk = Object.keys(fl[d]).filter(k => fl[d][k] === idx).join(';'); }
+      if (tot[sh.by] === Object.keys(fl[d]).length && tot[sh.by] > 0) winner = sh.by;
+      turn = sh.by;
+    } else turn = d;
+    res.push(r);
+  });
+  return { res, turn: winner ? null : turn, winner };
 }
+const shipTurn = g => shipCalc(g).turn;
 function shipShoot(r, c) {
   const g = SH.game; if (!g || g.st !== 'play' || SH.lock || shipTurn(g) !== SH.uid) return;
-  const sh = g.sh || []; if (sh.some(s => s.by === SH.uid && s.r === r && s.c === c)) return;
+  const sh = g.sh || []; if (sh.some(x => x.by === SH.uid && x.r === r && x.c === c)) return;
+  const nsh = sh.concat([{ by: SH.uid, r, c }]), upd = { sh: nsh, tu: Date.now() }, w = shipCalc(Object.assign({}, g, { sh: nsh })).winner;
+  if (w) { upd.st = 'done'; upd.win = w; }
   SH.lock = true;
-  F.updateDoc(dref('shipgames', g.id), { sh: sh.concat([{ by: SH.uid, r, c }]), tu: Date.now() }).catch(e => { console.warn(e); shipToast('Schuss nicht gesendet'); }).finally(() => { SH.lock = false; });
+  F.updateDoc(dref('shipgames', g.id), upd).catch(e => { console.warn(e); shipToast('Schuss nicht gesendet'); }).finally(() => { SH.lock = false; });
 }
 function shipRandom() {
   const occ = new Set(), pl = {};
@@ -7184,8 +7198,7 @@ function shipClick(e) {
   if (a === 'rdy' && g) {
     const d = SH.draft; if (!d || SHIP_LENS.some((_, i) => !d.pl[i])) return;
     SH.fleet = SHIP_LENS.map((len, i) => ({ len, cells: d.pl[i] }));
-    try { localStorage.setItem('ship_fl_' + g.id, JSON.stringify(SH.fleet)); } catch (e) {}
-    F.updateDoc(gd(g.id), { ['rdy.' + SH.uid]: true, tu: Date.now() }).catch(fail); shipRender();
+    F.updateDoc(gd(g.id), { ['rdy.' + SH.uid]: true, ['fl.' + SH.uid]: SH.fleet.flatMap((x, i) => x.cells.map(([r, c]) => r + ',' + c + ',' + i)), tu: Date.now() }).catch(fail); shipRender();
   }
   if (a === 'end' && g) F.updateDoc(gd(g.id), { st: 'done', win: SH.uid, res: 'weg', tu: Date.now() }).catch(fail);
 }
@@ -7200,17 +7213,17 @@ function shipBoard(kind, cellFn, small) {
 function shipMap(fleet) { const m = {}; (fleet || []).forEach((s, i) => s.cells.forEach(([r, c]) => { m[r + ',' + c] = i; })); return m; }
 function shipFlMap(g, uid) { const m = {}; ((g.fl || {})[uid] || []).forEach(s => { const p = s.split(','); m[p[0] + ',' + p[1]] = +p[2]; }); return m; }
 function shipOwnBoard(g, fleetMap, small) {
-  const sym = shipGSym(g, SH.uid), sh = (g.sh || []).filter(s => s.by !== SH.uid), last = (g.sh || [])[(g.sh || []).length - 1];
+  const sym = shipGSym(g, SH.uid), all = shipCalc(g).res, sh = all.filter(s => s.by !== SH.uid), last = all[all.length - 1];
   const at = {}; sh.forEach(s => { at[s.r + ',' + s.c] = s; });
   return shipBoard('own', (r, c) => {
     const k = r + ',' + c, s = at[k], has = k in fleetMap; let cls = has ? 'ship' : '', lab = has ? 'dein Schiff' : '';
     if (s) { if (!s.x) cls += ' pend'; else if (s.x === 'w') { cls += ' miss'; lab = 'Wasser'; } else { cls += ' hit'; lab = 'getroffen'; } }
-    if (last && last.by !== SH.uid && last.r === r && last.c === c) cls += ' last';
+    if (last && last.by !== SH.uid && last.r === r && last.c === c) cls += ' sclast';
     return { cls, html: has ? sym : '', label: lab };
   }, small);
 }
 function shipEnemyBoard(g, play, reveal) {
-  const opp = shipOther(g), sym = shipGSym(g, opp), mine = (g.sh || []).filter(s => s.by === SH.uid), last = (g.sh || [])[(g.sh || []).length - 1];
+  const opp = shipOther(g), sym = shipGSym(g, opp), all = shipCalc(g).res, mine = all.filter(s => s.by === SH.uid), last = all[all.length - 1];
   const at = {}, sunk = {}; mine.forEach(s => { at[s.r + ',' + s.c] = s; if (s.sk) s.sk.split(';').forEach(p => { sunk[p] = 1; }); });
   const rv = reveal || {};
   return shipBoard('enemy', (r, c) => {
@@ -7218,7 +7231,7 @@ function shipEnemyBoard(g, play, reveal) {
     if (k in sunk) { cls = 'sunk'; html = sym; lab = 'versenkt'; }
     else if (s) { if (!s.x) { cls = 'pend'; lab = 'wartet'; } else if (s.x === 'w') { cls = 'miss'; lab = 'Wasser'; } else { cls = 'hit'; lab = 'Treffer'; } }
     else if (k in rv) { cls = 'ship'; html = sym; lab = 'Schiff'; }
-    if (last && last.by === SH.uid && last.r === r && last.c === c) cls += ' last';
+    if (last && last.by === SH.uid && last.r === r && last.c === c) cls += ' sclast';
     if (play && !s) cls += ' tap';
     return { cls, html, label: lab };
   });
@@ -7255,7 +7268,7 @@ function shipPlaceHTML(g) {
     '<div class="sh-btns"><button class="sbtn pri" data-sh="rdy" style="flex:1"' + (done ? '' : ' disabled') + '>Bereit</button></div>';
 }
 function shipPlayHTML(g) {
-  const me = SH.uid, o = shipOther(g), done = g.st === 'done', turn = shipTurn(g), sh = g.sh || [], last = sh[sh.length - 1];
+  const me = SH.uid, o = shipOther(g), done = g.st === 'done', C = shipCalc(g), turn = done ? null : C.turn, sh = C.res, last = sh[sh.length - 1];
   const sunkLens = sh.filter(s => s.by === me && s.sk).map(s => s.sk.split(';').length), rest = SHIP_LENS.slice();
   sunkLens.forEach(l => { const i = rest.indexOf(l); if (i >= 0) rest.splice(i, 1); });
   const chips = '<div class="sh-chips">Gegner-Flotte: ' + SHIP_LENS.map(l => { const i = rest.indexOf(l); if (i >= 0) { rest.splice(i, 1); return '<span class="chip">' + l + '</span>'; } return '<span class="chip off">' + l + '</span>'; }).join('') + '</div>';
@@ -7263,7 +7276,6 @@ function shipPlayHTML(g) {
   let msg;
   if (done) msg = g.win === me ? '🎉 <b>Gewonnen!</b>' : '💥 <b>Verloren.</b>';
   else if (turn === me) msg = '<b>Du bist dran.</b> Treffer = nochmal schießen.';
-  else if (turn === null && last && last.by === me) msg = 'Schuss auf ' + SHIP_L[last.c] + (last.r + 1) + ' … warte auf Antwort';
   else msg = esc(shipGName(g, o)) + ' schießt …';
   if (done && g.res === 'aufgabe') msg += '<br><small>' + (g.win === me ? esc(shipGName(g, o)) + ' hat aufgegeben.' : 'Du hast aufgegeben.') + '</small>';
   if (done && g.res === 'weg') msg += '<br><small>Das Spiel wurde beendet, weil ein Spieler weg war.</small>';
