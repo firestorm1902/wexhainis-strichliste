@@ -1115,7 +1115,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.56.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.57.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1347,6 +1347,7 @@ function startUserListeners() {
   bcListen();
   stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgDemo'); unsub.cfgDemo = F.onSnapshot(dref('config', 'demo'), snap => { pubCachePut('demo', snap.exists() ? snap.data() : null); S.demoCfg = snap.exists() ? snap.data() : null; demoApply(); if (S.isSuper) renderAdmin(); }, err => console.warn('demo', err));
+  stop('cfgGames'); unsub.cfgGames = F.onSnapshot(dref('config', 'games'), snap => { S.gamesOff = snap.exists() ? (snap.data().off || []) : []; if (MN) miniRender(); }, err => console.warn('games', err));
   stop('cfgPack'); unsub.cfgPack = F.onSnapshot(dref('config', 'packlist'), snap => { S.packlist = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('packlist', err));
   stop('cfgPerms'); unsub.cfgPerms = F.onSnapshot(dref('config', 'perms'), snap => { S.perms = snap.exists() ? snap.data() : {}; renderAdmin(); tdApplySoon(); }, err => console.warn('perms', err));
   stop('cfgSecs'); unsub.cfgSecs = F.onSnapshot(dref('config', 'sections'), snap => { S.secTitles = snap.exists() ? (snap.data().titles || {}) : {}; S.secCfg = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('sections', err));
@@ -7324,7 +7325,8 @@ function shipRender() {
    Vier gewinnt und Tic Tac Toe nutzen Lobby (shiplobby) und Spiele (shipgames) mit Feld gm; die Züge stehen als Liste mv im Spiel-Dokument. */
 const GAME_KW = { minigames: 'hub', minigame: 'hub', minispiele: 'hub', minispiel: 'hub', schiffeversenken: 'ship', viergewinnt: 'c4', '4gewinnt': 'c4', tictactoe: 'ttt', autorennen: 'race', wespenfangen: 'wasp', bierkrugstapeln: 'mug', konfettischlange: 'snake', snake: 'snake', flappywespe: 'flap', flappy: 'flap', narrensteinpapier: 'nsp', steinpapier: 'nsp', menschärgeredichnicht: 'men', menschaergeredichnicht: 'men', maedn: 'men' };
 const gameKeyword = t => GAME_KW[String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '')] || null;
-function gameOpen(k) { if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
+const gameOff = k => !!(S.gamesOff && S.gamesOff.includes(k) && !S.isSuper);
+function gameOpen(k) { if (k !== 'hub' && gameOff(k)) { toast('Dieses Spiel ist gerade ausgeblendet'); return; } if (k === 'hub') miniOpen(); else if (k === 'ship') shipOpen(); else if (k === 'race') raceOpen(); else if (AG[k]) arcOpen(k); else if (MPG[k]) mpOpen(k); else duelOpen(k); }
 const DUEL = { c4: { title: 'Vier gewinnt', rule: 'Tippe auf eine Spalte, der Stein fällt nach unten. Wer zuerst vier in einer Reihe hat, gewinnt.' }, ttt: { title: 'Tic Tac Toe', rule: 'Wer zuerst drei in einer Reihe hat, gewinnt.' } };
 let DU = null;
 const duOther = g => g.a === DU.uid ? g.b : g.a;
@@ -8058,9 +8060,14 @@ function miniClose() {
   MN = null; const el = $('mini'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
 }
 function miniClick(e) {
-  if (!MN) return; const r = e.target.closest('[data-mini-reset]'); if (r) { miniReset(r.dataset.miniReset); return; } const b = e.target.closest('[data-mini]'); if (!b) return;
+  if (!MN) return; const hd = e.target.closest('[data-mini-hide]'); if (hd) { miniHide(hd.dataset.miniHide); return; } const r = e.target.closest('[data-mini-reset]'); if (r) { miniReset(r.dataset.miniReset); return; } const b = e.target.closest('[data-mini]'); if (!b) return;
   if (b.dataset.mini === 'close') { miniClose(); return; }
   const k = b.dataset.mini; miniClose(); gameOpen(k);
+}
+// Super-Admin: Spiel für alle ein-/ausblenden (config/games)
+function miniHide(k) {
+  if (!S.isSuper) return; const off = (S.gamesOff || []).slice(), i = off.indexOf(k); if (i >= 0) off.splice(i, 1); else off.push(k);
+  S.gamesOff = off; miniRender(); fire(F.setDoc(dref('config', 'games'), { off, t: Date.now() }), 'Spiele ausblenden');
 }
 // Super-Admin: ganze Bestenliste eines Spiels leeren
 async function miniReset(k) {
@@ -8074,7 +8081,8 @@ async function miniReset(k) {
 }
 function miniRender() {
   const el = $('mini'); if (!el || el.hidden || !MN) return; const now = Date.now();
-  const cards = MINI.map(g => {
+  const off = S.gamesOff || [];
+  const cards = MINI.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
     let st;
     if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(MN.top.name || '') : 'Noch keine Fahrt – sei der Erste!';
     else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(t.name || '') : 'Noch niemand – sei der Erste!'; }
@@ -8083,10 +8091,10 @@ function miniRender() {
       const w = MN.lobby.filter(p => (p.gm || 'ship') === g.k && p.uid !== MN.uid && now - p.t < 50000);
       st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(p.name || '')).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
     }
-    return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + st + '</span></span></button>';
+    return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
   const sc = el.scrollTop;
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
+  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mini="close">‹ Zurück</button><h2>Minigames</h2></div><p class="sh-rule">Such dir ein Spiel aus. Bei den Spielen mit anderen siehst du, wer gerade wartet.</p>' + cards + (S.isSuper ? '<div class="danger"><b>Super-Admin: Spiele ein-/ausblenden</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.map(g => '<button type="button" class="sbtn" data-mini-hide="' + g.k + '">' + (off.includes(g.k) ? '🚫 ' : '👁 ') + g.t + '</button>').join('') + '</div><b>Bestenliste zurücksetzen</b><div class="sh-btns" style="flex-wrap:wrap">' + MINI.filter(g => g.k === 'race' || AG[g.k]).map(g => '<button type="button" class="sbtn" data-mini-reset="' + g.k + '">' + g.t + '</button>').join('') + '</div></div>' : '') + '</div>';
   el.scrollTop = sc;
 }
 function listenMyMsgs() {
