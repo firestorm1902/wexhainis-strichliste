@@ -928,7 +928,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
 @keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
 .gclist{margin:6px 0 8px;padding-left:22px;font-size:.88rem}.gclist li{margin:3px 0}details.gc{border-bottom:1px solid rgba(128,128,128,.3);padding:6px 0}details.gc summary{cursor:pointer}
-.dr{position:relative;width:min(100%,330px);aspect-ratio:1;margin:6px auto}
+.dr{position:relative;width:min(100%,330px,38vh);aspect-ratio:1;margin:6px auto}
 .dr-c{position:absolute;width:4.8%;height:9.4%;border-radius:2px;background:repeating-linear-gradient(45deg,#8e24aa 0 2px,#5e1b73 2px 4px);border:1px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.4);box-sizing:border-box;transition:opacity .4s}
 .dr-c.used{opacity:.14;background:#888}.dr-c.king{opacity:1;background:linear-gradient(135deg,#ffd54f,#ff8f00);border-color:#fff3c4}
 .dr-c.last{opacity:1;background:#fff;border-color:#ffd54f;animation:ugGlow 1.5s ease-in-out infinite}
@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.70.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.70.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
