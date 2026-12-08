@@ -4356,7 +4356,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.10'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11932,7 +11932,10 @@ function botHTML(g) {
 function botSync() {
   const g = MP && MP.g; if (!g || g.gm !== 'bot' || g.st !== 'play') return; const b = $('botB'); if (!b) return;
   const B = MP.bot || (MP.bot = { v: -1, t0: -1e9 }), v = g.v || 0, tr = 'rotate(' + (g.d || 0) + 'deg)';
-  if (B.v !== v) { const first = B.v === -1; B.v = v; B.t0 = first ? -1e9 : performance.now(); b.style.transition = first ? 'none' : 'transform 3.4s cubic-bezier(.12,.7,.15,1)'; b.style.transform = first ? tr : 'rotate(' + (MP.botPrev || 0) + 'deg)'; if (!first) { void b.offsetWidth; b.style.transform = tr; } }
+  if (B.v !== v) { const first = B.v === -1; B.from = first ? (g.d || 0) : (MP.botPrev || 0); B.v = v; B.t0 = first ? -1e9 : performance.now(); }
+  // Drehung per Web-Animation (läuft auch bei „Bewegung reduzieren“ und nach einem Neuzeichnen mitten im Drehen weiter)
+  const el = performance.now() - B.t0; b.style.transition = 'none'; b.style.transform = tr;
+  if (el < 3400 && b.animate && !b.getAnimations().length) { try { const a = b.animate([{ transform: 'rotate(' + (B.from || 0) + 'deg)' }, { transform: tr }], { duration: 3400, easing: 'cubic-bezier(.12,.7,.15,1)' }); a.currentTime = el; } catch (e) {} }
   MP.botPrev = g.d || 0;
 }
 function mpRender() { mpRender0(); botSync(); }
