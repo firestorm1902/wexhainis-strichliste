@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.64.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.65.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10969,17 +10969,19 @@ const AG = {
     },
     dir(s, d) {
       const last = s.q.length ? s.q[s.q.length - 1] : s.dir, v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[d];
-      if (!v || (v[0] === -last[0] && v[1] === -last[1]) || (v[0] === last[0] && v[1] === last[1]) || s.q.length > 2) return; s.q.push(v);
+      if (!v || (v[0] === -last[0] && v[1] === -last[1]) || (v[0] === last[0] && v[1] === last[1]) || s.q.length > 2) return; s.q.push(v); if (!s.q.length || s.acc > s.step * .5) s.acc = s.step;
     },
     score: s => s.score, hud: s => 'Konfetti: ' + s.score,
     draw(ctx, s) {
       const tt = performance.now() / 1000, PAL = ['#ffd54f', '#ff5252', '#69f0ae', '#40c4ff'];
-      const g = ctx.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, '#241a4d'); g.addColorStop(1, '#0f0b24'); ctx.fillStyle = g; ctx.fillRect(0, 0, 360, 520);
-      ctx.fillStyle = 'rgba(255,255,255,.04)'; for (let x = 0; x < 18; x++) for (let y = 0; y < 26; y++) if ((x + y) % 2) ctx.fillRect(x * 20, y * 20, 20, 20);
+      if (!AG.snake.bg) { const c = document.createElement('canvas'); c.width = 360; c.height = 520; const b = c.getContext('2d');
+        const g = b.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, '#241a4d'); g.addColorStop(1, '#0f0b24'); b.fillStyle = g; b.fillRect(0, 0, 360, 520);
+        b.fillStyle = 'rgba(255,255,255,.04)'; for (let x = 0; x < 18; x++) for (let y = 0; y < 26; y++) if ((x + y) % 2) b.fillRect(x * 20, y * 20, 20, 20); AG.snake.bg = c; }
+      ctx.drawImage(AG.snake.bg, 0, 0);
       for (let k = 0; k < 30; k++) { ctx.fillStyle = PAL[k % 4]; ctx.globalAlpha = .25 + .25 * Math.sin(tt * 2 + k); ctx.fillRect((k * 71) % 350, (k * 131) % 510, 4, 4); } ctx.globalAlpha = 1;
       ctx.strokeStyle = 'rgba(105,240,174,.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, 357, 517);
       const f = s.food, fx = f[0] * 20 + 10, fy = f[1] * 20 + 10, pu = 1 + .15 * Math.sin(tt * 6);
-      const gl = ctx.createRadialGradient(fx, fy, 2, fx, fy, 22); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(fx, fy, 22, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(fx, fy, 16, 0, 7); ctx.fill();
       ctx.fillStyle = s.fc; ctx.save(); ctx.translate(fx, fy); ctx.scale(pu, pu); ctx.rotate(tt * 3); ctx.fillRect(-6, -6, 12, 12); ctx.rotate(.78); ctx.fillRect(-6, -6, 12, 12); ctx.restore();
       for (let i = s.body.length - 1; i > 0; i--) {
         const b = s.body[i], x = b[0] * 20 + 10, y = b[1] * 20 + 10, r = 9 - Math.min(3, i * .08);
@@ -11105,6 +11107,31 @@ const AG = {
       items.forEach(it => {
         if (!drawnPlayer && it.z <= 0) player();
         const z = it.z; if (z < -3) return; const k = sc(Math.max(z, -3)), y = ys(Math.max(z, -3));
+        if (it.t === 'house' && it.side > 0 && it.idx % 25 === 10) {
+          // Südbahnhof Murrhardt (Fornsbach): Kneipe mit Ziegeldach, Fenster mit Vorhängen, Terrasse
+          const wd = 170 * k, hh = 88 * k, x = 180 + 118 * k, tx = (u, v) => [x + u * wd, y - v * k];
+          ctx.fillStyle = '#e9e4d6'; ctx.fillRect(x, y - hh, wd, hh);
+          ctx.fillStyle = '#6b3f26'; ctx.beginPath(); ctx.moveTo(x - 8 * k, y - hh); ctx.lineTo(x + wd * .12, y - hh - 46 * k); ctx.lineTo(x + wd * .88, y - hh - 46 * k); ctx.lineTo(x + wd + 8 * k, y - hh); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#4a2814'; ctx.lineWidth = Math.max(1, k); for (let q = 1; q < 5; q++) { const yy = y - hh - q * 9 * k; ctx.beginPath(); ctx.moveTo(x - 8 * k + q * 6 * k, yy); ctx.lineTo(x + wd + 8 * k - q * 6 * k, yy); ctx.stroke(); }
+          ctx.fillStyle = '#5a3320'; [.25, .72].forEach(u => ctx.fillRect(x + wd * u, y - hh - 62 * k, 12 * k, 30 * k));
+          ctx.fillStyle = '#3b2412'; ctx.fillRect(x, y - hh - 3 * k, wd, 5 * k);
+          if (k > .22) {
+            ctx.fillStyle = '#4a2f14'; ctx.fillRect(x + wd * .08, y - hh * .98, wd * .46, 15 * k);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(6, Math.round(11 * k)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Südbahnhof', x + wd * .31, y - hh * .98 + 11.5 * k);
+          }
+          [[.08, 'KÜCHE'], [.4, 'KAFFEE']].forEach(([u, lb]) => {
+            const fx = x + wd * u, fy = y - hh * .72, fw = wd * .28, fh = hh * .44;
+            ctx.fillStyle = '#ffd98a'; ctx.fillRect(fx, fy, fw, fh); ctx.fillStyle = '#c9553d'; ctx.fillRect(fx, fy, fw * .3, fh); ctx.fillRect(fx + fw * .7, fy, fw * .3, fh);
+            ctx.strokeStyle = '#5a3320'; ctx.lineWidth = Math.max(1, 3 * k); ctx.strokeRect(fx, fy, fw, fh); ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy); ctx.lineTo(fx + fw / 2, fy + fh); ctx.stroke();
+            if (k > .3) { ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(5, Math.round(8 * k)) + 'px sans-serif'; ctx.fillText(lb, fx + fw / 2, fy + fh * .55); }
+          });
+          ctx.fillStyle = '#5a3320'; ctx.fillRect(x + wd * .76, y - hh * .62, wd * .15, hh * .62); ctx.fillStyle = '#ffd98a'; ctx.fillRect(x + wd * .78, y - hh * .56, wd * .11, hh * .22);
+          ctx.fillStyle = '#7d8793'; ctx.fillRect(x + wd * .94, y - hh * .5, wd * .05, hh * .26);
+          ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = Math.max(1, 2 * k); ctx.beginPath(); ctx.moveTo(x - 30 * k, y - 18 * k); ctx.lineTo(x + wd * .74, y - 18 * k); ctx.moveTo(x - 30 * k, y - 8 * k); ctx.lineTo(x + wd * .74, y - 8 * k); for (let q = 0; q < 9; q++) { const fx = x - 30 * k + q * (wd * .74 + 30 * k) / 8; ctx.moveTo(fx, y); ctx.lineTo(fx, y - 22 * k); } ctx.stroke();
+          ctx.strokeStyle = '#5a3320'; ctx.beginPath(); ctx.moveTo(x + wd * .32, y - 2 * k); ctx.lineTo(x + wd * .32, y - 44 * k); ctx.stroke(); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.moveTo(x + wd * .32 - 24 * k, y - 38 * k); ctx.lineTo(x + wd * .32, y - 54 * k); ctx.lineTo(x + wd * .32 + 24 * k, y - 38 * k); ctx.closePath(); ctx.fill();
+          const cx = x - 26 * k; ctx.fillStyle = '#b9c0c8'; ctx.beginPath(); ctx.roundRect(cx - 34 * k, y - 22 * k, 54 * k, 16 * k, 5 * k); ctx.fill(); ctx.fillStyle = '#8fa3b8'; ctx.fillRect(cx - 24 * k, y - 32 * k, 32 * k, 11 * k); ctx.fillStyle = '#141414'; [-22, 6].forEach(u => { ctx.beginPath(); ctx.arc(cx + u * k, y - 6 * k, 5 * k, 0, 7); ctx.fill(); });
+          ctx.textAlign = 'start'; return;
+        }
         if (it.t === 'house') {
           const x0 = 180 + it.side * 160 * k, wd = 110 * k, hh = (110 + (it.idx * 37) % 50) * k, x = it.side < 0 ? x0 - wd : x0, c = ['#d9c7a3', '#c9a98a', '#b5c4b1', '#d8b4a0'][it.idx % 4];
           ctx.fillStyle = c; ctx.fillRect(x, y - hh, wd, hh); ctx.fillStyle = '#7a3b2e'; ctx.beginPath(); ctx.moveTo(x - 6 * k, y - hh); ctx.lineTo(x + wd / 2, y - hh - 40 * k); ctx.lineTo(x + wd + 6 * k, y - hh); ctx.closePath(); ctx.fill();
@@ -11128,7 +11155,7 @@ function arcOpen(g) {
   if (!S.user || !S.meDoc || !AG[g]) return;
   closeModal();
   let el = $('arc');
-  if (!el) { el = document.createElement('div'); el.id = 'arc'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', arcClick); el.addEventListener('pointerdown', arcPoint); el.addEventListener('pointerup', arcUp); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'arc'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', arcClick); el.addEventListener('pointerdown', arcPoint); el.addEventListener('pointermove', arcMove); el.addEventListener('pointerup', arcUp); el.addEventListener('pointercancel', arcUp); document.body.appendChild(el); }
   const G = AG[g]; el.setAttribute('aria-label', G.title); el.hidden = false; document.body.style.overflow = 'hidden';
   let lb = 0; try { lb = +localStorage.getItem('arc_best_' + g + '_' + S.user.uid) || 0; } catch (e) {}
   ARC = { g, uid: S.user.uid, board: [], best: lb, state: 'ready', s: null, raf: 0, last: 0, p0: null, unsubs: [], key: arcKey };
@@ -11146,7 +11173,7 @@ function arcClose() {
   if (!ARC) return; cancelAnimationFrame(ARC.raf); document.removeEventListener('keydown', ARC.key); ARC.unsubs.forEach(u => { try { u(); } catch (e) {} });
   ARC = null; const el = $('arc'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
 }
-function arcHud() { if (!ARC) return; const a = $('acScore'), b = $('acBest'); if (a && ARC.s) a.textContent = AG[ARC.g].hud(ARC.s); if (b) b.textContent = ARC.best ? 'Bestleistung: ' + ARC.best : ''; }
+function arcHud() { if (!ARC) return; const a = $('acScore'), b = $('acBest'); if (a && ARC.s) { const h = AG[ARC.g].hud(ARC.s); if (a._h !== h) { a._h = h; a.textContent = h; } } if (b) { const h = ARC.best ? 'Bestleistung: ' + ARC.best : ''; if (b._h !== h) { b._h = h; b.textContent = h; } } }
 function arcMsg(h) { const m = $('acMsg'); if (!m) return; m.innerHTML = h || ''; m.hidden = !h; arcHud(); }
 function arcKey(ev) {
   if (!ARC) return; const k = ev.key, G = AG[ARC.g];
@@ -11162,11 +11189,13 @@ function arcPoint(e) {
   const cv = e.target.closest('#acCv'); if (!cv) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * 360 / r.width, y = (e.clientY - r.top) * 520 / r.height;
   ARC.p0 = [e.clientX, e.clientY]; if (AG[ARC.g].ctrl === 'dir') return; arcAct(x, y);
 }
-function arcUp(e) {
+function arcMove(e) {
   if (!ARC || ARC.state !== 'run' || !ARC.p0 || AG[ARC.g].ctrl !== 'dir') return;
-  const dx = e.clientX - ARC.p0[0], dy = e.clientY - ARC.p0[1]; ARC.p0 = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; AG[ARC.g].dir(ARC.s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  const dx = e.clientX - ARC.p0[0], dy = e.clientY - ARC.p0[1];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return; ARC.p0 = [e.clientX, e.clientY];
+  AG[ARC.g].dir(ARC.s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
 }
+function arcUp() { if (ARC) ARC.p0 = null; }
 function arcClick(e) {
   if (!ARC) return; const b = e.target.closest('[data-ac]'); if (!b) return;
   if (b.dataset.ac === 'close') arcClose(); else if (b.dataset.ac === 'go') arcStart();
