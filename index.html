@@ -4315,7 +4315,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.68.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.68.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11340,7 +11340,7 @@ function arcBoard() {
    Eine Runde = Dokument mpgames/{id}: p = Mitspieler, st = lobby|play|done. Nur der Eröffner wertet bei Stein-Papier aus; beim Brettspiel schreibt der, der dran ist. ---------- */
 const MPG = {
   nsp: { title: 'Narren-Stein-Papier', max: 10, rule: 'Alle wählen gleichzeitig: Hexe schlägt Wache, Wache schlägt Geist, Geist schlägt Hexe. Sind zwei Figuren im Spiel, scheidet die unterlegene aus. Alle drei oder nur eine: Runde wiederholen. Wer wählt nicht in 25 Sekunden, scheidet aus. Wer übrig bleibt, gewinnt.' },
-  bot: { title: 'Flaschendrehen', max: 10, rule: 'Wer dran ist, dreht die Flasche. Sie zeigt auf einen Mitspieler, der bekommt eine Karte mit Wahrheit, Pflicht oder Fasnets-Aufgabe und dreht danach als Nächster. Bis zu 10 Spieler, alle sitzen im Kreis.' },
+  bot: { title: 'Flaschendrehen', max: 10, adult: true, rule: 'Wer dran ist, dreht die Flasche. Sie zeigt auf einen Mitspieler, der bekommt eine Karte mit Wahrheit, Pflicht oder Fasnets-Aufgabe und dreht danach als Nächster. Bis zu 10 Spieler, alle sitzen im Kreis.' },
   nie: { title: 'Ich hab noch nie', max: 10, adult: true, rule: 'Eine Aussage erscheint: „Ich hab noch nie …“. Alle antworten gleichzeitig am eigenen Handy. Wer es schon getan hat, trinkt. Der Eröffner schaltet zur nächsten Aussage weiter.' },
   eher: { title: 'Wer würde eher', max: 10, adult: true, rule: 'Eine Frage erscheint. Alle wählen gleichzeitig am eigenen Handy, wer es am ehesten tun würde. Wer die meisten Stimmen hat, trinkt.' },
   kings: { title: 'Kings Cup', max: 10, adult: true, rule: 'Reihum zieht jeder eine Karte, jede Karte hat eine Regel. Wer den vierten König zieht, trinkt den Becher in der Mitte aus.' },
@@ -12002,7 +12002,6 @@ const MINI = [
   { k: 'ttt', t: 'Tic Tac Toe', i: '❌', d: 'Zu zweit, drei in einer Reihe' },
   { k: 'nsp', t: 'Narren-Stein-Papier', i: '🧹', d: 'Bis 10 Spieler, Hexe schlägt Wache' },
   { k: 'men', t: 'Mensch ärgere dich nicht', i: '🎲', d: '2 bis 4 Spieler mit Würfel' },
-  { k: 'bot', t: 'Flaschendrehen', i: '🍾', d: 'Bis 10 Spieler, Flasche zeigt auf den Nächsten' },
   { k: 'race', t: 'Fasnets-Umzug', i: '🎭', d: 'Allein, Narrenwagen mit Bestenliste' },
   { k: 'wasp', t: 'Wespen fangen', i: '🐝', d: 'Allein, 30 Sekunden Wespen antippen' },
   { k: 'mug', t: 'Bierkrug stapeln', i: '🍺', d: 'Allein, so hoch wie möglich stapeln' },
@@ -12012,6 +12011,7 @@ const MINI = [
   { k: 'match', t: 'Narren-Match', i: '🧩', d: 'Allein, drei gleiche Figuren in einer Reihe' }
 ];
 const MINI18 = [
+  { k: 'bot', t: 'Flaschendrehen', i: '🍾', d: 'Bis 10 Spieler, Flasche zeigt auf den Nächsten' },
   { k: 'nie', t: 'Ich hab noch nie', i: '🙊', d: 'Bis 10 Spieler, jeder am eigenen Handy' },
   { k: 'eher', t: 'Wer würde eher', i: '👉', d: 'Bis 10 Spieler, alle stimmen ab' },
   { k: 'kings', t: 'Kings Cup', i: '👑', d: 'Bis 10 Spieler, Karten mit Regeln' },
