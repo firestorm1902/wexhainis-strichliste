@@ -1115,7 +1115,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.57.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.57.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7934,7 +7934,7 @@ function nspHTML(g) {
   const status = alive.map(u => '<span class="mp-chip">' + mpSym(g, u) + ' ' + esc(mpName(g, u)) + (g.ch && g.ch[u] && g.ch[u].r === g.rd ? ' ✓' : ' …') + '</span>').join('');
   const ctl = !mine ? '<p><b>Du bist ausgeschieden.</b> Du schaust zu.</p>' : done ? '<p>Gewählt. Warte auf die anderen …</p>' :
     '<div class="sh-btns">' + ['h', 'w', 'g'].map(c => '<button class="sbtn pri" data-mp="pick" data-c="' + c + '" style="flex:1;font-size:1.1rem;padding:14px 4px">' + NSP_SYM[c][0] + '<br><small>' + NSP_SYM[c][1] + '</small></button>').join('') + '</div>';
-  return '<div class="sh-box"><b>Runde ' + g.rd + '</b> · noch ' + alive.length + ' im Spiel · ' + left + ' s<div class="mp-chips">' + status + '</div></div>' + ctl + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
+  return '<div class="sh-box"><b>Runde ' + g.rd + '</b> · noch ' + alive.length + ' im Spiel · <span id="mpLeft">' + left + '</span> s<div class="mp-chips">' + status + '</div></div>' + ctl + res + '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
 }
 /* --- Mensch ärgere dich nicht: Feld 0–39 je Spieler ab dem eigenen Start, 40–43 Ziel, -1 Haus --- */
 const menAbs = (seat, r) => (seat * 10 + r) % 40;
@@ -8017,7 +8017,11 @@ function mpRender() {
     body = '<p class="sh-rule">' + M.rule + '</p><div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1">Neue Runde eröffnen</button></div><h3>Offene Runden</h3>' +
       (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row"><span class="sym">' + shipSym((x.p[x.host] || {}).g) + '</span><span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : menHTML(g));
-  el.innerHTML = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  const html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-mp="' + (g ? 'leave' : 'close') + '">‹ ' + (g ? 'Verlassen' : 'Zurück') + '</button><h2>' + M.title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
+  // Nur neu zeichnen, wenn sich etwas geändert hat – sonst gehen Taps verloren (Button wird zwischen Drücken und Loslassen ersetzt)
+  const key = html.replace(/(<span id="mpLeft">)[^<]*/, '$1');
+  if (MP.key === key && el.firstChild) { const l = $('mpLeft'), m = /<span id="mpLeft">([^<]*)/.exec(html); if (l && m && l.textContent !== m[1]) l.textContent = m[1]; if (g && g.gm === 'men' && g.st !== 'lobby') menDraw(g); return; }
+  MP.key = key; el.innerHTML = html;
   el.scrollTop = sc; if (g && g.gm === 'men' && g.st !== 'lobby') menDraw(g);
 }
 function lobbyMen(g) {
