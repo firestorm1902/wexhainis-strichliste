@@ -741,7 +741,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'rdy', 'sh', 'hb', 'tu', 'fl', 'win', 'res', 'mv'])
         && request.resource.data.get('mv', []).size() <= 50
         && request.resource.data.st in ['invite', 'place', 'play', 'done']
-        && request.resource.data.sh.size() <= 220;
+        && request.resource.data.sh.size() <= 220
+        && (request.resource.data.get('win', null) == null || (request.resource.data.win is string && request.resource.data.win in [request.resource.data.a, request.resource.data.b]))
+        && (request.resource.data.get('res', null) == null || request.resource.data.res in ['aufgabe', 'weg'])
+        && (request.resource.data.get('tu', 0) is number || (request.resource.data.tu is string && request.resource.data.tu.size() <= 64))
+        && request.resource.data.get('mv', []) is list;
       allow delete: if isSuper() || (slActive() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid));
     }
 
@@ -780,9 +784,42 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/config/guests).data.get('on', false) == true;
     }
     function guestU18() { return get(/databases/$(database)/documents/config/guests).data.get('u18', false) == true; }
+    // Typ- und Wertprüfung für Spielfelder (seit v2.71.0): verhindert Schadcode/Unsinn in Zahlen- und Textfeldern, die andere Spieler anzeigen
+    function mpIntOk(v, lo, hi) { return v == null || (v is int && v >= lo && v <= hi); }
+    function mpNumOk(v, lo, hi) { return v == null || (v is number && v >= lo && v <= hi); }
+    function mpIdOk(v) { return v == null || (v is string && v.matches('^[A-Za-z0-9_-]{1,64}$')); }
+    function mpLastOk(l) {
+      return l == null || (l is map && l.keys().hasOnly(['u', 'to', 'd', 't', 'k', 'c', 'r', 'ok', 'pk', 'out', 'dr'])
+        && mpIdOk(l.get('u', null)) && mpIdOk(l.get('to', null))
+        && mpNumOk(l.get('d', null), -1000000, 1000000) && mpNumOk(l.get('c', null), -1, 100) && mpNumOk(l.get('r', null), 0, 1000)
+        && (l.get('t', '') is string && l.get('t', '').size() <= 20)
+        && (l.get('k', '') is string && l.get('k', '').size() <= 8)
+        && (l.get('ok', false) is bool) && (l.get('dr', false) is bool));
+    }
+    function mpBlOk(b) {
+      return b == null || (b is map && b.keys().hasOnly(['i', 'c', 'bad', 'row'])
+        && mpIntOk(b.get('i', null), 0, 100) && mpIntOk(b.get('c', null), 0, 51) && (b.get('bad', false) is bool)
+        && (!('row' in b) || (b.row is list && b.row.size() <= 65)));
+    }
+    function mpTypesOk() {
+      let n = request.resource.data;
+      return mpIntOk(n.get('rd', null), 0, 1000) && mpIntOk(n.get('tu', null), 0, 20) && mpIntOk(n.get('tr', null), 0, 3)
+        && mpIntOk(n.get('ph', null), 1, 3) && mpIntOk(n.get('pr', null), 0, 10) && mpIntOk(n.get('bi', null), 0, 100)
+        && mpIntOk(n.get('bf', null), 0, 1000000) && mpIntOk(n.get('v', null), 0, 1000000000)
+        && mpNumOk(n.get('d', null), -10000000, 10000000) && mpNumOk(n.get('tt', null), 0, 4000000000000)
+        && mpNumOk(n.get('rt', null), 0, 4000000000000)
+        && mpIdOk(n.get('win', null)) && mpIdOk(n.get('bd', null))
+        && (n.get('st', 'lobby') in ['lobby', 'play', 'done'])
+        && mpLastOk(n.get('last', null)) && mpBlOk(n.get('bl', null))
+        && (n.get('ch', {}) is map && n.get('ch', {}).size() <= 10)
+        && (n.get('order', []) is list && n.get('order', []).size() <= 10)
+        && (n.get('deck', []) is list && n.get('deck', []).size() <= 60)
+        && (n.get('py', []) is list && n.get('py', []).size() <= 10)
+        && (n.get('br', []) is list && n.get('br', []).size() <= 70);
+    }
     // Zug in einer laufenden Runde (Mitglieder und Gäste gleich): nur eigener Eintrag bzw. nur wer dran ist
     function mpPlayOk() {
-      return (resource.data.st == 'play' && resource.data.gm in ['nsp', 'nie', 'eher'] && request.auth.uid in resource.data.p
+      return mpTypesOk() && ((resource.data.st == 'play' && resource.data.gm in ['nsp', 'nie', 'eher'] && request.auth.uid in resource.data.p
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ch'])
           && request.resource.data.get('ch', {}).diff(resource.data.get('ch', {})).affectedKeys().hasOnly([request.auth.uid]))
         || (resource.data.st == 'play' && resource.data.gm == 'men' && request.auth.uid in resource.data.p
@@ -803,7 +840,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bi', 'bf', 'bl', 'v', 'tt', 'st', 'win']))
         || (resource.data.st == 'play' && resource.data.gm == 'bot' && request.auth.uid in resource.data.p
           && resource.data.order[resource.data.tu] == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['d', 'tu', 'v', 'tt', 'rd', 'last']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['d', 'tu', 'v', 'tt', 'rd', 'last'])));
     }
     match /mpgames/{id} {
       // Gäste lesen nur die Runde, zu der sie eingeladen wurden (offene Runde oder eigene)
@@ -827,7 +864,8 @@ service cloud.firestore {
         || (slActive() && (
         (resource.data.host == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'p', 'rd', 'alive', 'rt', 'ch', 'last', 'win', 'order', 'pos', 'tu', 'd', 'tr', 'v', 'tt', 'hb', 'deck', 'pl', 'ph', 'py', 'pr', 'bd', 'br', 'bi', 'bf', 'bl'])
-          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4))
+          && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)
+          && mpTypesOk())
         || (resource.data.st == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
           && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.p.size() <= (resource.data.gm in ['nsp', 'bot', 'nie', 'eher', 'kings', 'bus'] ? 10 : 4)

@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.70.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.71.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10346,7 +10346,7 @@ document.addEventListener('click', e => {
    Lobby (shiplobby) zeigt, wer gerade spielen will; das Spiel läuft über ein gemeinsames Dokument (shipgames).
    Beide Flotten stehen im Spiel-Dokument (nur für die zwei Spieler lesbar); jedes Handy rechnet Treffer und Sieg selbst aus den Schüssen – ein Weg über die Datenbank pro Schuss. Treffer = nochmal schießen. */
 const SHIP_SYM = { wefzg: '🐝', wache: '🛡️', glauer: '🔔', goischd: '👻', hexe: '🧹' };
-const shipSym = g => SHIP_SYM[g] || '⛵';
+const shipSym = g => (typeof g === 'string' && Object.prototype.hasOwnProperty.call(SHIP_SYM, g)) ? SHIP_SYM[g] : '⛵';
 // Profilbild des Spielers mit kleinem Gruppensymbol in der Ecke
 const playerAv = (uid, name, grp, size) => '<span class="pav">' + avatarHTML(uid, name || '', size || 34) + '<i class="pg">' + shipSym(grp) + '</i></span>';
 const SHIP_LENS = [5, 4, 3, 3, 2], SHIP_L = 'ABCDEFGHIJ';
@@ -10367,8 +10367,8 @@ function shipOpen() {
   SH = { uid, gA: [], gB: [], lobby: [], game: null, fleet: null, draft: null, lock: false, unsubs: [], timers: [] };
   const sub = (q, fn) => SH.unsubs.push(F.onSnapshot(q, fn, err => console.warn('schiffe', err)));
   sub(F.query(col('shiplobby')), snap => { SH.lobby = snap.docs.map(d => d.data()).filter(x => !x.gm || x.gm === 'ship'); shipRender(); });
-  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
-  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
+  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
+  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
   shipBeat(); SH.timers.push(setInterval(shipBeat, 15000), setInterval(shipRender, 10000));
   shipRender();
 }
@@ -10616,8 +10616,8 @@ function duelOpen(gm) {
   DU = { gm, uid, lobby: [], gA: [], gB: [], game: null, lock: false, unsubs: [], timers: [] };
   const sub = (q, fn) => DU.unsubs.push(F.onSnapshot(q, fn, err => console.warn('duel', err)));
   sub(F.query(col('shiplobby')), snap => { DU.lobby = snap.docs.map(d => d.data()).filter(mine); duelRender(); });
-  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { DU.gA = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(mine); duelSync(); });
-  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { DU.gB = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(mine); duelSync(); });
+  sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { DU.gA = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(mine); duelSync(); });
+  sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { DU.gB = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(mine); duelSync(); });
   duelBeat(); DU.timers.push(setInterval(duelBeat, 15000), setInterval(duelRender, 10000));
   duelRender();
 }
@@ -11422,6 +11422,71 @@ const NSP_SYM = { h: ['🧹', 'Hexe'], w: ['🛡️', 'Wache'], g: ['👻', 'Gei
 const MEN_COL = ['#2e7d32', '#c62828', '#1565c0', '#f5c000'], MEN_CN = ['Grün', 'Rot', 'Blau', 'Gelb'];
 let MP = null;
 const mpFresh = g => g && g.st === 'lobby' && Date.now() - (g.hb || 0) < 50000;
+/* ---------- Spiel-Dokumente säubern ----------
+   In mpgames/shipgames schreiben Mitspieler (bei offenen Runden auch Gäste ohne Konto). Alles, was von dort kommt, ist fremde Eingabe:
+   Jedes Dokument wird beim Empfang einmal auf feste Typen und Wertebereiche gebracht (Zahlen = endliche Zahlen im Bereich, IDs nur A–Z a–z 0–9 _ -,
+   Texte ohne Steuer- und HTML-Zeichen). Die Renderer setzen Namen zusätzlich mit esc() und Zahlen mit num() ein. */
+const GC_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const gcN = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v)) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
+const gcId = v => (typeof v === 'string' && GC_ID.test(v)) ? v : '';
+const gcIds = (a, max) => Array.isArray(a) ? a.filter(u => typeof u === 'string' && GC_ID.test(u)).slice(0, max) : [];
+const gcT = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>"'&`\\]/g, '').slice(0, n) : '';
+const gcName = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, 40) : '';
+const gcObj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+const gcKeys = (m, max) => Object.keys(gcObj(m)).filter(k => GC_ID.test(k)).slice(0, max);
+const gcInts = (a, lo, hi, max) => Array.isArray(a) ? a.slice(0, max).map(x => gcN(x, lo, hi, lo)) : [];
+const gnum = v => (typeof v === 'number' && Number.isFinite(v)) ? v : 0; // beim Anzeigen: nie Text einsetzen
+const NSP_OK = { h: 1, w: 1, g: 1 };
+function mpClean(d) {
+  if (!d || typeof d !== 'object' || !Object.prototype.hasOwnProperty.call(MPG, d.gm)) return null;
+  const gm = d.gm, o = { gm, host: gcId(d.host), hN: gcName(d.hN), st: (d.st === 'lobby' || d.st === 'play' || d.st === 'done') ? d.st : 'done', p: {} };
+  gcKeys(d.p, 12).forEach(k => { const e = gcObj(d.p[k]); o.p[k] = { n: gcName(e.n), g: gcT(e.g, 40) }; });
+  ['hb', 't', 'tt', 'rt'].forEach(k => { if (k in d) o[k] = gcN(d[k], 0, 4e12, 0); });
+  ['v', 'rd', 'bf'].forEach(k => { if (k in d) o[k] = gcN(d[k], 0, 1e7, 0); });
+  if ('tu' in d) o.tu = gcN(d.tu, 0, 20, 0);
+  if ('tr' in d) o.tr = gcN(d.tr, 1, 3, 3);
+  if ('pr' in d) o.pr = gcN(d.pr, 0, 10, 0);
+  if ('bi' in d) o.bi = gcN(d.bi, 0, 5, 0);
+  if ('ph' in d) o.ph = gcN(d.ph, 1, 3, 1);
+  if ('d' in d) o.d = d.d == null ? null : gm === 'bus' ? gcN(d.d, 0, 3, 0) : gm === 'men' ? gcN(d.d, 1, 6, 1) : gcN(d.d, -1e7, 1e7, 0);
+  if ('order' in d) o.order = gcIds(d.order, 12);
+  if ('alive' in d) o.alive = gcIds(d.alive, 12);
+  if ('win' in d) o.win = gcId(d.win);
+  if ('bd' in d) o.bd = gcId(d.bd);
+  if ('deck' in d) o.deck = gcInts(d.deck, 0, 999, 60);
+  if ('py' in d) o.py = gcInts(d.py, 0, 51, 10);
+  if ('br' in d) o.br = gcInts(d.br, 0, 51, 80);
+  if ('ch' in d) { o.ch = {}; gcKeys(d.ch, 12).forEach(k => { const e = gcObj(d.ch[k]), c = typeof e.c === 'number' ? gcN(e.c, 0, 9, 0) : gcId(e.c); if (gm === 'nsp' && !NSP_OK[c]) return; o.ch[k] = { r: gcN(e.r, 0, 1e6, 0), c }; }); }
+  if ('pos' in d) { o.pos = {}; gcKeys(d.pos, 12).forEach(k => { o.pos[k] = gcInts(d.pos[k], -1, 43, 4); }); }
+  if ('pl' in d) { o.pl = {}; gcKeys(d.pl, 12).forEach(k => { const e = gcObj(d.pl[k]), r = { c: gcInts(e.c, 0, 51, 14), w: gcN(e.w, 0, 1e6, 0) }; if (e.l && typeof e.l === 'object') r.l = { k: gcN(gcObj(e.l).k, 0, 9, 0), n: gcN(gcObj(e.l).n, 0, 14, 0) }; o.pl[k] = r; }); }
+  if ('bl' in d) { const b = gcObj(d.bl); o.bl = d.bl == null ? null : { i: gcN(b.i, 0, 4, 0), c: gcN(b.c, 0, 51, 0), bad: b.bad === true, row: gcInts(b.row, 0, 51, 5) }; if (o.bl && o.bl.row.length !== 5) delete o.bl.row; }
+  if (gm === 'men' && o.order) { o.order = o.order.slice(0, 4); o.pos = o.pos || {}; o.order.forEach(u => { const a = o.pos[u] || []; while (a.length < 4) a.push(-1); o.pos[u] = a.slice(0, 4); }); }
+  if (gm === 'bus' && o.order) { o.pl = o.pl || {}; o.order.forEach(u => { if (!o.pl[u]) o.pl[u] = { c: [], w: 0 }; }); }
+  if ('last' in d) {
+    const L = d.last; o.last = null;
+    if (L && typeof L === 'object' && !Array.isArray(L)) {
+      if (gm === 'men') { o.last = { u: gcId(L.u), d: gcN(L.d, 0, 6, 0), t: gcT(L.t, 20) }; if (L.pk) o.last.pk = 1; }
+      else if (gm === 'nsp') { const pk = {}; gcKeys(L.pk, 12).forEach(k => { if (NSP_OK[L.pk[k]]) pk[k] = L.pk[k]; }); o.last = { r: gcN(L.r, 0, 1e6, 0), pk, out: gcIds(L.out, 12), dr: L.dr === true }; }
+      else if (gm === 'kings') o.last = { u: gcId(L.u), c: gcN(L.c, 0, 51, 0) };
+      else if (gm === 'bus') o.last = { u: gcId(L.u), c: gcN(L.c, 0, 51, 0), d: gcN(L.d, 0, 3, 0), ok: L.ok === true };
+      else if (gm === 'bot') o.last = { u: gcId(L.u), to: gcId(L.to), k: ('wpfq'.indexOf(L.k) >= 0 && typeof L.k === 'string' && L.k.length === 1) ? L.k : 'w', c: gcN(L.c, 0, 99, 0) };
+    }
+  }
+  return o;
+}
+const mpCleanDoc = (id, data) => { const o = mpClean(data); return o ? Object.assign({ id }, o) : null; };
+function shClean(data) {
+  const d = gcObj(data), o = { a: gcId(d.a), b: gcId(d.b), aN: gcName(d.aN), bN: gcName(d.bN), aG: gcT(d.aG, 40), bG: gcT(d.bG, 40), first: gcId(d.first), win: gcId(d.win),
+    st: ['invite', 'place', 'play', 'done'].indexOf(d.st) >= 0 ? d.st : 'done', res: (d.res === 'aufgabe' || d.res === 'weg') ? d.res : '', t: gcN(d.t, 0, 4e12, 0), tu: gcN(d.tu, 0, 4e12, 0), rdy: {}, hb: {}, fl: {} };
+  if (d.gm === 'c4' || d.gm === 'ttt') o.gm = d.gm;
+  gcKeys(d.rdy, 4).forEach(k => { o.rdy[k] = d.rdy[k] === true; });
+  gcKeys(d.hb, 4).forEach(k => { o.hb[k] = gcN(d.hb[k], 0, 4e12, 0); });
+  gcKeys(d.fl, 4).forEach(k => { const a = d.fl[k]; o.fl[k] = Array.isArray(a) ? a.filter(x => typeof x === 'string' && /^[0-9],[0-9],[0-4]$/.test(x)).slice(0, 20) : []; });
+  o.sh = Array.isArray(d.sh) ? d.sh.slice(0, 220).map(x => { const e = gcObj(x); return { by: gcId(e.by), r: gcN(e.r, 0, 9, 0), c: gcN(e.c, 0, 9, 0) }; }) : [];
+  o.mv = gcInts(d.mv, 0, 8, 60).map(x => x);
+  if (d.gm === 'c4') o.mv = o.mv.map(x => Math.min(6, x));
+  return o;
+}
 const mpName = (g, u) => { const n = ((g.p || {})[u] || {}).n || 'Spieler'; return MP && MP.guest ? (n.trim().split(/\s+/)[0] || 'Spieler') : n; }; // Gäste sehen nur Vornamen
 const mpSym = (g, u) => shipSym(((g.p || {})[u] || {}).g);
 const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g, size);
@@ -11533,7 +11598,7 @@ function mpOpen(gm) {
   el.setAttribute('aria-label', MPG[gm].title); el.hidden = false; document.body.style.overflow = 'hidden';
   const uid = me.uid;
   MP = { gm, uid, guest: gst, lobby: [], g: null, id: null, unsubs: [], docUn: null, busy: false, tick: 0 };
-  if (!gst) MP.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MP.lobby = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(g => g.gm === MP.gm); mpRender(); }, err => console.warn('mp', err)));
+  if (!gst) MP.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MP.lobby = snap.docs.map(d => mpCleanDoc(d.id, d.data())).filter(g => g && g.gm === MP.gm); mpRender(); }, err => console.warn('mp', err)));
   MP.timer = setInterval(mpTick, 1000);
   let cur = ''; if (!gst) try { cur = localStorage.getItem('mp_cur_' + uid + '_' + gm) || ''; } catch (e) {}
   if (cur) mpSub(cur);
@@ -11548,8 +11613,9 @@ function mpSub(id) {
   if (MP.docUn) MP.docUn(); MP.id = id; mpCur(id);
   MP.docUn = F.onSnapshot(dref('mpgames', id), snap => {
     if (!MP || MP.id !== id) return;
-    if (!snap.exists()) { const had = !!MP.g; MP.g = null; MP.id = null; mpCur(''); if (MP.docUn) { MP.docUn(); MP.docUn = null; } if (had) shipToast('Die Runde wurde beendet'); mpRender(); return; }
-    MP.g = Object.assign({ id }, snap.data());
+    const cd = snap.exists() ? mpCleanDoc(id, snap.data()) : null;
+    if (!cd) { const had = !!MP.g; MP.g = null; MP.id = null; mpCur(''); if (MP.docUn) { MP.docUn(); MP.docUn = null; } if (had) shipToast('Die Runde wurde beendet'); mpRender(); return; }
+    MP.g = cd;
     if (!(MP.uid in (MP.g.p || {}))) { MP.g = null; MP.id = null; mpCur(''); if (MP.docUn) { MP.docUn(); MP.docUn = null; } mpRender(); return; }
     mpAuto(); mpRender();
   }, err => { console.warn('mp', err); mpCur(''); if (MP && MP.guest && MP.id === id) { MP.g = null; MP.id = null; if (MP.docUn) { MP.docUn(); MP.docUn = null; } mpRender(); } });
@@ -11632,7 +11698,7 @@ function nspReveal(g, L) {
   if (syms.length === 2) { const w = NSP_BEATS[syms[0]] === syms[1] ? syms[0] : syms[1], l = w === syms[0] ? syms[1] : syms[0]; head = NSP_SYM[w][0] + ' ' + NSP_SYM[w][1] + ' schlägt ' + NSP_SYM[l][0] + ' ' + NSP_SYM[l][1] + '!'; }
   else if (L.dr) head = syms.length === 3 ? 'Alle drei Figuren – unentschieden!' : 'Alle gleich – unentschieden!';
   const tail = out.length ? 'Raus: ' + out.map(u => esc(mpName(g, u))).join(', ') : (L.dr ? 'Nochmal!' : 'Niemand scheidet aus.');
-  return '<div class="nsp-res"><div class="nsp-rh">Runde ' + L.r + (head ? ' · ' + head : '') + '</div><div class="nsp-rvs">' + cards + '</div><div class="nsp-rt">' + tail + '</div></div>';
+  return '<div class="nsp-res"><div class="nsp-rh">Runde ' + gnum(L.r) + (head ? ' · ' + head : '') + '</div><div class="nsp-rvs">' + cards + '</div><div class="nsp-rt">' + tail + '</div></div>';
 }
 function nspHTML(g) {
   const me = MP.uid, ids = Object.keys(g.p), L = g.last, leave = '<div class="sh-btns"><button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
@@ -11646,7 +11712,7 @@ function nspHTML(g) {
   if (!mine) ctl = '<div class="nsp-box"><div class="nsp-t">Du bist raus</div><p class="nsp-s">Du schaust zu, wer gewinnt.</p></div>';
   else if (my) ctl = '<div class="nsp-box"><div class="nsp-t">Deine Wahl</div><div class="nsp-mine"><span>' + NSP_SYM[my][0] + '</span><b>' + NSP_SYM[my][1] + '</b></div><p class="nsp-s">Warte auf ' + waitN + (waitN === 1 ? ' Spieler' : ' Spieler') + ' …</p></div>';
   else ctl = '<div class="nsp-t" style="text-align:center">Wähle deine Figur!</div><div class="nsp-pick">' + ['h', 'w', 'g'].map(c => '<button type="button" class="nsp-card" data-mp="pick" data-c="' + c + '"><span class="e">' + NSP_SYM[c][0] + '</span><b>' + NSP_SYM[c][1] + '</b><small>' + NSP_WHY[c] + '</small></button>').join('') + '</div>';
-  return '<div class="nsp-box"><div class="nsp-top"><b>Runde ' + g.rd + '</b><span>noch ' + alive.length + ' im Spiel</span><span><span id="mpLeft">' + left + '</span> s</span></div><div class="nsp-bar"><i id="mpBar" style="width:' + pct + '%;background:' + (pct < 25 ? '#e53935' : '#1b2a6b') + '"></i></div>' + nspPlayers(g, ids) + '</div>' + ctl + (L ? nspReveal(g, L) : '') + leave;
+  return '<div class="nsp-box"><div class="nsp-top"><b>Runde ' + gnum(g.rd) + '</b><span>noch ' + alive.length + ' im Spiel</span><span><span id="mpLeft">' + left + '</span> s</span></div><div class="nsp-bar"><i id="mpBar" style="width:' + pct + '%;background:' + (pct < 25 ? '#e53935' : '#1b2a6b') + '"></i></div>' + nspPlayers(g, ids) + '</div>' + ctl + (L ? nspReveal(g, L) : '') + leave;
 }
 /* --- Mensch ärgere dich nicht: Feld 0–39 je Spieler ab dem eigenen Start, 40–43 Ziel, -1 Haus --- */
 const menAbs = (seat, r) => (seat * 10 + r) % 40;
@@ -11996,11 +12062,11 @@ function m3Tap(e) {
 }
 function menHTML(g) {
   const me = MP.uid, n = g.order.length, seat = g.order.indexOf(me), mine = g.order[g.tu] === me;
-  const L = g.last, ls = L ? esc(mpName(g, L.u)) + ' würfelt ' + (L.d || '–') + ' und ' + L.t : '';
+  const L = g.last, ls = L ? esc(mpName(g, L.u)) + ' würfelt ' + (gnum(L.d) || '–') + ' und ' + esc(L.t) : '';
   const who = g.st === 'done' ? '<b>🏆 ' + esc(mpName(g, g.win)) + ' gewinnt!</b>' : (mine ? '<b>Du bist dran</b> (' + MEN_CN[g.tu] + ')' : mpAv(g, g.order[g.tu], 22) + ' ' + esc(mpName(g, g.order[g.tu])) + ' ist dran (' + MEN_CN[g.tu] + ')');
   let ctl = '';
   if (g.st === 'play') {
-    if (mine) ctl = g.d == null ? '<button class="sbtn pri" data-mp="roll" style="flex:1;font-size:1.2rem;padding:14px">🎲 Würfeln' + ((g.tr || 3) < 3 ? ' (Versuch ' + (4 - g.tr) + ' von 3)' : '') + '</button>' : '<b style="flex:1;text-align:center;font-size:1.3rem">Gewürfelt: ' + g.d + '<br><small>Tippe eine Figur mit Ring</small></b>';
+    if (mine) ctl = g.d == null ? '<button class="sbtn pri" data-mp="roll" style="flex:1;font-size:1.2rem;padding:14px">🎲 Würfeln' + ((g.tr || 3) < 3 ? ' (Versuch ' + (4 - gnum(g.tr)) + ' von 3)' : '') + '</button>' : '<b style="flex:1;text-align:center;font-size:1.3rem">Gewürfelt: ' + gnum(g.d) + '<br><small>Tippe eine Figur mit Ring</small></b>';
     else if (Date.now() - (g.tt || 0) > 45000) ctl = '<button class="sbtn" data-mp="skip" style="flex:1">Zug überspringen</button>';
   }
   return '<div class="sh-box" style="text-align:center">Du spielst <b style="color:' + MEN_COL[seat] + '">' + MEN_CN[seat] + '</b><br>' + who + (ls ? '<br><small>' + ls + '</small>' : '') + '</div><div class="rc-wrap"' + (m3On() ? ' id="mpHost"' : '') + ' style="--rcx:340px;border-color:#141414">' + (m3On() ? '' : '<canvas id="mpCv" width="360" height="360" aria-label="Spielbrett"></canvas>') + '</div>' +
@@ -12034,9 +12100,9 @@ function botHTML(g) {
   const target = L && reveal ? L.to : null, cur = order[tu];
   const pos = order.map((u, i) => { const a = (i * 360 / n - 90) * Math.PI / 180, x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a), on = u === target;
     return '<div style="position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);text-align:center;width:64px;' + (on ? 'animation:ugFilt 1s ease-in-out infinite;' : '') + '">' + mpAv(g, u, on ? 46 : 38) + '<div style="font-size:.66rem;font-weight:' + (u === cur && !sp ? 800 : 600) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u === cur && !sp && !target ? '▶ ' : '') + esc(mpName(g, u)) + '</div></div>'; }).join('');
-  const bottle = '<div id="botB" style="position:absolute;left:50%;top:50%;width:34px;height:130px;margin:-65px 0 0 -17px;transform:rotate(' + (g.d || 0) + 'deg);transform-origin:50% 50%"><svg viewBox="0 0 34 130" width="34" height="130"><path d="M13 2h8v8c0 4 2 6 4 10 3 6 4 10 4 18v84c0 4-3 6-7 6H12c-4 0-7-2-7-6V38c0-8 1-12 4-18 2-4 4-6 4-10z" fill="#2e7d32" stroke="#14301a" stroke-width="2"/><rect x="5" y="58" width="24" height="34" rx="3" fill="#f4f1e6"/><circle cx="17" cy="75" r="7" fill="#c62828"/><rect x="13" y="0" width="8" height="5" rx="1" fill="#c9a24a"/></svg></div>';
+  const bottle = '<div id="botB" style="position:absolute;left:50%;top:50%;width:34px;height:130px;margin:-65px 0 0 -17px;transform:rotate(' + gnum(g.d) + 'deg);transform-origin:50% 50%"><svg viewBox="0 0 34 130" width="34" height="130"><path d="M13 2h8v8c0 4 2 6 4 10 3 6 4 10 4 18v84c0 4-3 6-7 6H12c-4 0-7-2-7-6V38c0-8 1-12 4-18 2-4 4-6 4-10z" fill="#2e7d32" stroke="#14301a" stroke-width="2"/><rect x="5" y="58" width="24" height="34" rx="3" fill="#f4f1e6"/><circle cx="17" cy="75" r="7" fill="#c62828"/><rect x="13" y="0" width="8" height="5" rx="1" fill="#c9a24a"/></svg></div>';
   let msg;
-  if (L && reveal && L.to) { const T = BOT_T[L.k] || BOT_T.w, txt = (BOT_CARDS[L.k] || BOT_CARDS.w)[L.c] || '';
+  if (L && reveal && L.to) { const bk = (typeof L.k === 'string' && Object.prototype.hasOwnProperty.call(BOT_T, L.k)) ? L.k : 'w', T = BOT_T[bk], txt = String(BOT_CARDS[bk][gnum(L.c)] || '');
     msg = '<div ' + ug('bm', g.v || 0, 'ug-in', 0, 'sh-box', 'text-align:center;') + '><div style="font-size:.9rem"><b>' + esc(mpName(g, L.u)) + '</b> hat auf <b>' + esc(mpName(g, L.to)) + '</b> gedreht</div><div ' + ug('bc', g.v || 0, 'ug-flip', 250, '', 'margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,213,79,.14);border:1px solid rgba(255,213,79,.5);') + '><div style="font-weight:800">' + T[0] + ' ' + T[1] + ' für ' + esc(mpName(g, L.to)) + '</div><div style="margin-top:6px;font-size:1.02rem">' + esc(txt.split('||')[0]) + '</div>' + (txt.indexOf('||') > -1 ? '<details data-k="' + (g.v || 0) + '" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Lösung zeigen</summary><div style="margin-top:4px">' + esc(txt.split('||')[1]) + '</div></details>' : '') + '</div></div>';
   } else msg = '<div class="sh-box" style="text-align:center">' + (sp ? '<span class="ug-spin">🍾</span> Die Flasche dreht sich …' : cur === me ? 'Du bist dran: Dreh die Flasche!' : '<b>' + esc(mpName(g, cur)) + '</b> dreht gleich …') + '</div>';
   let ctl = '';
@@ -12047,7 +12113,7 @@ function botHTML(g) {
 }
 function botSync() {
   const g = MP && MP.g; if (!g || g.gm !== 'bot' || g.st !== 'play') return; const b = $('botB'); if (!b) return;
-  const B = MP.bot || (MP.bot = { v: -1, t0: -1e9 }), v = g.v || 0, tr = 'rotate(' + (g.d || 0) + 'deg)';
+  const B = MP.bot || (MP.bot = { v: -1, t0: -1e9 }), v = g.v || 0, tr = 'rotate(' + gnum(g.d) + 'deg)';
   if (B.v !== v) { const first = B.v === -1; B.from = first ? (g.d || 0) : (MP.botPrev || 0); B.v = v; B.t0 = first ? -1e9 : performance.now(); }
   // Drehung per Web-Animation (läuft auch bei „Bewegung reduzieren“ und nach einem Neuzeichnen mitten im Drehen weiter)
   const el = performance.now() - B.t0; b.style.transition = 'none'; b.style.transform = tr;
@@ -12145,8 +12211,8 @@ function kingsHTML(g) {
   const kg = (g.deck || []).slice(0, g.rd || 0).filter(c => cardR(c) === 13).length;
   const crowns = [0, 1, 2, 3].map(i => i < kg ? '<span ' + (i === kg - 1 ? ug('crown', g.id + ':' + kg, 'ug-pop', 0, 'ug-crown on') : 'class="ug-crown on"') + '>👑</span>' : '<span class="ug-crown">👑</span>').join(' ');
   const ck = g.id + ':' + (g.rd || 0);
-  let h = deckRing(g, '<div style="font-size:1.25rem">' + crowns + '</div>' + (L ? '<div ' + ug('card', ck, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - (g.rd || 0)) + ' übrig</small>');
-  if (L) { const R = KINGS_R[cardR(L.c)], king = cardR(L.c) === 13;
+  let h = deckRing(g, '<div style="font-size:1.25rem">' + crowns + '</div>' + (L ? '<div ' + ug('card', ck, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - gnum(g.rd)) + ' übrig</small>');
+  if (L) { const R = KINGS_R[cardR(L.c)] || ['', ''], king = cardR(L.c) === 13;
     h += '<div class="sh-box' + (king ? ' ug-glow' : '') + '" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' hat gezogen:</div><div ' + ug('rt', ck, 'ug-in', 450, '', 'font-weight:800;font-size:1.1rem;') + '>' + esc(R[0]) + '</div><div ' + ug('rx', ck, 'ug-in', 600, '', 'margin-top:6px;') + '>' + esc(R[1]) + '</div></div>'; }
   if (g.st === 'done') h += '<div ' + ug('end', g.id, 'ug-pop', 300, 'sh-box', 'text-align:center;font-weight:800;') + '>' + (kg >= 4 ? '<div class="ug-big">👑</div>Vierter König! ' + esc(mpName(g, g.win)) + ' trinkt 5 Schlücke!' : 'Das Deck ist leer. Ende!') + '</div>';
   else h += '<div class="sh-box' + (cur === me ? ' ug-glow' : '') + '" style="text-align:center">' + (cur === me ? '<b>Du bist dran!</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + '</div>' + (cur === me ? '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="draw" style="flex:1;font-size:1.2rem;padding:14px">🃏 Karte ziehen</button></div>' : '') + (g.host === me && cur !== me && Date.now() - (g.tt || 0) > 30000 ? '<div class="sh-btns"><button class="sbtn" data-mp="partyskip" style="flex:1">' + esc(mpName(g, cur)) + ' überspringen</button></div>' : '');
@@ -12182,8 +12248,8 @@ function busHTML(g) {
   const mine = hand.length ? '<div class="sh-box" style="text-align:center"><small>Deine Karten</small><div style="margin-top:6px">' + hand.map(cardHTML).join(' ') + '</div></div>' : '';
   let h = bar;
   if (ph === 1) {
-    h += deckRing(g, (L ? '<div ' + ug('card', lk, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - (g.rd || 0)) + ' übrig</small>');
-    if (L) h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (L.d + 1) + '</div><div ' + ug('vd', lk, L.ok ? 'ug-good' : 'ug-shake', 500, '', 'font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + ';') + '>' + (L.ok ? '✅ Richtig!' : '❌ Falsch! Ein Schluck.') + '</div></div>';
+    h += deckRing(g, (L ? '<div ' + ug('card', lk, 'ug-flip', 0, 'ug-cardw', 'margin:4px 0;') + '>' + cardHTML(L.c) + '</div>' : '<div style="opacity:.65;font-size:.85rem;margin:8px 0">Noch keine Karte</div>') + '<small>' + (52 - gnum(g.rd)) + ' übrig</small>');
+    if (L) h += '<div class="sh-box" style="text-align:center"><div style="font-size:.85rem">' + esc(mpName(g, L.u)) + ' – Frage ' + (gnum(L.d) + 1) + '</div><div ' + ug('vd', lk, L.ok ? 'ug-good' : 'ug-shake', 500, '', 'font-weight:800;color:' + (L.ok ? '#69f0ae' : '#ff8a80') + ';') + '>' + (L.ok ? '✅ Richtig!' : '❌ Falsch! Ein Schluck.') + '</div></div>';
     const dots = [0, 1, 2, 3].map(i => '<span class="ug-dot' + (i < d ? ' on' : i === d ? ' cur' : '') + '"></span>').join('');
     h += '<div class="sh-box' + (cur === me ? ' ug-glow' : '') + '" style="text-align:center">' + (cur === me ? '<b>Du bist dran</b>' : '<b>' + esc(mpName(g, cur)) + '</b> ist dran') + ' · Runde ' + (d + 1) + ' von 4<div class="ug-dots4">' + dots + '</div></div>' + mine;
     if (cur === me) h += '<div class="sh-box" style="text-align:center"><b>' + BUS_Q[d][0] + '</b><div class="sh-btns" style="flex-wrap:wrap;margin-top:8px">' + BUS_Q[d][1].map((o, i) => '<button ' + ug('bq' + i, g.id + ':' + (g.rd || 0), 'ug-in', 150 + i * 70, 'sbtn pri', 'flex:1;min-width:46%;padding:12px;') + ' data-mp="bus" data-a="' + o[0] + '">' + o[1] + '</button>').join('') + '</div></div>';
@@ -12206,7 +12272,7 @@ function busHTML(g) {
     if (B && !done) h += '<div class="sh-box" style="text-align:center">' + (B.bad ? '<div ' + ug('bl', g.v || 0, 'ug-shake', 0, '', 'font-weight:800;color:#ff8a80;') + '>💥 Bildkarte ' + esc(cardTxt(B.c)) + '! ' + esc(mpName(g, bd)) + ' trinkt und fährt von vorn.</div>' : '<div style="font-weight:800;color:#69f0ae">✅ ' + esc(cardTxt(B.c)) + ' – weiter!</div>') + '</div>';
     if (done) h += '<div ' + ug('win', g.id, 'ug-pop', 200, 'sh-box', 'text-align:center;font-weight:800;') + '><div class="ug-big">🎉</div>' + esc(mpName(g, bd)) + ' hat es geschafft!<div style="font-size:.85rem;font-weight:600">' + ((g.bf || 0) ? (g.bf + (g.bf === 1 ? ' Fehlversuch' : ' Fehlversuche') + ' auf dem Weg.') : 'Ohne einen einzigen Fehlversuch!') + '</div></div>';
     else {
-      h += '<div style="text-align:center;font-size:.85rem">Fehlversuche: <b>' + (g.bf || 0) + '</b></div>';
+      h += '<div style="text-align:center;font-size:.85rem">Fehlversuche: <b>' + gnum(g.bf) + '</b></div>';
       if (isMe) h += '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="busflip" style="flex:1;font-size:1.15rem;padding:14px">🃏 Nächste Karte umdrehen</button></div>';
     }
   }
@@ -12277,7 +12343,7 @@ function miniOpen(adult) {
   MN = { adult: !!adult, uid: S.user.uid, lobby: [], mpl: [], top: null, arc: {}, unsubs: [], timer: setInterval(miniRender, 10000) };
   MN.unsubs.push(F.onSnapshot(F.query(col('shiplobby')), snap => { MN.lobby = snap.docs.map(d => d.data()); miniRender(); }, err => console.warn('mini', err)));
   MN.unsubs.push(F.onSnapshot(F.query(col('racescores'), F.orderBy('best', 'desc'), F.limit(1)), snap => { MN.top = snap.docs.length ? snap.docs[0].data() : null; miniRender(); }, err => console.warn('mini', err)));
-  MN.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MN.mpl = snap.docs.map(d => d.data()).filter(mpFresh); miniRender(); }, err => console.warn('mini', err)));
+  MN.unsubs.push(F.onSnapshot(F.query(col('mpgames'), F.where('st', '==', 'lobby')), snap => { MN.mpl = snap.docs.map(d => mpClean(d.data())).filter(mpFresh); miniRender(); }, err => console.warn('mini', err)));
   MN.unsubs.push(F.onSnapshot(F.query(col('gamescores')), snap => { const t = {}; snap.docs.forEach(d => { const x = d.data(); if (!t[x.game] || x.best > t[x.game].best) t[x.game] = x; }); MN.arc = t; miniRender(); }, err => console.warn('mini', err)));
   miniRender();
 }
