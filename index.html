@@ -4367,7 +4367,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.79.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.80.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4600,6 +4600,7 @@ function startUserListeners() {
   unsub.album = F.onSnapshot(dref('album', u.uid), snap => { S.album = snap.exists() ? (snap.data().r || {}) : {}; if (extraTab === 'album') renderExtra(); }, err => console.warn('album', err));
   ['cfgFeat', 'cfgContact', 'cfgBest'].forEach(stop);
   listenMyReqs(); listenMyMsgs(); listenMyAsks(); listenPay();
+  stop('cfgWeekly'); unsub.cfgWeekly = F.onSnapshot(dref('config', 'weekly'), snap => { S.weekly = snap.exists() ? snap.data() : null; if (S.isSuper) renderAdmin(); }, err => console.warn('weekly', err));
   stop('cfgSeasons'); unsub.cfgSeasons = F.onSnapshot(dref('config', 'seasons'), snap => { const _sb = S.board && S.board.sid; S.seasons = snap.exists() ? snap.data() : null; if (_sb && !bestSeason && _sb !== season().from) { S.board = null; setTimeout(loadBoard, 0); } try { localStorage.setItem('strichliste_seasons', JSON.stringify(S.seasons)); } catch (e) {} renderAll(); if (extraTab) renderExtra(); if (S.isAdmin) renderAdmin(); }, err => console.warn('seasons', err));
   unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (extraTab && !canSee(extraTab) && extraTab !== 'konto' && extraTab !== 'kasse') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => console.warn('features', err));
   stop('cfgTheme'); unsub.cfgTheme = F.onSnapshot(dref('config', 'theme'), snap => { S.theme = snap.exists() ? snap.data() : null; setThemeCfg(S.theme); if (S.isSuper) renderAdmin(); }, err => console.warn('theme', err));
@@ -9626,7 +9627,7 @@ function renderAdmin() {
       '</section>';
   }
   if (permAny()) h = '<div class="note">🔒 Der Super-Admin hat für Getränke-Admins eingeschränkt: ' + esc(PERM_AREAS.filter(a => !adminCanA(a.k)).map(a => a.t + (permLevel('admin', a.k) === 'hide' ? ' (ausgeblendet)' : ' (nur ansehen)')).join(', ')) + '.</div>' + h;
-  if (S.isSuper) h += bcSection() + appLinksSection() + settingsSection() + seasonsEditor() + groupsEditor() + titlesEditor() + rulesEditor().replace('</h2>', '</h2>' + soundPreviewHTML()) + historySection();
+  if (S.isSuper) h += bcSection() + appLinksSection() + settingsSection() + seasonsEditor() + weeklyEditor() + groupsEditor() + titlesEditor() + rulesEditor().replace('</h2>', '</h2>' + soundPreviewHTML()) + historySection();
   else if (S.isAdmin && partyAllowed()) h += '<section><h2>Partymodus</h2>' + partyAdmin() + '</section>';
   if (S.days.length) {
     const first = S.days.reduce((m, d) => d.date < m ? d.date : m, S.days[0].date), lastD = S.days.reduce((m, d) => d.date > m ? d.date : m, S.days[0].date);
@@ -13367,6 +13368,14 @@ function seasonsEditor() {
     (L.length ? L.map(x => '<div class="rw"><span></span><span><b>' + esc(x.name) + '</b><br><small>' + esc(fmtDate(x.from)) + ' bis ' + esc(fmtDate(x.to)) + '</small></span><button class="b sm dng" data-act="ssDel" data-id="' + esc(x.id) + '">Löschen</button></div>').join('') : '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Noch keine eigene Saison.</div>') +
     '<div class="grid2" style="margin-top:8px"><label class="f full">Name<input id="ssName" maxlength="40" placeholder="z. B. Fasnet 2026/27" autocomplete="off"></label><label class="f">Start<input type="date" id="ssFrom"></label><label class="f">Ende<input type="date" id="ssTo"></label><div class="full"><button class="b pri" data-act="ssAdd">Saison anlegen</button></div></div></section>';
 }
+const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+function weeklyEditor() {
+  const w = S.weekly || {}, day = w.day == null ? 0 : +w.day;
+  return '<section><h2>Wochenübersicht per Push</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Der Super-Admin bekommt einmal pro Woche um 18 Uhr eine Push mit Umsatz der letzten 7 Tage, offenen Beträgen und offenen Anträgen.</div>' +
+    '<div class="grid2"><label class="f">Wochentag<select id="wkDay">' + WEEKDAYS.map((n, i) => '<option value="' + i + '"' + (i === day ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+    '<label class="f">Senden<select id="wkOn"><option value="1"' + (w.on === true ? ' selected' : '') + '>An</option><option value="0"' + (w.on === true ? '' : ' selected') + '>Aus</option></select></label>' +
+    '<div class="full"><button class="b pri" data-act="wkSave">Speichern</button></div></div></section>';
+}
 function seasonsSave(list, msg) {
   const o = { list, t: Date.now() }; S.seasons = o; try { localStorage.setItem('strichliste_seasons', JSON.stringify(o)); } catch (e) {}
   fire(F.setDoc(dref('config', 'seasons'), o), 'Saisons speichern'); logEv('system', msg); renderAll(); if (extraTab) renderExtra(); renderAdmin();
@@ -14011,6 +14020,11 @@ adminBody.addEventListener('click', async e => {
     const L = (S.seasons && S.seasons.list || []).slice(), clash = L.find(x => from <= x.to && to >= x.from);
     if (clash) { toast('Überschneidet sich mit „' + clash.name + '“'); return; }
     L.push({ id: 's' + Date.now().toString(36), name, from, to }); seasonsSave(L, 'legt Saison „' + name + '“ an (' + fmtDate(from) + ' bis ' + fmtDate(to) + ')'); toast('Saison angelegt'); seasonsApplied();
+  }
+  else if (a === 'wkSave') {
+    if (!S.isSuper) return;
+    const o = { on: $('wkOn').value === '1', day: +$('wkDay').value || 0, t: Date.now() }; S.weekly = o;
+    fire(F.setDoc(dref('config', 'weekly'), o), 'Wochenübersicht speichern'); logEv('system', o.on ? 'stellt die Wochenübersicht auf ' + WEEKDAYS[o.day] + ' 18 Uhr' : 'schaltet die Wochenübersicht aus'); toast(o.on ? 'Wochenübersicht: ' + WEEKDAYS[o.day] : 'Wochenübersicht aus'); renderAdmin();
   }
   else if (a === 'ssDel') {
     if (!S.isSuper) return;
@@ -14672,6 +14686,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.80.0', d: '2026-12-09', i: [
+    ['a', 'Neue Push-Meldungen: Neue Anmeldung und Erinnerung nach einem Tag (Admins), Freischaltung, Sperre und Rollenänderung (Betroffene, Sperre und Rolle auch Super-Admin).'],
+    ['s', 'Wochenübersicht per Push (Umsatz, offene Beträge, offene Anträge): Wochentag und An/Aus unter Einstellungen → Wochenübersicht. Die Cloud Functions müssen neu deployt werden.'],
+  ] },
   { v: '2.79.2', d: '2026-12-09', i: [
     ['m', 'Bestenliste: Die Saison-Auswahl ist weg. Es wird nur die aktuell gültige Saison angezeigt.'],
   ] },

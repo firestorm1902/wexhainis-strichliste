@@ -99,6 +99,66 @@ exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' 
   await pushTo((await adminUids()).filter(x => x !== event.params.uid), { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin', tag: 'signup:' + event.params.uid });
 });
 
+// 0b. Erinnerung: Anmeldung wartet länger als einen Tag → eine zweite Push an Super-Admin und Admins (je Person nur einmal)
+exports.pushFreischaltungErinnerung = onSchedule({ region: REGION, schedule: 'every day 10:00', timeZone: 'Europe/Berlin' }, async () => {
+  const s = await db.collection('users').where('pending', '==', true).get(), now = Date.now();
+  for (const d of s.docs) {
+    const u = d.data(); if (u.deleted || u.slGone || !(+u.t) || now - (+u.t) < 864e5) continue;
+    const ref = db.collection('pushState').doc('signup-remind_' + d.id);
+    if ((await ref.get()).exists) continue;
+    await ref.set({ at: now });
+    await pushTo((await adminUids()).filter(x => x !== d.id), { title: '⏰ Freischaltung offen', body: (cut(u.name, 40) || 'Jemand') + ' wartet seit über einem Tag', go: 'admin', tag: 'signup-remind:' + d.id });
+  }
+});
+
+// 0c. Konto freigeschaltet / gesperrt / Rolle geändert → Betroffene (und bei Sperre/Rolle der Super-Admin)
+const ROLE_LABEL = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand', kasse: 'Kassenwart' };
+exports.pushKontoAenderung = onDocumentUpdated({ ...opt, document: 'users/{uid}' }, async event => {
+  const b = event.data.before.data() || {}, a = event.data.after.data() || {}, uid = event.params.uid, nm = cut(a.name, 40) || 'Ein Konto';
+  const sup = SUPER_UIDS.filter(x => x !== uid);
+  if (b.pending === true && a.pending !== true && !a.deleted && !a.blocked && !a.slBlock) {
+    await pushTo([uid], { title: '✅ Freigeschaltet', body: 'Du kannst jetzt Getränke buchen.', go: '', tag: 'approved:' + uid });
+  }
+  const bl = x => !!(x.blocked || x.slBlock);
+  if (!bl(b) && bl(a)) {
+    await pushTo([uid], { title: 'Konto gesperrt', body: 'Dein Zugang zur Strichliste wurde gesperrt.', go: '', tag: 'acct:' + uid });
+    await pushTo(sup, { title: 'Konto gesperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+  } else if (bl(b) && !bl(a)) {
+    await pushTo([uid], { title: 'Konto entsperrt', body: 'Du kannst die Strichliste wieder nutzen.', go: '', tag: 'acct:' + uid });
+    await pushTo(sup, { title: 'Konto entsperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+  }
+  if ((b.role || '') !== (a.role || '') && !a.pending) {
+    const r = x => ROLE_LABEL[x || ''] || String(x);
+    await pushTo([uid], { title: 'Neue Rolle', body: 'Du bist jetzt: ' + r(a.role), go: '', tag: 'role:' + uid });
+    await pushTo(sup, { title: 'Rolle geändert', body: nm + ': ' + r(b.role) + ' → ' + r(a.role), go: 'admin', tag: 'role-s:' + uid });
+  }
+});
+
+// 0d. Wochenübersicht → Super-Admin. Wochentag und An/Aus stehen in config/weekly { on, day } (0 = Sonntag … 6 = Samstag), gesendet um 18 Uhr
+const WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+exports.pushWochenuebersicht = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 300, schedule: 'every day 18:00', timeZone: 'Europe/Berlin' }, async () => {
+  const c = await db.collection('config').doc('weekly').get(), cfg = c.exists ? c.data() : {};
+  if (cfg.on !== true) return;
+  const today = WD[new Date().toLocaleDateString('en-US', { timeZone: 'Europe/Berlin', weekday: 'short' })];
+  if (today !== +cfg.day) return;
+  const [ps, sc, bc, py, pr, rq, us] = await Promise.all(['products', 'scans', 'buscosts', 'pays', 'payreq', 'reqs', 'users'].map(n => db.collection(n).get()));
+  const prod = {}; ps.docs.forEach(d => { prod[d.id] = d.data(); });
+  const priceAt = (pid, t) => { const p = prod[pid]; if (!p) return 0; if (t != null && Array.isArray(p.ph)) { const e = p.ph.filter(x => t < x.u).sort((a, b) => a.u - b.u)[0]; if (e) return +e.v || 0; } return +p.price || 0; };
+  const since = Date.now() - 7 * 864e5, cost = {}; let week = 0, n = 0;
+  sc.docs.forEach(d => { const x = d.data(), v = priceAt(x.p, x.t); cost[x.uid] = (cost[x.uid] || 0) + v; if ((x.t || 0) >= since) { week += v; n++; } });
+  bc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + (+x.amt || 0); });
+  const paid = {}; py.docs.forEach(d => { const x = d.data(); if (x.storno) return; paid[x.uid] = (paid[x.uid] || 0) + (+x.amt || 0); });
+  let open = 0, persons = 0;
+  Object.keys(cost).forEach(u => { const o = Math.round((cost[u] - (paid[u] || 0)) * 100) / 100; if (o > 0.004) { open += o; persons++; } });
+  const payOpen = pr.docs.filter(d => d.data().status === 'open').length, reqOpen = rq.docs.filter(d => d.data().status === 'open').length;
+  const pend = us.docs.filter(d => { const u = d.data(); return u.pending === true && !u.deleted && !u.slGone; }).length;
+  await pushTo(SUPER_UIDS, {
+    title: '📊 Wochenübersicht',
+    body: 'Umsatz 7 Tage: ' + eur(week) + ' (' + n + ' Getränke) · Offen: ' + eur(open) + ' bei ' + persons + ' Pers. · Offene Anträge: ' + (payOpen + reqOpen) + (pend ? ' · Freischaltungen: ' + pend : ''),
+    go: 'admin', tag: 'weekly'
+  });
+});
+
 // 1. Neuer Antrag → Kasse
 exports.pushNeuerAntrag = onDocumentCreated({ ...opt, document: 'payreq/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
