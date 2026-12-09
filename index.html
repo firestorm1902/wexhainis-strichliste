@@ -4367,7 +4367,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.78.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.79.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4539,7 +4539,7 @@ async function initFirebase() {
       if (!GU.started) { renderAll(); guestShow(); }
       return;
     }
-    S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.isCash = false; S.kasse = null; S.myPays = null; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
+    S.user = u; S.isAdmin = false; S.isSuper = false; demoApply(); S.isBoard = false; S.isCash = false; S.kasse = null; S.myPays = null; S.myPaysStorno = null; S.adminChecked = false; S.authReady = true; lastRoleKey = null;
     stopAdminListeners();
     if (!u) { stopUserListeners(); renderAll(); if (GP) guestShow(); return; }
     startUserListeners();
@@ -4785,7 +4785,7 @@ function fire(p, what) { p.catch(err => { console.error(what, err); toast((err &
 const LOG_TYPES = [['person', 'Mitglieder'], ['buchung', 'Buchungen'], ['einladen', 'Einladen & Zählen'], ['getraenk', 'Getränke'], ['tag', 'Tage'], ['egg', 'Easter Eggs'], ['system', 'System']];
 function logEv(type, text, dayId) {
   if (!S.user || !db) return;
-  fire(F.setDoc(dref('log', newId('log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || S.user.email || '', type, text: String(text).slice(0, 300), day: dayId || null }), 'Protokoll');
+  fire(F.setDoc(dref('log', newId('log')), Object.assign({ t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || S.user.email || '').slice(0, 40), type, text: String(text).slice(0, 300) }, dayId ? { day: dayId } : {})), 'Protokoll'); // who = eigener Profilname (Regeln prüfen das); Betroffene stehen im Text
 }
 const pname = id => pkId(id) === '__bus' ? 'Bus' : (P(pkId(id)) || {}).name || '(Getränk)';
 const pnl = k => pname(k) + (String(k).indexOf('@') >= 0 && pkId(k) !== '__bus' ? ' (à ' + eur(pkPrice(k)) + ')' : '');
@@ -6793,6 +6793,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaAll') kassePay(b.dataset.u, true);
   if (a === 'kaBonus') kasseBonus(b.dataset.u);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
+  if (a === 'kaPurge') kasseDelete(b.dataset.id);
   if (a === 'kaMore') { S.kasseAll = !S.kasseAll; renderExtra(); }
   if (a === 'wShare') wrapShare();
   if (a === 'wTitles') openModal(titlesInfoHTML(wrapData()));
@@ -7069,7 +7070,8 @@ function myPaysLoad() {
   if (!S.user || S.myPaysFor === S.user.uid) return;
   S.myPaysFor = S.user.uid; stop('myPays');
   unsub.myPays = F.onSnapshot(F.query(col('pays'), F.where('uid', '==', S.user.uid)), snap => {
-    S.myPays = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    const all = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    S.myPays = all.filter(p => !p.storno); S.myPaysStorno = all.filter(p => p.storno); // stornierte zählen nicht mit, bleiben aber sichtbar
     if (extraTab === 'konto') renderExtra();
   }, err => { console.warn('myPays', err); S.myPays = []; });
 }
@@ -7182,8 +7184,8 @@ function myPaysHTML() {
   let h = '<div class="wstats" style="margin-top:8px"><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + money(o.paid) + '</b><span style="color:var(--mu)">Bezahlt</span></div><div style="background:var(--white);border:1.5px solid ' + (o.open > 0.004 ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(Math.max(0, o.open)) + '</b><span style="color:var(--mu)">Noch offen (gesamt)</span></div></div>';
   if (o.open < -0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Guthaben: ' + money(-o.open) + '</div>';
   if (o.bonus > 0.004) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">🎁 Gutschrift (Bonus): ' + money(o.bonus) + ' – schon vom offenen Betrag abgezogen.</div>';
-  const L = S.myPays || [];
-  if (L.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + '</small></summary>' + L.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
+  const L = S.myPays || [], LS = S.myPaysStorno || [];
+  if (L.length || LS.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + (LS.length ? ' (+' + LS.length + ' storniert)' : '') + '</small></summary>' + LS.map(p => '<div class="rw" style="opacity:.8"><span></span><span><s>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '</s><br><small>' + esc(stornoTxt(p)) + '</small></span><small><s>' + money(p.amt) + '</s></small></div>').join('') + L.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
   return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen und Gutschriften.</div>';
 }
 function renderKonto() {
@@ -7312,11 +7314,12 @@ async function kasseLoad(force) {
     // Buskosten (pro Person und Tag einmal) zählen wie ein Posten „🚌 Bus“ zu den Kosten
     let bus = []; try { bus = (await F.getDocs(col('buscosts'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('buscosts', e); }
     bus.forEach(x => { const a = +x.amt || 0; cost[x.uid] = (cost[x.uid] || 0) + a; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: '__bus@' + a }); });
-    const pays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    const allPays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+    const pays = allPays.filter(p => !p.storno), stornos = allPays.filter(p => p.storno); // stornierte Zahlungen zählen nirgends mit, bleiben aber in der Liste sichtbar
     let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
     let asks = {}; try { (await F.getDocs(col('payask'))).docs.forEach(d => { asks[d.id] = Object.assign({ id: d.id }, d.data()); }); } catch (e) { console.warn('payask', e); }
     let invs = []; try { invs = (await F.getDocs(col('rechnungen'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('rechnungen', e); }
-    S.kasse = { users, cost, cnt, items, days, pays, reqs, asks, invs, bus, t: Date.now() };
+    S.kasse = { users, cost, cnt, items, days, pays, stornos, reqs, asks, invs, bus, t: Date.now() };
     try { const cs = await F.getDoc(dref('config', 'kasse')); S.kasseCfg = cs.exists() ? cs.data() : {}; } catch (e) { S.kasseCfg = S.kasseCfg || {}; }
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
@@ -7457,7 +7460,7 @@ function renderKasse() {
     return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
       ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
-      pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Storno</button>' : '') + '</small></div>').join('') + '</details>';
+      pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</small></div>').join('') + (S.kasse.stornos || []).filter(p => p.uid === r.uid).map(stornoRow).join('') + '</details>';
   }).join('');
   return h;
 }
@@ -7816,16 +7819,31 @@ async function kasseBonus(uid) {
   F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Gutschrift ' + money(amt) + ' für ' + r.name + (p.note ? ' (' + p.note + ')' : '')); toast(money(amt) + ' Gutschrift gebucht'); kasseAskDone(uid, r.open - amt); })
     .catch(err => { console.error('Gutschrift', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Gutschrift nicht gespeichert'); });
 }
+// Storno statt Löschen: Die Zahlung bleibt mit Vermerk (wer, wann, Grund) erhalten und zählt nicht mehr mit
+const stornoTxt = p => 'storniert von ' + (p.stornoByName || '?') + ' am ' + fmtDate(isoOf(new Date(p.stornoAt || 0))) + ' – ' + (p.stornoReason || '');
+const stornoRow = p => '<div class="rw" style="opacity:.8"><span></span><span><s>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '</s><br><small>' + esc(stornoTxt(p)) + '</small></span><small><s>' + money(p.amt) + '</s>' + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</small></div>';
 async function kasseStorno(id) {
   if (!kasseCanPay()) return;
   const p = S.kasse.pays.find(x => x.id === id); if (!p) return;
-  if (!await ask((p.kind === 'bonus' ? 'Gutschrift ' : 'Zahlung ') + money(p.amt) + ' von ' + p.name + ' löschen?', { ok: 'Löschen' })) return;
-  S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra();
-  F.deleteDoc(dref('pays', id)).then(async () => {
-    logEv('buchung', 'Zahlung storniert: ' + money(p.amt) + ' von ' + p.name);
+  let why = await askText('Grund der Stornierung (Pflicht, mindestens 3 Zeichen – die Person und der Vorstand sehen ihn)', '', { title: (p.kind === 'bonus' ? 'Gutschrift ' : 'Zahlung ') + money(p.amt) + ' von ' + p.name + ' stornieren', ok: 'Stornieren' });
+  if (why == null) return; why = String(why).trim().slice(0, 200);
+  if (why.length < 3) { toast('Bitte einen Grund angeben (mindestens 3 Zeichen)'); return; }
+  const upd = { storno: true, stornoBy: S.user.uid, stornoByName: S.me || '', stornoAt: Date.now(), stornoReason: why };
+  S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); S.kasse.stornos = [Object.assign({}, p, upd)].concat(S.kasse.stornos || []); renderExtra();
+  F.updateDoc(dref('pays', id), upd).then(async () => {
+    logEv('buchung', ('Zahlung storniert: ' + money(p.amt) + ' von ' + p.name + ' – Grund: ' + why).slice(0, 300));
     // war die Zahlung aus einem Begleichungsantrag gebucht, erfährt das Mitglied von der Stornierung (Antrag wird auf „Zahlung storniert“ gesetzt)
     try { const q = await F.getDocs(F.query(col('payreq'), F.where('payId', '==', id))); await Promise.all(q.docs.map(x => F.updateDoc(dref('payreq', x.id), { status: 'no', reason: 'Zahlung storniert', by: S.user.uid, byName: S.me || '', at: Date.now() }))); } catch (e) { console.warn('payreq storno', e); }
-  }).catch(err => { console.error('Storno', err); S.kasse.pays.unshift(p); renderExtra(); toast('Storno nicht möglich'); });
+    kasseAskDone(p.uid, 1);
+  }).catch(err => { console.error('Storno', err); S.kasse.stornos = (S.kasse.stornos || []).filter(x => x.id !== id); S.kasse.pays.unshift(p); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Storno nicht erlaubt (Regeln veröffentlicht?)' : 'Storno nicht möglich'); });
+}
+// Endgültig löschen: nur der Super-Admin (die Regeln erlauben es dem Kassenwart nicht)
+async function kasseDelete(id) {
+  if (!S.isSuper) return;
+  const p = S.kasse.pays.find(x => x.id === id) || (S.kasse.stornos || []).find(x => x.id === id); if (!p) return;
+  if (!await ask((p.kind === 'bonus' ? 'Gutschrift ' : 'Zahlung ') + money(p.amt) + ' von ' + p.name + ' endgültig löschen? Das lässt sich nicht rückgängig machen.', { ok: 'Löschen', danger: true })) return;
+  S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); S.kasse.stornos = (S.kasse.stornos || []).filter(x => x.id !== id); renderExtra();
+  F.deleteDoc(dref('pays', id)).then(() => logEv('buchung', 'Zahlung gelöscht: ' + money(p.amt) + ' von ' + p.name)).catch(err => { console.error('Löschen', err); toast('Löschen nicht möglich'); kasseLoad(true); });
 }
 function kasseSheets() {
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid || r.bonus);
@@ -7833,7 +7851,8 @@ function kasseSheets() {
   R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), E(r.bonus || 0), { v: r.open, s: 2, f: 'C' + i + '-D' + i + '-E' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
   S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.kind === 'bonus' ? 'Gutschrift' + (p.note ? ': ' + p.note : '') : (p.note || '')]));
-  return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 24], freeze: 1, filter: 1 }];
+  (S.kasse.stornos || []).forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', 'STORNIERT – ' + stornoTxt(p)])); // zählt nicht in „Bezahlt“
+  return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 60], freeze: 1, filter: 1 }];
 }
 function kasseExcel() {
   if (!S.kasse) return;
@@ -14651,6 +14670,11 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.79.0', d: '2026-12-09', i: [
+    ['m', 'Zahlungen: Eine gebuchte Zahlung wird nicht mehr gelöscht, sondern storniert. Sie bleibt in „Meine Zahlungen“ durchgestrichen mit Vermerk stehen und zählt nicht mehr mit.'],
+    ['b', 'Kasse: Der Kassenwart storniert Zahlungen mit Pflicht-Grund (statt zu löschen). Stornierte Zahlungen stehen durchgestrichen in der Liste und im Excel.'],
+    ['s', 'Regeln verschärft: Zahlungen sind unveränderlich, Löschen nur noch der Super-Admin; Protokolleinträge nur mit dem eigenen Namen; Anträge mit gebuchter Zahlung kann der Kassenwart nicht mehr löschen. Die Firestore-Regeln müssen neu veröffentlicht werden.'],
+  ] },
   { v: '2.78.0', d: '2026-12-09', i: [
     ['m', 'Bestenliste: „Gesamt“ zeigt jetzt die aktuelle Saison. Darunter lassen sich frühere Saisons auswählen.'],
     ['s', 'Einmal unter Einstellungen „Zähler neu berechnen“ tippen (läuft auch automatisch beim nächsten Super-Admin-Start), damit die Saisonwerte inkl. früherer Saisons entstehen. Es sind keine neuen Firestore-Regeln nötig.'],

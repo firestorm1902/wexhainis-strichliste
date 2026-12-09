@@ -451,13 +451,23 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // Protokoll: Absender (who) ist immer der eigene Profilname; freigeschaltete Konten schreiben alle Typen,
+    // wartende Konten (Registrierung, Namen festlegen, Datenschutz bestätigen, Löschantrag) nur den Typ 'person'
+    function logOk(d) {
+      return d.keys().hasOnly(['t', 'date', 'uid', 'who', 'type', 'text', 'day'])
+        && d.uid == request.auth.uid
+        && d.who is string && d.who.size() >= 1 && d.who.size() <= 40 && d.who == profile().get('name', '')
+        && d.t is number
+        && d.date is string && d.date.size() <= 30
+        && d.text is string && d.text.size() <= 300
+        && (!('day' in d) || d.day is string)
+        && d.type in ['person', 'buchung', 'einladen', 'getraenk', 'tag', 'egg', 'system'];
+    }
     match /log/{id} {
       allow read: if isSuper();
-      allow create: if isSuper() || (signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['t', 'date', 'uid', 'who', 'type', 'text', 'day'])
-        && request.resource.data.text is string && request.resource.data.text.size() <= 300
-        && request.resource.data.type in ['person', 'buchung', 'einladen', 'getraenk', 'tag', 'egg', 'system']);
+      allow create: if isSuper() || (isActive() && logOk(request.resource.data))
+        || (signedIn() && hasProfile() && profile().get('blocked', false) != true && profile().get('deleted', false) != true
+            && logOk(request.resource.data) && request.resource.data.type == 'person');
       allow update: if false;
       allow delete: if isSuper();
     }
@@ -622,11 +632,23 @@ service cloud.firestore {
         && d.byName is string && d.byName.size() <= 40
         && d.note is string && d.note.size() <= 200;
     }
+    // Zahlungen sind unveränderlich (payOk erlaubt beim Anlegen keine Storno-Felder). Der Kassenwart löscht nicht, sondern storniert:
+    // genau einmal, mit Pflicht-Grund; es kommen nur die Felder storno, stornoBy, stornoByName, stornoAt, stornoReason dazu. Löschen nur der Super-Admin.
+    function stornoOk() {
+      let n = request.resource.data;
+      return resource.data.get('storno', false) != true
+        && n.diff(resource.data).affectedKeys().hasOnly(['storno', 'stornoBy', 'stornoByName', 'stornoAt', 'stornoReason'])
+        && n.storno == true
+        && n.stornoBy == request.auth.uid
+        && n.stornoByName == profile().get('name', '')
+        && n.stornoAt is number
+        && n.stornoReason is string && n.stornoReason.size() >= 3 && n.stornoReason.size() <= 200;
+    }
     match /pays/{id} {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (isCash() && payOk(request.resource.data));
-      allow update: if false;
-      allow delete: if isSuper() || isCash();
+      allow update: if (isSuper() || isCash()) && stornoOk();
+      allow delete: if isSuper();
     }
 
     function payReqOk(d) {
@@ -640,8 +662,12 @@ service cloud.firestore {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (slActive() && payReqOk(request.resource.data));
       allow update: if isSuper() || (isCash() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'by', 'byName', 'at', 'reason', 'payId'])
-        && request.resource.data.status in ['ok', 'no']);
-      allow delete: if isSuper() || isCash() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
+        && request.resource.data.status in ['ok', 'no']
+        && (!('payId' in resource.data) || request.resource.data.get('payId', '') == resource.data.payId));
+      // Eine gebuchte Zahlung hängt über payId am Antrag: dann bleibt der Antrag als Spur erhalten (nur der Super-Admin löscht).
+      // Reine Anfragen ohne Zahlung darf der Kassenwart weiter löschen.
+      allow delete: if isSuper() || (isCash() && !('payId' in resource.data))
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'open');
     }
 
     function payAskOk(d, id) {
