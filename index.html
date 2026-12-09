@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.72.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.73.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9452,7 +9452,7 @@ function renderAdmin() {
     h += '<section><h2>Buchungen dieses Tages (' + scans.length + ')</h2>' + zGo + (recent.map(s => '<div class="rw"><span>' + fmtTime(s.t) + '</span><span>' + esc((P(s.p) || {}).name || '(gelöscht)') + '</span><small>' + esc(nameOf(s)) + (s.src === 'manuell' ? ' · ohne Scan' : s.src === 'nachgetragen' ? ' · nachgetragen' : '') + '</small><button class="b sm" data-act="storno" data-id="' + s.id + '">Stornieren</button></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</section>';
   }
 
-  h += '<section><h2>Getränke (' + S.products.filter(p => !isOff(p)).length + ')</h2>' + (S.products.some(isOff) ? '<div style="font-size:.82rem;color:var(--mu);margin:-4px 0 6px">+ ' + S.products.filter(isOff).length + ' ausgeblendet (nicht im Sortiment)</div>' : '') + S.products.map(p =>
+  const prodCard = p =>
     '<details class="pc" data-k="' + p.id + '"' + (isOff(p) ? ' style="opacity:.6"' : '') + '><summary><b>' + esc(p.name) + (isOff(p) ? ' 🚫' : '') + '</b><small>' + (isOff(p) ? 'nicht im Sortiment · ' : '') + esc(CATS.find(c => c[0] === catOf(p))[1]) + (u18Blocked(p) ? ' · U18 gesperrt' : '') + ' · ' + (p.price ? money(p.price) : 'ohne Preis') + (p.low ? ' · warnt ab ' + p.low : '') + (p.over != null && p.over !== '' ? ' · Grenze +' + p.over : '') + ((p.packs || []).length ? ' · ' + esc(p.packs.map(k => k.n + 'er').join(', ')) : '') + '</small></summary>' +
     '<div class="grid2"><label class="f full">Name<input data-p="name" data-id="' + p.id + '" value="' + esc(p.name) + '"></label>' +
     '<label class="f full">Barcodes (Flasche und Kasten, mit Komma)<input data-p="codes" data-id="' + p.id + '" value="' + esc((p.codes || []).join(', ')) + '" inputmode="numeric"></label>' +
@@ -9463,7 +9463,10 @@ function renderAdmin() {
     '<label class="chk full"><input type="checkbox" data-u18="' + p.id + '"' + (u18Blocked(p) ? ' checked' : '') + '> Für Jugendliche (U18) gesperrt' + (p.u18 == null ? ' <small style="color:var(--mu)">– automatisch nach Sorte</small>' : '') + '</label>' +
     '<label class="f">Warnen ab Rest (Flaschen)<input data-p="low" data-id="' + p.id + '" value="' + (p.low || '') + '" inputmode="numeric" placeholder="z. B. 6"></label>' +
     '<label class="f">Darf mehr gebucht werden (Flaschen)<input data-p="over" data-id="' + p.id + '" value="' + (p.over != null ? p.over : '') + '" inputmode="numeric" placeholder="leer = keine Grenze"></label><div class="f" style="font-size:.78rem;color:var(--mu);align-self:end">' + (p.over != null && p.over !== '' ? (+p.over ? 'Gesperrt, sobald mitgenommen + ' + p.over + ' gebucht ist.' : 'Gesperrt, sobald alles Mitgenommene gebucht ist.') : 'Keine Grenze – Admins bekommen nur eine Meldung, wenn mehr gebucht wird als mitgenommen.') + '</div>' +
-    '<div class="full row" style="margin-top:0"><button class="b sm" data-act="assign" data-id="' + p.id + '">Barcode scannen</button><button class="b sm" data-act="toggleOff" data-id="' + p.id + '">' + (isOff(p) ? 'Wieder einblenden' : 'Ausblenden') + '</button><button class="b sm dng" data-act="delProd" data-id="' + p.id + '">Löschen</button></div>' + (isOff(p) ? '<div class="full" style="font-size:.78rem;color:var(--mu)">Nicht im Sortiment: wird nicht mehr angeboten, bleibt aber in Rechnungen und Auswertungen.</div>' : '') + '</div></details>').join('') +
+    '<div class="full row" style="margin-top:0"><button class="b sm" data-act="assign" data-id="' + p.id + '">Barcode scannen</button><button class="b sm" data-act="toggleOff" data-id="' + p.id + '">' + (isOff(p) ? 'Wieder einblenden' : 'Ausblenden') + '</button><button class="b sm dng" data-act="delProd" data-id="' + p.id + '">Löschen</button></div>' + (isOff(p) ? '<div class="full" style="font-size:.78rem;color:var(--mu)">Nicht im Sortiment: wird nicht mehr angeboten, bleibt aber in Rechnungen und Auswertungen.</div>' : '') + '</div></details>';
+  const offList = S.products.filter(isOff);
+  h += '<section><h2>Getränke (' + S.products.filter(p => !isOff(p)).length + ')</h2>' + S.products.filter(p => !isOff(p)).map(prodCard).join('') +
+    (offList.length ? '<details class="pc" data-k="offList" style="margin-top:10px"><summary><b>Ausgeblendet</b><small>' + offList.length + ' · nicht im Sortiment</small></summary>' + offList.map(prodCard).join('') + '</details>' : '') +
     (showNewProd ? '<div class="grid2" style="margin-top:10px"><label class="f full">Neues Getränk<input data-n="name" value="' + esc(newDraft.name) + '" placeholder="z. B. Apfelschorle 0,5 l"></label>' +
       '<label class="f full">Barcode<input data-n="codes" value="' + esc(newDraft.codes) + '" inputmode="numeric" placeholder="eintippen oder scannen"></label>' +
       '<label class="f">Preis pro Flasche in €<input data-n="price" value="' + esc(newDraft.price) + '" inputmode="decimal"></label>' +
