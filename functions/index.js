@@ -11,6 +11,7 @@
    8. Neue Nachricht (Kontakt & Feedback) → Super-Admin; Antwort darauf → die Person
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
+  16. Backup per Knopf (Super-Admin, App: Einstellungen → Backup/Export) → Datei backups/manuell-…
   15. Tag beendet / abgeschlossen → sofort ein Backup im Storage (backups/tag-…)
   14. Automatisches Backup (täglich 3 Uhr) → Datei im Firebase Storage (Ordner backups/), gleiches Format wie der Backup-Knopf in der App
   13. Backup überfällig (config/backup: every Tage, t = letztes Backup) → Super-Admin, täglich um 9 Uhr, bis ein Backup gemacht wurde (nur Server)
@@ -25,6 +26,8 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getStorage } = require('firebase-admin/storage');
+const { getAuth } = require('firebase-admin/auth');
+const { onRequest } = require('firebase-functions/v2/https');
 
 initializeApp();
 const db = getFirestore();
@@ -247,4 +250,20 @@ exports.backupBeiTagEnde = onDocumentUpdated({ ...bkOpt, document: 'days/{id}' }
   if (!ended && !closed) return;
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
   await saveBackup('tag-', (a.date || 'tag') + '-' + event.params.id.slice(0, 8) + '-' + (closed ? 'abgeschlossen' : 'beendet') + '-' + stamp, 'automatisch bei Tagesende (Server)', 30);
+});
+
+// 16. Backup per Knopf in der App (nur Super-Admin): Die App schickt ihr Anmelde-Token, der Server prüft es und speichert
+//     die Datei im Storage (backups/manuell-DATUM-UHRZEIT.json; die letzten 30 bleiben).
+exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, async (req, res) => {
+  try {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+    const m = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
+    if (!m) return res.status(401).json({ error: 'Nicht angemeldet' });
+    const tok = await getAuth().verifyIdToken(m[1]).catch(() => null);
+    if (!tok || !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+    const name = 'manuell-' + stamp + '.json';
+    await saveBackup('manuell-', stamp, 'manuell (Server)', 30);
+    res.json({ ok: true, file: 'backups/' + name });
+  } catch (e) { console.error('serverBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
 });

@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.73.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.74.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9547,7 +9547,7 @@ function renderAdmin() {
     ('Notification' in window && Notification.permission !== 'granted' ? '<button class="b sm" data-act="notifyPerm">Warnungen aufs Handy erlauben</button>' : '') +
     (S.isSuper ? '<button class="b sm' + (eggsOn() ? '' : ' dng') + '" data-act="eggsToggle">Easter Eggs für alle: ' + (eggsOn() ? 'an' : 'AUS') + '</button><button class="b sm" data-act="recount">Zähler neu berechnen</button>' : '') +
     (S.isSuper && S.dsumDenied ? '<div class="note bad" style="flex-basis:100%">Die Firebase-Regeln sind veraltet: Die tägliche Zählerprüfung ist ausgesetzt. Bitte <b>firestore.rules</b> neu in die Firebase-Konsole einfügen und veröffentlichen.</div>' : '') +
-    '<button class="b sm" data-act="csvAll">Alle Tage als CSV</button><button class="b sm" data-act="backup">Backup speichern</button></div>' +
+    '<button class="b sm" data-act="csvAll">Alle Tage als CSV</button><button class="b sm" data-act="backup">Backup speichern</button>' + (S.isSuper ? '<button class="b sm" data-act="srvBackup">Backup auf Server sichern</button>' : '') + '</div>' +
     backupBox() +
     (S.isSuper ? '<div class="danger"><b>⚠️ Vorsicht – kann nicht rückgängig gemacht werden</b><div class="row" style="margin-top:6px"><button class="b sm" data-act="restore">Backup importieren</button>' +
       (day ? '<button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
@@ -13872,6 +13872,19 @@ adminBody.addEventListener('click', async e => {
     const p = P(id); if (!p) return;
     if (!await ask('„' + p.name + '“ löschen? Bisherige Buchungen bleiben erhalten, erscheinen aber als „gelöschtes Getränk“ – in Rechnungen und Statistiken fehlt der Name. Besser: unter dem Getränk „Aus dem Sortiment nehmen“ wählen.')) return;
     fire(F.deleteDoc(dref('products', id)), 'Getränk löschen'); logEv('getraenk', 'löscht Getränk „' + p.name + '“');
+  }
+  else if (a === 'srvBackup') {
+    if (!S.isSuper || !auth.currentUser || b.disabled) return;
+    b.disabled = true; const t0 = b.textContent; b.textContent = 'Sichere …';
+    try {
+      const tok = await auth.currentUser.getIdToken();
+      const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/serverBackup', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
+      logEv('system', 'Backup auf dem Server gesichert (' + j.file + ')');
+      toast('Auf dem Server gesichert ✓');
+    } catch (e) { console.warn('srvBackup', e); toast('Server-Backup fehlgeschlagen: ' + (e.message || e)); }
+    b.disabled = false; b.textContent = t0;
   }
   else if (a === 'backup') {
     if (!navigator.onLine) { toast('Backup braucht Internet'); return; }
