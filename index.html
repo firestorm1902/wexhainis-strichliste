@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.74.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.74.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -14569,6 +14569,84 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.74.1', d: '2026-12-09', i: [
+    ['a', 'Versionsverlauf nachgetragen: Die Neuerungen seit 2.48.0 stehen jetzt wieder in der Liste.']
+  ] },
+  { v: '2.74.0', d: '2026-12-09', i: [
+    ['s', 'Backup: In den Einstellungen gibt es „Backup auf Server sichern“. Das speichert sofort eine Sicherung im Server-Speicher (Ordner backups/, Dateiname manuell-…). Dafür muss der Server-Teil (functions/) neu veröffentlicht werden.']
+  ] },
+  { v: '2.73.0', d: '2026-12-09', i: [
+    ['a', 'Getränke: Ausgeblendete Getränke stehen in einem eigenen aufklappbaren Unterbereich „Ausgeblendet“ unter den aktiven Getränken.']
+  ] },
+  { v: '2.72.0', d: '2026-12-09', i: [
+    ['a', 'Getränke: Ein Getränk lässt sich aus dem Sortiment nehmen (Knopf „Ausblenden“ neben „Barcode scannen“ und „Löschen“) und später wieder einblenden. Es bleibt in Rechnungen und Auswertungen erhalten. Neu: „Getränk mit Scan anlegen“ neben „Getränk ohne Scan anlegen“.'],
+    ['s', 'Backup: Der Server sichert jede Nacht um 3 Uhr und bei Tagesende automatisch in den Server-Speicher (Ordner backups/, die letzten 30 bleiben). Die Backup-Erinnerung kommt zusätzlich als Push an den Super-Admin. Dafür muss der Server-Teil (functions/) neu veröffentlicht werden.']
+  ] },
+  { v: '2.70.0', d: '2026-12-08', i: [
+    ['m', 'Busfahrer läuft in drei Phasen (Raten, Pyramide, Busfahrt). Gäste landen nach dem Verlassen auf einer Abschiedsseite und werden nach 5 Sekunden auf wexhainer.de weitergeleitet; sie sehen nur Vornamen und keine Profilbilder.']
+  ] },
+  { v: '2.69.0', d: '2026-12-08', i: [
+    ['m', 'Gäste können per Einladungslink oder QR-Code bei Mehrspieler-Runden mitspielen. Sie sind als extern (nicht im Verein) beschriftet.']
+  ] },
+  { v: '2.68.0', d: '2026-12-08', i: [
+    ['m', 'Spiele ab 18 (Ich hab noch nie, Wer würde eher, Kings Cup, Busfahrer und Flaschendrehen) per Stichwort, nicht für Minderjährige. Flaschendrehen mit Narrenzunft-Inhalten und Zunft-Quiz; Kartendeck als Kreis; Spiele-Inhalt unten im Bildschirm für Einhandbedienung.'],
+    ['s', 'Im Hub „Minigames ab 18“ gibt es eine Übersicht aller Fragen und Aufgaben.']
+  ] },
+  { v: '2.67.0', d: '2026-12-08', i: [
+    ['m', 'Flaschendrehen für bis zu 10 Spieler.']
+  ] },
+  { v: '2.66.0', d: '2026-12-08', i: [
+    ['m', 'Narren-Match: Match-3 mit den Fasnetsfiguren.']
+  ] },
+  { v: '2.65.0', d: '2026-12-08', i: [
+    ['m', 'Narrenlauf mit Südbahnhof; Wisch-Steuerung und Schlange-Touch flüssiger; Minigames: Zurück führt in die Spielübersicht, dort gibt es einen Verlassen-Knopf.']
+  ] },
+  { v: '2.64.0', d: '2026-12-08', i: [
+    ['m', 'Mensch ärgere dich nicht in 3D mit Fasnet-Brett und Gruppenfiguren.']
+  ] },
+  { v: '2.63.0', d: '2026-12-08', i: [
+    ['m', 'Narrenlauf: neues Einzelspiel im Stil von Temple Run.']
+  ] },
+  { v: '2.62.0', d: '2026-12-08', i: [
+    ['m', 'Einzelspiele, Schiffe versenken, Vier gewinnt und Tic Tac Toe sind optisch überarbeitet (Effekte, Hintergründe, Animationen).']
+  ] },
+  { v: '2.60.0', d: '2026-12-08', i: [
+    ['m', 'Narren-Stein-Papier überarbeitet (Kartenwahl, Zeitbalken, Auflösungs-Animation); Mensch ärgere dich nicht mit neuem Spielfeld, Würfel-Animation und animierten Zügen.']
+  ] },
+  { v: '2.58.0', d: '2026-12-08', i: [
+    ['m', 'Profilbilder bei Spielern in Lobbys, Runden und Bestenlisten.']
+  ] },
+  { v: '2.57.0', d: '2026-12-08', i: [
+    ['s', 'Der Super-Admin kann einzelne Spiele ausblenden.']
+  ] },
+  { v: '2.56.0', d: '2026-12-08', i: [
+    ['m', 'Mehrspieler-Spiele: Narren-Stein-Papier (bis 10 Spieler) und Mensch ärgere dich nicht (2 bis 4 Spieler).']
+  ] },
+  { v: '2.55.0', d: '2026-12-08', i: [
+    ['m', 'Das Spielfeld der Minigames füllt die Handybreite und nutzt die Höhe.']
+  ] },
+  { v: '2.54.0', d: '2026-12-08', i: [
+    ['m', 'Einzelspiele Wespen fangen, Bierkrug stapeln, Konfetti-Schlange und Flappy-Wespe mit Bestenliste.'],
+    ['s', 'Der Super-Admin kann Bestenlisten der Minigames zurücksetzen.']
+  ] },
+  { v: '2.53.0', d: '2026-12-08', i: [
+    ['m', 'Autorennen als Fasnets-Umzug mit Narrenfiguren und Gruppenfarben; Bestenliste pro Person.']
+  ] },
+  { v: '2.52.0', d: '2026-12-08', i: [
+    ['m', 'Minigames-Auswahl per Stichwort „minigames“, mit Lobby-Anzeige.']
+  ] },
+  { v: '2.51.0', d: '2026-12-08', i: [
+    ['m', 'Neue Easter Eggs: Vier gewinnt, Tic Tac Toe und Autorennen mit Bestenliste.']
+  ] },
+  { v: '2.50.0', d: '2026-12-08', i: [
+    ['m', 'Easter Egg Schiffe versenken: Stichwort im Kontaktformular, Lobby und Spiel zu zweit (Schiffe dürfen sich nicht berühren).']
+  ] },
+  { v: '2.49.0', d: '2026-12-08', i: [
+    ['a', 'Buskosten lassen sich nachträglich buchen und entfernen, pro Tag für alle oder pro Person für einen Tag.']
+  ] },
+  { v: '2.48.1', d: '2026-12-08', i: [
+    ['m', 'Nach „Nicht stören“ kommt eine Sammel-Push mit allem, was in der Pause nicht zugestellt wurde. Nur Server-Teil (functions/).']
+  ] },
   { v: '2.48.0', d: '2026-12-07', i: [
     ['a', 'Buskosten: Jeder Tag kann Buskosten haben (Betrag pro Person). Sie werden automatisch gebucht, sobald jemand beim Bus-Check-in dabei ist oder sein erstes Getränk des Tages bucht – pro Person und Tag nur einmal. Den Betrag legen Super-Admin, Getränke-Admins, Kassenwart und Vorstand fest (beim Bus-Check-in des Tages oder in der Kasse unter „🚌 Buskosten pro Tag“). Die Kosten erscheinen im Konto, in der Kasse, auf Rechnung und Beleg und in den Excel-Listen. Dafür müssen die Firestore-Regeln neu veröffentlicht werden.']
   ] },
