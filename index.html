@@ -700,6 +700,11 @@ section.coll.closed>:not(h2:first-child){display:none!important}
 .hi>span:last-child{grid-column:2 / span 2;grid-row:2;font-size:.88rem;color:var(--mu)}
 .av{--s:38px;width:var(--s);height:var(--s);border-radius:50%;flex:0 0 var(--s);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:var(--wy);color:var(--ink);border:2px solid var(--ink);font:700 calc(var(--s) * .38)/1 "Oswald","Arial Narrow",sans-serif;letter-spacing:.02em}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
+.avz{cursor:zoom-in}
+#avBig{position:fixed;inset:0;z-index:300;background:rgba(10,10,10,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#avBig[hidden]{display:none}
+#avBig img{width:min(86vw,60vh,420px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:4px solid var(--wy);background:#fff}
+#avBig b{color:#fff;font:700 1.1rem/1.2 'Oswald','Arial Narrow',sans-serif;letter-spacing:.03em}
 .avbtn{position:relative;border:0;background:none;padding:0;cursor:pointer;display:inline-flex}
 .avbtn i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:.62rem;font-weight:700;background:var(--ink);color:var(--wy);border-radius:999px;padding:2px 5px}
 .avbtn:focus-visible{outline:3px solid var(--wy);outline-offset:2px;border-radius:50%}
@@ -4362,7 +4367,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.75.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.76.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6599,7 +6604,8 @@ function initials(name) { const p = String(name || '?').trim().split(/\s+/); ret
 function avatarHTML(uid, name, size) {
   if (uid && !avAsked.has(uid)) ensureAvatar(uid);
   const v = uid && S.user && AV[uid]; // Gäste (nicht angemeldet) sehen nie Profilbilder, auch nicht aus dem Zwischenspeicher
-  return '<span class="av" style="--s:' + (size || 38) + 'px" aria-hidden="true">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="" width="' + (size || 38) + '" height="' + (size || 38) + '" loading="lazy" decoding="async">' : esc(initials(name))) + '</span>';
+  const zoom = v && v.img && uid !== S.user.uid; // Bilder anderer lassen sich per Tipp vergrößern
+  return '<span class="av' + (zoom ? ' avz' : '') + '"' + (zoom ? ' data-avz="' + esc(uid) + '" data-avn="' + esc(name || '') + '"' : ' aria-hidden="true"') + ' style="--s:' + (size || 38) + 'px">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="" width="' + (size || 38) + '" height="' + (size || 38) + '" loading="lazy" decoding="async">' : esc(initials(name))) + '</span>';
 }
 // einmal pro Sitzung frisch laden, bis dahin den gespeicherten Stand zeigen
 let avQueue = new Set(), avQTimer = null;
@@ -6641,6 +6647,24 @@ async function makeAvatar(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 $('avBtn').addEventListener('click', () => $('avIn').click());
+// Profilbild anderer vergrößern (überall, wo avatarHTML ein Bild zeigt)
+(function () {
+  const box = document.createElement('div');
+  box.id = 'avBig'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Profilbild');
+  document.body.appendChild(box);
+  const close = () => { box.hidden = true; box.innerHTML = ''; };
+  box.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) close(); });
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.avz');
+    if (!t) return;
+    const v = AV[t.dataset.avz];
+    if (!v || !v.img) return;
+    e.preventDefault(); e.stopPropagation();
+    box.innerHTML = '<img src="' + esc(v.img) + '" alt=""><b>' + esc(t.dataset.avn) + '</b>';
+    box.hidden = false;
+  }, true);
+})();
 async function avFile(e) {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !S.user) return;
   try {
@@ -14591,6 +14615,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.76.0', d: '2026-12-09', i: [
+    ['m', 'Profilbilder anderer Mitglieder lassen sich überall per Tipp vergrößern (erneut tippen oder Esc schließt).'],
+  ] },
   { v: '2.75.0', d: '2026-12-09', i: [
     ['m', 'Bestenliste: Du kannst zwischen Bier, Wasser, Spezi, Weinschorle und Gesamt umschalten. Auch die Gruppen werden pro Sorte gewertet.'],
     ['s', 'Für die Zeit vor dem Update einmal unter Einstellungen „Zähler neu berechnen“ tippen. Spezi und Weinschorle werden am Getränkenamen erkannt. Dafür müssen die Firestore-Regeln neu veröffentlicht werden (Prüfung der neuen Zähler).']
