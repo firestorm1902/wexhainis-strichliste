@@ -4,8 +4,8 @@ rules_version = '2';
 // In der Firebase-Konsole unter Storage → Regeln komplett einfügen und „Veröffentlichen“.
 //
 // backups/  – automatische Backups der Strichliste (Server: täglich 3 Uhr und bei Tagesende).
-//             Schreiben und Löschen nur der Server (Admin-Rechte, keine Regel nötig).
-//             Lesen (Liste und Download) nur der Super-Admin, z. B. in WexSuperAdmin unter „Backups“.
+//             Anlegen nur der Server (Admin-Rechte, keine Regel nötig).
+//             Lesen (Liste und Download) und Löschen nur der Super-Admin, z. B. in WexSuperAdmin unter „Backups“.
 // Alles andere bleibt gesperrt.
 service firebase.storage {
   match /b/{bucket}/o {
@@ -19,8 +19,8 @@ service firebase.storage {
     // ▲▲▲
 
     match /backups/{file=**} {
-      allow read: if isSuper();
-      allow write: if false;
+      allow read, delete: if isSuper();
+      allow create, update: if false;
     }
 
     match /{allPaths=**} {
