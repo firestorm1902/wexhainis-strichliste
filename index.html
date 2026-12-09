@@ -1049,7 +1049,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
   </div>
   <div class="acct-row"><button class="b sm back bell" id="bellBtn" hidden aria-haspopup="dialog" aria-label="Meldungen">🔔<em id="bellN"></em></button><button class="b sm back acct" id="acctBtn" hidden aria-expanded="false" aria-controls="acctPanel"></button></div>
   <div id="acctPanel" class="acct-panel" hidden>
-    <div class="ap-head"><button type="button" class="avbtn" id="avBtn" aria-label="Profilbild ändern"><span id="meAv"></span><i>Bild</i></button>
+    <div class="ap-head"><button type="button" class="avbtn" id="avBtn" aria-label="Profilbild ändern"><span id="meAv"></span><i>Ändern</i></button>
       <span class="ap-who"><b id="meName"></b><small id="acctRoleT"></small><small id="meGrp"></small><small id="acctMail"></small></span>
       <button class="b sm" id="acctClose" aria-label="Schließen">✕</button></div>
     <div class="row" style="margin-top:10px"><button class="b sm" id="avShot">📷 Foto aufnehmen</button><button class="b sm" id="avPick">🖼️ Bild wählen</button><button type="button" class="b sm" id="avDel" hidden>Bild entfernen</button><button class="b sm" id="viewBtn" aria-haspopup="dialog">👓 Ansicht</button><button class="b sm" id="pwBtn">Passwort ändern</button><button class="b sm" id="txBtn" hidden>✏️ Texte bearbeiten</button><button class="b sm dng" id="logoutBtn">Abmelden</button></div>
@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.81.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.81.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5413,7 +5413,7 @@ function renderAcct() {
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user.email || '').split('@')[0];
   b.innerHTML = avatarHTML(S.user.uid, nm, 22) + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(nm + ' · ' + acctRole()) + '</span> ▾'; b.setAttribute('aria-label', 'Konto: ' + nm + ', ' + acctRole() + ' – Profilbild, Passwort, Abmelden');
   $('meName').textContent = nm; $('acctRoleT').textContent = acctRole(); $('txBtn').hidden = !S.isSuper; if (!S.isSuper && txEdit) txMode(false); $('acctMail').textContent = S.user.email || '';
-  if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52);
+  if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52, true);
 }
 function acctPanel(open) {
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
@@ -6620,10 +6620,10 @@ function setAvatarCache(uid, v) {
   try { if (v && v.img) localStorage.setItem('strichliste_av_' + uid, JSON.stringify(v)); else localStorage.removeItem('strichliste_av_' + uid); } catch (e) {}
 }
 function initials(name) { const p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
-function avatarHTML(uid, name, size) {
+function avatarHTML(uid, name, size, own) {
   if (uid && !avAsked.has(uid)) ensureAvatar(uid);
   const v = uid && S.user && AV[uid]; // Gäste (nicht angemeldet) sehen nie Profilbilder, auch nicht aus dem Zwischenspeicher
-  const zoom = v && v.img && uid !== S.user.uid; // Bilder anderer lassen sich per Tipp vergrößern
+  const zoom = v && v.img && (own || uid !== S.user.uid); // Bilder anderer (und das eigene in „Mein Konto“, own) lassen sich per Tipp vergrößern
   return '<span class="av' + (zoom ? ' avz' : '') + '"' + (zoom ? ' data-avz="' + esc(uid) + '" data-avn="' + esc(name || '') + '"' : ' aria-hidden="true"') + ' style="--s:' + (size || 38) + 'px">' + (v && v.img ? '<img src="' + esc(v.img) + '" alt="" width="' + (size || 38) + '" height="' + (size || 38) + '" loading="lazy" decoding="async">' : esc(initials(name))) + '</span>';
 }
 // einmal pro Sitzung frisch laden, bis dahin den gespeicherten Stand zeigen
@@ -6663,7 +6663,7 @@ function smallAvHint() {
 }
 function renderMe() {
   if (!S.user || !S.me) return;
-  $('meAv').innerHTML = avatarHTML(S.user.uid, S.me, 52); renderAcct(); smallAvHint();
+  $('meAv').innerHTML = avatarHTML(S.user.uid, S.me, 52, true); renderAcct(); smallAvHint();
   $('avDel').hidden = !(AV[S.user.uid] && AV[S.user.uid].img);
 }
 async function makeAvatar(file) {
@@ -14819,6 +14819,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.81.1', d: '2026-12-09', i: [
+    ['m', 'Das eigene Profilbild lässt sich in Mein Konto antippen und vergrößern. Zum Ändern „Ändern“ unter dem Bild tippen.'],
+  ] },
   { v: '2.81.0', d: '2026-12-09', i: [
     ['m', 'Profilbild bearbeiten: Nach der Auswahl öffnet sich ein Editor. Zuschneiden (verschieben, zoomen, drehen), Emoji-Sticker, Text, Rahmen (z. B. Gelb, Bunt) und Filter (Schwarzweiß, Sepia, Warm, Kontrast). Mit „Übernehmen“ wird gespeichert.'],
   ] },
