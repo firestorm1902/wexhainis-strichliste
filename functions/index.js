@@ -231,13 +231,20 @@ async function buildBackup(by) {
 }
 // Datei speichern, ältere mit gleichem Präfix aufräumen (die letzten „keep“ bleiben), Erinnerung in der App zurücksetzen
 async function saveBackup(prefix, name, by, keep) {
-  const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
-  await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
-  const [files] = await bucket.getFiles({ prefix: 'backups/' + prefix });
-  const old = files.map(f => f.name).sort().slice(0, -keep);
-  await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
-  await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
-  console.log('Backup ok', prefix + name, n, 'Buchungen');
+  try {
+    const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
+    await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
+    const [files] = await bucket.getFiles({ prefix: 'backups/' + prefix });
+    const old = files.map(f => f.name).sort().slice(0, -keep);
+    await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
+    await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
+    console.log('Backup ok', prefix + name, n, 'Buchungen');
+    await pushTo(SUPER_UIDS, { title: '✅ Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' }).catch(e => console.warn('backup push', e));
+  } catch (e) {
+    console.error('Backup fehlgeschlagen', prefix + name, e);
+    await pushTo(SUPER_UIDS, { title: '⚠️ Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' }).catch(x => console.warn('backup push', x));
+    throw e;
+  }
 }
 const bkOpt = { region: REGION, memory: '512MiB', timeoutSeconds: 300 };
 exports.autoBackup = onSchedule({ ...bkOpt, schedule: 'every day 03:00', timeZone: 'Europe/Berlin' }, async () => {
@@ -252,6 +259,7 @@ exports.backupBeiTagEnde = onDocumentUpdated({ ...bkOpt, document: 'days/{id}' }
   await saveBackup('tag-', (a.date || 'tag') + '-' + event.params.id.slice(0, 8) + '-' + (closed ? 'abgeschlossen' : 'beendet') + '-' + stamp, 'automatisch bei Tagesende (Server)', 30);
 });
 
+// (Jedes Server-Backup meldet sich per Push beim Super-Admin: Erfolg mit Buchungszahl, Fehler als Warnung.)
 // 16. Backup per Knopf in der App (nur Super-Admin): Die App schickt ihr Anmelde-Token, der Server prüft es und speichert
 //     die Datei im Storage (backups/manuell-DATUM-UHRZEIT.json; die letzten 30 bleiben).
 exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, async (req, res) => {
