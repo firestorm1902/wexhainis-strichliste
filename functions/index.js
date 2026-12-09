@@ -11,6 +11,8 @@
    8. Neue Nachricht (Kontakt & Feedback) → Super-Admin; Antwort darauf → die Person
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
+  15. Tag beendet / abgeschlossen → sofort ein Backup im Storage (backups/tag-…)
+  14. Automatisches Backup (täglich 3 Uhr) → Datei im Firebase Storage (Ordner backups/), gleiches Format wie der Backup-Knopf in der App
   13. Backup überfällig (config/backup: every Tage, t = letztes Backup) → Super-Admin, täglich um 9 Uhr, bis ein Backup gemacht wurde (nur Server)
    „Nicht stören“ (App ab v2.43.0): Handys in der Pause (prefs/{Nutzer-ID}.pushDnd) bekommen bis zum Ende nichts.
    Ab v2.48.1 (nur Server): Was in der Pause nicht zugestellt wurde, merkt sich der Server in pushHeld/{Nutzer-ID}_{Handy-Kürzel}
@@ -22,6 +24,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { getStorage } = require('firebase-admin/storage');
 
 initializeApp();
 const db = getFirestore();
@@ -206,4 +209,42 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
   if (every <= 0 || Date.now() - t <= every * 864e5) return;
   const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
   await pushTo(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin', tag: 'backup-due' });
+});
+
+// 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
+//     im Firebase Storage unter backups/. Die letzten 30 Dateien bleiben, ältere werden gelöscht. Einspielen: Datei herunterladen
+//     und in der App unter „Backup einspielen“ wählen. Voraussetzung: Firebase Storage ist aktiviert und seine Regeln sind gesperrt (Standard: kein Zugriff).
+const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'payreq', 'payask', 'rechnungen', 'belege', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
+const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
+async function buildBackup(by) {
+  const out = { v: 4, app: 'server', exported: new Date().toISOString(), by, active: null, meta: {}, data: {}, skipped: ['Profilbilder (nicht gewählt)'] };
+  for (const c of BACKUP_COLS) {
+    const snap = await db.collection(c).get(); out.data[c] = {};
+    snap.docs.forEach(d => { out.data[c][d.id] = bkOut(d.data()); });
+  }
+  const ms = await db.collection('meta').doc('state').get();
+  if (ms.exists) { const x = ms.data(); out.meta = { eggs: bkOut(x.eggs), epoch: bkOut(x.epoch) }; out.active = x.active || null; }
+  return { json: JSON.stringify(out), n: Object.keys(out.data.scans || {}).length };
+}
+// Datei speichern, ältere mit gleichem Präfix aufräumen (die letzten „keep“ bleiben), Erinnerung in der App zurücksetzen
+async function saveBackup(prefix, name, by, keep) {
+  const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
+  await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
+  const [files] = await bucket.getFiles({ prefix: 'backups/' + prefix });
+  const old = files.map(f => f.name).sort().slice(0, -keep);
+  await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
+  await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
+  console.log('Backup ok', prefix + name, n, 'Buchungen');
+}
+const bkOpt = { region: REGION, memory: '512MiB', timeoutSeconds: 300 };
+exports.autoBackup = onSchedule({ ...bkOpt, schedule: 'every day 03:00', timeZone: 'Europe/Berlin' }, async () => {
+  await saveBackup('strichliste-backup-', new Date().toISOString().slice(0, 10), 'automatisch (Server)', 30);
+});
+// 15. Tag beendet oder abgeschlossen → sofort ein Backup (Ordner backups/, Dateiname tag-DATUM-ID-…; die letzten 30 bleiben)
+exports.backupBeiTagEnde = onDocumentUpdated({ ...bkOpt, document: 'days/{id}' }, async event => {
+  const b = event.data.before.data() || {}, a = event.data.after.data() || {};
+  const ended = !b.ended && !!a.ended, closed = b.closed !== true && a.closed === true;
+  if (!ended && !closed) return;
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  await saveBackup('tag-', (a.date || 'tag') + '-' + event.params.id.slice(0, 8) + '-' + (closed ? 'abgeschlossen' : 'beendet') + '-' + stamp, 'automatisch bei Tagesende (Server)', 30);
 });
