@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.81.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.81.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6758,12 +6758,12 @@ function aveEncode(cv) {
   return data;
 }
 // Öffnet den Editor mit der gewählten Datei; liefert das fertige Bild (Data-URL) oder null bei „Abbrechen“
-function avEditor(file) {
+function avEditor(file, restore) {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file), img = new Image();
+    const url = URL.createObjectURL(restore ? restore.blob : file), img = new Image();
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild konnte nicht gelesen werden')); };
     img.onload = () => {
-      const E = { img, zoom: 1, ox: 0, oy: 0, rot: 0, filter: '', frame: '', items: [], sel: -1 };
+      const E = Object.assign({ img, zoom: 1, ox: 0, oy: 0, rot: 0, filter: '', frame: '', items: [], sel: -1 }, restore ? JSON.parse(JSON.stringify(restore.st)) : {}, { img, sel: -1 });
       let tab = 'cut', color = AVE_COLORS[0], txt = '';
       const box = document.createElement('div'); box.id = 'avEd'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Profilbild bearbeiten');
       document.body.appendChild(box); document.body.style.overflow = 'hidden';
@@ -6816,17 +6816,32 @@ function avEditor(file) {
       const up = ev => { ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch0 = 0; if (!ptrs.size) drag = null; };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
       $e('aveNo').onclick = () => done(null);
-      $e('aveOk').onclick = () => { E.sel = -1; aveDraw(cv, E, false); const out = aveEncode(cv); done(out); };
+      $e('aveOk').onclick = async () => {
+        E.sel = -1; aveDraw(cv, E, false); const out = aveEncode(cv);
+        // Original (höchstens 900 px) und Einstellungen merkt sich das Gerät, damit Sticker, Rahmen usw. später wieder änderbar sind
+        let src = restore ? restore.blob : null;
+        if (!src) { try { const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c2 = document.createElement('canvas'); c2.width = Math.round(img.naturalWidth * k); c2.height = Math.round(img.naturalHeight * k); c2.getContext('2d').drawImage(img, 0, 0, c2.width, c2.height); src = await new Promise(r => c2.toBlob(r, 'image/jpeg', .85)); } catch (err) { src = null; } }
+        const st = { zoom: E.zoom, ox: E.ox, oy: E.oy, rot: E.rot, filter: E.filter, frame: E.frame, items: E.items };
+        done({ img: out, src, st });
+      };
       renderPan(); renderSel(); redraw();
     };
     img.src = url;
   });
 }
-async function avFile(e, cur) {
+const avSrcDb = () => new Promise((res, rej) => { const q = indexedDB.open('strichliste_avsrc', 1); q.onupgradeneeded = () => q.result.createObjectStore('a'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+async function avSrc(op, uid, rec) {
+  try {
+    const db = await avSrcDb();
+    return await new Promise((res, rej) => { const tx = db.transaction('a', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('a'), r = op === 'get' ? st.get(uid) : op === 'put' ? st.put(rec, uid) : st.delete(uid); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  } catch (err) { return null; }
+}
+async function avFile(e, cur, restore) {
   const f = cur || (e.target.files && e.target.files[0]); if (e && e.target) e.target.value = ''; if (!f || !S.user) return;
   try {
-    const img = await avEditor(f); if (!img) return;
-    const v = { img, t: Date.now() };
+    const ed = await avEditor(f, restore); if (!ed) return;
+    const img = ed.img, v = { img, t: Date.now() };
+    if (ed.src) avSrc('put', S.user.uid, { blob: ed.src, st: ed.st, t: v.t }); else avSrc('del', S.user.uid);
     setAvatarCache(S.user.uid, v); renderMe(); avatarsChanged();
     fire(F.setDoc(dref('avatars', S.user.uid), v), 'Profilbild speichern'); logEv('person', 'setzt ein neues Profilbild');
     toast('Profilbild gespeichert');
@@ -6837,12 +6852,15 @@ $('avCam').addEventListener('change', avFile);
 // Gespeichertes Bild noch einmal bearbeiten (Sticker, Rahmen und Filter von früher sind dann Teil des Bildes)
 $('avEdit').addEventListener('click', async () => {
   const v = S.user && AV[S.user.uid]; if (!v || !v.img) return;
+  const rec = await avSrc('get', S.user.uid);
+  if (rec && rec.blob && rec.t === v.t) { avFile(null, rec.blob, rec); return; } // Original und Einstellungen sind auf diesem Gerät noch da
+  toast('Das Original ist auf diesem Gerät nicht mehr da – Sticker, Rahmen und Filter sind im Bild fest');
   try { avFile(null, await (await fetch(v.img)).blob()); } catch (err) { toast('Bild konnte nicht geöffnet werden'); }
 });
 $('avDel').addEventListener('click', async () => {
   if (!S.user || !await ask('Profilbild entfernen?')) return;
   setAvatarCache(S.user.uid, null); renderMe(); avatarsChanged();
-  fire(F.deleteDoc(dref('avatars', S.user.uid)), 'Profilbild entfernen'); logEv('person', 'entfernt das eigene Profilbild');
+  avSrc('del', S.user.uid); fire(F.deleteDoc(dref('avatars', S.user.uid)), 'Profilbild entfernen'); logEv('person', 'entfernt das eigene Profilbild');
 });
 
 /* =========================================================
@@ -14824,6 +14842,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.81.3', d: '2026-12-09', i: [
+    ['m', 'Profilbild bearbeiten: Sticker, Text, Rahmen, Filter und Ausschnitt lassen sich wieder einzeln ändern oder löschen. Das Original merkt sich dieses Gerät. Auf einem anderen Gerät, oder bei Bildern von vorher, sind sie im Bild fest.'],
+  ] },
   { v: '2.81.2', d: '2026-12-09', i: [
     ['m', 'Mein Konto: „Bild bearbeiten“ öffnet das gespeicherte Profilbild noch einmal im Editor (neu zuschneiden, Sticker, Text, Rahmen, Filter). Früher eingebaute Sticker, Rahmen und Filter sind dabei fester Teil des Bildes.'],
   ] },
