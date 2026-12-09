@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Firebase Storage – Regeln für das Projekt wexhainis-getraenkestrichliste
+// In der Firebase-Konsole unter Storage → Regeln komplett einfügen und „Veröffentlichen“.
+//
+// backups/  – automatische Backups der Strichliste (Server: täglich 3 Uhr und bei Tagesende).
+//             Schreiben und Löschen nur der Server (Admin-Rechte, keine Regel nötig).
+//             Lesen (Liste und Download) nur der Super-Admin, z. B. in WexSuperAdmin unter „Backups“.
+// Alles andere bleibt gesperrt.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ▼▼▼ Nutzer-IDs der Super-Admins – dieselben wie superUids() in firestore.rules ▼▼▼
+    function isSuper() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.uid in ['M6oUtrEDdAd7dKlrOGxdUezuSsE3'];
+    }
+    // ▲▲▲
+
+    match /backups/{file=**} {
+      allow read: if isSuper();
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
