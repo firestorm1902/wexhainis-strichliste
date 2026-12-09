@@ -93,6 +93,12 @@ async function pushTo(uids, p) {
   }
 }
 
+// 0. Neue Anmeldung wartet auf Freischaltung → Super-Admin und Admins
+exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' }, async event => {
+  const u = event.data && event.data.data(); if (!u || u.pending !== true) return;
+  await pushTo((await adminUids()).filter(x => x !== event.params.uid), { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin', tag: 'signup:' + event.params.uid });
+});
+
 // 1. Neuer Antrag → Kasse
 exports.pushNeuerAntrag = onDocumentCreated({ ...opt, document: 'payreq/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
