@@ -4367,7 +4367,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.76.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.77.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6593,7 +6593,7 @@ function lowSound() {
 $('lowOk').addEventListener('click', () => { lowPending = []; showLowBar(); });
 
 /* ---------- Profilbilder ----------
-   Gespeichert als kleines JPEG (160×160) direkt in Firestore: avatars/{uid} = { img, t } */
+   Gespeichert als kleines WebP/JPEG (320×320, seit v2.77.0; ältere Bilder sind 160×160) direkt in Firestore: avatars/{uid} = { img, t } */
 const AV = {}; const avAsked = new Set();
 try { Object.keys(localStorage).forEach(k => { if (k.startsWith('strichliste_av_')) { const v = JSON.parse(localStorage.getItem(k)); if (v) AV[k.slice(15)] = v; } }); } catch (e) {}
 function setAvatarCache(uid, v) {
@@ -6635,9 +6635,9 @@ async function makeAvatar(file) {
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden')); i.src = url; });
     const w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
-    const cv = document.createElement('canvas'); cv.width = cv.height = 160;
-    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 160, 160);
-    cx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 160, 160);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 320;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 320, 320);
+    cx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 320, 320);
     // WebP (ca. 30 % kleiner), wo das Handy es kann – sonst JPEG
     const enc = (type, q) => { const d = cv.toDataURL(type, q); return d.startsWith('data:' + type) ? d : null; };
     let q = .8, data = enc('image/webp', q) || cv.toDataURL('image/jpeg', .82);
@@ -14615,6 +14615,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.77.0', d: '2026-12-09', i: [
+    ['m', 'Neue Profilbilder werden in höherer Auflösung gespeichert und vergrößert deutlich schärfer angezeigt. Bereits hochgeladene Bilder bleiben unscharf, bis sie neu hochgeladen werden.'],
+  ] },
   { v: '2.76.0', d: '2026-12-09', i: [
     ['m', 'Profilbilder anderer Mitglieder lassen sich überall per Tipp vergrößern (erneut tippen oder Esc schließt).'],
   ] },
