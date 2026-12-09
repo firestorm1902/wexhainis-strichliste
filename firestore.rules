@@ -162,7 +162,11 @@ service cloud.firestore {
       return c.get('on', true) == true
         && ('at' in d) && (d.at is timestamp) && request.time < d.at + duration.value(c.get('secs', 10) + 120, 's');
     }
-    function boardEntryOk(a, b) { return step1(a, b, 'all') && step1(a, b, 'beer') && step1(a, b, 'na'); }
+    // Bestenliste: Gesamt, Bier, alkoholfrei und (seit v2.75.0) die Wertungen Wasser, Spezi, Weinschorle – je Buchung höchstens ±1
+    function boardEntryOk(a, b) {
+      return step1(a, b, 'all') && step1(a, b, 'beer') && step1(a, b, 'na')
+        && step1(a, b, 'wasser') && step1(a, b, 'spezi') && step1(a, b, 'wschorle');
+    }
     function boardOk(o, n) {
       let me = request.auth.uid;
       let grp = profile().get('grp', '');

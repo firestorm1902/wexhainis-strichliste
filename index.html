@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.74.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.75.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4789,8 +4789,8 @@ const uname = id => (S.users[id] || {}).name || '(Person)';
 function adjustCounters(uid, dayId, pid, d) {
   const cat = catOf(P(pid)), u = uid === (S.user && S.user.uid) ? (S.meDoc || {}) : (S.users[uid] || {});
   const nm = u.name || '', grp = u.grp || '';
-  fire(F.setDoc(dref('gboard', dayId), boardInc(uid, nm, grp, cat, d), { merge: true }), 'Zähler');
-  fire(F.setDoc(dref('gboard', 'total'), boardInc(uid, nm, grp, cat, d), { merge: true }), 'Zähler');
+  fire(F.setDoc(dref('gboard', dayId), boardInc(uid, nm, grp, cat, d, P(pid)), { merge: true }), 'Zähler');
+  fire(F.setDoc(dref('gboard', 'total'), boardInc(uid, nm, grp, cat, d, P(pid)), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('ustats', uid), incFor(cat, d), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('gstats', dayId), incFor(cat, d), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('gstats', 'total'), incFor(cat, d), { merge: true }), 'Zähler');
@@ -5650,8 +5650,20 @@ const cval = (m, cat) => (m && m[ckey(cat)]) || 0;
 const incFor = (cat, d) => ({ all: F.increment(d), [ckey(cat)]: F.increment(d) });
 // Ranglisten-Zähler: gboard/{Tag|total} = { g: { gruppe: {all, beer, na} }, p: { uid: {n, g, all, beer, na} } }
 const tval = (m, cat) => !m ? 0 : cat === 'all' ? (m.all || 0) : cat === 'bier' ? (m.beer || 0) : cat === 'na' ? (m.na || 0) : 0;
-function boardInc(uid, name, grp, cat, d) {
+// Zusätzliche Wertungen der Bestenliste: Wasser (nach Sorte), Spezi und Weinschorle (am Getränkenamen erkannt)
+const LB_X = [['wasser', 'Wasser'], ['spezi', 'Spezi'], ['wschorle', 'Weinschorle']];
+const LB_CATS = [['beer', 'Bier'], ['wasser', 'Wasser'], ['spezi', 'Spezi'], ['wschorle', 'Weinschorle'], ['all', 'Gesamt']];
+function lbx(p) {
+  const n = String((p && p.name) || ''), r = {};
+  if (p && catOf(p) === 'wasser') r.wasser = 1;
+  if (/spezi(?!al)/i.test(n)) r.spezi = 1;
+  if (/wein[\s-]*schorle/i.test(n)) r.wschorle = 1;
+  return r;
+}
+function boardInc(uid, name, grp, cat, d, prod) {
+  const lx = lbx(prod);
   const x = { all: F.increment(d), beer: F.increment(cat === 'bier' ? d : 0), na: F.increment(NONALC.includes(cat) ? d : 0) };
+  LB_X.forEach(([k]) => { x[k] = F.increment(lx[k] ? d : 0); });
   const o = { p: { [uid]: Object.assign({ n: name || '', g: grp || '' }, x) } };
   if (grp) o.g = { [grp]: Object.assign({}, x) };
   return o;
@@ -5948,7 +5960,7 @@ async function eggsAfterBook(pid, scanId) {
   const k = ckey(cat), grp = myGroup();
   const fallback = () => {
     fire(F.setDoc(gDay, incFor(cat, 1), { merge: true }), 'Zähler'); fire(F.setDoc(gAll, incFor(cat, 1), { merge: true }), 'Zähler');
-    fire(F.setDoc(bDay, boardInc(uid, S.me, grp, cat, 1), { merge: true }), 'Zähler'); fire(F.setDoc(bAll, boardInc(uid, S.me, grp, cat, 1), { merge: true }), 'Zähler');
+    fire(F.setDoc(bDay, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler'); fire(F.setDoc(bAll, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler');
   };
   if (!navigator.onLine) { fallback(); return; }
   let res;
@@ -5961,10 +5973,12 @@ async function eggsAfterBook(pid, scanId) {
       tx.set(gDay, { all: dm.all, [k]: dm[k] }, { merge: true });
       tx.set(gAll, { all: tm.all, [k]: tm[k] }, { merge: true });
       // Rangliste: Person und Gruppe
+      const lx = lbx(P(pid));
       const bump = (doc) => {
         const m = doc.exists() ? doc.data() : {}, pm = Object.assign({}, (m.p || {})[uid]), gm = grp ? Object.assign({}, (m.g || {})[grp]) : null;
         pm.n = S.me; pm.g = grp; pm.all = (pm.all || 0) + 1; pm.beer = (pm.beer || 0) + (cat === 'bier' ? 1 : 0); pm.na = (pm.na || 0) + (NONALC.includes(cat) ? 1 : 0);
         if (gm) { gm.all = (gm.all || 0) + 1; gm.beer = (gm.beer || 0) + (cat === 'bier' ? 1 : 0); gm.na = (gm.na || 0) + (NONALC.includes(cat) ? 1 : 0); }
+        LB_X.forEach(([k]) => { pm[k] = (pm[k] || 0) + (lx[k] ? 1 : 0); if (gm) gm[k] = (gm[k] || 0) + (lx[k] ? 1 : 0); });
         const o = { p: { [uid]: pm } }; if (gm) o.g = { [grp]: gm };
         return { o, gm };
       };
@@ -6228,7 +6242,7 @@ function editRule(id, f, val) {
    geändert hat (neue Buchungen, Stornos, Nachträge, die letzten 14 Tage). Alle Zähler – pro Tag, gesamt,
    pro Person und die Bestenliste – entstehen dann aus diesen Zusammenfassungen. So bleibt der Verbrauch
    an Lesevorgängen klein, auch wenn über die Jahre sehr viele Buchungen zusammenkommen. */
-const DSUM_V = 1;
+const DSUM_V = 2; // 2: Zusammenfassungen enthalten Spezi/Weinschorle (x_…) für die Bestenliste – erzwingt einmal eine vollständige Neuberechnung
 const tsMs = v => v && v.toMillis ? v.toMillis() : (+v || 0);
 const isoDaysAgo = n => { const d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // Admins merken sich Tage, an denen sie Buchungen geändert haben (Storno, Nachtrag, Antrag)
@@ -6239,18 +6253,21 @@ function summarize(scans) { // { uid: { n, all, beer, c_… } } – nur Buchunge
     if ((s.t || 0) < ep || !s.uid) return;
     const k = ckey(catOf(P(s.p))), m = u[s.uid] = u[s.uid] || { n: s.who || '', all: 0 };
     m.all++; if (k !== 'all') m[k] = (m[k] || 0) + 1;
+    const lx = lbx(P(s.p)); if (lx.spezi) m.x_spezi = (m.x_spezi || 0) + 1; if (lx.wschorle) m.x_wschorle = (m.x_wschorle || 0) + 1;
     if (!m.n && s.who) m.n = s.who;
   });
   return u;
 }
 function deriveCounters(sums) {
   const gs = {}, us = {}, gb = {}, total = { all: 0 }, tb = { g: {}, p: {} };
-  const addC = (t, m) => Object.keys(m).forEach(k => { if (k !== 'n' && typeof m[k] === 'number') t[k] = (t[k] || 0) + m[k]; });
+  const addC = (t, m) => Object.keys(m).forEach(k => { if (k !== 'n' && k.indexOf('x_') !== 0 && typeof m[k] === 'number') t[k] = (t[k] || 0) + m[k]; });
   const addB = (b, uid, m) => {
     const u = S.users[uid] || {}, grp = u.grp || '', na = NONALC.reduce((a, x) => a + (m['c_' + x] || 0), 0);
     const pm = b.p[uid] = b.p[uid] || { n: u.name || m.n || '', g: grp, all: 0, beer: 0, na: 0 };
     pm.all += m.all || 0; pm.beer += m.beer || 0; pm.na += na;
-    if (grp) { const gm = b.g[grp] = b.g[grp] || { all: 0, beer: 0, na: 0 }; gm.all += m.all || 0; gm.beer += m.beer || 0; gm.na += na; }
+    const lw = { wasser: m.c_wasser || 0, spezi: m.x_spezi || 0, wschorle: m.x_wschorle || 0 };
+    LB_X.forEach(([k]) => { pm[k] = (pm[k] || 0) + lw[k]; });
+    if (grp) { const gm = b.g[grp] = b.g[grp] || { all: 0, beer: 0, na: 0 }; gm.all += m.all || 0; gm.beer += m.beer || 0; gm.na += na; LB_X.forEach(([k]) => { gm[k] = (gm[k] || 0) + lw[k]; }); }
   };
   Object.keys(sums).forEach(d => {
     const g = gs[d] = { all: 0 }, b = gb[d] = { g: {}, p: {} };
@@ -6327,11 +6344,12 @@ async function recomputeCounters(full) {
 function expectedDay(scans) {
   const gs = { all: 0 }, b = { g: {}, p: {} };
   scans.forEach(s => {
-    const c = catOf(P(s.p)); gs.all++; if (ckey(c) !== 'all') gs[ckey(c)] = (gs[ckey(c)] || 0) + 1;
+    const c = catOf(P(s.p)), lx = lbx(P(s.p)); gs.all++; if (ckey(c) !== 'all') gs[ckey(c)] = (gs[ckey(c)] || 0) + 1;
     const u = S.users[s.uid] || {}, grp = u.grp || '';
     const pm = b.p[s.uid] = b.p[s.uid] || { n: u.name || s.who || '', g: grp, all: 0, beer: 0, na: 0 };
     pm.all++; if (c === 'bier') pm.beer++; if (NONALC.includes(c)) pm.na++;
     if (grp) { const gm = b.g[grp] = b.g[grp] || { all: 0, beer: 0, na: 0 }; gm.all++; if (c === 'bier') gm.beer++; if (NONALC.includes(c)) gm.na++; }
+    LB_X.forEach(([k]) => { if (lx[k]) { pm[k] = (pm[k] || 0) + 1; if (grp) b.g[grp][k] = (b.g[grp][k] || 0) + 1; } });
   });
   return { gs, b };
 }
@@ -6349,9 +6367,9 @@ async function verifyDayCounters() {
     const odd = []; let bBad = false;
     new Set(Object.keys(E.b.p).concat(Object.keys(B.p || {}))).forEach(uid => {
       const x = (B.p || {})[uid] || {}, y = E.b.p[uid] || {};
-      ['all', 'beer', 'na'].forEach(k => { const d = (x[k] || 0) - (y[k] || 0); if (d) { bBad = true; if (Math.abs(d) > 2) odd.push((y.n || x.n || uname(uid)) + ' (' + (k === 'all' ? 'Getränke' : k === 'beer' ? 'Bier' : 'alkoholfrei') + ': ' + (x[k] || 0) + ' statt ' + (y[k] || 0) + ')'); } });
+      ['all', 'beer', 'na', 'wasser', 'spezi', 'wschorle'].forEach(k => { const d = (x[k] || 0) - (y[k] || 0); if (d) { bBad = true; if (Math.abs(d) > 2 && ['all', 'beer', 'na'].includes(k)) odd.push((y.n || x.n || uname(uid)) + ' (' + (k === 'all' ? 'Getränke' : k === 'beer' ? 'Bier' : 'alkoholfrei') + ': ' + (x[k] || 0) + ' statt ' + (y[k] || 0) + ')'); } });
     });
-    new Set(Object.keys(E.b.g).concat(Object.keys(B.g || {}))).forEach(k => { const x = (B.g || {})[k] || {}, y = E.b.g[k] || {}; if (['all', 'beer', 'na'].some(f => (x[f] || 0) !== (y[f] || 0))) bBad = true; });
+    new Set(Object.keys(E.b.g).concat(Object.keys(B.g || {}))).forEach(k => { const x = (B.g || {})[k] || {}, y = E.b.g[k] || {}; if (['all', 'beer', 'na', 'wasser', 'spezi', 'wschorle'].some(f => (x[f] || 0) !== (y[f] || 0))) bBad = true; });
     if (gBad) fire(F.setDoc(dref('gstats', dayId), E.gs), 'Zähler prüfen');
     if (bBad) fire(F.setDoc(dref('gboard', dayId), E.b), 'Bestenliste prüfen');
     if (odd.length) logEv('system', 'Bestenliste automatisch korrigiert – auffällig: ' + odd.join(', ').slice(0, 240), dayId);
@@ -6644,7 +6662,7 @@ $('avDel').addEventListener('click', async () => {
    EXTRAS für alle: Bestenliste, Sammelalbum, Mein Konto, Rückblick
    (Daten werden erst beim Antippen geladen, um Lesevorgänge zu sparen)
    ========================================================= */
-let extraTab = '', bestPeriod = 'day', kontoPeriod = 'season', bestTouched = false;
+let extraTab = '', bestPeriod = 'day', kontoPeriod = 'season', bestTouched = false, bestCat = '';
 const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function easterSunday(y) { // Gauß/Meeus
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
@@ -6691,6 +6709,7 @@ $('extra').addEventListener('click', e => {
   const a = b.dataset.xa;
   if (a === 'bestDay') { bestPeriod = 'day'; bestTouched = true; renderExtra(); }
   if (a === 'bestTot') { bestPeriod = 'total'; bestTouched = true; renderExtra(); }
+  if (a === 'bestCat') { bestCat = b.dataset.k || ''; renderExtra(); }
   if (a === 'badge') badgeInfo(b.dataset.id);
   if (a === 'bestRefresh') { S.board = null; loadBoard(); }
   if (a === 'kSeason') { kontoPeriod = 'season'; renderExtra(); }
@@ -6785,12 +6804,14 @@ function renderExtra() {
 
 function renderBest() {
   if (!S.board) return '<div class="empty">' + (S.boardLoading ? 'Lade Bestenliste …' : 'Bestenliste konnte nicht geladen werden.') + '</div>';
-  const B = bestPeriod === 'day' ? S.board.day : S.board.total, me = S.user.uid, bc = bestCfg(), mk = bc.metric;
+  const B = bestPeriod === 'day' ? S.board.day : S.board.total, me = S.user.uid, bc = bestCfg();
+  const cats = LB_CATS.concat(bc.metric === 'na' ? [['na', 'Alkoholfrei']] : []), mk = cats.some(c => c[0] === bestCat) ? bestCat : bc.metric, mName = (cats.find(c => c[0] === mk) || [0, ''])[1];
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (bestPeriod === 'day' ? ' pri' : '') + '" data-xa="bestDay">Heute</button><button class="b sm' + (bestPeriod === 'total' ? ' pri' : '') + '" data-xa="bestTot">Gesamt</button><button class="b sm" data-xa="bestRefresh">Aktualisieren</button></div>';
+  h += '<div class="row" style="margin-top:0;margin-bottom:8px;gap:6px">' + cats.map(c => '<button class="b sm' + (c[0] === mk ? ' pri' : '') + '" data-xa="bestCat" data-k="' + c[0] + '">' + esc(c[1]) + '</button>').join('') + '</div>';
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
-  h += '<h2 style="font-size:1.05rem">' + esc(bc.title) + '</h2>';
-  if (!P_.length) h += '<div class="empty">Noch niemand. Das erste Wasser bringt dich auf Platz 1!</div>';
+  h += '<h2 style="font-size:1.05rem">' + esc(mk === bc.metric ? bc.title : mName) + '</h2>';
+  if (!P_.length) h += '<div class="empty">' + (mk === bc.metric ? 'Noch niemand. Das erste Wasser bringt dich auf Platz 1!' : 'Noch niemand in dieser Wertung.') + '</div>';
   else {
     const top = P_.slice(0, bc.top), myI = P_.findIndex(x => x.uid === me);
     const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, x.n, 34) + '<span><b>' + esc(x.n) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
@@ -6798,11 +6819,11 @@ function renderBest() {
   }
   // Gruppen
   if (!bc.groups) return h;
-  const gv = x => bc.gsort === 'perHead' ? x.all / Math.max(1, x.n) : bc.gsort === 'na' ? x.na : bc.gsort === 'share' ? x.na / Math.max(1, x.all) : x.all;
-  const G = groupsAll().map(g => { const m = (B.g || {})[g.id] || {}; const n = Object.values(B.p || {}).filter(x => x.g === g.id).length; return { id: g.id, name: g.name, all: m.all || 0, na: m.na || 0, n }; }).filter(x => x.all > 0).sort((a, b) => gv(b) - gv(a) || b.all - a.all);
-  h += '<h2 style="font-size:1.05rem;margin-top:14px">Gruppen <small style="font-weight:400;color:var(--mu);font-size:.8rem">' + esc((BEST_GSORT.find(x => x[0] === bc.gsort) || BEST_GSORT[0])[1]) + '</small></h2>';
+  const byCat = mk !== 'all' && mk !== bc.metric, gv = byCat ? (x => x[mk] || 0) : x => bc.gsort === 'perHead' ? x.all / Math.max(1, x.n) : bc.gsort === 'na' ? x.na : bc.gsort === 'share' ? x.na / Math.max(1, x.all) : x.all;
+  const G = groupsAll().map(g => { const m = (B.g || {})[g.id] || {}; const n = Object.values(B.p || {}).filter(x => x.g === g.id).length; return { id: g.id, name: g.name, all: m.all || 0, na: m.na || 0, wasser: m.wasser || 0, spezi: m.spezi || 0, wschorle: m.wschorle || 0, beer: m.beer || 0, n }; }).filter(x => byCat ? gv(x) > 0 : x.all > 0).sort((a, b) => gv(b) - gv(a) || b.all - a.all);
+  h += '<h2 style="font-size:1.05rem;margin-top:14px">Gruppen <small style="font-weight:400;color:var(--mu);font-size:.8rem">' + esc(byCat ? 'meiste ' + mName : (BEST_GSORT.find(x => x[0] === bc.gsort) || BEST_GSORT[0])[1]) + '</small></h2>';
   if (!G.length) h += '<div class="empty">' + (myGroup() ? 'Noch keine Buchungen.' : 'Du bist noch keiner Narrenfigur zugeordnet – das macht der Admin.') + '</div>';
-  else h += G.map((x, i) => '<div class="rank' + (x.id === myGroup() ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span><span class="av" style="--s:34px">' + esc(initials(x.name)) + '</span><span><b>' + esc(x.name) + '</b><br><small style="color:var(--mu)">' + x.n + ' Pers. · ' + Math.round(x.all / Math.max(1, x.n) * 10) / 10 + ' pro Kopf · ' + Math.round(x.na / x.all * 100) + ' % alkoholfrei</small><div class="bar"><i style="width:' + Math.round(x.na / x.all * 100) + '%"></i></div></span><span class="val">' + x.all + '</span></div>').join('');
+  else h += G.map((x, i) => '<div class="rank' + (x.id === myGroup() ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span><span class="av" style="--s:34px">' + esc(initials(x.name)) + '</span><span><b>' + esc(x.name) + '</b><br><small style="color:var(--mu)">' + x.n + ' Pers. · ' + Math.round(x.all / Math.max(1, x.n) * 10) / 10 + ' pro Kopf' + (byCat ? ' · ' + Math.round(gv(x) / Math.max(1, x.n) * 10) / 10 + ' ' + mName + ' pro Kopf' : ' · ' + Math.round(x.na / x.all * 100) + ' % alkoholfrei') + '</small>' + (byCat ? '' : '<div class="bar"><i style="width:' + Math.round(x.na / x.all * 100) + '%"></i></div>') + '</span><span class="val">' + (byCat ? gv(x) : x.all) + '</span></div>').join('');
   return h;
 }
 
@@ -9993,7 +10014,7 @@ function canSee(f) {
 // Bestenliste: Regeln (Super-Admin)
 const BEST_DEFAULT = { metric: 'na', title: 'Wasser & Softdrinks', top: 10, groups: true, gsort: 'all', period: 'day' };
 const bestCfg = () => Object.assign({}, BEST_DEFAULT, S.best || {});
-const BEST_METRIC = [['na', 'alkoholfreie Getränke (Wasser, Softdrinks, Alkoholfreies)'], ['all', 'alle Getränke'], ['beer', 'Bier']];
+const BEST_METRIC = [['na', 'alkoholfreie Getränke (Wasser, Softdrinks, Alkoholfreies)'], ['all', 'alle Getränke'], ['beer', 'Bier'], ['wasser', 'nur Wasser'], ['spezi', 'Spezi'], ['wschorle', 'Weinschorle']];
 const BEST_GSORT = [['all', 'meiste Getränke gesamt'], ['perHead', 'meiste Getränke pro Kopf'], ['na', 'meiste alkoholfreie'], ['share', 'höchster Anteil alkoholfrei']];
 function settingsSection() {
   const c = S.contact || {}, b = bestCfg(), people = Object.keys(S.users).filter(k => !goneSL(S.users[k]) && !S.users[k].pending).map(k => ({ uid: k, name: S.users[k].name || '' })).sort((x, y) => x.name.localeCompare(y.name, 'de'));
@@ -10041,7 +10062,8 @@ function settingsSection() {
           people.map(x => '<label class="chk"><input type="checkbox" data-featu="' + f + '|' + x.uid + '"' + (uids.includes(x.uid) ? ' checked' : '') + '> ' + esc(x.name) + '</label>').join('') + '</div></details>' : '') + '</div>';
     }).join('');
   h += '<h3 class="sub3">Bestenliste – Regeln</h3><div class="grid2">' +
-    '<label class="f full">Personen-Wertung nach<select data-bst="metric">' + opt(BEST_METRIC, b.metric) + '</select></label>' +
+    '<label class="f full">Personen-Wertung nach (vorausgewählt)<select data-bst="metric">' + opt(BEST_METRIC, b.metric) + '</select></label>' +
+    '<div class="full" style="font-size:.78rem;color:var(--mu);margin-top:-4px">In der Bestenliste kann jeder zwischen Bier, Wasser, Spezi, Weinschorle und Gesamt umschalten. Wasser zählt nach der Sorte „Wasser“; Spezi und Weinschorle werden am Getränkenamen erkannt („Spezi“, „…weinschorle“). Für die Zeit davor einmal „Zähler neu berechnen“ tippen.</div>' +
     '<label class="f">Überschrift<input data-bst="title" value="' + esc(b.title) + '"></label>' +
     '<label class="f">Plätze anzeigen<input data-bst="top" inputmode="numeric" value="' + b.top + '"></label>' +
     '<label class="f">Gruppen-Wertung<select data-bst="groups">' + opt([['1', 'anzeigen'], ['0', 'ausblenden']], b.groups ? '1' : '0') + '</select></label>' +
@@ -14569,6 +14591,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.75.0', d: '2026-12-09', i: [
+    ['m', 'Bestenliste: Du kannst zwischen Bier, Wasser, Spezi, Weinschorle und Gesamt umschalten. Auch die Gruppen werden pro Sorte gewertet.'],
+    ['s', 'Für die Zeit vor dem Update einmal unter Einstellungen „Zähler neu berechnen“ tippen. Spezi und Weinschorle werden am Getränkenamen erkannt. Dafür müssen die Firestore-Regeln neu veröffentlicht werden (Prüfung der neuen Zähler).']
+  ] },
   { v: '2.74.1', d: '2026-12-09', i: [
     ['a', 'Versionsverlauf nachgetragen: Die Neuerungen seit 2.48.0 stehen jetzt wieder in der Liste.']
   ] },
