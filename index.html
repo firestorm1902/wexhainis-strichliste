@@ -4367,7 +4367,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.77.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.78.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4790,12 +4790,18 @@ function logEv(type, text, dayId) {
 const pname = id => pkId(id) === '__bus' ? 'Bus' : (P(pkId(id)) || {}).name || '(Getränk)';
 const pnl = k => pname(k) + (String(k).indexOf('@') >= 0 && pkId(k) !== '__bus' ? ' (à ' + eur(pkPrice(k)) + ')' : '');
 const uname = id => (S.users[id] || {}).name || '(Person)';
+// Bestenliste je Saison: gboard/ss_<Saisonbeginn> (Saison des Buchungstags; „Gesamt“ in der Bestenliste = aktuelle Saison)
+function seaBoardId(dayId, dates) {
+  const dt = (dates && dates[dayId]) || ((S.days || []).find(x => x.id === dayId) || {}).date || isoOf(new Date());
+  return 'ss_' + season(new Date(dt + 'T12:00:00')).from;
+}
 // Easter-Egg-Zähler mitziehen, wenn Admins buchen oder stornieren
 function adjustCounters(uid, dayId, pid, d) {
   const cat = catOf(P(pid)), u = uid === (S.user && S.user.uid) ? (S.meDoc || {}) : (S.users[uid] || {});
   const nm = u.name || '', grp = u.grp || '';
   fire(F.setDoc(dref('gboard', dayId), boardInc(uid, nm, grp, cat, d, P(pid)), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('gboard', 'total'), boardInc(uid, nm, grp, cat, d, P(pid)), { merge: true }), 'Zähler');
+  fire(F.setDoc(dref('gboard', seaBoardId(dayId)), boardInc(uid, nm, grp, cat, d, P(pid)), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('ustats', uid), incFor(cat, d), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('gstats', dayId), incFor(cat, d), { merge: true }), 'Zähler');
   fire(F.setDoc(dref('gstats', 'total'), incFor(cat, d), { merge: true }), 'Zähler');
@@ -5961,17 +5967,17 @@ async function eggsAfterBook(pid, scanId) {
   }
 
   // Gruppe: genaue Zählung nur online per Transaktion
-  const gDay = dref('gstats', dayId), gAll = dref('gstats', 'total'), bDay = dref('gboard', dayId), bAll = dref('gboard', 'total');
+  const gDay = dref('gstats', dayId), gAll = dref('gstats', 'total'), bDay = dref('gboard', dayId), bAll = dref('gboard', 'total'), bSea = dref('gboard', seaBoardId(dayId));
   const k = ckey(cat), grp = myGroup();
   const fallback = () => {
     fire(F.setDoc(gDay, incFor(cat, 1), { merge: true }), 'Zähler'); fire(F.setDoc(gAll, incFor(cat, 1), { merge: true }), 'Zähler');
-    fire(F.setDoc(bDay, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler'); fire(F.setDoc(bAll, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler');
+    fire(F.setDoc(bDay, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler'); fire(F.setDoc(bAll, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler'); fire(F.setDoc(bSea, boardInc(uid, S.me, grp, cat, 1, P(pid)), { merge: true }), 'Zähler');
   };
   if (!navigator.onLine) { fallback(); return; }
   let res;
   try {
     res = await F.runTransaction(db, async tx => {
-      const a = await tx.get(gDay), b = await tx.get(gAll), c = await tx.get(bDay), d = await tx.get(bAll);
+      const a = await tx.get(gDay), b = await tx.get(gAll), c = await tx.get(bDay), d = await tx.get(bAll), e = await tx.get(bSea);
       const dm = Object.assign({}, a.exists() ? a.data() : {}), tm = Object.assign({}, b.exists() ? b.data() : {});
       dm.all = (dm.all || 0) + 1; tm.all = (tm.all || 0) + 1;
       if (k !== 'all') { dm[k] = (dm[k] || 0) + 1; tm[k] = (tm[k] || 0) + 1; }
@@ -5987,8 +5993,8 @@ async function eggsAfterBook(pid, scanId) {
         const o = { p: { [uid]: pm } }; if (gm) o.g = { [grp]: gm };
         return { o, gm };
       };
-      const bd = bump(c), bt = bump(d);
-      tx.set(bDay, bd.o, { merge: true }); tx.set(bAll, bt.o, { merge: true });
+      const bd = bump(c), bt = bump(d), bs = bump(e);
+      tx.set(bDay, bd.o, { merge: true }); tx.set(bAll, bt.o, { merge: true }); tx.set(bSea, bs.o, { merge: true });
       return { dm, tm, gdm: bd.gm, gtm: bt.gm };
     });
   } catch (err) { fallback(); return; }
@@ -6247,7 +6253,7 @@ function editRule(id, f, val) {
    geändert hat (neue Buchungen, Stornos, Nachträge, die letzten 14 Tage). Alle Zähler – pro Tag, gesamt,
    pro Person und die Bestenliste – entstehen dann aus diesen Zusammenfassungen. So bleibt der Verbrauch
    an Lesevorgängen klein, auch wenn über die Jahre sehr viele Buchungen zusammenkommen. */
-const DSUM_V = 2; // 2: Zusammenfassungen enthalten Spezi/Weinschorle (x_…) für die Bestenliste – erzwingt einmal eine vollständige Neuberechnung
+const DSUM_V = 3; // 3: Saison-Bestenlisten (gboard/ss_…) werden mitberechnet. 2: Zusammenfassungen enthalten Spezi/Weinschorle (x_…) für die Bestenliste – erzwingt einmal eine vollständige Neuberechnung
 const tsMs = v => v && v.toMillis ? v.toMillis() : (+v || 0);
 const isoDaysAgo = n => { const d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // Admins merken sich Tage, an denen sie Buchungen geändert haben (Storno, Nachtrag, Antrag)
@@ -6263,7 +6269,7 @@ function summarize(scans) { // { uid: { n, all, beer, c_… } } – nur Buchunge
   });
   return u;
 }
-function deriveCounters(sums) {
+function deriveCounters(sums, dates) {
   const gs = {}, us = {}, gb = {}, total = { all: 0 }, tb = { g: {}, p: {} };
   const addC = (t, m) => Object.keys(m).forEach(k => { if (k !== 'n' && k.indexOf('x_') !== 0 && typeof m[k] === 'number') t[k] = (t[k] || 0) + m[k]; });
   const addB = (b, uid, m) => {
@@ -6276,7 +6282,7 @@ function deriveCounters(sums) {
   };
   Object.keys(sums).forEach(d => {
     const g = gs[d] = { all: 0 }, b = gb[d] = { g: {}, p: {} };
-    Object.keys(sums[d]).forEach(uid => { const m = sums[d][uid]; addC(g, m); addC(total, m); addC(us[uid] = us[uid] || { all: 0 }, m); addB(b, uid, m); addB(tb, uid, m); });
+    Object.keys(sums[d]).forEach(uid => { const m = sums[d][uid]; addC(g, m); addC(total, m); addC(us[uid] = us[uid] || { all: 0 }, m); addB(b, uid, m); addB(tb, uid, m); if (dates && dates[d]) { const sid = seaBoardId(d, dates); addB(gb[sid] = gb[sid] || { g: {}, p: {} }, uid, m); } });
   });
   gs.total = total; gb.total = tb;
   return { gs, us, gb };
@@ -6334,7 +6340,8 @@ async function recomputeCounters(full) {
     changed.forEach(d => { if (sums[d]) ops.push({ ref: dref('dsum', d), data: { u: sums[d], at: F.serverTimestamp() } }); else if (had.has(d)) ops.push({ ref: dref('dsum', d), del: true }); });
     ops.push({ ref: dref('dsum', '_state'), data: { v: DSUM_V, epoch: ep, at: F.serverTimestamp(), full: !!full, days: changed.size } });
   }
-  const D = deriveCounters(sums);
+  const dates = {}; (await F.getDocs(col('days'))).docs.forEach(x => { dates[x.id] = x.data().date; });
+  const D = deriveCounters(sums, dates);
   ops.push(...await diffOps('gstats', D.gs), ...await diffOps('ustats', D.us), ...await diffOps('gboard', D.gb));
   await commitInChunks(ops);
   if (meta.dirty || meta.recountFull) fire(F.updateDoc(dref('meta', 'state'), { dirty: F.deleteField(), recountFull: F.deleteField() }), 'Zähler prüfen');
@@ -6703,7 +6710,7 @@ $('avDel').addEventListener('click', async () => {
    EXTRAS für alle: Bestenliste, Sammelalbum, Mein Konto, Rückblick
    (Daten werden erst beim Antippen geladen, um Lesevorgänge zu sparen)
    ========================================================= */
-let extraTab = '', bestPeriod = 'day', kontoPeriod = 'season', bestTouched = false, bestCat = '';
+let extraTab = '', bestPeriod = 'day', kontoPeriod = 'season', bestTouched = false, bestCat = '', bestSeason = '';
 const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function easterSunday(y) { // Gauß/Meeus
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
@@ -6744,6 +6751,10 @@ $('extraTabs').addEventListener('click', e => {
   if (extraTab === 'kasse') kasseLoad();
   if (extraTab === 'wrap') loadBoard();
   renderExtra();
+});
+$('extra').addEventListener('change', e => {
+  const sel = e.target.closest && e.target.closest('[data-bsea]'); if (!sel) return;
+  bestSeason = sel.value === season().from ? '' : sel.value; S.board = null; loadBoard();
 });
 $('extra').addEventListener('click', e => {
   const b = e.target.closest('[data-xa]'); if (!b) return;
@@ -6790,11 +6801,12 @@ $('wrapBanner').addEventListener('click', e => { if (e.target.closest('[data-wra
 
 async function loadBoard() {
   if (S.boardLoading) return;
-  if (S.board && Date.now() - S.board.t < 60000) return;
+  const sid = bestSeason || season().from;
+  if (S.board && S.board.sid === sid && Date.now() - S.board.t < 60000) return;
   S.boardLoading = true; renderExtra();
   try {
-    const [d, t] = await Promise.all([S.active ? F.getDoc(dref('gboard', S.active)) : null, F.getDoc(dref('gboard', 'total'))]);
-    S.board = { day: d && d.exists() ? d.data() : { g: {}, p: {} }, total: t.exists() ? t.data() : { g: {}, p: {} }, t: Date.now() };
+    const [d, t] = await Promise.all([S.active ? F.getDoc(dref('gboard', S.active)) : null, F.getDoc(dref('gboard', 'ss_' + sid))]);
+    S.board = { day: d && d.exists() ? d.data() : { g: {}, p: {} }, total: t.exists() ? t.data() : { g: {}, p: {} }, sid, t: Date.now() };
   } catch (err) { toast('Bestenliste braucht Internet'); }
   S.boardLoading = false; renderExtra();
 }
@@ -6847,7 +6859,14 @@ function renderBest() {
   if (!S.board) return '<div class="empty">' + (S.boardLoading ? 'Lade Bestenliste …' : 'Bestenliste konnte nicht geladen werden.') + '</div>';
   const B = bestPeriod === 'day' ? S.board.day : S.board.total, me = S.user.uid, bc = bestCfg();
   const cats = LB_CATS.concat(bc.metric === 'na' ? [['na', 'Alkoholfrei']] : []), mk = cats.some(c => c[0] === bestCat) ? bestCat : bc.metric, mName = (cats.find(c => c[0] === mk) || [0, ''])[1];
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (bestPeriod === 'day' ? ' pri' : '') + '" data-xa="bestDay">Heute</button><button class="b sm' + (bestPeriod === 'total' ? ' pri' : '') + '" data-xa="bestTot">Gesamt</button><button class="b sm" data-xa="bestRefresh">Aktualisieren</button></div>';
+  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (bestPeriod === 'day' ? ' pri' : '') + '" data-xa="bestDay">Heute</button><button class="b sm' + (bestPeriod === 'total' ? ' pri' : '') + '" data-xa="bestTot">' + (bestSeason ? 'Saison' : 'Gesamt') + '</button><button class="b sm" data-xa="bestRefresh">Aktualisieren</button></div>';
+  if (bestPeriod === 'total') {
+    const cur = season().from, ys = new Date().getFullYear(), keys = new Set([cur]);
+    for (let y = ys; y >= ys - 4; y--) keys.add(season(new Date(y + '-11-12T12:00:00')).from);
+    ((S.seasons && S.seasons.list) || []).forEach(x => { if (x.from) keys.add(x.from); });
+    const opts = [...keys].filter(k => k <= cur).sort().reverse();
+    if (opts.length > 1) h += '<div class="row" style="margin-top:0;margin-bottom:8px"><select data-bsea aria-label="Saison wählen" style="flex:1">' + opts.map(k => '<option value="' + k + '"' + (k === (bestSeason || cur) ? ' selected' : '') + '>' + esc(season(new Date(k + 'T12:00:00')).label) + (k === cur ? ' (aktuell)' : '') + '</option>').join('') + '</select></div>';
+  }
   h += '<div class="row" style="margin-top:0;margin-bottom:8px;gap:6px">' + cats.map(c => '<button class="b sm' + (c[0] === mk ? ' pri' : '') + '" data-xa="bestCat" data-k="' + c[0] + '">' + esc(c[1]) + '</button>').join('') + '</div>';
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
@@ -7975,7 +7994,7 @@ function wrapData() {
   const na = L.filter(s => NONALC.includes(catOf(P(s.p)))).length, days = Object.keys(byDay).length;
   const eggs = Object.keys(S.album || {}).length;
   let rank = null;
-  if (S.board && myGroup()) { const G = Object.keys(S.board.total.g || {}).sort((a, b) => (S.board.total.g[b].all || 0) - (S.board.total.g[a].all || 0)); const i = G.indexOf(myGroup()); if (i >= 0) rank = i + 1; }
+  if (S.board && !bestSeason && myGroup()) { const G = Object.keys(S.board.total.g || {}).sort((a, b) => (S.board.total.g[b].all || 0) - (S.board.total.g[a].all || 0)); const i = G.indexOf(myGroup()); if (i >= 0) rank = i + 1; }
   const share = L.length ? na / L.length : 0;
   const W = { se, L, fav, favN: fav ? byP[fav] : 0, topDay, topN: topDay ? byDay[topDay] : 0, na, share, days, eggs, rank, cost: L.reduce((a, s) => a + spr(s), 0), minor, byCat, favCat };
   const T = pickTitle(W); W.title = T.title; W.titleWhy = T.why;
@@ -14632,6 +14651,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.78.0', d: '2026-12-09', i: [
+    ['m', 'Bestenliste: „Gesamt“ zeigt jetzt die aktuelle Saison. Darunter lassen sich frühere Saisons auswählen.'],
+    ['s', 'Einmal unter Einstellungen „Zähler neu berechnen“ tippen (läuft auch automatisch beim nächsten Super-Admin-Start), damit die Saisonwerte inkl. früherer Saisons entstehen. Es sind keine neuen Firestore-Regeln nötig.'],
+  ] },
   { v: '2.77.1', d: '2026-12-09', i: [
     ['m', 'Wer noch ein kleines Profilbild hat, bekommt einmalig einen Hinweis, es neu hochzuladen, damit es vergrößert schärfer aussieht.'],
   ] },
