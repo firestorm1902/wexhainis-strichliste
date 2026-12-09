@@ -95,8 +95,11 @@ async function pushTo(uids, p) {
 
 // 0. Neue Anmeldung wartet auf Freischaltung → Super-Admin und Admins
 exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' }, async event => {
-  const u = event.data && event.data.data(); if (!u || u.pending !== true) return;
-  await pushTo((await adminUids()).filter(x => x !== event.params.uid), { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin', tag: 'signup:' + event.params.uid });
+  const u = event.data && event.data.data();
+  if (!u || u.pending !== true) { console.log('signup: übersprungen', event.params.uid, u ? 'pending=' + u.pending : 'keine Daten'); return; }
+  const to = (await adminUids()).filter(x => x !== event.params.uid);
+  console.log('signup: sende an', to.length, 'Empfänger für', event.params.uid);
+  await pushTo(to, { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin', tag: 'signup:' + event.params.uid });
 });
 
 // 0b. Erinnerung: Anmeldung wartet länger als einen Tag → eine zweite Push an Super-Admin und Admins (je Person nur einmal)
