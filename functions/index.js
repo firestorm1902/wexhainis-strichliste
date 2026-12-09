@@ -11,6 +11,7 @@
    8. Neue Nachricht (Kontakt & Feedback) → Super-Admin; Antwort darauf → die Person
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
+  13. Backup überfällig (config/backup: every Tage, t = letztes Backup) → Super-Admin, täglich um 9 Uhr, bis ein Backup gemacht wurde (nur Server)
    „Nicht stören“ (App ab v2.43.0): Handys in der Pause (prefs/{Nutzer-ID}.pushDnd) bekommen bis zum Ende nichts.
    Ab v2.48.1 (nur Server): Was in der Pause nicht zugestellt wurde, merkt sich der Server in pushHeld/{Nutzer-ID}_{Handy-Kürzel}
    und schickt am Ende der Pause eine Sammel-Push (11./12. unten). Ohne Änderung an der App.
@@ -196,4 +197,13 @@ exports.pushNachNichtStoerenEnde = onDocumentWritten({ ...opt, document: 'prefs/
   const b = ((event.data.before && event.data.before.data()) || {}).pushDnd || {}, a = ((event.data.after && event.data.after.data()) || {}).pushDnd || {}, now = Date.now();
   const keys = Object.keys(a).filter(k => (+a[k] || 0) <= now && (+b[k] || 0) > now);
   await Promise.all(keys.map(async k => { const ref = db.collection('pushHeld').doc(event.params.uid + '_' + k), s = await ref.get(); if (s.exists) await flushHeld(ref, s); }));
+});
+
+// 13. Backup-Erinnerung → Super-Admin (wie die Erinnerung in der App: überfällig nach „every“ Tagen, Standard 30; 0 = aus)
+exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day 09:00', timeZone: 'Europe/Berlin' }, async () => {
+  const s = await db.collection('config').doc('backup').get(), c = Object.assign({ every: 30, t: 0 }, s.exists ? s.data() : {});
+  const every = +c.every || 0, t = +c.t || 0;
+  if (every <= 0 || Date.now() - t <= every * 864e5) return;
+  const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
+  await pushTo(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin', tag: 'backup-due' });
 });

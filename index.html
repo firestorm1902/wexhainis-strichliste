@@ -4362,7 +4362,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.71.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.72.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4439,6 +4439,8 @@ const S = {
   online: navigator.onLine, dbError: null
 };
 const P = id => S.products.find(p => p.id === id);
+// Getränk aus dem Sortiment genommen (off): bleibt in Daten, Rechnungen und Auswertungen erhalten, wird aber nicht mehr neu angeboten
+const isOff = p => !!p && p.off === true, offTag = p => isOff(p) ? ' (nicht im Sortiment)' : '';
 try { const c = JSON.parse(localStorage.getItem('strichliste_seasons') || 'null'); if (c) S.seasons = c; } catch (e) {}
 /* Preisverlauf: Ändert ein Admin den Preis „ab jetzt“, merkt sich das Getränk den alten Preis (ph = [{u: bis wann (ms), v: Preis}]).
    Eine Buchung wird mit dem Preis berechnet, der zu ihrem Zeitpunkt galt. Ohne Verlauf gilt der aktuelle Preis (wie bisher). */
@@ -8106,6 +8108,7 @@ async function busCostEdit(dayId) {
 async function book(pid, src) {
   const day = S.activeDay; if (!day || !S.user) return;
   if (!S.me || isPending()) return;
+  { const pp = P(pid); if (isOff(pp) && !((day.load || {})[pid] > 0) && !(S.myScans || []).some(x => x.p === pid)) { showLast('last unk', '<div><b>' + esc(pname(pid)) + ' ist nicht mehr im Sortiment</b><span>Dieses Getränk wird nicht mehr angeboten. Bitte beim Getränke-Admin melden.</span></div>'); if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return; } }
   { const w = cooldownLeft(day.id, pid);
     if (w > 0) { toast(pname(pid) + ': bitte noch ' + w + ' s warten'); if (navigator.vibrate) navigator.vibrate([40, 40, 40]); return; } }
   if (!unsub.dused && bookLimit(day, pid) != null && Date.now() - dusedAt > 3000) await dusedFetch(1500); // aktueller Stand, bevor gebucht wird
@@ -9003,7 +9006,7 @@ function loadCap(day, pid, cur, d) {
 }
 function chkBlock(day) {
   if (!day) return '';
-  const key = chkMode, cur = day[key] || {}, prods = S.products.slice().sort((a, b) => (b.must || 0) - (a.must || 0) || a.name.localeCompare(b.name, 'de'));
+  const key = chkMode, cur = day[key] || {}, prods = S.products.filter(p => !isOff(p) || (day.load || {})[p.id] > 0 || cur[p.id] > 0).sort((a, b) => (b.must || 0) - (a.must || 0) || a.name.localeCompare(b.name, 'de'));
   if (!prods.length) return '<div class="empty">Noch keine Getränke angelegt (Reiter „Getränke“).</div>';
   return '<div class="mode chkmode" style="display:flex;margin:4px 0 6px">' + [['load', '⬆️ Einladen'], ['count', '⬇️ Rest zählen']].map(([v, l]) => '<button type="button" data-chkm="' + v + '" class="' + (chkMode === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
     '<div class="chklist">' + prods.map(p => {
@@ -9053,13 +9056,13 @@ const packItems = () => ((S.packlist || {}).items || []).filter(Boolean);
 function mustMissing(day) {
   if (!day) return { drinks: [], items: [] };
   const load = day.load || {}, packed = day.packed || {};
-  const drinks = S.products.filter(p => p.must > 0 && (load[p.id] || 0) < p.must).map(p => ({ p, have: load[p.id] || 0, need: p.must }));
+  const drinks = S.products.filter(p => !isOff(p) && p.must > 0 && (load[p.id] || 0) < p.must).map(p => ({ p, have: load[p.id] || 0, need: p.must }));
   return { drinks, items: packItems().filter(x => !packed[x]) };
 }
 const mustText = m => m.drinks.map(x => x.p.name + ': ' + x.have + ' von mindestens ' + x.need + ' (fehlen ' + (x.need - x.have) + ')').concat(m.items.map(x => x + ' – nicht abgehakt'));
 function mustBlock(day) {
   if (!day) return '';
-  const m = mustMissing(day), any = S.products.some(p => p.must > 0) || packItems().length;
+  const m = mustMissing(day), any = S.products.some(p => !isOff(p) && p.must > 0) || packItems().length;
   if (!any) return '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Tipp: Unter „Getränke“ lässt sich pro Getränk „Mindestens mitnehmen“ eintragen, unten eine Packliste – dann erinnert die App beim Einladen.</div>';
   const packed = day.packed || {};
   return (m.drinks.length || m.items.length ? '<div class="note bad" style="margin-bottom:8px"><b>Noch nicht dabei:</b><br>' + mustText(m).map(esc).join('<br>') + '</div>' : '<div class="note ok" style="margin-bottom:8px">Alles Nötige ist eingeladen. 👍</div>') +
@@ -9150,7 +9153,7 @@ function renderSheet() {
     h += '<div class="note">' + (sh.mode === 'count' ? 'Scanne, was zurückgekommen ist, und tippe danach die Menge an.' : 'Scanne Flasche oder Kasten, dann die Menge antippen.') + '</div>';
   }
   if (!sh.unknown && S.products.length) {
-    h += '<select id="qPick"><option value="">Ohne Scan wählen …</option>' + S.products.map(p => '<option value="' + p.id + '"' + (p.id === sh.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>';
+    h += '<select id="qPick"><option value="">Ohne Scan wählen …</option>' + S.products.filter(p => !isOff(p) || p.id === sh.pid).map(p => '<option value="' + p.id + '"' + (p.id === sh.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>';
   }
   if (sh.last) h += '<div class="last"><div><b style="font-size:1rem">' + esc(sh.last.text) + '</b></div><button class="b sm" data-sh="undo">Rückgängig</button></div>';
   if (day) {
@@ -9429,7 +9432,7 @@ function renderAdmin() {
         '<label class="f full">Nachtragen auf Tag<select data-sel="day">' + S.days.map(d => '<option value="' + d.id + '"' + (d.id === S.selDay ? ' selected' : '') + '>' + esc(dayLabel(d)) + (d.id === S.active && !d.closed ? ' (freigegeben)' : '') + (d.closed ? ' (abgeschlossen)' : '') + '</option>').join('') + '</select></label>' +
         (dd && dd.closed ? '<div class="full" style="font-size:.8rem;color:var(--amb)">Der Tag ist abgeschlossen – der Nachtrag zählt trotzdem für ihn und ändert seinen Abgleich.</div>' : dd && dd.id !== S.active ? '<div class="full" style="font-size:.8rem;color:var(--mu)">Nicht der gerade freigegebene Tag.</div>' : '') +
         '<label class="f full">Person<select id="nbWho"><option value="">Wählen …</option>' + people.map(x => '<option value="' + x.uid + '">' + esc(x.name) + '</option>').join('') + '</select></label>' +
-        '<label class="f">Getränk<select id="nbP"><option value="">Wählen …</option>' + S.products.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('') + '</select></label>' +
+        '<label class="f">Getränk<select id="nbP"><option value="">Wählen …</option>' + S.products.map(x => '<option value="' + x.id + '">' + esc(x.name + offTag(x)) + '</option>').join('') + '</select></label>' +
         '<label class="f">Anzahl' + stepper('nbN', 1, { max: 100 }) + '</label>' +
         '<div class="full"><button class="b pri" data-act="addBooking">Nachtragen</button></div></div>';
       if (nbSel && S.users[nbSel]) {
@@ -9449,14 +9452,15 @@ function renderAdmin() {
     h += '<section><h2>Buchungen dieses Tages (' + scans.length + ')</h2>' + zGo + (recent.map(s => '<div class="rw"><span>' + fmtTime(s.t) + '</span><span>' + esc((P(s.p) || {}).name || '(gelöscht)') + '</span><small>' + esc(nameOf(s)) + (s.src === 'manuell' ? ' · ohne Scan' : s.src === 'nachgetragen' ? ' · nachgetragen' : '') + '</small><button class="b sm" data-act="storno" data-id="' + s.id + '">Stornieren</button></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</section>';
   }
 
-  h += '<section><h2>Getränke (' + S.products.length + ')</h2>' + S.products.map(p =>
-    '<details class="pc" data-k="' + p.id + '"><summary><b>' + esc(p.name) + '</b><small>' + esc(CATS.find(c => c[0] === catOf(p))[1]) + (u18Blocked(p) ? ' · U18 gesperrt' : '') + ' · ' + (p.price ? money(p.price) : 'ohne Preis') + (p.low ? ' · warnt ab ' + p.low : '') + (p.over != null && p.over !== '' ? ' · Grenze +' + p.over : '') + ((p.packs || []).length ? ' · ' + esc(p.packs.map(k => k.n + 'er').join(', ')) : '') + '</small></summary>' +
+  h += '<section><h2>Getränke (' + S.products.filter(p => !isOff(p)).length + ')' + (S.products.some(isOff) ? ' <small style="font-weight:500;color:var(--mu)">+ ' + S.products.filter(isOff).length + ' ausgeblendet</small>' : '') + '</h2>' + S.products.map(p =>
+    '<details class="pc" data-k="' + p.id + '"' + (isOff(p) ? ' style="opacity:.6"' : '') + '><summary><b>' + esc(p.name) + (isOff(p) ? ' 🚫' : '') + '</b><small>' + (isOff(p) ? 'nicht im Sortiment · ' : '') + esc(CATS.find(c => c[0] === catOf(p))[1]) + (u18Blocked(p) ? ' · U18 gesperrt' : '') + ' · ' + (p.price ? money(p.price) : 'ohne Preis') + (p.low ? ' · warnt ab ' + p.low : '') + (p.over != null && p.over !== '' ? ' · Grenze +' + p.over : '') + ((p.packs || []).length ? ' · ' + esc(p.packs.map(k => k.n + 'er').join(', ')) : '') + '</small></summary>' +
     '<div class="grid2"><label class="f full">Name<input data-p="name" data-id="' + p.id + '" value="' + esc(p.name) + '"></label>' +
     '<label class="f full">Barcodes (Flasche und Kasten, mit Komma)<input data-p="codes" data-id="' + p.id + '" value="' + esc((p.codes || []).join(', ')) + '" inputmode="numeric"></label>' +
     '<label class="f">Preis pro Flasche in €<input data-p="price" data-id="' + p.id + '" value="' + (p.price ? String(p.price).replace('.', ',') : '') + '" inputmode="decimal"></label>' +
     '<label class="f">Gebinde<input data-p="packs" data-id="' + p.id + '" value="' + esc(packsText(p.packs)) + '" placeholder="Kasten 20; Sixpack 6"></label>' +
     '<label class="f">Sorte (für die Easter Eggs)' + catSelect('data-p="cat" data-id="' + p.id + '"', p.cat, p.name) + '</label>' +
     '<label class="f">Mindestens mitnehmen (Flaschen)<input data-p="must" data-id="' + p.id + '" value="' + (p.must || '') + '" inputmode="numeric" placeholder="leer = egal"></label>' +
+    '<label class="chk full"><input type="checkbox" data-off="' + p.id + '"' + (isOff(p) ? ' checked' : '') + '> Aus dem Sortiment nehmen (ausblenden) <small style="color:var(--mu)">– bleibt in Rechnungen und Auswertungen, wird aber nicht mehr neu angeboten</small></label>' +
     '<label class="chk full"><input type="checkbox" data-u18="' + p.id + '"' + (u18Blocked(p) ? ' checked' : '') + '> Für Jugendliche (U18) gesperrt' + (p.u18 == null ? ' <small style="color:var(--mu)">– automatisch nach Sorte</small>' : '') + '</label>' +
     '<label class="f">Warnen ab Rest (Flaschen)<input data-p="low" data-id="' + p.id + '" value="' + (p.low || '') + '" inputmode="numeric" placeholder="z. B. 6"></label>' +
     '<label class="f">Darf mehr gebucht werden (Flaschen)<input data-p="over" data-id="' + p.id + '" value="' + (p.over != null ? p.over : '') + '" inputmode="numeric" placeholder="leer = keine Grenze"></label><div class="f" style="font-size:.78rem;color:var(--mu);align-self:end">' + (p.over != null && p.over !== '' ? (+p.over ? 'Gesperrt, sobald mitgenommen + ' + p.over + ' gebucht ist.' : 'Gesperrt, sobald alles Mitgenommene gebucht ist.') : 'Keine Grenze – Admins bekommen nur eine Meldung, wenn mehr gebucht wird als mitgenommen.') + '</div>' +
@@ -9581,7 +9585,7 @@ function lgDelta(day, key, src) { // was noch abzubuchen bzw. zurückzubuchen is
   Object.keys(done).forEach(pid => { if ((src || {})[pid] == null && done[pid]) out.push({ pid, n: -done[pid] }); });
   return out.filter(x => P(x.pid));
 }
-function lagerNeed() { return S.products.filter(p => p.min > 0 && stockOf(p) < p.min).map(p => ({ p, miss: p.min - stockOf(p) })); }
+function lagerNeed() { return S.products.filter(p => !isOff(p) && p.min > 0 && stockOf(p) < p.min).map(p => ({ p, miss: p.min - stockOf(p) })); }
 function lagerSection() {
   const prods = S.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const need = lagerNeed(), total = prods.reduce((a, p) => a + stockOf(p), 0);
@@ -10146,7 +10150,7 @@ async function reqForm() {
   openModal('<h2>Korrektur beantragen</h2><p style="font-size:.88rem;color:var(--mu)">Ein Admin prüft deinen Antrag und genehmigt oder lehnt ihn ab. Du bekommst Bescheid.</p><div class="grid2">' +
     '<div class="mode full" id="rqType" style="display:flex"><button data-rt="add" class="on" style="flex:1">Nachbuchen</button><button data-rt="del" style="flex:1">Stornieren</button></div>' +
     '<label class="f full">Tag<select id="rqDay">' + reqDays.map(d => '<option value="' + d.id + '"' + (d.id === (S.active || (reqDays.find(x => myDays.has(x.id)) || reqDays[0]).id) ? ' selected' : '') + '>' + esc(fmtDate(d.date) + (d.place ? ' – ' + d.place : '')) + '</option>').join('') + '</select></label>' +
-    '<label class="f">Getränk<select id="rqP"><option value="">Wählen …</option>' + prods.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select></label>' +
+    '<label class="f">Getränk<select id="rqP"><option value="">Wählen …</option>' + prods.map(p => '<option value="' + p.id + '">' + esc(p.name + offTag(p)) + '</option>').join('') + '</select></label>' +
     '<label class="f">Anzahl' + stepper('rqN', 1, { max: 20 }) + '</label>' +
     '<div class="full rqinfo" id="rqInfo" hidden></div>' +
     '<label class="f full">Bemerkung (optional)<input id="rqNote" maxlength="200" placeholder="z. B. Handy war leer"></label>' +
@@ -13540,6 +13544,7 @@ adminBody.addEventListener('change', async e => {
   if (t.id === 'nbWho') { nbSel = t.value; renderAdmin(); return; }
   if (t.dataset.grp) { const uid = t.dataset.grp; fire(F.updateDoc(dref('users', uid), { grp: t.value ? t.value : F.deleteField() }), 'Gruppe'); logEv('person', uname(uid) + ': Gruppe → ' + (gname(t.value) || 'keine')); toast(uname(uid) + ': ' + (gname(t.value) || 'keine Gruppe')); return; }
   if (t.dataset.pack && day) { fire(F.updateDoc(dref('days', day.id), { ['packed.' + t.dataset.pack]: t.checked ? true : F.deleteField() }), 'Packliste'); day.packed = Object.assign({}, day.packed || {}, { [t.dataset.pack]: t.checked }); if (!t.checked) delete day.packed[t.dataset.pack]; renderAdmin(); return; }
+  if (t.dataset.off) { const pid = t.dataset.off, pr = P(pid); if (pr) pr.off = t.checked; fire(F.updateDoc(dref('products', pid), { off: t.checked }), 'Sortiment'); logEv('getraenk', pname(pid) + ': ' + (t.checked ? 'aus dem Sortiment genommen' : 'wieder im Sortiment')); toast(t.checked ? 'Getränk ausgeblendet' : 'Getränk wieder im Sortiment'); renderAdmin(); return; }
   if (t.dataset.u18) { const pid = t.dataset.u18, pr = P(pid); if (pr) pr.u18 = t.checked; fire(F.updateDoc(dref('products', pid), { u18: t.checked }), 'Jugendschutz'); logEv('getraenk', pname(pid) + ': für Jugendliche ' + (t.checked ? 'gesperrt' : 'freigegeben')); toast(pname(pid) + (t.checked ? ': für U18 gesperrt' : ': für U18 freigegeben')); renderAdmin(); return; }
   if (t.dataset.minor) { const uid = t.dataset.minor; fire(F.updateDoc(dref('users', uid), { minor: t.checked }), 'Jugendschutz'); logEv('person', uname(uid) + ': ' + (t.checked ? 'als minderjährig markiert' : 'nicht mehr minderjährig')); toast(uname(uid) + (t.checked ? ': Jugendschutz an' : ': Jugendschutz aus')); return; }
   if (t.dataset.gr) { const id = t.dataset.gr, name = t.value.trim().slice(0, 40); if (!name) { renderAdmin(); return; } saveGroups(groupsAll().map(g => g.id === id ? { id, name } : g)); logEv('person', 'benennt Gruppe um: ' + name); return; }
@@ -13862,7 +13867,7 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'delProd') {
     const p = P(id); if (!p) return;
-    if (!await ask('„' + p.name + '“ löschen? Bisherige Buchungen bleiben erhalten und erscheinen als „gelöschtes Getränk“.')) return;
+    if (!await ask('„' + p.name + '“ löschen? Bisherige Buchungen bleiben erhalten, erscheinen aber als „gelöschtes Getränk“ – in Rechnungen und Statistiken fehlt der Name. Besser: unter dem Getränk „Aus dem Sortiment nehmen“ wählen.')) return;
     fire(F.deleteDoc(dref('products', id)), 'Getränk löschen'); logEv('getraenk', 'löscht Getränk „' + p.name + '“');
   }
   else if (a === 'backup') {
@@ -14397,7 +14402,7 @@ const TD_CATS = [
     sel: '[data-role],[data-u],[data-minor],[data-grp],[data-act=approve],[data-act=reject],[data-act=block],[data-act=unblock],[data-act=removeUser],[data-act=restoreUser],[data-act=purgeUser],[data-act=resetPw],[data-act=delAv]' },
   { k: 'reset', t: 'Zurücksetzen und Backup importieren', d: 'Werkszustand / Zurücksetzen (alles daran), Backup importieren', sel: '[data-act=resetToggle],[data-act=resetGo],[data-act=restore],[data-rs],[data-act=rsAll],[data-act=rsNone]' },
   { k: 'days', t: 'Tage', d: 'Tag löschen, abschließen, wieder öffnen, Datum und Ort ändern', sel: '[data-act=delDay],[data-act=close],[data-act=reopen],[data-day]' },
-  { k: 'drinks', t: 'Getränke und Preise', d: 'Getränke anlegen, ändern (Name, Preis, Barcodes, Grenze …) und löschen', sel: '[data-p],[data-u18],[data-act=addProd],[data-act=delProd],[data-act=toggleNewProd]' },
+  { k: 'drinks', t: 'Getränke und Preise', d: 'Getränke anlegen, ändern (Name, Preis, Barcodes, Grenze …) und löschen', sel: '[data-p],[data-u18],[data-off],[data-act=addProd],[data-act=delProd],[data-act=toggleNewProd]' },
   { k: 'bookings', t: 'Buchungen', d: 'Buchungen stornieren und nachtragen, Fehlendes nachbuchen', sel: '[data-act=storno],[data-act=addBooking],[data-act=missFix],[data-act=undoAllLoad],[data-act=undoAllPer]' },
   { k: 'settings', t: 'Einstellungen (Super-Admin)', d: 'Einstellungen, Easter Eggs, Gruppen, Fasnets-Titel, Partymodus, Links zu anderen Apps', secs: ['Einstellungen', 'Easter Eggs verwalten', 'Gruppen', 'Fasnets-Titel', 'Partymodus', 'Links zu anderen Apps'] },
   { k: 'msgs', t: 'Nachrichten an Mitglieder', d: 'Nachrichten senden und zurückziehen', secs: ['Nachricht an alle'] }
