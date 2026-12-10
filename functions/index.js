@@ -75,15 +75,19 @@ async function pushTo(uids, p) {
     owner[t] = s.id; tokens.push(t);
   }); });
   await holdPushes(held, p);
-  if (!tokens.length) return;
+  // Statistik für die Server-Protokolle (wird von saveBackup ausgegeben, sonst ignoriert)
+  const st = { an: list.length, ohneKennung: list.filter((u, i) => !snaps[i].exists || !(snaps[i].data().tokens || []).length).length, gesendet: tokens.length, zurueck: held.length, ok: 0, fehler: [] };
+  if (!tokens.length) return st;
   const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') };
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
     const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
     // ungültige Kennungen (App gelöscht, Erlaubnis entzogen) aufräumen
     const dead = {};
+    st.ok += res.successCount;
     res.responses.forEach((r, k) => {
       const c = r.error && r.error.code;
+      if (c) st.fehler.push(c);
       if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
     });
     await Promise.all(Object.keys(dead).map(async u => {
@@ -91,6 +95,7 @@ async function pushTo(uids, p) {
       if (s.exists) await ref.update({ tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) });
     }));
   }
+  return st;
 }
 
 // 0. Neue Anmeldung wartet auf Freischaltung → Super-Admin und Admins
@@ -260,6 +265,7 @@ async function flushHeld(ref, snap) {
     ? { title: cut(one.title, 60), body: cut(one.body, 160), go: one.go || '', tag: 'dnd-end' }
     : { title: '🔔 ' + n + ' Meldungen während „Nicht stören“', body: cut(items.slice(-3).map(i => i.title).join(' · ') + (n > 3 ? ' …' : ''), 160), go: '', tag: 'dnd-end' };
   await getMessaging().send({ token, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } })
+    .then(() => console.log('dnd-end nachgesendet', h.uid, n, 'Meldung(en)'))
     .catch(e => console.warn('dnd-end', e && e.code));
 }
 // Pause ist von selbst abgelaufen (kein Schreibvorgang) → alle paar Minuten nachsehen
@@ -308,10 +314,12 @@ async function saveBackup(prefix, name, by, keep) {
     await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
-    await pushTo(SUPER_UIDS, { title: '✅ Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' }).catch(e => console.warn('backup push', e));
+    await pushTo(SUPER_UIDS, { title: '✅ Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
+      .then(st => console.log('backup push', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
-    await pushTo(SUPER_UIDS, { title: '⚠️ Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' }).catch(x => console.warn('backup push', x));
+    await pushTo(SUPER_UIDS, { title: '⚠️ Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
+      .then(st => console.log('backup push', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
   }
 }
