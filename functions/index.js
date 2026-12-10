@@ -28,6 +28,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 const { onRequest } = require('firebase-functions/v2/https');
+const { onObjectMetadataUpdated, onObjectFinalized } = require('firebase-functions/v2/storage');
 
 initializeApp();
 const db = getFirestore();
@@ -352,3 +353,17 @@ exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, as
     res.json({ ok: true, file: 'backups/' + name });
   } catch (e) { console.error('serverBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
 });
+
+// 14. Backups ohne öffentlichen Link: Die Firebase Console legt beim Öffnen einer Datei einen Download-Token an
+//     (firebaseStorageDownloadTokens). Wer diesen Link kennt, kann die Datei ohne Anmeldung laden.
+//     Taucht in backups/ ein solcher Token auf, wird er sofort wieder entfernt. Download nur noch angemeldet (WexSuperAdmin).
+const BUCKET = 'wexhainis-getraenkestrichliste.firebasestorage.app';
+async function stripToken(o) {
+  if (!o || !String(o.name || '').startsWith('backups/')) return;
+  if (!(o.metadata && o.metadata.firebaseStorageDownloadTokens)) return;
+  await getStorage().bucket(o.bucket).file(o.name).setMetadata({ metadata: { firebaseStorageDownloadTokens: null } });
+  console.log('Download-Token entfernt', o.name);
+}
+const stOpt = { region: REGION, bucket: BUCKET };
+exports.backupTokenEntfernen = onObjectMetadataUpdated(stOpt, ev => stripToken(ev.data).catch(e => console.warn('token', ev.data && ev.data.name, e)));
+exports.backupTokenNeu = onObjectFinalized(stOpt, ev => stripToken(ev.data).catch(e => console.warn('token', ev.data && ev.data.name, e)));
