@@ -39,6 +39,9 @@ const SUPER_UIDS = ['M6oUtrEDdAd7dKlrOGxdUezuSsE3'];
 const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
+// Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
+Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS }));
+
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();
   const ok = s.docs.filter(d => { const u = d.data(); return !u.blocked && !u.slBlock && !u.deleted && !u.pending; }).map(d => d.id);
