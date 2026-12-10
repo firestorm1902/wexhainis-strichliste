@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.81.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.81.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7369,6 +7369,7 @@ function renderKonto() {
 }
 
 /* ---------- Push-Benachrichtigungen: Status prüfen, aktivieren, Testmeldung, Anleitung (Mein Konto) ---------- */
+let pushHealed = false; // Selbstheilung höchstens einmal je App-Start
 let pushChk = null; // { t, rows: [[ok true|false|null, Text]], ok, perm, busy }
 async function pushCheck() {
   if (pushChk && pushChk.busy) return;
@@ -7394,14 +7395,17 @@ async function pushCheck() {
       if (!(await mm.isSupported())) { rows.push([false, 'Dieser Browser unterstützt Push über Firebase nicht.']); return; }
       const reg = await lim(navigator.serviceWorker.ready, 8000);
       tok = await lim(mm.getToken(mm.getMessaging(F.getApp()), { vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg }), 10000);
-    } catch (e) { rows.push([null, 'Die Kennung dieses Handys konnte nicht geholt werden (' + String(e && e.code || e && e.message || e).slice(0, 80) + '). Mit Netz noch einmal prüfen.']); return; }
+    } catch (e) { rows.push([null, 'Die Kennung dieses Handys konnte nicht geholt werden (' + String(e && e.code || e && e.message || e).slice(0, 80) + '). Mit Netz noch einmal prüfen.']); r.ok = null; return; }
     if (!tok) { rows.push([false, 'Dieses Handy hat noch keine Push-Kennung – tippe auf „Aktivieren“.']); return; }
     let reg2 = null;
-    try { const snap = await F.getDoc(dref('pushTokens', S.user.uid)); reg2 = snap.exists() && Array.isArray(snap.data().tokens) && snap.data().tokens.includes(tok); } catch (e) { reg2 = null; }
+    const inList = async () => { try { const snap = await F.getDoc(dref('pushTokens', S.user.uid)); return snap.exists() && Array.isArray(snap.data().tokens) && snap.data().tokens.includes(tok); } catch (e) { return null; } };
+    reg2 = await inList();
+    // Kennung fehlt auf dem Server (z. B. nach einer Bereinigung): dieses Handy meldet sich still selbst wieder an
+    if (reg2 === false && !pushHealed) { pushHealed = true; if (await pushRegister(true)) reg2 = await inList(); }
     if (reg2 === true) { rows.push([true, 'Dieses Handy ist für Push angemeldet.']); r.ok = true; }
     else if (reg2 === false) rows.push([false, 'Dieses Handy ist noch nicht angemeldet – tippe auf „Aktivieren“.']);
-    else rows.push([null, 'Die Anmeldung konnte nicht geprüft werden (kein Netz?).']);
-  } catch (e) { rows.push([null, 'Prüfung nicht möglich.']); }
+    else { rows.push([null, 'Die Anmeldung konnte nicht geprüft werden (kein Netz?).']); r.ok = null; }
+  } catch (e) { rows.push([null, 'Prüfung nicht möglich.']); r.ok = null; }
   finally { r.busy = false; r.t = Date.now(); const el = $('pushChk'); if (el) el.innerHTML = pushBoxInner(); }
 }
 const pushMin = () => { try { return localStorage.getItem('strichliste_pushmin') === '1'; } catch (e) { return false; } };
@@ -13109,8 +13113,8 @@ async function pushRegister(force) {
     const tok = await mm.getToken(mm.getMessaging(F.getApp()), { vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg });
     if (!tok) return false;
     const mark = S.user.uid + ':' + tok;
-    try { if (!force && localStorage.getItem('strichliste_pushtok') === mark) return true; } catch (e) {}
     const ref = dref('pushTokens', S.user.uid), snap = await F.getDoc(ref);
+    try { if (!force && localStorage.getItem('strichliste_pushtok') === mark && snap.exists() && (snap.data().tokens || []).includes(tok)) return true; } catch (e) {}
     const old = snap.exists() && Array.isArray(snap.data().tokens) ? snap.data().tokens : [];
     await F.setDoc(ref, { tokens: [tok].concat(old.filter(x => x !== tok)).slice(0, 8), t: Date.now() });
     try { localStorage.setItem('strichliste_pushtok', mark); } catch (e) {}
@@ -14847,6 +14851,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.81.7', d: '2026-12-10', i: [
+    ['b', 'Benachrichtigungen: Fehlt die Kennung des Handys auf dem Server, meldet sich das Handy jetzt beim Start und bei „Neu prüfen“ selbst wieder an. Kann der Status nicht geprüft werden (kein Netz), steht dort nicht mehr fälschlich „nicht aktiv“.'],
+  ] },
   { v: '2.81.6', d: '2026-12-10', i: [
     ['b', 'Bestenliste: Die eigene Zeile ist jetzt gleich aufgebaut wie die anderen (Platz, Bild, Name und Zahl auf gleicher Höhe).'],
   ] },
