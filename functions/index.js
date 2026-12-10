@@ -281,6 +281,66 @@ exports.pushNachNichtStoerenEnde = onDocumentWritten({ ...opt, document: 'prefs/
   await Promise.all(keys.map(async k => { const ref = db.collection('pushHeld').doc(event.params.uid + '_' + k), s = await ref.get(); if (s.exists) await flushHeld(ref, s); }));
 });
 
+// 13b. Erinnerungen an Offenes (täglich 10 Uhr, „Nicht stören“ wird über pushTo beachtet). Jede Sache wird höchstens so oft erinnert
+//      wie unten angegeben; der Stand steht in pushState/remind_… (nur Server). Erledigte Sachen tauchen in den Abfragen nicht mehr auf.
+//      Zahlungsaufforderung → Mitglied nach 7 und 14 Tagen (nicht, solange ein eigener Antrag auf Begleichung offen ist)
+//      Antrag auf Begleichung → Kasse nach 2 Tagen · Korrekturantrag → Admins nach 2 Tagen
+//      Rückfrage unbeantwortet → Mitglied nach 3 Tagen · Kontakt & Feedback ohne Antwort → Super-Admin nach 3 Tagen
+const DAY = 864e5;
+async function remindDue(key, srcT, steps) { // gibt die Nummer der fälligen Erinnerung zurück (1, 2 …) oder 0
+  if (!(+srcT)) return 0;
+  const ref = db.collection('pushState').doc('remind_' + key), s = await ref.get(), st = s.exists ? s.data() : {};
+  const n = st.t === +srcT ? (+st.n || 0) : 0;
+  if (n >= steps.length || Date.now() - srcT < steps[n] * DAY) return 0;
+  await ref.set({ t: +srcT, n: n + 1, at: Date.now() });
+  return n + 1;
+}
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+async function remindGroup(recips, items, title, go, tag) { // eine Sammel-Push je Empfänger, eigene Sachen zählen nicht
+  if (!items.length) return;
+  await Promise.all(recips.map(u => {
+    const mine = items.filter(i => i.uid !== u); if (!mine.length) return null;
+    return pushTo([u], { title: title(mine.length), body: cut(mine.map(i => i.text).join(' · '), 160), go, tag }).catch(e => console.warn('remind', tag, e));
+  }));
+}
+exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 300, schedule: 'every day 10:00', timeZone: 'Europe/Berlin' }, async () => {
+  const active = new Set(await activeUids()), open = c => db.collection(c).where('status', '==', 'open').get();
+  const [asksP, payreq, reqs, asks, msgs] = await Promise.all([db.collection('payask').get(), open('payreq'), open('reqs'), open('asks'), open('msgs')]);
+  const sent = { aufforderung: 0, kasse: 0, korrektur: 0, rueckfrage: 0, nachricht: 0 };
+  // Zahlungsaufforderungen → Mitglied
+  const hasReq = new Set(payreq.docs.map(d => d.data().uid));
+  for (const d of asksP.docs) {
+    const a = d.data(), uid = a.uid || d.id;
+    if (!active.has(uid) || hasReq.has(uid) || !(+a.amt > 0)) continue;
+    const n = await remindDue('payask_' + d.id, a.t, [7, 14]); if (!n) continue;
+    sent.aufforderung++;
+    await pushTo([uid], { title: '⏰ Zahlungsaufforderung offen', body: 'Bitte ' + eur(a.amt) + ' überweisen' + (n > 1 ? ' – letzte Erinnerung' : ''), go: 'konto', tag: 'myask' }).catch(e => console.warn('remind payask', e));
+  }
+  // Rückfragen → Mitglied
+  for (const d of asks.docs) {
+    const a = d.data(); if (!a.uid || !active.has(a.uid)) continue;
+    if (!await remindDue('ask_' + d.id, a.t, [3])) continue;
+    sent.rueckfrage++;
+    await pushTo([a.uid], { title: '⏰ Rückfrage noch offen', body: (a.byName ? a.byName + ': ' : '') + cut(a.text, 120), go: '', tag: 'myask:' + d.id }).catch(e => console.warn('remind ask', e));
+  }
+  // Anträge auf Begleichung → Kasse (gesammelt)
+  const kItems = [];
+  for (const d of payreq.docs) { const r = d.data(); if (await remindDue('payreq_' + d.id, r.t, [2])) kItems.push({ uid: r.uid, text: (r.name || 'Jemand') + ' ' + eur(r.amt) }); }
+  sent.kasse = kItems.length;
+  await remindGroup(await kasseUids(), kItems, n => '⏰ ' + plural(n, 'Antrag', 'Anträge') + ' auf Begleichung offen', 'kasse', 'remind-kasse');
+  // Korrekturanträge → Getränke-Admins und Super-Admin (gesammelt)
+  const rItems = [];
+  for (const d of reqs.docs) { const r = d.data(); if (await remindDue('req_' + d.id, r.t, [2])) rItems.push({ uid: r.uid, text: (r.name || 'Jemand') + ': ' + await reqTxt(r) }); }
+  sent.korrektur = rItems.length;
+  await remindGroup(await adminUids(), rItems, n => '⏰ ' + plural(n, 'Korrekturantrag', 'Korrekturanträge') + ' offen', 'admin', 'remind-req');
+  // Kontakt & Feedback ohne Antwort → Super-Admin (gesammelt)
+  const mItems = [];
+  for (const d of msgs.docs) { const m = d.data(); if (m.replyAt) continue; if (await remindDue('msg_' + d.id, m.t, [3])) mItems.push({ uid: m.uid, text: (m.name || 'Jemand') + ': ' + cut(m.text, 50) }); }
+  sent.nachricht = mItems.length;
+  await remindGroup(SUPER_UIDS, mItems, n => '⏰ ' + plural(n, 'Nachricht', 'Nachrichten') + ' ohne Antwort', 'admin', 'remind-msg');
+  console.log('Erinnerungen', JSON.stringify(sent));
+});
+
 // 13. Backup-Erinnerung → Super-Admin (wie die Erinnerung in der App: überfällig nach „every“ Tagen, Standard 30; 0 = aus)
 exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day 09:00', timeZone: 'Europe/Berlin' }, async () => {
   const s = await db.collection('config').doc('backup').get(), c = Object.assign({ every: 30, t: 0 }, s.exists ? s.data() : {});
