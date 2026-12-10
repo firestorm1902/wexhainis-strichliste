@@ -556,7 +556,8 @@ service cloud.firestore {
     // Absender liest eigene, Empfänger (Stunden-Admin) liest, antwortet, erledigt und löscht; der Super-Admin sieht alle.
     match /stdmsgs/{id} {
       allow read: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid) || (isStdAdmin() && resource.data.to == request.auth.uid);
-      allow create: if stdActive()
+      // isSuper(): Einspielen eines Backups (ab 1.23.0)
+      allow create: if isSuper() || stdActive()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'name', 'to', 'toName', 'kind', 'text', 'info', 't', 'read', 'status'])
         && request.resource.data.name == profile().get('name', '')
@@ -647,7 +648,8 @@ service cloud.firestore {
     }
     match /stdbc/{id} {
       allow read: if isSuper() || stdActive();
-      allow create: if (isSuper() || isStdBoard()) && stdBcOk(request.resource.data) && request.resource.data.until > request.time.toMillis();
+      // Super-Admin ohne Prüfung: auch Einspielen eines Backups (ab 1.23.0)
+      allow create: if isSuper() || (isStdBoard() && stdBcOk(request.resource.data) && request.resource.data.until > request.time.toMillis());
       allow update: if (isSuper() || (isStdBoard() && resource.data.by == request.auth.uid))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['until'])
         && request.resource.data.until is number && request.resource.data.until <= resource.data.until;
@@ -656,7 +658,8 @@ service cloud.firestore {
     // Lesebestätigungen (Dokument-ID = Nachrichten-ID + "_" + Nutzer-ID): jeder nur die eigene; Super-Admin und Vorstand lesen alle
     match /stdbcread/{id} {
       allow read: if isSuper() || isStdBoard() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create, update: if (isSuper() || stdActive()) && request.resource.data.uid == request.auth.uid
+      // isSuper(): auch Einspielen eines Backups (ab 1.23.0)
+      allow create, update: if isSuper() || (stdActive() && request.resource.data.uid == request.auth.uid)
         && request.resource.data.keys().hasOnly(['bc', 'uid', 'name', 't'])
         && request.resource.data.bc is string && id == request.resource.data.bc + '_' + request.auth.uid
         && request.resource.data.name is string && request.resource.data.name.size() <= 40

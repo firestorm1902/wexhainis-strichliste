@@ -14,11 +14,20 @@
     7. Neuer Einsatz mit offener Anmeldung     → alle freigegebenen Mitglieder
     8. Nachmeldung / abgegebene Schicht       → Planer (Super-Admin, Stunden-Admins, Vorstand)
     9. Nachricht an alle (stdbc)               → alle freigegebenen Mitglieder
-   10. Wochenübersicht (config/stdweekly { on, day }) → Super-Admin, um 18 Uhr am gewählten Wochentag */
+   10. Wochenübersicht (config/stdweekly { on, day }) → Super-Admin, um 18 Uhr am gewählten Wochentag
+   Backup (ab App 1.23.0, wie in der Strichliste) – Dateien im Firebase Storage unter backups/wexstunden-…:
+   11. Automatisch jede Nacht um 3:30 Uhr (wexstunden-backup-DATUM.json, die letzten 30 bleiben)
+   12. Einsatz abgerechnet (done) → sofort ein Backup (wexstunden-einsatz-…, die letzten 30 bleiben)
+   13. Per Knopf in der App (nur Super-Admin): stdServerBackup (wexstunden-manuell-…, die letzten 30 bleiben)
+   14. Backup überfällig (config/stdbackup: every Tage, t = letztes Backup) → Super-Admin, täglich 9:05 Uhr
+   Jedes Server-Backup meldet sich per Push beim Super-Admin. Download-Links (Tokens) entfernt die Strichliste (backupToken…). */
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
+const { onRequest } = require('firebase-functions/v2/https');
+const { getStorage } = require('firebase-admin/storage');
+const { getAuth } = require('firebase-admin/auth');
 
 module.exports = ({ db, REGION, SUPER_UIDS }) => {
   const opt = { region: REGION };
@@ -159,6 +168,71 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     if (open.length) parts.push('Einsätze: ' + open.join(', '));
     await pushTo(SUPER_UIDS, { title: '📊 WexStunden – Wochenübersicht', body: cut(parts.join(' · '), 240), go: 'adm:ok', tag: 'std-weekly' });
   });
+
+  // ---- Backup ----
+  const BACKUP_COLS = ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'users'];
+  const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
+  async function buildBackup(by) {
+    const out = { v: 4, kind: 'wexstunden', app: 'server', exported: new Date().toISOString(), by, data: {}, skipped: [] };
+    for (const c of BACKUP_COLS) {
+      const snap = await db.collection(c).get(); out.data[c] = {};
+      snap.docs.forEach(d => { out.data[c][d.id] = bkOut(d.data()); });
+    }
+    // Einstellungen von WexStunden aus config (stdfeat, stdweekly, stdapp, stdbackup)
+    const cfg = await db.collection('config').get(); out.data.config = {};
+    cfg.docs.filter(d => d.id.startsWith('std')).forEach(d => { out.data.config[d.id] = bkOut(d.data()); });
+    return { json: JSON.stringify(out), n: Object.keys(out.data.stunden || {}).length };
+  }
+  async function saveBackup(prefix, name, by, keep) {
+    try {
+      const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
+      await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
+      const [files] = await bucket.getFiles({ prefix: 'backups/' + prefix });
+      const old = files.map(f => f.name).sort().slice(0, -keep);
+      await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('std backup delete', e))));
+      await db.collection('config').doc('stdbackup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
+      console.log('WexStunden-Backup ok', prefix + name, n, 'Einträge');
+      await pushTo(SUPER_UIDS, { title: '✅ WexStunden-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' }).catch(e => console.warn('std backup push', e));
+      return 'backups/' + prefix + name + '.json';
+    } catch (e) {
+      console.error('WexStunden-Backup fehlgeschlagen', prefix + name, e);
+      await pushTo(SUPER_UIDS, { title: '⚠️ WexStunden-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' }).catch(x => console.warn('std backup push', x));
+      throw e;
+    }
+  }
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  const bkOpt = { region: REGION, memory: '512MiB', timeoutSeconds: 300 };
+  // 11. jede Nacht (eine halbe Stunde nach dem Backup der Strichliste)
+  ex.stdAutoBackup = onSchedule({ ...bkOpt, schedule: 'every day 03:30', timeZone: 'Europe/Berlin' }, async () => {
+    await saveBackup('wexstunden-backup-', new Date().toISOString().slice(0, 10), 'automatisch (Server)', 30);
+  });
+  // 12. Einsatz abgerechnet → sofort sichern
+  ex.stdBackupBeiEinsatzEnde = onDocumentUpdated({ ...bkOpt, document: 'einsaetze/{id}' }, async event => {
+    const b = event.data.before.data() || {}, a = event.data.after.data() || {};
+    if (b.done === true || a.done !== true) return;
+    await saveBackup('wexstunden-einsatz-', (a.date || 'einsatz') + '-' + event.params.id.slice(0, 8) + '-' + stamp(), 'automatisch nach Abrechnung „' + cut(a.title, 40) + '“ (Server)', 30);
+  });
+  // 13. per Knopf (nur Super-Admin): die App schickt ihr Anmelde-Token
+  ex.stdServerBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, async (req, res) => {
+    try {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+      const m = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
+      if (!m) return res.status(401).json({ error: 'Nicht angemeldet' });
+      const tok = await getAuth().verifyIdToken(m[1]).catch(() => null);
+      if (!tok || !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' });
+      const file = await saveBackup('wexstunden-manuell-', stamp(), 'manuell (Server)', 30);
+      res.json({ ok: true, file });
+    } catch (e) { console.error('stdServerBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
+  });
+  // 14. Backup überfällig → Super-Admin (Standard 30 Tage, 0 = aus)
+  ex.stdPushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day 09:05', timeZone: 'Europe/Berlin' }, async () => {
+    const s = await db.collection('config').doc('stdbackup').get(), c = Object.assign({ every: 30, t: 0 }, s.exists ? s.data() : {});
+    const every = +c.every || 0, t = +c.t || 0;
+    if (every <= 0 || Date.now() - t <= every * 864e5) return;
+    const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
+    await pushTo(SUPER_UIDS, { title: 'Zeit für ein WexStunden-Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'adm:cfg', tag: 'std-backup-due' });
+  });
+
   // „Nicht stören“ vorbei → Sammel-Push (einmal pro Handy, danach gelöscht)
   async function flushHeld(ref, snap) {
     const h = snap.data(), now = Date.now();
