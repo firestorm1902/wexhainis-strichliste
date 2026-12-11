@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.81.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.81.8'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4582,7 +4582,7 @@ function startUserListeners() {
   const u = S.user;
   unsub.me = F.onSnapshot(dref('users', u.uid), snap => {
     const d = snap.exists() ? snap.data() : null;
-    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true; if (S.me && !pushTried) { pushTried = true; setTimeout(() => pushRegister(false), 3000); }
+    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true; if (S.me && !pushTried) { pushTried = true; setTimeout(pushEnsure, 3000); }
     // ältere Konten: E-Mail nachtragen (erlaubt die Regel nur für die eigene Adresse)
     if (d && !d.email && u.email && !snap.metadata.fromCache) fire(F.updateDoc(dref('users', u.uid), { email: u.email.toLowerCase() }), 'E-Mail nachtragen');
     // Rolle oder Sperre geändert? Rechte neu prüfen
@@ -13102,7 +13102,18 @@ function clearNotes() {
 }
 // dieses Handy ist für Push angemeldet (Erlaubnis da, Kennung gespeichert)
 function pushOn() { try { return !!(S.user && 'Notification' in window && Notification.permission === 'granted' && (localStorage.getItem('strichliste_pushtok') || '').startsWith(S.user.uid + ':')); } catch (e) { return false; } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) clearNotes(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearNotes(); pushEnsure(); } });
+// Push-Anmeldung sicherstellen: beim Start, wenn die App wieder nach vorn kommt und wenn wieder Netz da ist.
+// Nach einem Fehlschlag frühestens nach 2 Minuten erneut, nach Erfolg erst wieder nach 12 Stunden.
+let pushOkAt = 0, pushTryAt = 0, pushBusy = false;
+async function pushEnsure() {
+  if (pushBusy || !S.user || !S.me || !('Notification' in window) || Notification.permission !== 'granted' || navigator.onLine === false) return;
+  const now = Date.now();
+  if (now - pushOkAt < 432e5 || now - pushTryAt < 120000) return;
+  pushBusy = true; pushTryAt = now;
+  try { if (await pushRegister(false)) pushOkAt = Date.now(); } finally { pushBusy = false; }
+}
+window.addEventListener('online', () => setTimeout(pushEnsure, 1500));
 // Push bei geschlossener App (Firebase Cloud Messaging): dieses Handy meldet sich mit seiner Kennung an, ein Server-Teil (functions/) sendet
 async function pushRegister(force) {
   try {
@@ -14851,6 +14862,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.81.8', d: '2026-12-11', i: [
+    ['b', 'Benachrichtigungen: Klappt die Anmeldung des Handys beim Start nicht (z. B. kein Netz), versucht es die App automatisch wieder, sobald Netz da ist oder du sie wieder öffnest.'],
+  ] },
   { v: '2.81.7', d: '2026-12-10', i: [
     ['b', 'Benachrichtigungen: Fehlt die Kennung des Handys auf dem Server, meldet sich das Handy jetzt beim Start und bei „Neu prüfen“ selbst wieder an. Kann der Status nicht geprüft werden (kein Netz), steht dort nicht mehr fälschlich „nicht aktiv“.'],
   ] },
