@@ -205,6 +205,23 @@ exports.pushPartyStart = onDocumentWritten({ ...opt, document: 'config/party' },
   await pushTo(uids, { title: '🪩 Partymodus gestartet', body: cut((a.byName || 'Ein Admin') + ' hat den Partymodus gestartet' + bis + '. Öffne die App und mach mit!', 120), go: '', tag: 'party' });
 });
 
+// Kritische Aktionen eines Getränke-Admins (aus dem Protokoll log/{id}) → Super-Admin
+const KRIT = {
+  getraenk: /^(legt Getränk|löscht Getränk)|aus dem Sortiment genommen|wieder im Sortiment|: Preis /,
+  buchung: /^(Zahlung gelöscht|löscht Antrag|löscht \d+ erledigte)|storniert/i,
+  tag: /^(löscht |verwirft )|öffnet .* wieder$/,
+  person: /^(entfernt (?!das Profilbild)(?!.* aus dem Bus-Check-in)|löscht den Eintrag|stellt .* wieder her|lehnt die Anmeldung|löscht Gruppe)/,
+  system: /^importiert/
+};
+exports.pushKritischeAktion = onDocumentCreated({ ...opt, document: 'log/{id}' }, async event => {
+  const l = event.data && event.data.data(); if (!l || !l.uid || !l.text) return;
+  if (SUPER_UIDS.includes(l.uid)) return;
+  const re = KRIT[l.type]; if (!re || !re.test(String(l.text))) return;
+  const u = await db.collection('users').doc(l.uid).get();
+  if (!u.exists || u.data().role !== 'admin') return; // nur Getränke-Admins
+  await pushTo(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin', tag: 'krit:' + event.params.id });
+});
+
 // 5. Neuer Korrekturantrag → Getränke-Admins und Super-Admin
 exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
