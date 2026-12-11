@@ -29,7 +29,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 
-module.exports = ({ db, REGION, SUPER_UIDS }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
   const opt = { region: REGION };
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -183,7 +183,8 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     cfg.docs.filter(d => d.id.startsWith('std')).forEach(d => { out.data.config[d.id] = bkOut(d.data()); });
     return { json: JSON.stringify(out), n: Object.keys(out.data.stunden || {}).length };
   }
-  async function saveBackup(prefix, name, by, keep) {
+  const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  async function saveBackup(prefix, name, by, keep, uid) { // jedes Backup steht auch im Protokoll (log, Typ backup → WexSuperAdmin)
     try {
       const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
       await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
@@ -192,10 +193,12 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('std backup delete', e))));
       await db.collection('config').doc('stdbackup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
       console.log('WexStunden-Backup ok', prefix + name, n, 'Einträge');
+      await bkLog('💾 Backup WexStunden erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Stunden-Einträge · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
       await pushTo(SUPER_UIDS, { title: '✅ WexStunden-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' }).catch(e => console.warn('std backup push', e));
       return 'backups/' + prefix + name + '.json';
     } catch (e) {
       console.error('WexStunden-Backup fehlgeschlagen', prefix + name, e);
+      await bkLog('⚠️ Backup WexStunden fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
       await pushTo(SUPER_UIDS, { title: '⚠️ WexStunden-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' }).catch(x => console.warn('std backup push', x));
       throw e;
     }
@@ -220,7 +223,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       if (!m) return res.status(401).json({ error: 'Nicht angemeldet' });
       const tok = await getAuth().verifyIdToken(m[1]).catch(() => null);
       if (!tok || !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' });
-      const file = await saveBackup('wexstunden-manuell-', stamp(), 'manuell (Server)', 30);
+      const file = await saveBackup('wexstunden-manuell-', stamp(), 'manuell (Server)', 30, tok.uid);
       res.json({ ok: true, file });
     } catch (e) { console.error('stdServerBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
   });

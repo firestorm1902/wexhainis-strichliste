@@ -40,7 +40,7 @@ const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
-Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS }));
+Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a) })); // bkLog erst weiter unten definiert, daher als Hülle
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();
@@ -385,8 +385,13 @@ async function buildBackup(by) {
   if (ms.exists) { const x = ms.data(); out.meta = { eggs: bkOut(x.eggs), epoch: bkOut(x.epoch) }; out.active = x.active || null; }
   return { json: JSON.stringify(out), n: Object.keys(out.data.scans || {}).length };
 }
+// Backup im Protokoll vermerken (Sammlung log, Typ backup – nur der Super-Admin liest sie; WexSuperAdmin → Protokoll → Backups).
+// Auch von functions/stundentracker.js genutzt (WexStunden-Backups).
+const bkLog = (text, uid) => db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }),
+  uid: uid || '', who: 'Server', type: 'backup', text: String(text).slice(0, 300) }).catch(e => console.warn('backup log', e));
+const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // Datei speichern, ältere mit gleichem Präfix aufräumen (die letzten „keep“ bleiben), Erinnerung in der App zurücksetzen
-async function saveBackup(prefix, name, by, keep) {
+async function saveBackup(prefix, name, by, keep, uid) {
   try {
     const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
     await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
@@ -395,10 +400,12 @@ async function saveBackup(prefix, name, by, keep) {
     await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
+    await bkLog('💾 Backup Strichliste erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
     await pushTo(SUPER_UIDS, { title: '✅ Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
       .then(st => console.log('backup push', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
+    await bkLog('⚠️ Backup Strichliste fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
     await pushTo(SUPER_UIDS, { title: '⚠️ Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
       .then(st => console.log('backup push', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
@@ -429,7 +436,7 @@ exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, as
     if (!tok || !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' });
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
     const name = 'manuell-' + stamp + '.json';
-    await saveBackup('manuell-', stamp, 'manuell (Server)', 30);
+    await saveBackup('manuell-', stamp, 'manuell (Server)', 30, tok.uid);
     res.json({ ok: true, file: 'backups/' + name });
   } catch (e) { console.error('serverBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
 });
