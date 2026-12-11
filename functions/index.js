@@ -194,6 +194,17 @@ exports.pushAufforderung = onDocumentWritten({ ...opt, document: 'payask/{uid}' 
   await pushTo([event.params.uid], { title: '📨 Zahlungsaufforderung', body: 'Bitte ' + eur(a.amt) + ' überweisen', go: 'konto', tag: 'myask' });
 });
 
+// Partymodus gestartet → alle freigeschalteten Mitglieder (außer dem, der ihn gestartet hat)
+exports.pushPartyStart = onDocumentWritten({ ...opt, document: 'config/party' }, async event => {
+  const a = event.data.after && event.data.after.data(); if (!a || a.on !== true) return;
+  const b = event.data.before && event.data.before.data();
+  if (b && b.on === true && b.t === a.t) return; // nur echter Start, keine Änderung der Effekte
+  if (a.until && Date.now() >= a.until) return;
+  const uids = (await activeUids()).filter(u => u !== a.by);
+  const bis = a.until ? ' (bis ' + new Date(a.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) + ' Uhr)' : '';
+  await pushTo(uids, { title: '🪩 Partymodus gestartet', body: cut((a.byName || 'Ein Admin') + ' hat den Partymodus gestartet' + bis + '. Öffne die App und mach mit!', 120), go: '', tag: 'party' });
+});
+
 // 5. Neuer Korrekturantrag → Getränke-Admins und Super-Admin
 exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
