@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.81.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9852,11 +9852,12 @@ function lgDelta(day, key, src) { // was noch abzubuchen bzw. zurückzubuchen is
 function lagerNeed() { return S.products.filter(p => !isOff(p) && p.min > 0 && stockOf(p) < p.min).map(p => ({ p, miss: p.min - stockOf(p) })); }
 function lagerSection() {
   const prods = S.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  const need = lagerNeed(), total = prods.reduce((a, p) => a + stockOf(p), 0);
+  const need = lagerNeed(), act = prods.filter(p => !isOff(p)), off = prods.filter(isOff), total = act.reduce((a, p) => a + stockOf(p), 0);
   let h = '<section><h2>Lager</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Bestand in Flaschen. Ändert sich nur über Buchungen: Wareneingang, Entnahme, Inventur – und pro Tag „aus dem Lager abbuchen“ / „Übrig zurück ins Lager“. Unter dem Mindestbestand landet ein Getränk auf der Nachkaufliste.</div>';
-  h += '<div class="tw"><table class="lgtab"><thead><tr><th>Getränk</th><th>Bestand</th><th>Mindest</th></tr></thead><tbody>' +
-    prods.map(p => { const st = stockOf(p), low = p.min > 0 && st < p.min; return '<tr><td>' + esc(p.name) + '</td><td class="' + (st <= 0 ? 'bad' : low ? 'warn' : 'good') + '"><b>' + esc(packTxt(p, st)) + '</b></td><td><input class="n" inputmode="numeric" data-min="' + p.id + '" value="' + (p.min || '') + '" placeholder="–" aria-label="Mindestbestand ' + esc(p.name) + '"></td></tr>'; }).join('') +
-    '</tbody><tfoot><tr><td>Summe</td><td>' + total + ' Fl.</td><td></td></tr></tfoot></table></div>';
+  const lgRow = p => { const st = stockOf(p), low = p.min > 0 && st < p.min; return '<tr><td>' + esc(p.name) + '</td><td class="' + (st <= 0 ? 'bad' : low ? 'warn' : 'good') + '"><b>' + esc(packTxt(p, st)) + '</b></td><td><input class="n" inputmode="numeric" data-min="' + p.id + '" value="' + (p.min || '') + '" placeholder="–" aria-label="Mindestbestand ' + esc(p.name) + '"></td></tr>'; };
+  const lgHead = '<table class="lgtab"><thead><tr><th>Getränk</th><th>Bestand</th><th>Mindest</th></tr></thead><tbody>';
+  h += '<div class="tw">' + lgHead + act.map(lgRow).join('') + '</tbody><tfoot><tr><td>Summe</td><td>' + total + ' Fl.</td><td></td></tr></tfoot></table></div>';
+  if (off.length) h += '<details class="pc" data-k="lgOff" style="opacity:.75"><summary><b>Nicht im Sortiment (' + off.length + ')</b><small>' + off.reduce((a, p) => a + stockOf(p), 0) + ' Fl. · ausgeblendet</small></summary><div class="tw">' + lgHead + off.map(lgRow).join('') + '</tbody></table></div></details>';
   // Buchen
   const pSel = $('lgP') ? $('lgP').value : (prods[0] || {}).id, pp = P(pSel) || prods[0];
   h += '<details class="pc" data-k="lgBook"' + (S.lgOpen ? ' open' : '') + '><summary><b>Buchen</b><small>Eingang, Entnahme, Inventur</small></summary>' +
@@ -14863,6 +14864,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.0', d: '2026-12-12', i: [
+    ['m', 'Lager: Getränke, die nicht mehr im Sortiment sind, stehen jetzt in einem eigenen eingeklappten Bereich „Nicht im Sortiment“ und zählen nicht mehr in der Summe.'] ] },
   { v: '2.81.9', d: '2026-12-11', i: [
     ['m', 'Kontakt & Feedback: Schreibt man nur „Arbeitsstunden“ (oder „Stundentracker“), öffnet sich die Stunden-App. Es wird keine Nachricht gesendet.']
   ] },
