@@ -1,0 +1,70 @@
+# Firestore- und Storage-Regeln automatisch veröffentlichen.
+# Maßgeblich sind firestore.rules und storage.rules im Repo firestorm1902/wexhainis-stundentracker (Branch main).
+# Alle 15 Minuten (und bei Änderung der Spiegel hier) wird verglichen: weicht die veröffentlichte Fassung ab, wird die Datei
+# aus dem Stundentracker-Repo veröffentlicht. Änderungen nur noch dort committen – nie direkt in der Firebase-Konsole.
+name: Regeln veröffentlichen
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main]
+    paths: ['firestore.rules', 'storage.rules', '.github/workflows/deploy-rules.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-rules
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT: wexhainis-getraenkestrichliste
+  BUCKET: wexhainis-getraenkestrichliste.firebasestorage.app
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: firestorm1902/wexhainis-stundentracker
+          ref: main
+          path: std
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/561283415943/locations/global/workloadIdentityPools/github/providers/github-repo
+          service_account: github-deploy@wexhainis-getraenkestrichliste.iam.gserviceaccount.com
+          token_format: access_token
+      - name: Mit veröffentlichten Regeln vergleichen
+        id: cmp
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          pub() { # $1 = Release-Name → Inhalt der veröffentlichten Regeln
+            n=$(curl -sf -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/projects/$PROJECT/releases/$1" | jq -r .rulesetName)
+            curl -sf -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/$n" | jq -r '.source.files[0].content'
+          }
+          same() { diff -q <(sed -e '$a\' "$1") <(sed -e '$a\' "$2") >/dev/null; }
+          pub cloud.firestore > pub-firestore.rules
+          pub "firebase.storage/$BUCKET" > pub-storage.rules
+          t=""
+          same pub-firestore.rules std/firestore.rules || t="firestore:rules"
+          same pub-storage.rules std/storage.rules || t="${t:+$t,}storage"
+          echo "targets=$t" >> "$GITHUB_OUTPUT"
+          if [ -z "$t" ]; then echo "::notice::Regeln sind aktuell – nichts zu tun"; else echo "::notice::Veröffentliche $t"; diff <(sed -e '$a\' pub-firestore.rules) <(sed -e '$a\' std/firestore.rules) | head -60 || true; fi
+      - uses: actions/setup-node@v5
+        if: steps.cmp.outputs.targets != ''
+        with:
+          node-version: 22
+      - name: Veröffentlichen
+        if: steps.cmp.outputs.targets != ''
+        working-directory: std
+        run: |
+          printf '{"firestore":{"rules":"firestore.rules"},"storage":[{"bucket":"%s","rules":"storage.rules"}]}' "$BUCKET" > firebase.json
+          npx --yes firebase-tools@15 deploy --only "${{ steps.cmp.outputs.targets }}" --project "$PROJECT" --non-interactive
+          echo "::notice::Veröffentlicht: ${{ steps.cmp.outputs.targets }}"
