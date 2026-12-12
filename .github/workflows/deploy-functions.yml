@@ -1,0 +1,37 @@
+# Server-Funktionen (functions/) automatisch in Firebase veröffentlichen, sobald auf main gepusht wird.
+# Anmeldung bei Google ohne gespeicherten Schlüssel (Workload Identity Federation), erlaubt nur für dieses Repo.
+# Einmalige Einrichtung: Dienstkonto github-deploy@… und Pool „github“ (siehe CLAUDE.md).
+name: Functions veröffentlichen
+
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'firebase.json']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/561283415943/locations/global/workloadIdentityPools/github/providers/github-repo
+          service_account: github-deploy@wexhainis-getraenkestrichliste.iam.gserviceaccount.com
+      - run: npm ci --no-audit --no-fund
+        working-directory: functions
+      - run: npx --yes firebase-tools@15 deploy --only functions --project wexhainis-getraenkestrichliste --non-interactive
