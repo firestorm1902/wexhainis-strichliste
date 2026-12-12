@@ -58,14 +58,18 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
     const item = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), t: now };
     await Promise.all(held.map(h => db.collection('stdPushHeld').doc(h.uid + '_' + h.key)
       .set({ uid: h.uid, key: h.key, until: h.until, items: FieldValue.arrayUnion(item) }, { merge: true }).catch(e => console.warn('stdPushHeld', e))));
-    if (!tokens.length) return;
+    // Statistik für die Server-Protokolle (von saveBackup als „std backup push …“ ausgegeben, sonst ignoriert)
+    const st = { an: list.length, ohneKennung: list.filter((u, i) => !snaps[i].exists || !(snaps[i].data().tokens || []).length).length, gesendet: tokens.length, zurueck: held.length, ok: 0, fehler: [] };
+    if (!tokens.length) return st;
     const data = { title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') };
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
       const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
       const dead = {};
+      st.ok += res.successCount;
       res.responses.forEach((r, k) => {
         const c = r.error && r.error.code;
+        if (c) st.fehler.push(c);
         if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
       });
       await Promise.all(Object.keys(dead).map(async u => {
@@ -73,6 +77,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
         if (s.exists) await ref.update({ tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) });
       }));
     }
+    return st;
   }
 
   const ex = {};
@@ -194,12 +199,14 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
       await db.collection('config').doc('stdbackup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
       console.log('WexStunden-Backup ok', prefix + name, n, 'Einträge');
       await bkLog('💾 Backup WexStunden erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Stunden-Einträge · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
-      await pushTo(SUPER_UIDS, { title: '✅ WexStunden-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' }).catch(e => console.warn('std backup push', e));
+      await pushTo(SUPER_UIDS, { title: '✅ WexStunden-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' })
+        .then(st => console.log('backup push WexStunden', JSON.stringify(st))).catch(e => console.warn('std backup push', e));
       return 'backups/' + prefix + name + '.json';
     } catch (e) {
       console.error('WexStunden-Backup fehlgeschlagen', prefix + name, e);
       await bkLog('⚠️ Backup WexStunden fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
-      await pushTo(SUPER_UIDS, { title: '⚠️ WexStunden-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' }).catch(x => console.warn('std backup push', x));
+      await pushTo(SUPER_UIDS, { title: '⚠️ WexStunden-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' })
+        .then(st => console.log('backup push WexStunden', JSON.stringify(st))).catch(x => console.warn('std backup push', x));
       throw e;
     }
   }
