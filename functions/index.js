@@ -1,3 +1,4 @@
+// Veröffentlichen: automatisch per GitHub Actions bei jedem Push auf main, der functions/ ändert (.github/workflows/deploy-functions.yml).
 /* Push-Nachrichten der Getränke-Strichliste (Firebase Cloud Messaging).
    Auslöser:
    1. Neuer Antrag auf Begleichung        → Kassenwart und Super-Admin
