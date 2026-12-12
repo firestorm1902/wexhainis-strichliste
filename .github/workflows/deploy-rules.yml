@@ -47,9 +47,10 @@ jobs:
         run: |
           pub() { # $1 = Release-Name → Inhalt der veröffentlichten Regeln
             n=$(curl -sf -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/projects/$PROJECT/releases/$1" | jq -r .rulesetName)
-            curl -sf -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/$n" | jq -r '.source.files[0].content'
+            curl -sf -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/$n" | jq -j '.source.files[0].content'
           }
-          same() { diff -q <(sed -e '$a\' "$1") <(sed -e '$a\' "$2") >/dev/null; }
+          norm() { sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$1" | sed -e '$a\'; } # Leerzeilen am Ende egal
+          same() { diff -q <(norm "$1") <(norm "$2") >/dev/null; }
           pub cloud.firestore > pub-firestore.rules
           pub "firebase.storage/$BUCKET" > pub-storage.rules
           t=""
