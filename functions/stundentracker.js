@@ -35,6 +35,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
   const dfmt = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : String(s || '');
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_'); // Kürzel der Kennung (wie in der App)
+  // Messung für die Verwaltung („Push-Gesundheit“): je Tag und Gerätetyp, wie viele Pushes zugestellt wurden und wie viele Kennungen ungültig waren (config/pushstats)
+  async function pushStatWrite(app, agg) {
+    const labs = Object.keys(agg); if (!labs.length) return;
+    const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), o = {};
+    labs.forEach(l => { const c = agg[l], k = l.replace(/[./\[\]*`~]/g, ' ').slice(0, 60); o[k] = {}; if (c.ok) o[k].ok = FieldValue.increment(c.ok); if (c.stale) o[k].stale = FieldValue.increment(c.stale); });
+    await db.collection('config').doc('pushstats').set({ days: { [day]: { [app]: o } } }, { merge: true }).catch(e => console.warn('pushstats', e));
+  }
   const ok = u => !u.blocked && !u.stdBlock && !u.deleted && !u.pending && u.std === true;
   async function stdUids(filter) {
     const s = await db.collection('users').get();
@@ -65,6 +72,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
       st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
     if (!tokens.length) return st;
     const data = { title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') };
+    const agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
       const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -72,6 +80,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
       st.ok += res.successCount;
       res.responses.forEach((r, k) => {
         const c = r.error && r.error.code;
+        const L = labOf(owner[chunk[k]], chunk[k]); (agg[L] = agg[L] || { ok: 0, stale: 0 }); if (!c) agg[L].ok++; else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') agg[L].stale++;
         if (c) st.fehler.push(c);
         if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
@@ -85,6 +94,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
         if (s.exists) { const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); }); await ref.update(up); }
       }));
     }
+    await pushStatWrite('std', agg);
     return st;
   }
 

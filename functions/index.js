@@ -68,6 +68,13 @@ async function holdPushes(held, p) {
     .set({ uid: h.uid, key: h.key, until: h.until, items: FieldValue.arrayUnion(item) }, { merge: true })
     .catch(e => console.warn('pushHeld', e))));
 }
+// Messung für die Verwaltung („Push-Gesundheit“): je Tag und Gerätetyp, wie viele Pushes zugestellt wurden und wie viele Kennungen ungültig waren (config/pushstats)
+async function pushStatWrite(app, agg) {
+  const labs = Object.keys(agg); if (!labs.length) return;
+  const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), o = {};
+  labs.forEach(l => { const c = agg[l], k = l.replace(/[./\[\]*`~]/g, ' ').slice(0, 60); o[k] = {}; if (c.ok) o[k].ok = FieldValue.increment(c.ok); if (c.stale) o[k].stale = FieldValue.increment(c.stale); });
+  await db.collection('config').doc('pushstats').set({ days: { [day]: { [app]: o } } }, { merge: true }).catch(e => console.warn('pushstats', e));
+}
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
   const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
@@ -88,6 +95,7 @@ async function pushTo(uids, p) {
     st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
   if (!tokens.length) return st;
   const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') };
+  const agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
     const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -96,6 +104,7 @@ async function pushTo(uids, p) {
     st.ok += res.successCount;
     res.responses.forEach((r, k) => {
       const c = r.error && r.error.code;
+      const L = labOf(owner[chunk[k]], chunk[k]); (agg[L] = agg[L] || { ok: 0, stale: 0 }); if (!c) agg[L].ok++; else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') agg[L].stale++;
       if (c) st.fehler.push(c);
       if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
@@ -109,6 +118,7 @@ async function pushTo(uids, p) {
       if (s.exists) { const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); }); await ref.update(up); }
     }));
   }
+  await pushStatWrite('sl', agg);
   return st;
 }
 
