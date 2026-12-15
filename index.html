@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5426,9 +5426,25 @@ $('acctClose').addEventListener('click', () => acctPanel(false));
 $('avPick').addEventListener('click', () => $('avIn').click());
 $('avShot').addEventListener('click', () => $('avCam').click());
 $('txBtn').addEventListener('click', () => txMode(!txEdit));
+// Beim Abmelden: Kennung dieses Handys vom Server entfernen, sonst kommen Pushes weiter an
+async function pushUnregister() {
+  try {
+    if (!S.user || window.__DEMO) return;
+    let mark = ''; try { mark = localStorage.getItem('strichliste_pushtok') || ''; } catch (e) {}
+    const pre = S.user.uid + ':';
+    if (mark.startsWith(pre)) {
+      const tok = mark.slice(pre.length), ref = dref('pushTokens', S.user.uid), snap = await F.getDoc(ref);
+      if (snap.exists() && Array.isArray(snap.data().tokens)) await F.setDoc(ref, { tokens: snap.data().tokens.filter(x => x !== tok), t: Date.now() });
+    }
+    try { localStorage.removeItem('strichliste_pushtok'); } catch (e) {}
+    pushOkAt = 0;
+    try { const mm = await import(FB + 'firebase-messaging.js'); if (await mm.isSupported()) await mm.deleteToken(mm.getMessaging(F.getApp())); } catch (e) {}
+  } catch (e) { console.warn('push abmelden', e); }
+}
 async function logout() {
   if (S.pending && !await ask(S.pending + ' Buchungen sind noch nicht gesendet und gehen beim Abmelden verloren. Trotzdem abmelden?')) return;
   if (cam.on) camStop();
+  try { await Promise.race([pushUnregister(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   stopAdminListeners(); stopUserListeners();
   await F.signOut(auth); hidePasswords(); setView('scan');
 }
@@ -14864,6 +14880,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.1', d: '2026-12-15', i: [
+    ['b', 'Abmelden: Das Handy meldet sich dabei auch von den Push-Benachrichtigungen ab. Vorher kamen Pushes weiter an, obwohl man abgemeldet war. Nach dem erneuten Anmelden sind sie automatisch wieder da.'] ] },
   { v: '2.82.0', d: '2026-12-12', i: [
     ['m', 'Lager: Getränke, die nicht mehr im Sortiment sind, stehen jetzt in einem eigenen eingeklappten Bereich „Nicht im Sortiment“ und zählen nicht mehr in der Summe.'] ] },
   { v: '2.81.9', d: '2026-12-11', i: [
