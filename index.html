@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4795,31 +4795,6 @@ function listenDayScans() {
 function fire(p, what) { p.catch(err => { console.error(what, err); toast((err && err.code === 'permission-denied' ? 'Keine Berechtigung: ' : 'Fehler: ') + what); }); }
 /* ---------- Protokoll (nur der Super-Admin kann es lesen, niemand ändern) ---------- */
 const LOG_TYPES = [['person', 'Mitglieder'], ['buchung', 'Buchungen'], ['einladen', 'Einladen & Zählen'], ['getraenk', 'Getränke'], ['tag', 'Tage'], ['egg', 'Easter Eggs'], ['system', 'System']];
-// Test-Push an ein Mitglied (nur Super-Admin): Der Server sendet an alle gespeicherten Geräte und meldet je App zurück, was angekommen ist
-async function pushTestRun(uid, btn) {
-  if (!S.isSuper || !S.user || btn && btn.disabled) return;
-  const nm = uname(uid) || 'Person'; if (btn) btn.disabled = true;
-  const ref = dref('log', newId('log'));
-  try {
-    await F.setDoc(ref, { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'pushtest', to: uid, text: 'Test-Push an ' + nm });
-    toast('Test-Push wird gesendet …');
-    const res = await new Promise(done => {
-      let last = null, un = null; const fin = () => { try { un && un(); } catch (e) {} clearTimeout(tm); done(last); };
-      const tm = setTimeout(fin, 25000);
-      un = F.onSnapshot(ref, snap => { const d = snap.data(); last = d && d.res || last; if (last && last.sl && last.std) fin(); }, () => fin());
-    });
-    try { await F.deleteDoc(ref); } catch (e) {}
-    const line = (app, r) => {
-      if (!r) return app + ': keine Antwort vom Server (Funktion nicht bereit?)';
-      if (r.fehler && r.fehler.some(c => /^intern/.test(c))) return app + ': Fehler im Server (' + r.fehler[0] + ')';
-      const stale = (r.fehler || []).filter(c => /not-registered|invalid-registration/.test(c)).length, other = (r.fehler || []).filter(c => !/not-registered|invalid-registration/.test(c));
-      if (!r.gesendet && !r.zurueck) return app + ': keine Push-Kennung gespeichert – die Person muss die App öffnen (und Benachrichtigungen erlauben)';
-      return app + ': ' + (r.gesendet || 0) + ' Gerät(e) angeschrieben, ' + (r.ok || 0) + ' zugestellt' + (stale ? ', ' + stale + ' veraltet (entfernt)' : '') + (r.zurueck ? ', ' + r.zurueck + ' wegen „Nicht stören“ zurückgehalten' : '') + (other.length ? ', Fehler: ' + other.join(', ') : '');
-    };
-    await ask(line('Strichliste', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '.', { title: '🔔 Test-Push an ' + nm, ok: 'OK', cancel: 'Schließen', danger: false });
-  } catch (e) { console.warn('pushtest', e); toast('Test-Push nicht möglich'); }
-  if (btn) btn.disabled = false;
-}
 function logEv(type, text, dayId) {
   if (!S.user || !db) return;
   fire(F.setDoc(dref('log', newId('log')), Object.assign({ t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || S.user.email || '').slice(0, 40), type, text: String(text).slice(0, 300) }, dayId ? { day: dayId } : {})), 'Protokoll'); // who = eigener Profilname (Regeln prüfen das); Betroffene stehen im Text
@@ -9823,7 +9798,6 @@ function renderAdmin() {
             (u.email ? '<button class="b sm" data-act="resetPw" data-id="' + u.uid + '">Passwort-Mail senden</button>' : '') +
             '<button class="b sm dng" data-act="removeUser" data-id="' + u.uid + '">Aus Strichliste entfernen</button></div>';
         }
-        if (S.isSuper) inner += '<div class="full row" style="margin-top:0"><button class="b sm" data-act="pushTestUser" data-id="' + u.uid + '">🔔 Test-Push senden</button><small style="color:var(--mu);align-self:center">an alle Geräte dieser Person (Strichliste und WexStunden)</small></div>';
         if (S.isSuper) inner += '<div class="full row" style="margin-top:0"><button class="b sm" data-act="dsExport" data-id="' + u.uid + '">📄 Datenauskunft (ZIP)</button><small style="color:var(--mu);align-self:center">alle gespeicherten Daten dieser Person</small></div>';
         if (AV[u.uid] && AV[u.uid].img) inner += '<div class="full row" style="margin-top:0;align-items:center">' + avatarHTML(u.uid, u.name, 64) + '<button class="b sm dng" data-act="delAv" data-id="' + u.uid + '">Profilbild entfernen</button></div>';
         return '<details class="pc" data-pn="' + esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase()) + '"' + (persHit(u.name, u.email) ? '' : ' hidden') + ' data-k="u' + u.uid + '"><summary><span style="display:flex;align-items:center">' + avatarHTML(u.uid, u.name, 32) + '<span class="unm"><b>' + esc(u.name || '(ohne Namen)') + '</b>' + (SEEN ? (sn => '<small class="seen' + (seenIsOn(sn) ? ' on">online' : '">' + (sn ? seenFmt(sn.open) : 'noch nicht erfasst')) + '</small>')(seenOf(u.uid)) : '') + '</span></span><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + badges + '</span></summary><div class="grid2">' + inner + '</div></details>';
@@ -14118,7 +14092,6 @@ adminBody.addEventListener('click', async e => {
     logEv('person', (a === 'block' ? 'sperrt ' : 'entsperrt ') + u.name + ' für die Strichliste');
     toast(a === 'block' ? u.name + ' für die Strichliste gesperrt' : u.name + ' entsperrt');
   }
-  else if (a === 'pushTestUser' && S.isSuper) pushTestRun(id, b);
   else if (a === 'dsExport' && S.isSuper) dsExport(id);
   else if (a === 'resetPw') {
     const u = S.users[id]; if (!u || !u.email) return;
@@ -14907,8 +14880,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
-  { v: '2.82.2', d: '2026-12-15', i: [
-    ['m', 'Personen (nur Super-Admin): Mit „🔔 Test-Push senden“ schickt der Server einen Test an alle Geräte einer Person und zeigt je App, wie viele angeschrieben und zugestellt wurden und wie viele Kennungen veraltet waren.'] ] },
+  { v: '2.82.3', d: '2026-12-15', i: [
+    ['m', 'Der Test-Push je Mitglied liegt jetzt in der Verwaltung (WexSuperAdmin), nicht mehr hier.'] ] },
   { v: '2.82.1', d: '2026-12-15', i: [
     ['b', 'Abmelden: Das Handy meldet sich dabei auch von den Push-Benachrichtigungen ab. Vorher kamen Pushes weiter an, obwohl man abgemeldet war. Nach dem erneuten Anmelden sind sie automatisch wieder da.'] ] },
   { v: '2.82.0', d: '2026-12-12', i: [
