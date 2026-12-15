@@ -74,7 +74,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
       });
       await Promise.all(Object.keys(dead).map(async u => {
         const ref = db.collection('stdPushTokens').doc(u), s = await ref.get();
-        if (s.exists) await ref.update({ tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) });
+        if (s.exists) { const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); }); await ref.update(up); }
       }));
     }
     return st;
