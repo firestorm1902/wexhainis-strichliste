@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.82.7';
+const VERSION = 'strichliste-v2.82.8';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -56,7 +56,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'wex-diag').map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -116,4 +116,12 @@ self.addEventListener('notificationclick', event => {
     const map = { admin: 'admin', myreq: 'req', mymsg: 'msg', konto: 'konto', kasse: 'kasse' };
     return self.clients.openWindow('./' + (map[go] ? '?go=' + map[go] : ''));
   }));
+});
+
+// Fehlersuche: Ersetzt das System das Push-Abo (z. B. nach einem Neustart), merkt sich das der Service Worker; die App meldet es beim nächsten Öffnen
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => { try {
+    const c = await caches.open('wex-diag'), k = self.registration.scope + '__diag', r = await c.match(k), a = r ? await r.json() : [];
+    a.push({ t: Date.now(), n: event.newSubscription ? 1 : 0 }); await c.put(k, new Response(JSON.stringify(a.slice(-5))));
+  } catch (e) {} })());
 });
