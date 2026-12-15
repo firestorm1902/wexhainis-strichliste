@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.10'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.11'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10661,6 +10661,7 @@ function shipOpen() {
   sub(F.query(col('shipgames'), F.where('a', '==', uid)), snap => { SH.gA = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
   sub(F.query(col('shipgames'), F.where('b', '==', uid)), snap => { SH.gB = snap.docs.map(d => Object.assign({ id: d.id }, shClean(d.data()))).filter(x => !x.gm || x.gm === 'ship'); shipSync(); });
   shipBeat(); SH.timers.push(setInterval(shipBeat, 15000), setInterval(shipRender, 10000));
+  if (SH_IOS) SH.timers.push(setInterval(shipPoll, 2500));
   shipRender();
 }
 function shipClose() {
@@ -10668,6 +10669,22 @@ function shipClose() {
   SH.unsubs.forEach(u => { try { u(); } catch (e) {} }); SH.timers.forEach(clearInterval);
   F.deleteDoc(dref('shiplobby', SH.uid)).catch(() => {});
   SH = null; const el = $('ship'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.style.overflow = '';
+}
+// iOS-Safari: Der Echtzeit-Kanal von Firestore kommt dort oft verzögert an. Während einer Runde deshalb zusätzlich alle 2,5 s direkt beim Server nachfragen.
+const SH_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function shipPoll() {
+  const s = SH; if (!s || !s.game || s.game.st === 'done' || document.hidden || s.polling) return;
+  const g = s.game; s.polling = true;
+  try {
+    const d = await F.getDocFromServer(dref('shipgames', g.id));
+    if (SH !== s || !d.exists()) return;
+    const n = Object.assign({ id: d.id }, shClean(d.data()));
+    if ((n.tu || 0) > (g.tu || 0) || n.st !== g.st) {
+      const put = arr => { const i = arr.findIndex(x => x.id === n.id); if (i >= 0) arr[i] = n; return i >= 0; };
+      if (!put(s.gA)) put(s.gB);
+      shipSync();
+    }
+  } catch (e) {} finally { if (SH === s) s.polling = false; }
 }
 function shipBeat() {
   if (!SH) return; const g = SH.game, now = Date.now();
@@ -14948,6 +14965,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.11', d: '2026-12-15', i: [
+    ['b', 'Schiffe versenken: Auf dem iPhone/iPad (Safari) kam der Zug des Gegners oft verzögert an. Während einer Runde fragt das Spiel dort jetzt zusätzlich alle paar Sekunden direkt beim Server nach.'] ] },
   { v: '2.82.10', d: '2026-12-15', i: [
     ['n', 'Push: Löscht der Browser das Push-Abo (z. B. Chrome nach einem Handy-Neustart), meldet sich das Handy im Hintergrund wieder an – ohne dass die App geöffnet werden muss (sofern Chrome die Hintergrund-Prüfung erlaubt).'] ] },
   { v: '2.82.9', d: '2026-12-15', i: [
