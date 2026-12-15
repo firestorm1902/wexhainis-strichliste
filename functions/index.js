@@ -41,7 +41,8 @@ const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
-Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a) })); // bkLog erst weiter unten definiert, daher als Hülle
+const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
+Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks })); // bkLog erst weiter unten definiert, daher als Hülle
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();
@@ -75,7 +76,7 @@ async function pushTo(uids, p) {
   const now = Date.now(), owner = {}, tokens = [], held = [];
   snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
     if (typeof t !== 'string' || owner[t]) return;
-    const end = (dnd[s.id] || {})[dKey(t)];
+    const end = p.noDnd ? 0 : (dnd[s.id] || {})[dKey(t)]; // noDnd: Test-Push ignoriert „Nicht stören“
     if (end > now) { held.push({ uid: s.id, key: dKey(t), until: end }); return; }
     owner[t] = s.id; tokens.push(t);
   }); });
@@ -484,3 +485,41 @@ async function stripToken(o) {
 const stOpt = { region: REGION, bucket: BUCKET };
 exports.backupTokenEntfernen = onObjectMetadataUpdated(stOpt, ev => stripToken(ev.data).catch(e => console.warn('token', ev.data && ev.data.name, e)));
 exports.backupTokenNeu = onObjectFinalized(stOpt, ev => stripToken(ev.data).catch(e => console.warn('token', ev.data && ev.data.name, e)));
+
+// 15. Test-Push an den Super-Admin (WexSuperAdmin → Online → Test-Push). Einstellungen in config/pushtest:
+//     { on, times: ['08:00', …], days: [1..7] (1 = Montag), apps: ['sl', 'std'], now: ms (Knopf „Jetzt senden“) }
+//     Geplant: alle 15 Minuten prüfen, ob eine Uhrzeit fällig ist (Fenster 20 Min., jeder Termin nur einmal, Stand in pushState/testpush).
+//     „Nicht stören“ gilt nicht. Ergebnis im Server-Protokoll („test push …“) und im Protokoll (log, Typ system).
+const TP_APP = { sl: 'WexGetränke', std: 'WexStunden' };
+async function sendTestPush(cfg, why) {
+  const apps = (Array.isArray(cfg.apps) && cfg.apps.length ? cfg.apps : ['sl']).filter(a => TP_APP[a]), res = [];
+  for (const a of apps) {
+    const fn = a === 'std' ? hooks.stdPushTo : pushTo;
+    let st = null;
+    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true }) : null; }
+    catch (e) { st = { fehler: [String(e && e.code || e)] }; }
+    console.log('test push', TP_APP[a], JSON.stringify(st || {}));
+    res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt)' : ''));
+  }
+  await db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), uid: '', who: 'Server', type: 'system',
+    text: cut('🔔 Test-Push (' + why + ') – ' + res.join(' · '), 300) }).catch(e => console.warn('test push log', e));
+}
+exports.pushTestGeplant = onSchedule({ region: REGION, schedule: 'every 15 minutes', timeZone: 'Europe/Berlin' }, async () => {
+  const s = await db.collection('config').doc('pushtest').get(); if (!s.exists) return;
+  const c = s.data(); if (!c.on || !Array.isArray(c.times) || !c.times.length) return;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday], days = Array.isArray(c.days) && c.days.length ? c.days.map(Number) : [1, 2, 3, 4, 5, 6, 7];
+  if (!days.includes(wd)) return;
+  const nowM = +p.hour * 60 + +p.minute, date = p.year + '-' + p.month + '-' + p.day;
+  const due = c.times.filter(t => /^\d{2}:\d{2}$/.test(t)).filter(t => { const m = +t.slice(0, 2) * 60 + +t.slice(3); return nowM >= m && nowM < m + 20; });
+  if (!due.length) return;
+  const ref = db.collection('pushState').doc('testpush'), st = await ref.get(), sent = (st.exists && st.data().sent) || [];
+  const todo = due.filter(t => !sent.includes(date + ' ' + t)); if (!todo.length) return;
+  await ref.set({ sent: sent.concat(todo.map(t => date + ' ' + t)).slice(-50) });
+  await sendTestPush(c, 'geplant ' + todo.join(', ') + ' Uhr');
+});
+exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
+  const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};
+  if (!a.now || a.now === b.now || Date.now() - a.now > 5 * 60000) return;
+  await sendTestPush(a, 'manuell');
+});

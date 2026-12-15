@@ -29,7 +29,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 
-module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }) => {
   const opt = { region: REGION };
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -51,7 +51,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
     const now = Date.now(), owner = {}, tokens = [], held = [];
     snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
       if (typeof t !== 'string' || owner[t]) return;
-      const end = (dnd[s.id] || {})[dKey(t)];
+      const end = p.noDnd ? 0 : (dnd[s.id] || {})[dKey(t)]; // noDnd: Test-Push ignoriert „Nicht stören“
       if (end > now) { held.push({ uid: s.id, key: dKey(t), until: end }); return; }
       owner[t] = s.id; tokens.push(t);
     }); });
@@ -278,5 +278,6 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
     const keys = Object.keys(a).filter(k => (+a[k] || 0) <= now && (+b[k] || 0) > now);
     await Promise.all(keys.map(async k => { const ref = db.collection('stdPushHeld').doc(event.params.uid + '_' + k), s = await ref.get(); if (s.exists) await flushHeld(ref, s); }));
   });
+  hooks.stdPushTo = pushTo; // für den Test-Push in index.js
   return ex;
 };
