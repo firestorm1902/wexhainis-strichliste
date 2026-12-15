@@ -81,6 +81,14 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
   }
 
   const ex = {};
+  // Test-Push je Mitglied (siehe pushTestStrichliste in index.js): Ergebnis für WexStunden kommt in res.std zurück
+  ex.stdPushTest = onDocumentCreated({ ...opt, document: 'log/{id}' }, async event => {
+    const l = event.data && event.data.data(); if (!l || l.type !== 'pushtest' || !l.to || !SUPER_UIDS.includes(l.uid)) return;
+    let res;
+    try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (WexStunden)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'std-test:' + event.params.id }); }
+    catch (e) { res = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
+    await event.data.ref.set({ res: { std: res || {} } }, { merge: true });
+  });
   // 1. Neuer Eintrag wartet auf Genehmigung
   ex.stdPushNeuerEintrag = onDocumentCreated({ ...opt, document: 'stunden/{id}' }, async event => {
     const e = event.data && event.data.data(); if (!e || e.status !== 'offen') return;

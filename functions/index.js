@@ -223,6 +223,15 @@ exports.pushKritischeAktion = onDocumentCreated({ ...opt, document: 'log/{id}' }
   await pushTo(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin', tag: 'krit:' + event.params.id });
 });
 
+// Test-Push je Mitglied: der Super-Admin legt in der App ein Protokoll-Dokument (type 'pushtest', to = Ziel) an; Ergebnis kommt in res.sl zurück
+exports.pushTestStrichliste = onDocumentCreated({ ...opt, document: 'log/{id}' }, async event => {
+  const l = event.data && event.data.data(); if (!l || l.type !== 'pushtest' || !l.to || !SUPER_UIDS.includes(l.uid)) return;
+  let res;
+  try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (Strichliste)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'test:' + event.params.id }); }
+  catch (e) { res = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
+  await event.data.ref.set({ res: { sl: res || {} } }, { merge: true });
+});
+
 // 5. Neuer Korrekturantrag → Getränke-Admins und Super-Admin
 exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
