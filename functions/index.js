@@ -97,7 +97,12 @@ async function pushTo(uids, p) {
     res.responses.forEach((r, k) => {
       const c = r.error && r.error.code;
       if (c) st.fehler.push(c);
-      if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+      if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
+        (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+        // welches Gerät und wie lange angemeldet – für die Fehlersuche im Protokoll
+        const sn = snaps.find(x => x.id === owner[chunk[k]]), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(chunk[k])] : null;
+        (st.alt = st.alt || []).push(dv && dv.n ? dv.n + ', angemeldet vor ' + Math.round((Date.now() - (+dv.t || Date.now())) / 60000) + ' Min' : 'ältere Anmeldung ohne Angaben');
+      }
     });
     await Promise.all(Object.keys(dead).map(async u => {
       const ref = db.collection('pushTokens').doc(u), s = await ref.get();
@@ -499,7 +504,7 @@ async function sendTestPush(cfg, why) {
     try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true }) : null; }
     catch (e) { st = { fehler: [String(e && e.code || e)] }; }
     console.log('test push', TP_APP[a], JSON.stringify(st || {}));
-    res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt)' : ''));
+    res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt' + (st.alt && st.alt.length ? ': ' + st.alt.join('; ') : '') + ')' : ''));
   }
   await db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), uid: '', who: 'Server', type: 'system',
     text: cut('🔔 Test-Push (' + why + ') – ' + res.join(' · '), 300) }).catch(e => console.warn('test push log', e));

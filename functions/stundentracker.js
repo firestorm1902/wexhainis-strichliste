@@ -73,7 +73,12 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
       res.responses.forEach((r, k) => {
         const c = r.error && r.error.code;
         if (c) st.fehler.push(c);
-        if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+        if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
+        (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+        // welches Gerät und wie lange angemeldet – für die Fehlersuche im Protokoll
+        const sn = snaps.find(x => x.id === owner[chunk[k]]), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(chunk[k])] : null;
+        (st.alt = st.alt || []).push(dv && dv.n ? dv.n + ', angemeldet vor ' + Math.round((Date.now() - (+dv.t || Date.now())) / 60000) + ' Min' : 'ältere Anmeldung ohne Angaben');
+      }
       });
       await Promise.all(Object.keys(dead).map(async u => {
         const ref = db.collection('stdPushTokens').doc(u), s = await ref.get();
