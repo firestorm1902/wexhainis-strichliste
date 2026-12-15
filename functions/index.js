@@ -509,7 +509,7 @@ async function sendTestPush(cfg, why) {
   await db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), uid: '', who: 'Server', type: 'system',
     text: cut('🔔 Test-Push (' + why + ') – ' + res.join(' · '), 300) }).catch(e => console.warn('test push log', e));
 }
-exports.pushTestGeplant = onSchedule({ region: REGION, schedule: 'every 15 minutes', timeZone: 'Europe/Berlin' }, async () => {
+exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *', timeZone: 'Europe/Berlin' }, async () => {
   const s = await db.collection('config').doc('pushtest').get(); if (!s.exists) return;
   // Lebenszeichen: wann der Server zuletzt geprüft hat (Anzeige in der Verwaltung)
   await s.ref.set({ tick: Date.now() }, { merge: true }).catch(e => console.warn('tick', e));
