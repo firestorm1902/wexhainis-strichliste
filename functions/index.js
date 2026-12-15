@@ -75,6 +75,19 @@ async function pushStatWrite(app, agg) {
   labs.forEach(l => { const c = agg[l], k = l.replace(/[./\[\]*`~]/g, ' ').slice(0, 60); o[k] = {}; if (c.ok) o[k].ok = FieldValue.increment(c.ok); if (c.stale) o[k].stale = FieldValue.increment(c.stale); });
   await db.collection('config').doc('pushstats').set({ days: { [day]: { [app]: o } } }, { merge: true }).catch(e => console.warn('pushstats', e));
 }
+// Meldungen an den Super-Admin: zuerst Strichliste-Geräte, danach zusätzlich Geräte, die nur in WexStunden angemeldet sind
+// (z. B. wenn nach einem Neustart nur eine App wieder angemeldet ist). Geräte mit derselben Bezeichnung wie ein Strichliste-Gerät bekommen es nicht doppelt.
+async function pushSuper(uids, p) {
+  const st = await pushTo(uids, p);
+  try {
+    if (hooks.stdPushTo) {
+      const sn = await Promise.all([...new Set(uids)].filter(Boolean).map(u => db.collection('pushTokens').doc(u).get())), labs = [];
+      sn.forEach(s => { if (s.exists) Object.values(s.data().devs || {}).forEach(d => { if (d && d.n) labs.push(d.n); }); });
+      st.std = await hooks.stdPushTo(uids, { ...p, go: '', skipLabels: labs });
+    }
+  } catch (e) { console.warn('pushSuper', e); }
+  return st;
+}
 const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (st.fehler || []).length, h: st.zurueck || 0 }); // Ergebnis eines Push für den Posteingang (WexSuperAdmin)
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
@@ -155,15 +168,15 @@ exports.pushKontoAenderung = onDocumentUpdated({ ...opt, document: 'users/{uid}'
   const bl = x => !!(x.blocked || x.slBlock);
   if (!bl(b) && bl(a)) {
     await pushTo([uid], { title: 'Konto gesperrt', body: 'Dein Zugang zur Strichliste wurde gesperrt.', go: '', tag: 'acct:' + uid });
-    await pushTo(sup, { title: 'Konto gesperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+    await pushSuper(sup, { title: 'Konto gesperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
   } else if (bl(b) && !bl(a)) {
     await pushTo([uid], { title: 'Konto entsperrt', body: 'Du kannst die Strichliste wieder nutzen.', go: '', tag: 'acct:' + uid });
-    await pushTo(sup, { title: 'Konto entsperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+    await pushSuper(sup, { title: 'Konto entsperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
   }
   if ((b.role || '') !== (a.role || '') && !a.pending) {
     const r = x => ROLE_LABEL[x || ''] || String(x);
     await pushTo([uid], { title: 'Neue Rolle', body: 'Du bist jetzt: ' + r(a.role), go: '', tag: 'role:' + uid });
-    await pushTo(sup, { title: 'Rolle geändert', body: nm + ': ' + r(b.role) + ' → ' + r(a.role), go: 'admin', tag: 'role-s:' + uid });
+    await pushSuper(sup, { title: 'Rolle geändert', body: nm + ': ' + r(b.role) + ' → ' + r(a.role), go: 'admin', tag: 'role-s:' + uid });
   }
 });
 
@@ -240,7 +253,7 @@ exports.pushKritischeAktion = onDocumentCreated({ ...opt, document: 'log/{id}' }
   const re = KRIT[l.type]; if (!re || !re.test(String(l.text))) return;
   const u = await db.collection('users').doc(l.uid).get();
   if (!u.exists || u.data().role !== 'admin') return; // nur Getränke-Admins
-  await pushTo(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin', tag: 'krit:' + event.params.id });
+  await pushSuper(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin', tag: 'krit:' + event.params.id });
 });
 
 // Test-Push je Mitglied: der Super-Admin legt in der App ein Protokoll-Dokument (type 'pushtest', to = Ziel) an; Ergebnis kommt in res.sl zurück
@@ -279,8 +292,9 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
   const m = event.data && event.data.data(); if (!m) return;
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
-  const st = await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
-  await event.data.ref.update({ 'pushSt.sl': pst(st) }).catch(e => console.warn('pushSt', e));
+  // Nachrichten aus WexStunden gehen schon über deren eigene Funktion an die WexStunden-Geräte
+  const st = await (/^WexStunden/.test(String(m.info || '')) ? pushTo : pushSuper)(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  await event.data.ref.update(Object.assign({ 'pushSt.sl': pst(st) }, st.std ? { 'pushSt.std': pst(st.std) } : {})).catch(e => console.warn('pushSt', e));
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !a.replyAt || a.replyAt === b.replyAt) return;
@@ -416,7 +430,7 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
   const every = +c.every || 0, t = +c.t || 0;
   if (every <= 0 || Date.now() - t <= every * 864e5) return;
   const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
-  await pushTo(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin', tag: 'backup-due' });
+  await pushSuper(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin', tag: 'backup-due' });
 });
 
 // 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
@@ -450,12 +464,12 @@ async function saveBackup(prefix, name, by, keep, uid) {
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
     await bkLog('💾 Backup Strichliste erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
-    await pushTo(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
+    await pushSuper(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
     await bkLog('⚠️ Backup Strichliste fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
-    await pushTo(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
+    await pushSuper(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
   }
