@@ -628,11 +628,19 @@ service cloud.firestore {
     // Push-Kennungen der Handys für WexStunden (eigener Service Worker, daher getrennt von pushTokens der Strichliste)
     match /stdPushTokens/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow read: if isSuper();
+      allow read, delete: if isSuper();
+      // devs: je Gerät Bezeichnung und Anmeldezeit (Schlüssel = letzte 16 Zeichen der Kennung), nur zur Anzeige in der Verwaltung
       allow create, update: if (isSuper() || stdActive()) && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['tokens', 't'])
+        && request.resource.data.keys().hasOnly(['tokens', 't', 'devs'])
         && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
-        && request.resource.data.t is number;
+        && request.resource.data.t is number
+        && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
+      // Super-Admin darf einzelne Geräte (oder alle) aus der Liste einer Person entfernen
+      allow update: if isSuper()
+        && request.resource.data.keys().hasOnly(['tokens', 't', 'devs'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
+        && request.resource.data.t is number
+        && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
     }
     // Während „Nicht stören“ zurückgehaltene Push-Nachrichten – nur der Server (Cloud Functions) liest und schreibt
     match /stdPushHeld/{id} { allow read, write: if false; }
@@ -799,11 +807,19 @@ service cloud.firestore {
 
     match /pushTokens/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow read: if isSuper();
+      allow read, delete: if isSuper();
+      // devs: je Gerät Bezeichnung und Anmeldezeit (Schlüssel = letzte 16 Zeichen der Kennung), nur zur Anzeige in der Verwaltung
       allow create, update: if slActive() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['tokens', 't'])
+        && request.resource.data.keys().hasOnly(['tokens', 't', 'devs'])
         && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
-        && request.resource.data.t is number;
+        && request.resource.data.t is number
+        && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
+      // Super-Admin darf einzelne Geräte (oder alle) aus der Liste einer Person entfernen
+      allow update: if isSuper()
+        && request.resource.data.keys().hasOnly(['tokens', 't', 'devs'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
+        && request.resource.data.t is number
+        && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
     }
 
     match /shiplobby/{uid} {
