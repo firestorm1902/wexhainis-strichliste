@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.10'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5437,6 +5437,7 @@ async function pushUnregister() {
       if (snap.exists() && Array.isArray(snap.data().tokens)) { const dv = Object.assign({}, snap.data().devs || {}); delete dv[pushDevKey(tok)]; await F.setDoc(ref, { tokens: snap.data().tokens.filter(x => x !== tok), t: Date.now(), devs: dv }); }
     }
     try { localStorage.removeItem('strichliste_pushtok'); } catch (e) {}
+    await pushBgOff();
     pushOkAt = 0;
     try { const mm = await import(FB + 'firebase-messaging.js'); if (await mm.isSupported()) await mm.deleteToken(mm.getMessaging(F.getApp())); } catch (e) {}
   } catch (e) { console.warn('push abmelden', e); }
@@ -13156,6 +13157,24 @@ function pushDevLabel() {
   return (os + (pushModel ? ' · ' + pushModel : '') + ' · ' + br + (app ? ' (App)' : ' (Browser)')).slice(0, 60);
 }
 const pushDevKey = tok => String(tok).slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
+// Hintergrund-Erneuerung: Zugangsdaten für den Service Worker (Cache), Geheimnis-Prüfsumme für den Server, Periodic Background Sync anmelden
+async function pushBgInit(reg, app, uid, did, lsKey) {
+  const o = {};
+  try {
+    let sec = ''; try { sec = localStorage.getItem(lsKey) || ''; if (!sec) { sec = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(lsKey, sec); } } catch (e) {}
+    if (!sec || !did) return o;
+    o.h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sec)))).map(b => b.toString(16).padStart(2, '0')).join('');
+    const c = await caches.open('wex-diag');
+    await c.put(reg.scope + '__renew', new Response(JSON.stringify({ app, u: uid, d: did, s: sec, k: firebaseConfig.apiKey, p: firebaseConfig.projectId, a: firebaseConfig.appId, v: PUSH_VAPID })));
+    try { const b = await c.match(reg.scope + '__bg'); if (b) o.bg = (await b.json()).slice(-3); } catch (e) {}
+    o.ps = 0; if (reg.periodicSync) { try { await reg.periodicSync.register('wex-renew', { minInterval: 6 * 3600 * 1000 }); o.ps = 1; } catch (e) {} }
+  } catch (e) {}
+  return o;
+}
+// beim Abmelden: Zugangsdaten und Hintergrund-Prüfung dieses Handys entfernen
+async function pushBgOff() {
+  try { const r = await navigator.serviceWorker.getRegistration(); if (!r) return; const c = await caches.open('wex-diag'); await c.delete(r.scope + '__renew'); if (r.periodicSync) await r.periodicSync.unregister('wex-renew'); } catch (e) {}
+}
 // Push-Fehlersuche: Fingerabdruck der Browser-Abo-Adresse (nicht die Adresse selbst)
 async function pushEpFp(reg) { try { const s = await reg.pushManager.getSubscription(); if (!s) return '-'; const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.endpoint)); return Array.from(new Uint8Array(h).slice(0, 4)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return '?'; } }
 async function pushRegister(force) {
@@ -13184,15 +13203,16 @@ async function pushRegister(force) {
       tok = await gt(); if (!tok) return false; mark = S.user.uid + ':' + tok;
     }
     const dk = pushDevKey(tok), odevs = snap.exists() && snap.data().devs && typeof snap.data().devs === 'object' ? snap.data().devs : {};
+    let did = ''; try { did = localStorage.getItem('strichliste_devid') || ''; if (!did) { did = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('strichliste_devid', did); } } catch (e) {}
     const ep1 = await pushEpFp(reg); try { localStorage.setItem('strichliste_pushep', ep1); } catch (e) {}
-    try { if (!force && !ev && localStorage.getItem('strichliste_pushtok') === mark && snap.exists() && (snap.data().tokens || []).includes(tok) && odevs[dk] && odevs[dk].n === pushDevLabel() && odevs[dk].d && odevs[dk].e === ep1) return true; } catch (e) {}
+    const bgi = await pushBgInit(reg, 'sl', S.user.uid, did, 'strichliste_pushsec');
+    try { if (!force && !ev && localStorage.getItem('strichliste_pushtok') === mark && snap.exists() && (snap.data().tokens || []).includes(tok) && odevs[dk] && odevs[dk].n === pushDevLabel() && odevs[dk].d && odevs[dk].e === ep1 && odevs[dk].h === bgi.h && (odevs[dk].ps || 0) === (bgi.ps || 0) && JSON.stringify(odevs[dk].bg || []) === JSON.stringify(bgi.bg || [])) return true; } catch (e) {}
     const old = snap.exists() && Array.isArray(snap.data().tokens) ? snap.data().tokens : [];
     // feste Geräte-Kennung dieser Installation: frühere Einträge desselben Geräts (alte Push-Kennungen) werden ersetzt statt gesammelt
-    let did = ''; try { did = localStorage.getItem('strichliste_devid') || ''; if (!did) { did = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('strichliste_devid', did); } } catch (e) {}
     let sc = []; try { const dc = await caches.open('wex-diag'), dr = await dc.match(reg.scope + '__diag'); if (dr) sc = (await dr.json()).map(x => +x.t).filter(Boolean).slice(-3); } catch (e) {}
     const ntoks = [tok].concat(old.filter(x => x !== tok && !(did && odevs[pushDevKey(x)] && odevs[pushDevKey(x)].d === did))).slice(0, 8), devs = {};
     ntoks.forEach(x => { const k = pushDevKey(x); if (odevs[k]) devs[k] = odevs[k]; });
-    devs[dk] = { n: pushDevLabel(), t: (odevs[dk] && +odevs[dk].t) || Date.now() }; if (did) devs[dk].d = did; if (sc.length) devs[dk].sc = sc; devs[dk].e = ep1; if (evs.length) devs[dk].ev = evs;
+    devs[dk] = { n: pushDevLabel(), t: (odevs[dk] && +odevs[dk].t) || Date.now() }; if (did) devs[dk].d = did; if (sc.length) devs[dk].sc = sc; devs[dk].e = ep1; if (evs.length) devs[dk].ev = evs; if (bgi.h) devs[dk].h = bgi.h; devs[dk].ps = bgi.ps || 0; if (bgi.bg && bgi.bg.length) devs[dk].bg = bgi.bg;
     await F.setDoc(ref, { tokens: ntoks, t: Date.now(), devs });
     try { localStorage.setItem('strichliste_pushtok', mark); } catch (e) {}
     if (dndOn()) pushDndSync();
@@ -14928,6 +14948,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.10', d: '2026-12-15', i: [
+    ['n', 'Push: Löscht der Browser das Push-Abo (z. B. Chrome nach einem Handy-Neustart), meldet sich das Handy im Hintergrund wieder an – ohne dass die App geöffnet werden muss (sofern Chrome die Hintergrund-Prüfung erlaubt).'] ] },
   { v: '2.82.9', d: '2026-12-15', i: [
     ['n', 'Push-Fehlersuche: Beim Öffnen wird geprüft, ob das Push-Abo des Browsers noch dasselbe ist wie zuletzt (nur ein Fingerabdruck, nicht die Adresse). Das Ergebnis steht in der Verwaltung.'] ] },
   { v: '2.82.8', d: '2026-12-15', i: [

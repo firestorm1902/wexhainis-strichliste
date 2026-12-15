@@ -487,6 +487,32 @@ exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, as
   } catch (e) { console.error('serverBackup', e); res.status(500).json({ error: 'Backup fehlgeschlagen' }); }
 });
 
+// 17. Push-Kennung im Hintergrund erneuern: Der Service Worker eines Handys (Periodic Background Sync) meldet nach verlorenem Push-Abo eine neue Kennung.
+//     Ausweis: Geräte-Kennung (d) + Geheimnis, dessen SHA-256 die App beim Anmelden in devs[…].h hinterlegt hat. Gilt für Strichliste (pushTokens) und WexStunden (stdPushTokens).
+exports.pushRenew = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5 }, async (req, res) => {
+  try {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+    const b = req.body || {}, col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : '';
+    const okS = s => typeof s === 'string' && s.length > 0 && s.length < 600;
+    if (!col || !okS(b.u) || !okS(b.d) || !okS(b.s) || !okS(b.t) || !/^[\w:.\-]+$/.test(b.t) || b.u.includes('/')) return res.status(400).json({ error: 'Ungültig' });
+    const ref = db.collection(col).doc(b.u), h = require('crypto').createHash('sha256').update(b.s).digest('hex');
+    const ok = await db.runTransaction(async tx => {
+      const s = await tx.get(ref); if (!s.exists) return false;
+      const x = s.data(), devs = Object.assign({}, x.devs || {}), toks = Array.isArray(x.tokens) ? x.tokens : [];
+      const own = Object.keys(devs).filter(k => devs[k] && devs[k].d === b.d);
+      if (!own.some(k => devs[k].h === h)) return false;
+      const base = devs[own.find(k => devs[k].h === h)];
+      const nt = [b.t].concat(toks.filter(t => t !== b.t && !own.includes(dKey(t)))).slice(0, 8), ndevs = {};
+      nt.forEach(t => { const k = dKey(t); if (devs[k] && !own.includes(k)) ndevs[k] = devs[k]; });
+      ndevs[dKey(b.t)] = { n: base.n || 'unbekanntes Gerät', t: Date.now(), d: b.d, h, e: '-', ps: base.ps || 0, r: Date.now() };
+      tx.set(ref, { tokens: nt, t: Date.now(), devs: ndevs });
+      return true;
+    });
+    if (!ok) return res.status(403).json({ error: 'Nicht erlaubt' });
+    res.json({ ok: true });
+  } catch (e) { console.error('pushRenew', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
+});
+
 // 14. Backups ohne öffentlichen Link: Die Firebase Console legt beim Öffnen einer Datei einen Download-Token an
 //     (firebaseStorageDownloadTokens). Wer diesen Link kennt, kann die Datei ohne Anmeldung laden.
 //     Taucht in backups/ ein solcher Token auf, wird er sofort wieder entfernt. Download nur noch angemeldet (WexSuperAdmin).
