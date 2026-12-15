@@ -60,6 +60,9 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {} }) => {
       .set({ uid: h.uid, key: h.key, until: h.until, items: FieldValue.arrayUnion(item) }, { merge: true }).catch(e => console.warn('stdPushHeld', e))));
     // Statistik für die Server-Protokolle (von saveBackup als „std backup push …“ ausgegeben, sonst ignoriert)
     const st = { an: list.length, ohneKennung: list.filter((u, i) => !snaps[i].exists || !(snaps[i].data().tokens || []).length).length, gesendet: tokens.length, zurueck: held.length, ok: 0, fehler: [] };
+    // Empfänger (nur bei wenigen, z. B. Backup an den Super-Admin) mit Namen und Zahl der Geräte ins Protokoll
+    if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
+      st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
     if (!tokens.length) return st;
     const data = { title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') };
     for (let i = 0; i < tokens.length; i += 500) {
