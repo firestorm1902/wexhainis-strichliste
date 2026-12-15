@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7417,7 +7417,10 @@ async function pushCheck() {
     const inList = async () => { try { const snap = await F.getDoc(dref('pushTokens', S.user.uid)); return snap.exists() && Array.isArray(snap.data().tokens) && snap.data().tokens.includes(tok); } catch (e) { return null; } };
     reg2 = await inList();
     // Kennung fehlt auf dem Server (z. B. nach einer Bereinigung): dieses Handy meldet sich still selbst wieder an
-    if (reg2 === false && !pushHealed) { pushHealed = true; if (await pushRegister(true)) reg2 = await inList(); }
+    if (reg2 === false && !pushHealed) { pushHealed = true; if (await pushRegister(true)) {
+      // die Anmeldung kann eine frische Kennung geholt haben – die aktuelle prüfen, nicht die alte
+      try { const mm2 = await import(FB + 'firebase-messaging.js'), reg3 = await navigator.serviceWorker.ready; tok = (await mm2.getToken(mm2.getMessaging(F.getApp()), { vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg3 })) || tok; } catch (e) {}
+      reg2 = await inList(); } }
     if (reg2 === true) { rows.push([true, 'Dieses Handy ist für Push angemeldet.']); r.ok = true; }
     else if (reg2 === false) rows.push([false, 'Dieses Handy ist noch nicht angemeldet – tippe auf „Aktivieren“.' + (pushLastErr ? ' (letzter Fehler: ' + pushLastErr + ')' : '')]);
     else { rows.push([null, 'Die Anmeldung konnte nicht geprüft werden (kein Netz?).']); r.ok = null; }
@@ -13155,14 +13158,15 @@ function pushDevLabel() {
 const pushDevKey = tok => String(tok).slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
 async function pushRegister(force) {
   try {
-    if (window.__DEMO || !PUSH_VAPID || !S.user || !S.me || !('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker || !('PushManager' in window)) return false;
+    pushLastErr = '';
+    if (window.__DEMO || !PUSH_VAPID || !S.user || !S.me || !('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker || !('PushManager' in window)) { pushLastErr = 'Voraussetzung fehlt (' + (!S.user ? 'nicht angemeldet' : !S.me ? 'Profil lädt' : Notification.permission) + ')'; return false; }
     const mm = await import(FB + 'firebase-messaging.js');
-    if (!(await mm.isSupported())) return false;
+    if (!(await mm.isSupported())) { pushLastErr = 'Firebase-Push nicht unterstützt'; return false; }
     const reg = await navigator.serviceWorker.ready;
     await pushModelInit();
     const msg = mm.getMessaging(F.getApp()), gt = () => mm.getToken(msg, { vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg });
     let tok = await gt();
-    if (!tok) return false;
+    if (!tok) { pushLastErr = 'keine Kennung von Google erhalten'; return false; }
     const ref = dref('pushTokens', S.user.uid);
     let snap = await F.getDoc(ref), mark = S.user.uid + ':' + tok;
     // Diese Kennung war hier schon angemeldet, fehlt aber auf dem Server (vom Server als ungültig entfernt): Google kennt sie nicht mehr – eine frische holen
@@ -14914,6 +14918,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.7', d: '2026-12-15', i: [
+    ['b', 'Push: Nach der automatischen Neu-Anmeldung prüft „Benachrichtigungen“ die neue Kennung (vorher konnte trotz erfolgreicher Anmeldung „noch nicht angemeldet“ stehen). Scheitert die Anmeldung, steht der Grund dabei.'] ] },
   { v: '2.82.6', d: '2026-12-15', i: [
     ['n', 'Push-Geräte: Zu jedem Handy wird jetzt auch das Modell mit angegeben (soweit der Browser es verrät).'] ] },
   { v: '2.82.5', d: '2026-12-15', i: [
