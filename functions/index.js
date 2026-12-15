@@ -431,13 +431,13 @@ async function saveBackup(prefix, name, by, keep, uid) {
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
     await bkLog('💾 Backup Strichliste erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
-    await pushTo(SUPER_UIDS, { title: '✅ Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
-      .then(st => console.log('backup push', JSON.stringify(st))).catch(e => console.warn('backup push', e));
+    await pushTo(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
+      .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
     await bkLog('⚠️ Backup Strichliste fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
-    await pushTo(SUPER_UIDS, { title: '⚠️ Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
-      .then(st => console.log('backup push', JSON.stringify(st))).catch(x => console.warn('backup push', x));
+    await pushTo(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
+      .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
   }
 }
