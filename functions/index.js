@@ -542,8 +542,12 @@ async function sendTestPush(cfg, why) {
     console.log('test push', TP_APP[a], JSON.stringify(st || {}));
     res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt' + (st.alt && st.alt.length ? ': ' + st.alt.join('; ') : '') + ')' : ''));
   }
-  await db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), uid: '', who: 'Server', type: 'system',
-    text: cut('🔔 Test-Push (' + why + ') – ' + res.join(' · '), 300) }).catch(e => console.warn('test push log', e));
+  const text = cut('🔔 Test-Push (' + why + ') – ' + res.join(' · '), 300);
+  await db.collection('log').add({ t: Date.now(), date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), uid: '', who: 'Server', type: 'system', text })
+    .catch(e => console.warn('test push log', e));
+  // die letzten 5 Ergebnisse für die Karte in WexSuperAdmin (spart dort das Laden des ganzen Protokolls)
+  const ref = db.collection('config').doc('pushtest'), cur = await ref.get().catch(() => null);
+  await ref.set({ last: [{ t: Date.now(), text }].concat(((cur && cur.exists && cur.data().last) || [])).slice(0, 5) }, { merge: true }).catch(e => console.warn('test push last', e));
 }
 exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *', timeZone: 'Europe/Berlin' }, async () => {
   const s = await db.collection('config').doc('pushtest').get(); if (!s.exists) return;
