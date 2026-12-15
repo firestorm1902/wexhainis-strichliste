@@ -34,6 +34,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
   const dfmt = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : String(s || '');
+  const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (st.fehler || []).length, h: st.zurueck || 0 }); // Ergebnis eines Push für den Posteingang (WexSuperAdmin)
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_'); // Kürzel der Kennung (wie in der App)
   // Messung für die Verwaltung („Push-Gesundheit“): je Tag und Gerätetyp, wie viele Pushes zugestellt wurden und wie viele Kennungen ungültig waren (config/pushstats)
   async function pushStatWrite(app, agg) {
@@ -134,11 +135,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   ex.stdPushSuperNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
     const m = event.data && event.data.data(); if (!m || !fromStd(m)) return;
     const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
-    await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + ' von ' + cut(m.name, 40), body: cut(m.text, 160), go: 'adm:msg', tag: 'std-msg:' + event.params.id });
+    const st = await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + ' von ' + cut(m.name, 40), body: cut(m.text, 160), go: 'adm:msg', tag: 'std-msg:' + event.params.id });
+    await event.data.ref.update({ 'pushSt.std': pst(st) }).catch(e => console.warn('pushSt', e));
   });
   ex.stdPushSuperAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
     const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !fromStd(a) || !a.replyAt || a.replyAt === b.replyAt) return;
-    await pushTo([a.uid], { title: 'Antwort von ' + cut(a.replyBy || 'der Verwaltung', 40), body: cut(a.reply, 140), go: 'fb', tag: 'std-reply:' + event.params.id });
+    const st = await pushTo([a.uid], { title: 'Antwort von ' + cut(a.replyBy || 'der Verwaltung', 40), body: cut(a.reply, 140), go: 'fb', tag: 'std-reply:' + event.params.id });
+    await event.after.ref.update({ 'replySt.std': pst(st) }).catch(e => console.warn('replySt', e));
   });
   // 5. Erinnerungen und Einteilungen
   ex.stdPushErinnerung = onDocumentCreated({ ...opt, document: 'stdrem/{id}' }, async event => {

@@ -75,6 +75,7 @@ async function pushStatWrite(app, agg) {
   labs.forEach(l => { const c = agg[l], k = l.replace(/[./\[\]*`~]/g, ' ').slice(0, 60); o[k] = {}; if (c.ok) o[k].ok = FieldValue.increment(c.ok); if (c.stale) o[k].stale = FieldValue.increment(c.stale); });
   await db.collection('config').doc('pushstats').set({ days: { [day]: { [app]: o } } }, { merge: true }).catch(e => console.warn('pushstats', e));
 }
+const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (st.fehler || []).length, h: st.zurueck || 0 }); // Ergebnis eines Push für den Posteingang (WexSuperAdmin)
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
   const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
@@ -278,11 +279,13 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
   const m = event.data && event.data.data(); if (!m) return;
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
-  await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  const st = await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  await event.data.ref.update({ 'pushSt.sl': pst(st) }).catch(e => console.warn('pushSt', e));
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !a.replyAt || a.replyAt === b.replyAt) return;
-  await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply:' + event.params.id });
+  const st = await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply:' + event.params.id });
+  await event.after.ref.update({ 'replySt.sl': pst(st) }).catch(e => console.warn('replySt', e));
 });
 
 // 9. Getränk ausgebucht (gebucht ≥ eingeladen + Reserve) → Getränke-Admins und Super-Admin
