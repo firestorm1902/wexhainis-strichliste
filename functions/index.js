@@ -582,18 +582,43 @@ exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *',
   await ref.set({ sent: sent.concat(todo.map(t => date + ' ' + t)).slice(-50) });
   await sendTestPush(c, 'geplant ' + todo.join(', ') + ' Uhr');
 });
-// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an die Strichliste des Super-Admins;
-// das Ergebnis jedes Versands steht in probe.log (neueste zuerst). So sieht man, wann eine Kennung ungueltig wird.
+// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an jedes Strichliste-Gerät des Super-Admins.
+// Jedes Abo wird einzeln ausgewertet (probe.dev.<Kürzel> = { n Gerät, t0 angemeldet, first, ok letzte Zustellung, cnt Anzahl, lost, why }),
+// so lassen sich mehrere Browser gleichzeitig testen. Ein verlorenes Abo bleibt mit seinem Zeitpunkt in der Liste stehen.
 exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZone: 'Europe/Berlin' }, async () => {
   const ref = db.collection('config').doc('pushtest'), s = await ref.get(); if (!s.exists) return;
   const pr = s.data().probe; if (!pr || !pr.on) return;
-  if (Date.now() > (pr.until || 0)) { await ref.set({ probe: { on: false } }, { merge: true }); return; }
-  const hh = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-  let st = null;
-  try { st = await pushTo(SUPER_UIDS, { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe', noDnd: true }); }
-  catch (e) { st = { fehler: [String(e && e.code || e)] }; }
-  const e = { t: Date.now(), n: (st && st.gesendet) || 0, ok: (st && st.ok) || 0, alt: cut(((st && st.alt) || []).join('; '), 160) };
-  await ref.set({ probe: { log: [e].concat(pr.log || []).slice(0, 40) } }, { merge: true }).catch(x => console.warn('probe log', x));
+  if (Date.now() > (pr.until || 0)) { await ref.update({ 'probe.on': false }).catch(() => {}); return; }
+  const dv = pr.dev || {}, up = {}, now = Date.now(), items = [];
+  const snaps = await Promise.all(SUPER_UIDS.map(u => db.collection('pushTokens').doc(u).get()));
+  snaps.forEach(sn => { if (!sn.exists) return; const d = sn.data(), devs = d.devs || {};
+    (d.tokens || []).forEach(tok => { const k = dKey(tok), v = devs[k] || {}; items.push({ uid: sn.id, tok, k, n: v.n || 'unbekanntes Gerät', t0: +v.t || 0 }); }); });
+  // war in der Messung, steht aber nicht mehr in der Liste (anderer Push hat die ungültige Kennung schon entfernt)
+  Object.keys(dv).forEach(k => { if (!dv[k].lost && !items.some(i => i.k === k)) { up['probe.dev.' + k + '.lost'] = now; up['probe.dev.' + k + '.why'] = 'Kennung wurde vom Server entfernt'; } });
+  if (items.length) {
+    const hh = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+    const data = { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe' };
+    const dead = {};
+    for (let a = 0; a < items.length; a += 500) {
+      const chunk = items.slice(a, a + 500);
+      let res = null;
+      try { res = await getMessaging().sendEachForMulticast({ tokens: chunk.map(x => x.tok), data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }); }
+      catch (e) { console.warn('probe send', e); continue; }
+      res.responses.forEach((r, q) => {
+        const it = chunk[q], c = r.error && r.error.code, p = 'probe.dev.' + it.k + '.';
+        up[p + 'n'] = it.n; up[p + 't0'] = it.t0; if (!dv[it.k]) up[p + 'first'] = now;
+        if (!c) { up[p + 'ok'] = now; up[p + 'cnt'] = FieldValue.increment(1); }
+        else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
+          up[p + 'lost'] = now; up[p + 'why'] = 'von Google als ungültig gemeldet'; (dead[it.uid] = dead[it.uid] || []).push(it.tok);
+        } else up[p + 'err'] = String(c).slice(0, 60);
+      });
+    }
+    await Promise.all(Object.keys(dead).map(async u => {
+      const r2 = db.collection('pushTokens').doc(u), sn = await r2.get();
+      if (sn.exists) { const upd = { tokens: (sn.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { upd['devs.' + dKey(t)] = FieldValue.delete(); }); await r2.update(upd); }
+    }));
+  }
+  if (Object.keys(up).length) await ref.update(up).catch(e => console.warn('probe log', e));
 });
 exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};
