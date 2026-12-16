@@ -582,6 +582,19 @@ exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *',
   await ref.set({ sent: sent.concat(todo.map(t => date + ' ' + t)).slice(-50) });
   await sendTestPush(c, 'geplant ' + todo.join(', ') + ' Uhr');
 });
+// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an die Strichliste des Super-Admins;
+// das Ergebnis jedes Versands steht in probe.log (neueste zuerst). So sieht man, wann eine Kennung ungueltig wird.
+exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZone: 'Europe/Berlin' }, async () => {
+  const ref = db.collection('config').doc('pushtest'), s = await ref.get(); if (!s.exists) return;
+  const pr = s.data().probe; if (!pr || !pr.on) return;
+  if (Date.now() > (pr.until || 0)) { await ref.set({ probe: { on: false } }, { merge: true }); return; }
+  const hh = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  let st = null;
+  try { st = await pushTo(SUPER_UIDS, { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe', noDnd: true }); }
+  catch (e) { st = { fehler: [String(e && e.code || e)] }; }
+  const e = { t: Date.now(), n: (st && st.gesendet) || 0, ok: (st && st.ok) || 0, alt: cut(((st && st.alt) || []).join('; '), 160) };
+  await ref.set({ probe: { log: [e].concat(pr.log || []).slice(0, 40) } }, { merge: true }).catch(x => console.warn('probe log', x));
+});
 exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};
   if (!a.now || a.now === b.now || Date.now() - a.now > 5 * 60000) return;
