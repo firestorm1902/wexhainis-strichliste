@@ -96,6 +96,7 @@ async function rcptExpect(app, p, list) {
   if (!p.rid || !list.length) return;
   const ref = db.collection('config').doc('pushtest'), up = {};
   up['rc.' + p.rid + '.s'] = +p.ts || Date.now(); up['rc.' + p.rid + '.kind'] = String(p.kind || '');
+  if (p.title) up['rc.' + p.rid + '.p'] = { t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 300), g: String(p.go || ''), tg: String(p.tag || 'bell') }; // für das erneute Senden
   list.forEach(x => { up['rc.' + p.rid + '.e.' + app + '_' + x.k] = x.n; });
   try {
     await ref.update(up);
@@ -125,6 +126,7 @@ async function pushTo(uids, p) {
   const now = Date.now(), owner = {}, tokens = [], held = [];
   snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
     if (typeof t !== 'string' || owner[t]) return;
+    if (p.onlyKeys && !p.onlyKeys.includes(dKey(t))) return; // erneutes Senden nur an bestimmte Geräte
     const end = p.noDnd ? 0 : (dnd[s.id] || {})[dKey(t)]; // noDnd: Test-Push ignoriert „Nicht stören“
     if (end > now) { held.push({ uid: s.id, key: dKey(t), until: end }); return; }
     owner[t] = s.id; tokens.push(t);
@@ -379,6 +381,21 @@ async function flushHeld(ref, snap) {
     .catch(e => console.warn('dnd-end', e && e.code));
 }
 // Pause ist von selbst abgelaufen (kein Schreibvorgang) → alle paar Minuten nachsehen
+// Nachsenden: Test-Pushes (mit Kennung), die ein Gerät nach 4 / 14 / 30 Minuten noch nicht quittiert hat, gehen an genau dieses Gerät noch einmal
+// (gleiche Kennung und gleiches Tag: eine schon angezeigte Meldung wird nur ersetzt, nicht doppelt). Höchstens 3 Wiederholungen, nur Strichliste-Geräte des Super-Admins.
+exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
+  const ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {}, now = Date.now(), AFTER = [4, 14, 30];
+  for (const [rid, r] of Object.entries(d.rc || {})) {
+    const n = +r.rs || 0, age = (now - (+r.s || 0)) / 60000;
+    if (!r.p || n >= AFTER.length || age < AFTER[n] || age > 90) continue;
+    const keys = Object.keys(r.e || {}).filter(k => k.startsWith('sl_') && !(r.g || {})[k]).map(k => k.slice(3));
+    if (!keys.length) continue;
+    try {
+      await ref.update({ ['rc.' + rid + '.rs']: n + 1 });
+      await pushTo(SUPER_UIDS, { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: keys });
+    } catch (e) { console.warn('nachsenden', e); }
+  }
+});
 exports.pushNachNichtStoeren = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
   const s = await db.collection('pushHeld').where('until', '<=', Date.now()).get();
   await Promise.all(s.docs.map(d => flushHeld(d.ref, d).catch(e => console.warn('flushHeld', e))));
