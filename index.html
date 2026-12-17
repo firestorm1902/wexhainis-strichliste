@@ -4555,7 +4555,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7208,6 +7208,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaInv') kasseInvoice(b.dataset.u, +b.dataset.amt || 0);
   if (a === 'kaRcpt') kasseReceipt(b.dataset.u);
   if (a === 'kaCfgSave') kasseCfgSave();
+  if (a === 'kaCfgPrev') kasseCfgPreview();
   if (a === 'prNew') prNew();
   if (a === 'prSwitch') prSwitch();
   if (a === 'prMode') prMode();
@@ -8005,8 +8006,8 @@ function kasseDays(r) {
     return { id, date: dd(id), place: (K.days[id] || {}).place || '', m, cost, got, open: r2(cost - got) };
   });
 }
-function invoiceData(r, reqAmt) {
-  const cfg = S.kasseCfg || {}, price = pkPrice;
+function invoiceData(r, reqAmt, cfgOv) {
+  const cfg = cfgOv || S.kasseCfg || {}, price = pkPrice;
   const paidMode = !(r.open > 0.004), days = kasseDays(r).filter(d => paidMode || d.open > 0.004); // alles bezahlt: Rechnung über alle Tage
   const sum = r2(days.reduce((a, d) => a + d.cost, 0)), part = r2(days.reduce((a, d) => a + d.got, 0));
   const now = new Date(), iso = todayISO(), nr = '…';
@@ -8128,13 +8129,42 @@ async function sharePdf(file, blob, fname, title, note) {
     downloadBlob(fname, blob); logEv('buchung', note);
   }
 }
+
+/* Vorschau der Rechnung (so ähnlich wie das PDF) – für den Dialog „Rechnung“ und für die Rechnungsangaben */
+function invoicePreviewHTML(I) {
+  const c = I.cfg, g = '#666', row = (a, b, st) => '<div style="display:flex;justify-content:space-between;gap:10px;' + (st || '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
+  const adr = String(c.addr || '').split('\n').filter(Boolean).map(esc).join('<br>');
+  let h = '<div style="text-align:left;background:#fff;color:#111;border-radius:8px;padding:14px;font-size:12.5px;line-height:1.45;max-height:46vh;overflow:auto;margin:10px 0">' +
+    '<div style="display:flex;justify-content:space-between;gap:10px"><div><b style="font-size:15px">' + esc(c.name || 'Rechnung') + '</b><div style="color:' + g + '">' + adr + '</div></div>' +
+    '<div style="text-align:right"><b style="font-size:15px">' + (I.paidMode ? 'RECHNUNG · BEZAHLT' : 'RECHNUNG') + '</b><div>Nr. ' + esc(I.nr === '…' ? '(wird vergeben)' : I.nr) + '</div><div>Datum: ' + esc(fmtDate(I.iso)) + '</div>' + (I.due ? '<div>Zahlbar bis: ' + esc(fmtDate(I.due)) + '</div>' : '') + '</div></div>' +
+    '<div style="margin-top:12px;color:' + g + ';font-size:11px">Rechnung an</div><b>' + esc(I.r.name) + '</b>' +
+    '<div style="margin:12px 0 4px;font-weight:600">' + (I.paidMode ? 'Getränke' : 'Offene Getränke') + '</div>';
+  I.days.forEach(d => {
+    h += '<div style="border-top:1px solid #ddd;padding:5px 0"><b>' + esc(d.date ? fmtDate(d.date) : '?') + '</b>' + (d.place ? ' <span style="color:' + g + '">· ' + esc(d.place) + '</span>' : '') +
+      Object.keys(d.m).map(pk => row(d.m[pk] + '× ' + esc(pname(pk)), eur(d.m[pk] * I.price(pk)))).join('') + '</div>';
+  });
+  h += '<div style="border-top:1px solid #111;margin-top:4px;padding-top:6px">' + row('Summe', eur(I.sum)) + (I.part > 0.004 ? row(I.bonus > 0.004 ? 'bereits gezahlt / gutgeschrieben' : 'bereits gezahlt', '−' + eur(I.part).replace('−', '')) : '') +
+    row('<b>' + (I.paidMode ? 'Offen (alles bezahlt)' : 'Offener Betrag') + '</b>', '<b>' + eur(I.open) + '</b>', 'font-size:14px;margin-top:4px') + (I.pay ? row('<b>Zu zahlen (Teilbetrag)</b>', '<b>' + eur(I.pay) + '</b>') + row('Restbetrag danach', eur(I.rest), 'color:' + g) : '') + '</div>';
+  if (c.iban && !I.paidMode) h += '<div style="margin-top:12px"><b>' + (I.pay ? 'Bitte überweise den Teilbetrag' : 'Bitte überweise den offenen Betrag') + (I.due ? ' bis ' + esc(fmtDate(I.due)) : '') + ' auf:</b>' +
+    [['Empfänger', c.name], ['IBAN', ibanFmt(c.iban)], ['BIC', c.bic], ['Bank', c.bank], ['Verwendungszweck', 'Getränke ' + I.r.name + ' ' + I.nr]].filter(x => x[1]).map(x => row('<span style="color:' + g + '">' + x[0] + '</span>', esc(x[1]))).join('') + '</div>';
+  else if (!c.iban && !I.paidMode) h += '<div style="margin-top:12px;color:#a33">Ohne IBAN – bitte unter „Rechnungsangaben“ eintragen.</div>';
+  if (c.note) h += '<div style="margin-top:12px;color:' + g + ';font-size:11.5px">' + esc(c.note).replace(/\n/g, '<br>') + '</div>';
+  return h + '</div>';
+}
+async function kasseCfgPreview() {
+  const g = id => ($(id) ? $(id).value.trim() : ''), cfg = { name: g('kcName'), addr: g('kcAddr'), iban: g('kcIban').replace(/\s+/g, '').toUpperCase(), bic: g('kcBic').toUpperCase(), bank: g('kcBank'), note: g('kcNote'), days: Math.round(+g('kcDays') || 0) };
+  const rows = kasseRows(), r = rows.find(x => x.cost > 0.004 && x.open > 0.004) || rows.find(x => x.cost > 0.004);
+  if (!r) { toast('Noch keine Buchungen für eine Vorschau'); return; }
+  const I = invoiceData(r, 0, cfg); I.nr = 'R-' + new Date().getFullYear() + '-0000';
+  if (await dlgShow({ title: 'Vorschau mit deinen Angaben', msg: 'Beispiel mit den Buchungen von ' + r.name + '. Noch nicht gespeichert.', html: invoicePreviewHTML(I), ok: 'Speichern', cancel: 'Schließen' })) kasseCfgSave();
+}
 async function kasseInvoice(uid, reqAmt) {
   if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
   if (!(r.cost > 0.004)) { toast('Keine Getränke: keine Rechnung möglich'); return; }
   const I = invoiceData(r, reqAmt);
   if (!I.days.length) { toast('Keine Positionen'); return; }
-  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open) + (I.pay ? ', zu zahlen laut Antrag: ' + eur(I.pay) : '')) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
+  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, html: invoicePreviewHTML(I), msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open) + (I.pay ? ', zu zahlen laut Antrag: ' + eur(I.pay) : '')) + ' (' + I.days.length + (I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
   if (!ch) return;
   const nr = await invoiceNr(I); if (!nr) return; I.nr = nr;
   const fname = I.nr + '.pdf';
@@ -8238,7 +8268,7 @@ function kasseCfgHTML() {
     f('kcName', 'Name (Empfänger)', c.name, 'z. B. Wexhainer e. V.') + '<label class="f full">Adresse<textarea id="kcAddr" rows="2" placeholder="Straße, PLZ Ort">' + esc(c.addr || '') + '</textarea></label>' +
     f('kcIban', 'IBAN', ibanFmt(c.iban), 'DE00 0000 0000 0000 0000 00') + f('kcBic', 'BIC (optional)', c.bic) + f('kcBank', 'Bank (optional)', c.bank) +
     f('kcDays', 'Zahlungsziel in Tagen (optional)', c.days ? String(c.days) : '', 'z. B. 14') + '<label class="f full">Hinweis am Ende (optional)<textarea id="kcNote" rows="2" placeholder="z. B. Danke für deine Unterstützung!">' + esc(c.note || '') + '</textarea></label>' +
-    '<div class="row"><button class="b pri" data-xa="kaCfgSave">Speichern</button></div><div style="font-size:.76rem;color:var(--mu)">Diese Angaben sehen alle angemeldeten Mitglieder technisch (IBAN steht ja auf jeder Rechnung).</div></div></details>';
+    '<div class="row"><button class="b pri" data-xa="kaCfgSave">Speichern</button><button class="b" data-xa="kaCfgPrev">👁 Vorschau</button></div><div style="font-size:.76rem;color:var(--mu)">Diese Angaben sehen alle angemeldeten Mitglieder technisch (IBAN steht ja auf jeder Rechnung).</div></div></details>';
 }
 async function kasseCfgSave() {
   const g = id => ($(id) ? $(id).value.trim() : ''), iban = g('kcIban').replace(/\s+/g, '').toUpperCase(), days = Math.round(+g('kcDays') || 0);
@@ -13143,7 +13173,7 @@ function dlgShow(o) {
     dlgResolve = res;
     const msg = String(o.msg || ''), danger = o.danger != null ? o.danger : /löschen\?|entfernen\?|sperren\?|ablehnen\?|zurückziehen\?|ALLE/.test(msg);
     const okL = o.ok || (/löschen\?/.test(msg) ? 'Löschen' : /entfernen\?/.test(msg) ? 'Entfernen' : /sperren\?/.test(msg) ? 'Sperren' : /ablehnen\?/.test(msg) ? 'Ablehnen' : /zurückziehen\?/.test(msg) ? 'Zurückziehen' : 'OK');
-    $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.list ? '<div class="dlg-list">' + o.list.map(([a, b, c]) => '<div><span>' + esc(a) + (c ? ' <small>' + esc(c) + '</small>' : '') + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' : '') + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
+    $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.html || '') + (o.list ? '<div class="dlg-list">' + o.list.map(([a, b, c]) => '<div><span>' + esc(a) + (c ? ' <small>' + esc(c) + '</small>' : '') + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' : '') + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
       (o.input ? '<input id="dlgIn" maxlength="200" enterkeyhint="done"' + (o.pw ? ' type="password" autocomplete="current-password"' : '') + (o.num ? ' inputmode="numeric" autocomplete="one-time-code" style="font-size:1.6rem;letter-spacing:.15em;text-align:center"' : '') + ' value="' + esc(o.def || '') + '" placeholder="' + esc(o.ph || '') + '">' : '') +
       (o.date ? '<label class="dlg-date" style="display:block;margin:12px 0 4px;text-align:left;font-size:.85rem;opacity:.85">Eingegangen am (Datum auf dem Kontoauszug, optional)<input id="dlgDate" type="date" value="' + esc(todayISO()) + '" max="' + esc(todayISO()) + '" style="display:block;width:100%;margin-top:4px;font-size:1.05rem;padding:10px;box-sizing:border-box"></label>' : '') +
       (o.fields ? o.fields.map(f => '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(f.label) + (f.type === 'area' ? '<textarea id="dlgF_' + f.id + '" maxlength="' + (f.max || 500) + '" rows="' + (f.rows || 4) + '" placeholder="' + esc(f.ph || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + esc(f.val || '') + '</textarea>' : f.type === 'select' ? '<select id="dlgF_' + f.id + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + f.opts.map(([v, l]) => '<option value="' + esc(String(v)) + '"' + (String(v) === String(f.val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' : '<input id="dlgF_' + f.id + '" maxlength="' + (f.max || 100) + '" placeholder="' + esc(f.ph || '') + '" value="' + esc(f.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">') + '</label>').join('') : '') +
@@ -15358,6 +15388,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.2', d: '2026-12-17', i: [
+    ['n', 'Rechnung: Vorschau direkt im Dialog „Rechnung für …“, vor dem Erstellen. In den Rechnungsangaben gibt es einen Knopf „Vorschau“, der die Rechnung mit den eingegebenen (noch nicht gespeicherten) Angaben zeigt.'] ] },
   { v: '2.90.1', d: '2026-12-17', i: [
     ['b', 'Abgleich auf dem Handy: Beschriftungen korrekt („Mitgenommen“, „Gebucht“, „Noch voll da“), größere Schrift, Summe als eigene Karte mit allen Beschriftungen.'] ] },
   { v: '2.90.0', d: '2026-12-17', i: [
