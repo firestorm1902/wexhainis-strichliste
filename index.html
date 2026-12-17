@@ -1182,6 +1182,32 @@ html.nm .dsteps i.n{background:var(--wy)}
 
 /* Konto-Fenster schwebt über dem Bildschirm, egal wo man gerade scrollt */
 .acct-panel{position:fixed;left:12px;right:12px;margin:0 auto;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:95;max-height:calc(100dvh - var(--nb,0px) - 36px - env(safe-area-inset-top,0px));box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.4)}
+
+/* Kasse (neues Menü): große Offen-Anzeige, Filter, Karten je Person */
+.khero{background:var(--white);border:1.5px solid var(--y);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+.khero.ok{border-color:var(--pet)}
+.khero small{color:var(--mu);font-size:.85rem}
+.khero>b{display:block;font:700 2.4rem/1.1 "Oswald","Arial Narrow",sans-serif;color:var(--ink);margin:2px 0 10px}
+.kbar{display:block;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.kbar u{display:block;height:100%;background:var(--pet);text-decoration:none;border-radius:4px}
+.kbar.sm{height:4px;margin-top:6px}
+.kmeta{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:.82rem;margin-top:8px}
+.ktool{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.kfind{flex:1;min-width:0;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);font:inherit}
+.kmenu{position:relative;flex:none}
+.kmenu summary{list-style:none;cursor:pointer;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);border-radius:12px;background:var(--white);font-size:1.3rem;font-weight:800;color:var(--ink)}
+.kmenu summary::-webkit-details-marker{display:none}
+.kmpop{position:absolute;right:0;top:48px;z-index:20;min-width:210px;background:var(--white);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.kmi{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:12px 14px;cursor:pointer}
+.kmi:last-child{border-bottom:0}
+.kseg{display:flex;gap:6px;margin:0 0 10px}
+.kseg button{flex:1;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:8px 6px;font:inherit;font-weight:600;font-size:.88rem;cursor:pointer}
+.kseg button.on{background:var(--wy);border-color:var(--wy);color:#141414}
+.kseg em{font-style:normal;opacity:.7;font-weight:500}
+html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px}
+.kamt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.kamt b{font-size:1.1rem}
+.kadmin{padding-top:10px}
 </style>
 </head>
 <body>
@@ -4525,7 +4551,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.89.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7194,6 +7220,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaBonus') kasseBonus(b.dataset.u);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
   if (a === 'kaPurge') kasseDelete(b.dataset.id);
+  if (a === 'kaFilt') { S.kasseFilt = b.dataset.f; renderExtra(); }
   if (a === 'kaMore') { S.kasseAll = !S.kasseAll; renderExtra(); }
   if (a === 'wShare') wrapShare();
   if (a === 'wTitles') openModal(titlesInfoHTML(wrapData()));
@@ -7272,7 +7299,7 @@ function renderExtra0() {
   if (extraTab === 'best') el.innerHTML = renderBest();
   if (extraTab === 'album') el.innerHTML = renderAlbum();
   if (extraTab === 'konto') el.innerHTML = renderKonto();
-  if (extraTab === 'kasse') el.innerHTML = renderKasse();
+  if (extraTab === 'kasse') el.innerHTML = '<div class="kasse-w">' + renderKasse() + '</div>';
   bcBadge();
   if (extraTab === 'wrap') el.innerHTML = renderWrap();
 }
@@ -7932,17 +7959,21 @@ function renderKasse() {
   if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
   const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid || r.bonus);
   const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm" data-xa="kaRefresh">' + (S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + '</button><button class="b sm' + (S.kasseAll ? ' pri' : '') + '" data-xa="kaMore">Auch ohne Buchungen</button><button class="b sm" data-xa="kaExcel">Excel</button>' + (kasseCanPay() ? '<button class="b sm" data-xa="kaAskAll">📨 An alle auffordern</button><button class="b sm" data-xa="kaMailAll">✉️ Sammelmail</button><button class="b sm" data-xa="kaWaAll">💬 WhatsApp-Text</button>' : '') + '</div>';
-  const tile = (v, l, hi) => '<div style="background:var(--white);border:1.5px solid ' + (hi ? 'var(--y)' : 'var(--line)') + '"><b style="color:var(--ink)">' + money(v) + '</b><span style="color:var(--mu)">' + l + '</span></div>';
-  h += '<div class="wstats" style="margin-top:0">' + tile(sumCost, 'Kosten gesamt') + tile(sumPaid, 'Bezahlt') + tile(sumOpen, 'Offen', sumOpen > 0.004) + '</div>';
+  const filt = S.kasseFilt || 'all', nOpen = R.filter(r => r.open > 0.004).length, nPaid = R.filter(r => r.open <= 0.004).length;
+  const pct = sumCost > 0.004 ? Math.min(100, Math.round(sumPaid / sumCost * 100)) : 0;
+  let h = '<div class="khero' + (sumOpen > 0.004 ? '' : ' ok') + '"><small>Offen</small><b>' + money(sumOpen) + '</b><div class="kbar"><u style="width:' + pct + '%"></u></div><div class="kmeta"><span>Kosten ' + money(sumCost) + '</span><span>bezahlt ' + money(sumPaid) + ' · ' + pct + ' %</span></div></div>';
   h += kassePrHTML();
-  h += prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
+  const kadm = prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
+  const mi = (x, l) => '<button type="button" class="kmi" data-xa="' + x + '">' + l + '</button>';
+  h += '<div class="ktool">' + (R.length ? '<input id="kaFind" class="kfind" type="search" placeholder="Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search">' : '<span style="flex:1"></span>') +
+    '<details class="kmenu"><summary aria-label="Aktionen">⋯</summary><div class="kmpop">' + mi('kaRefresh', S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + mi('kaMore', (S.kasseAll ? '✓ ' : '') + 'Auch ohne Buchungen') + mi('kaExcel', 'Excel') + (kasseCanPay() ? mi('kaAskAll', '📨 An alle auffordern') + mi('kaMailAll', '✉️ Sammelmail') + mi('kaWaAll', '💬 WhatsApp-Text') : '') + '</div></details></div>';
+  if (R.length) h += '<div class="kseg">' + [['all', 'Alle', R.length], ['open', 'Offen', nOpen], ['paid', 'Bezahlt', nPaid]].map(([f, l, n]) => '<button type="button" class="' + (filt === f ? 'on' : '') + '" data-xa="kaFilt" data-f="' + f + '">' + l + ' <em>' + n + '</em></button>').join('') + '</div>';
+  if (kadm) h += '<details class="pc kadm" data-k="kaAdm"><summary><span><b>⚙️ Kasse verwalten</b><br><small>Begleichung, Rechnungsangaben, Buskosten</small></span></summary><div class="kadmin">' + kadm + '</div></details>';
   h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, Preis zum Zeitpunkt der Buchung. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
-  h += '<input id="kaFind" type="search" placeholder="🔎 Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink);font:inherit;margin:0 0 8px">';
-  h += R.map(r => {
+  h += R.filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
-    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small></span><small><b style="color:' + (r.open > 0.004 ? 'var(--ink)' : 'var(--mu)') + '">' + (r.open < -0.004 ? 'Guthaben ' + money(-r.open) : money(r.open)) + '</b></small></summary>' +
+    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
       ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</small></div>').join('') + (S.kasse.stornos || []).filter(p => p.uid === r.uid).map(stornoRow).join('') + '</details>';
@@ -15323,6 +15354,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.0', d: '2026-12-17', i: [
+    ['n', 'Kasse überarbeitet: große Anzeige „Offen“ mit Fortschrittsbalken, Filter Alle/Offen/Bezahlt, Aktionen im ⋯-Menü, Verwaltung eingeklappt, Personen als Karten mit Betrag und Statusetikett.'] ] },
   { v: '2.89.3', d: '2026-12-17', i: [
     ['b', 'Admin (neues Menü): Der weiße Rahmen um die Bereichsauswahl ist weg.'] ] },
   { v: '2.89.2', d: '2026-12-17', i: [
