@@ -1084,6 +1084,8 @@ html.nm .xchips[hidden]{display:none}
 html.nm .xchips{gap:0;border-bottom:1px solid var(--line);margin:0 0 12px;padding:0}
 html.nm .xchips button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--mu);padding:12px 6px;white-space:nowrap;margin-bottom:-1px}
 html.nm .xchips button.on{background:transparent;border-bottom-color:var(--wy);color:var(--ink);font-weight:700}
+html.nm .row:has(> button + button):not(:has(> :not(button))){display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+html.nm .row:has(> button + button):not(:has(> :not(button))) > button{width:100%;min-height:44px;margin:0;border-radius:12px;padding:10px 12px;font-size:.92rem;line-height:1.2;white-space:normal}
 .brow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 .bseg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
 .bseg button{border:0;background:transparent;color:var(--mu);font:600 .92rem/1 inherit;font-family:inherit;padding:10px 18px;cursor:pointer}
@@ -4622,7 +4624,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.95.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.95.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15564,6 +15566,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.95.1', d: '2026-12-17', i: [
+    ['m', 'Knopfreihen einheitlich: Mehrere Knöpfe nebeneinander sind jetzt gleich große Felder in einem Raster (neues Menü).']
+  ] },
   { v: '2.95.0', d: '2026-12-17', i: [
     ['m', 'Entdecken neu geordnet: Bereiche als Tab-Leiste, Heute/Gesamt als Schalter mit Aktualisieren-Symbol, Sorten als wischbare Reihe mit Symbolen.']
   ] },
