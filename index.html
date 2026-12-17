@@ -1161,6 +1161,15 @@ html.nm section.coll:not(.closed)>h2:first-child{margin-bottom:10px}
 html.nm #adminBody>section.coll.emp{background:transparent;border-style:dashed;padding:8px 14px}
 html.nm #adminBody>section.coll.emp>h2:first-child{color:var(--mu);font-weight:600;font-size:.92rem}
 html.nm #adminBody .note{padding:8px 12px;font-size:.88rem}
+
+html:not(.nm) #tallySec{display:none!important}
+.tl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tl:last-child{border-bottom:0}
+.tl>b{flex:0 0 34%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.tl>span{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.tl>small{flex:none;color:var(--mu);font-weight:700}
+.tl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
+.tltot{display:flex;justify-content:space-between;color:var(--mu);font-size:.85rem;margin:-4px 0 6px}
 </style>
 </head>
 <body>
@@ -1253,6 +1262,7 @@ html.nm #adminBody .note{padding:8px 12px;font-size:.88rem}
       <div id="hist"></div>
     </section>
     <div id="appLinksM" class="applinks" hidden></div>
+    <section id="tallySec" hidden><h2>Meine Strichliste</h2><div id="tally"></div></section>
   </main>
 
   <main id="v-admin" hidden><div id="adminBody" style="display:flex;flex-direction:column;gap:18px"></div></main>
@@ -4503,7 +4513,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5533,7 +5543,7 @@ $('modalBody').addEventListener('click', e => {
 const bcFrom = b => (b.byName || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
 const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock) ? 'gesperrt' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : S.isCash ? 'Kassenwart' : isPending() ? 'wartet auf Freischaltung' : 'Mitglied';
 function renderAcct() {
-  renderBell();
+  renderBell(); renderTally();
   const b = $('acctBtn'); if (!b) return;
   const on = !!(S.user && S.authReady); b.hidden = !on; if (!on) { $('acctPanel').hidden = true; return; }
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user.email || '').split('@')[0];
@@ -7211,7 +7221,27 @@ function mineIn(period) {
   const se = season(); return L.filter(s => { const d = dayDate(s); return d >= se.from && d <= se.to; });
 }
 
-function renderExtra() { renderExtra0(); sbarSync(); }
+
+/* Startseite (neues Menü): eigene Striche der Saison je Getränk als Strichliste */
+function tallyGrp(n) {
+  let l = ''; for (let i = 0; i < Math.min(n, 4); i++) l += '<path d="M' + (3 + i * 7) + ' 2v18"/>';
+  if (n >= 5) l += '<path d="M1 16L27 6"/>';
+  return '<svg viewBox="0 0 ' + (n >= 4 ? 28 : 3 + n * 7) + ' 22" width="' + (n >= 4 ? 28 : 3 + n * 7) + '" aria-hidden="true">' + l + '</svg>';
+}
+function renderTally() {
+  const sec = $('tallySec'); if (!sec) return;
+  const on = document.documentElement.classList.contains('nm') && S.user && S.authReady;
+  if (!on) { sec.hidden = true; return; }
+  if (!S.mineLoading && S.online && Date.now() - (S.tallyTry || 0) > 120000) { S.tallyTry = Date.now(); loadMine(); }
+  if (!S.myAll) { sec.hidden = !S.mineLoading; $('tally').innerHTML = '<div class="empty">Lade deine Striche …</div>'; return; }
+  const K = kontoData('season'), ids = Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]), n = ids.reduce((a, i) => a + K.byP[i], 0);
+  sec.hidden = false;
+  $('tally').innerHTML = !ids.length ? '<div class="empty">In dieser Saison noch keine Striche.</div>' :
+    '<div class="tltot"><span>' + esc(season().label) + '</span><span>' + n + ' Getränke · ' + money(K.cost) + '</span></div>' +
+    ids.map(id => { const c = K.byP[id]; let g = ''; for (let r = c; r > 0; r -= 5) g += tallyGrp(Math.min(5, r));
+      return '<div class="tl"><b>' + esc(pnl(id)) + '</b><span>' + g + '</span><small>' + c + '×</small></div>'; }).join('');
+}
+function renderExtra() { renderExtra0(); sbarSync(); renderTally(); }
 function renderExtra0() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
@@ -15274,6 +15304,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.1', d: '2026-12-17', i: [
+    ['n', 'Neues Menü: Auf der Startseite steht unten „Meine Strichliste“ – deine Getränke der Saison als Striche (je Fünfergruppe durchgestrichen).'] ] },
   { v: '2.88.0', d: '2026-12-17', i: [
     ['n', 'Neues Menü: schlanke Kopfzeile in einer Zeile (Logo, Meldungen, Profilbild), ohne Warnstreifen. Hilfe steht jetzt unter Konto, Hell/Dunkel unter Darstellung.'],
     ['n', 'Admin: Reiter in einer Zeile, Suche hinter der Lupe, Anordnen/Alle auf/Alle zu im ⋯-Menü. Bereiche als Karten, leere Bereiche grau und flach.'] ] },
