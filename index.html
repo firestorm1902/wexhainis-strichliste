@@ -1049,6 +1049,7 @@ html.nm #sbar[hidden]{display:none}
 #sbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;font:600 .7rem/1.1 inherit;font-family:inherit;color:var(--mu);padding:8px 2px 7px;min-height:58px;position:relative;cursor:pointer}
 #sbar button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #sbar button.on{color:var(--ink)}
+#sbar button.hasb::after{content:'';position:absolute;top:6px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--white);box-sizing:content-box}
 #sbar button.on::before{content:'';position:absolute;top:-1px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
 html.nm #extraTabs,html.nm #tabHint{display:none!important}
 html.nm.xt #v-scan>:not(#extraSec){display:none!important}
@@ -4401,7 +4402,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.83.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.83.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5318,6 +5319,7 @@ function renderBell() {
   $('bellN').textContent = vis.length || '';
   b.classList.toggle('ring', vis.length > 0 && !dnd); b.classList.toggle('snz', !vis.length && snoozed); b.classList.toggle('dnd', dnd);
   b.setAttribute('aria-label', (dnd ? 'Nicht stören an. ' : '') + (vis.length ? vis.length + ' Meldungen' : items.length ? 'Meldungen – Erinnerung pausiert' : 'Meldungen und Nicht stören'));
+  sbarSync();
   if (bellWasSnoozed && !snoozed && items.length) { noteToast('Erinnerung: noch ' + items.length + (S.isAdmin ? ' offen' : ' Meldung' + (items.length > 1 ? 'en' : ''))); notifyBg('Noch offen', items.slice(0, 3).map(i => i.t).join(' · '), 'bell', S.isAdmin ? 'admin' : ''); }
   bellWasSnoozed = snoozed;
 }
@@ -6978,7 +6980,8 @@ function sbarSync() {
   const simple = H.classList.contains('simple'), disc = simple ? [] : SB_DISC.filter(vis);
   const show = { home: true, disc: disc.length > 0, kasse: vis('kasse'), konto: true, admin: vis('admin') || adm };
   const cur = adm ? 'admin' : SB_DISC.includes(extraTab) ? 'disc' : extraTab === 'kasse' ? 'kasse' : extraTab === 'konto' ? 'konto' : extraTab ? '' : 'home';
-  bar.querySelectorAll('button').forEach(b => { b.hidden = !show[b.dataset.s]; b.classList.toggle('on', b.dataset.s === cur); });
+  let an = 0; try { if (S.isAdmin || S.isBoard) an = bellVisible(bellItems()).filter(i => ['Neue Anmeldungen', 'Löschanträge', 'Korrekturanträge', 'Abgleich', 'Posteingang'].includes(i.sec)).length; } catch (e) { }
+  bar.querySelectorAll('button').forEach(b => { b.hidden = !show[b.dataset.s]; b.classList.toggle('on', b.dataset.s === cur); b.classList.toggle('hasb', b.dataset.s === 'admin' && an > 0); });
   const ch = $('xchips'), showCh = on && !adm && disc.length > 1 && cur === 'disc';
   ch.hidden = !showCh;
   if (showCh) ch.innerHTML = disc.map(x => '<button type="button" data-x="' + x + '"' + (x === extraTab ? ' class="on"' : '') + '>' + $('extraTabs').querySelector('[data-x=' + x + ']').textContent + '</button>').join('');
@@ -15044,6 +15047,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.83.1', d: '2026-12-17', i: [
+    ['n', 'Neues Menü: Ein roter Punkt am Admin-Tab zeigt offene Aufgaben (Anmeldungen, Anträge, Nachrichten).'] ] },
   { v: '2.83.0', d: '2026-12-17', i: [
     ['n', 'Neues Menü: Untere Leiste mit Strichliste, Entdecken (Bestenliste, Sammelalbum, Rückblick), Kasse, Konto und Admin. Unter Mein Konto lässt sich zwischen „Neu (unten)“ und „Klassisch (oben)“ umschalten.'] ] },
   { v: '2.82.18', d: '2026-12-17', i: [
