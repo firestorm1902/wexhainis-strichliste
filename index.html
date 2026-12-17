@@ -71,6 +71,7 @@ window.applyTheme = function () {
 };
 applyTheme();
 /* Ansicht (Einfach / Barrierefrei) schon vor dem ersten Zeichnen setzen, damit nichts springt */
+try { if (localStorage.getItem('wex_menu') !== 'old') document.documentElement.classList.add('nm'); } catch (e) { document.documentElement.classList.add('nm'); }
 try { if (localStorage.getItem('strichliste_simple') === '1') document.documentElement.classList.add('simple'); if (localStorage.getItem('strichliste_a11y') === '1') document.documentElement.classList.add('a11y'); } catch (e) {}
 /* Installierte App: Updates erkennen und anbieten */
 window.__isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -1039,6 +1040,28 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 [data-theme=dark] .mini-card{background:#1b1e29;border-color:#8da2ff;color:#dbe3ff}[data-theme=dark] .mini-card:active{background:#2a3050}[data-theme=dark] .mini-tx small{color:#8d9acb}
 @keyframes shfall{to{transform:translateY(110vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
+
+/* Neues Menü (Schalter in Mein Konto): untere Leiste */
+html.nm{--nb:calc(60px + env(safe-area-inset-bottom,0px))}
+#sbar{display:none}
+html.nm #sbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--white);border-top:1px solid var(--line);padding:0 max(0px,calc((100% - 640px)/2)) env(safe-area-inset-bottom,0px)}
+html.nm #sbar[hidden]{display:none}
+#sbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;font:600 .7rem/1.1 inherit;font-family:inherit;color:var(--mu);padding:8px 2px 7px;min-height:58px;position:relative;cursor:pointer}
+#sbar button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#sbar button.on{color:var(--ink)}
+#sbar button.on::before{content:'';position:absolute;top:-1px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
+html.nm #extraTabs,html.nm #tabHint{display:none!important}
+html.nm.xt #v-scan>:not(#extraSec){display:none!important}
+html.nm body::after{content:'';display:block;height:var(--nb)}
+html.nm .toast,html.nm .shtoast{bottom:calc(var(--nb) + 12px)}
+html.nm .updbar,html.nm .txbar{bottom:calc(var(--nb) + 8px)}
+html.nm .partychip,html.nm .totop{bottom:calc(var(--nb) + 12px)}
+html.nm .lowbar{bottom:var(--nb)}
+.xchips{display:none}
+html.nm .xchips{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
+html.nm .xchips[hidden]{display:none}
+.xchips button{flex:none;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 .84rem/1 inherit;font-family:inherit;border-radius:999px;padding:8px 14px;cursor:pointer}
+.xchips button.on{border-color:var(--wy);background:var(--ink);color:#fff}
 </style>
 </head>
 <body>
@@ -4378,7 +4401,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.18'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.83.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6913,6 +6936,53 @@ function wrapTime(now = new Date()) { const a = ashWednesday(now.getFullYear()),
 function tabHintSeen(set) {
   try { if (set) localStorage.setItem('strichliste_tabhint', '1'); return !!localStorage.getItem('strichliste_tabhint'); } catch (e) { return !!set; }
 }
+
+/* ---------- Neues Menü: untere Leiste (Schalter in Mein Konto, gilt auch für WexStunden und Verwaltung) ---------- */
+const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
+function setMenu(n) { try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nm', n); renderExtra(); }
+const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Strichliste, WexStunden und Verwaltung.</div>';
+const SB_ICON = {
+  home: "<path d='M7 3h10l-1 18H8zM7.5 9h9'/>",
+  disc: "<path d='M8 4h8v6a4 4 0 01-8 0zM8 6H5v1a3 3 0 003 3M16 6h3v1a3 3 0 01-3 3M12 14v4M9 20h6'/>",
+  kasse: "<rect x='3' y='6' width='18' height='12' rx='2'/><circle cx='12' cy='12' r='2.5'/>",
+  konto: "<circle cx='12' cy='8' r='4'/><path d='M4 21c0-4 3.6-6 8-6s8 2 8 6'/>",
+  admin: "<path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/>"
+};
+const SB_LBL = { home: 'Strichliste', disc: 'Entdecken', kasse: 'Kasse', konto: 'Konto', admin: 'Admin' };
+const SB_DISC = ['best', 'album', 'wrap'];
+let sbLastDisc = '';
+function sbFire(x) { const t = $('extraTabs').querySelector('[data-x=' + x + ']'); if (t && !t.hidden) t.click(); }
+function sbarSync() {
+  const H = document.documentElement;
+  let bar = $('sbar');
+  if (!bar) {
+    bar = document.createElement('nav'); bar.id = 'sbar'; bar.hidden = true; bar.setAttribute('aria-label', 'Hauptmenü');
+    bar.innerHTML = Object.keys(SB_LBL).map(k => '<button type="button" data-s="' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + SB_ICON[k] + '</svg><span>' + SB_LBL[k] + '</span></button>').join('');
+    document.body.appendChild(bar);
+    const ch = document.createElement('div'); ch.id = 'xchips'; ch.className = 'xchips'; ch.hidden = true; $('extra').insertAdjacentElement('beforebegin', ch);
+    ch.addEventListener('click', e => { const b = e.target.closest('button[data-x]'); if (b && extraTab !== b.dataset.x) sbFire(b.dataset.x); });
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button[data-s]'); if (!b) return; const s = b.dataset.s, adm = !$('v-admin').hidden;
+      if (s === 'admin') { if (!adm) sbFire('admin'); return; }
+      if (adm) setView('scan');
+      window.scrollTo(0, 0);
+      if (s === 'home') { if (extraTab) { extraTab = ''; renderExtra(); } return; }
+      const want = s === 'disc' ? (SB_DISC.includes(extraTab) ? extraTab : (SB_DISC.includes(sbLastDisc) && !$('extraTabs').querySelector('[data-x=' + sbLastDisc + ']').hidden ? sbLastDisc : SB_DISC.find(x => !$('extraTabs').querySelector('[data-x=' + x + ']').hidden))) : s;
+      if (want && extraTab !== want) sbFire(want);
+    });
+  }
+  const adm = !$('v-admin').hidden, on = menuNew() && (!$('extraSec').hidden || adm);
+  bar.hidden = !on; H.classList.toggle('xt', !!extraTab && !adm);
+  if (SB_DISC.includes(extraTab)) sbLastDisc = extraTab;
+  const vis = x => { const t = $('extraTabs').querySelector('[data-x=' + x + ']'); return !!t && !t.hidden; };
+  const simple = H.classList.contains('simple'), disc = simple ? [] : SB_DISC.filter(vis);
+  const show = { home: true, disc: disc.length > 0, kasse: vis('kasse'), konto: true, admin: vis('admin') || adm };
+  const cur = adm ? 'admin' : SB_DISC.includes(extraTab) ? 'disc' : extraTab === 'kasse' ? 'kasse' : extraTab === 'konto' ? 'konto' : extraTab ? '' : 'home';
+  bar.querySelectorAll('button').forEach(b => { b.hidden = !show[b.dataset.s]; b.classList.toggle('on', b.dataset.s === cur); });
+  const ch = $('xchips'), showCh = on && !adm && disc.length > 1 && cur === 'disc';
+  ch.hidden = !showCh;
+  if (showCh) ch.innerHTML = disc.map(x => '<button type="button" data-x="' + x + '"' + (x === extraTab ? ' class="on"' : '') + '>' + $('extraTabs').querySelector('[data-x=' + x + ']').textContent + '</button>').join('');
+}
 $('extraTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-x]'); if (!b) return;
   if (b.dataset.x === 'admin') { // kein Reiter-Inhalt: öffnet den Admin-Bereich (wie 5× auf den Titel tippen)
@@ -6935,6 +7005,8 @@ $('extra').addEventListener('change', e => {
 $('extra').addEventListener('click', e => {
   const b = e.target.closest('[data-xa]'); if (!b) return;
   const a = b.dataset.xa;
+  if (a === 'menuNew') setMenu(true);
+  if (a === 'menuOld') setMenu(false);
   if (a === 'bestDay') { bestPeriod = 'day'; bestTouched = true; renderExtra(); }
   if (a === 'bestTot') { bestPeriod = 'total'; bestTouched = true; renderExtra(); }
   if (a === 'bestCat') { bestCat = b.dataset.k || ''; renderExtra(); }
@@ -7009,7 +7081,8 @@ function mineIn(period) {
   const se = season(); return L.filter(s => { const d = dayDate(s); return d >= se.from && d <= se.to; });
 }
 
-function renderExtra() {
+function renderExtra() { renderExtra0(); sbarSync(); }
+function renderExtra0() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
   sec.hidden = !ok; if (!ok) return;
@@ -7382,7 +7455,7 @@ function renderKonto() {
       Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
-  return h + myChecksHTML();
+  return h + menuSwitchHTML() + myChecksHTML();
 }
 
 /* ---------- Push-Benachrichtigungen: Status prüfen, aktivieren, Testmeldung, Anleitung (Mein Konto) ---------- */
@@ -9493,6 +9566,7 @@ function setView(v) {
   $('v-scan').hidden = v !== 'scan'; $('v-admin').hidden = v !== 'admin';
   $('backBtn').hidden = v !== 'admin';
   if (v === 'admin') renderAdmin(); else renderScan();
+  sbarSync();
   window.scrollTo(0, 0);
 }
 // Admin-Bereich: 5× schnell auf den Titel tippen
@@ -14970,6 +15044,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.83.0', d: '2026-12-17', i: [
+    ['n', 'Neues Menü: Untere Leiste mit Strichliste, Entdecken (Bestenliste, Sammelalbum, Rückblick), Kasse, Konto und Admin. Unter Mein Konto lässt sich zwischen „Neu (unten)“ und „Klassisch (oben)“ umschalten.'] ] },
   { v: '2.82.18', d: '2026-12-17', i: [
     ['n', 'Push-Geräteliste: Bei jedem Abo-Eintrag steht jetzt die App-Version (zur Fehlersuche).'] ] },
   { v: '2.82.17', d: '2026-12-17', i: [
