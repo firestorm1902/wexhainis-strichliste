@@ -4624,7 +4624,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.96.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.96.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8215,9 +8215,9 @@ function invoiceText(I) {
 const HW = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 function pdfDoc() {
   const W = 595, H = 842, M = 48, pages = []; let cur = null;
-  const tw = (s, sz) => { let w = 0; for (const ch of String(s)) { const c = ch.charCodeAt(0); w += (c >= 32 && c <= 126 ? HW[c - 32] : 556); } return w * sz / 1000; };
+  const tw = (s, sz) => { let w = 0; for (const ch of String(s)) { const c = ch.codePointAt(0); if (c > 255 && WIN[ch] == null) continue; w += (c >= 32 && c <= 126 ? HW[c - 32] : 556); } return w * sz / 1000; };
   const WIN = { 'ä': 0xE4, 'ö': 0xF6, 'ü': 0xFC, 'Ä': 0xC4, 'Ö': 0xD6, 'Ü': 0xDC, 'ß': 0xDF, '€': 0x80, '·': 0xB7, '×': 0xD7, '−': 0x2D, '–': 0x2D, '—': 0x2D, '’': 0x27, '„': 0x22, '“': 0x22, ' ': 0x20, '✓': 0x2B };
-  const enc = s => { let o = ''; for (const ch of String(s)) { let c = WIN[ch] != null ? WIN[ch] : ch.charCodeAt(0); if (c > 255 || c < 32) c = 63; const x = String.fromCharCode(c); o += (x === '(' || x === ')' || x === '\\') ? '\\' + x : x; } return o; };
+  const enc = s => { let o = ''; for (const ch of String(s)) { let c = WIN[ch] != null ? WIN[ch] : ch.codePointAt(0); if (c > 255 || c < 32) continue; const x = String.fromCharCode(c); o += (x === '(' || x === ')' || x === '\\') ? '\\' + x : x; } return o; };
   const api = {
     W, H, M, y: 0, tw,
     page() { cur = []; pages.push(cur); api.y = H - M; },
@@ -15568,6 +15568,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.96.4', d: '2026-12-17', i: [
+    ['a', 'PDF (Rechnung, Beleg): Symbole und Emojis, die das PDF nicht darstellen kann (z. B. 🍺 bei „Halbe“), werden weggelassen statt als „?“ gedruckt.']
+  ] },
   { v: '2.96.3', d: '2026-12-17', i: [
     ['a', 'Sammelmail: Verwendungszweck nennt jetzt auch die Mitgliedsnummer.']
   ] },
