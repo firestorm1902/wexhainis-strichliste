@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.82.15';
+const VERSION = 'strichliste-v2.82.16';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -105,7 +105,7 @@ self.addEventListener('push', event => {
   let p = {};
   try { p = event.data ? event.data.json() : {}; } catch (e) { try { p = { body: event.data.text() }; } catch (e2) {} }
   const n = p.data || p.notification || p, title = n.title || 'Getränke-Strichliste';
-  event.waitUntil(self.registration.showNotification(title, { body: n.body || '', tag: n.tag || 'bell', data: { go: n.go || '' }, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', renotify: true }));
+  event.waitUntil(self.registration.showNotification(title, { body: n.body || '', tag: n.tag || 'bell', data: { go: n.go || '' }, icon: new URL('icons/icon-192.png', self.registration.scope).href, badge: new URL('icons/badge-96.png', self.registration.scope).href, renotify: true }));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
