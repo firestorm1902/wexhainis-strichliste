@@ -1042,15 +1042,16 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @media (prefers-reduced-motion:reduce){.sh-conf{display:none}}
 
 /* Neues Menü (Schalter in Mein Konto): untere Leiste */
-html.nm{--nb:calc(60px + env(safe-area-inset-bottom,0px))}
+html.nm{--nb:calc(64px + env(safe-area-inset-bottom,0px))}
 #sbar{display:none}
-html.nm #sbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--white);border-top:1px solid var(--line);padding:0 max(0px,calc((100% - 640px)/2)) env(safe-area-inset-bottom,0px)}
+html.nm #sbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--white);border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible;padding:0 max(0px,calc((100% - 640px)/2)) env(safe-area-inset-bottom,0px)}
 html.nm #sbar[hidden]{display:none}
-#sbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;font:600 .7rem/1.1 inherit;font-family:inherit;color:var(--mu);padding:8px 2px 7px;min-height:58px;position:relative;cursor:pointer}
+#sbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;border-radius:0;background:transparent;font:600 .7rem/1.1 inherit;font-family:inherit;color:var(--mu);padding:8px 2px 7px;min-height:62px;position:relative;cursor:pointer}
+#sbar .ic{display:flex;align-items:center;justify-content:center;width:56px;height:30px;border-radius:15px;transition:background .15s}
 #sbar button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#sbar button.on{color:var(--ink)}
-#sbar button.hasb::after{content:'';position:absolute;top:6px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--white);box-sizing:content-box}
-#sbar button.on::before{content:'';position:absolute;top:-1px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
+#sbar button.on{color:var(--ink);font-weight:700}
+#sbar button.on .ic{background:var(--wy);color:#141414}
+#sbar button.hasb::after{content:'';position:absolute;top:6px;left:calc(50% + 14px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--white);box-sizing:content-box}
 html.nm #extraTabs,html.nm #tabHint{display:none!important}
 html.nm.xt #v-scan>:not(#extraSec){display:none!important}
 html.nm body::after{content:'';display:block;height:var(--nb)}
@@ -1062,7 +1063,36 @@ html.nm .lowbar{bottom:var(--nb)}
 html.nm .xchips{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
 html.nm .xchips[hidden]{display:none}
 .xchips button{flex:none;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 .84rem/1 inherit;font-family:inherit;border-radius:999px;padding:8px 14px;cursor:pointer}
-.xchips button.on{border-color:var(--wy);background:var(--ink);color:#fff}
+.xchips button.on{border-color:var(--wy);background:var(--wy);color:#141414}
+
+/* Einstellungen (Mein Konto) als Liste mit Unterseiten */
+.kp{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--white);margin-bottom:14px}
+.kp .kpt{flex:1;min-width:0}.kp b{display:block;font-size:1.1rem;overflow:hidden;text-overflow:ellipsis}.kp small{display:block;color:var(--mu);font-size:.82rem}
+.kg{border:1.5px solid var(--line);border-radius:16px;background:var(--white);overflow:hidden;margin-bottom:14px}
+.kr{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px}
+.kr:last-child{border-bottom:0}
+.kr .ki{flex:none;width:34px;height:34px;border-radius:10px;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center}
+.ki svg,.kback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kr .kt{flex:1;min-width:0}.kr .kt b{display:block;font-weight:600}.kr .kt small{display:block;color:var(--mu);font-size:.8rem}
+.kr.go::after{content:'›';font-size:1.5rem;color:var(--mu);line-height:1}
+.kst{flex:none;font-size:.74rem;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--line);color:var(--ink)}
+.kst.ok{background:#1f7a3a;color:#fff}.kst.bad{background:#c62828;color:#fff}
+.kback{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--ink);font:600 .95rem/1 inherit;font-family:inherit;padding:6px 0;margin-bottom:6px;cursor:pointer}
+.kback svg{width:18px;height:18px}
+.ksw{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.ksw:last-child{border-bottom:0}
+.ksw .kt{flex:1;min-width:0}.ksw .kt b{display:block;font-weight:600}.ksw .kt small{display:block;color:var(--mu);font-size:.8rem}
+.swi{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s;margin:0;border:0;cursor:pointer}
+.swi::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.swi:checked{background:var(--wy)}.swi:checked::after{transform:translateX(20px);background:#141414}
+.kbig{border:1.5px solid var(--line);border-radius:16px;background:var(--white);padding:16px;margin-bottom:12px}
+.kbig small{display:block;color:var(--mu)}.kbig b{display:block;font:700 2.2rem/1.1 Oswald,system-ui,sans-serif}.kbig span{color:var(--mu);font-size:.9rem}
+.kstat{border-radius:16px;padding:16px;margin-bottom:12px;border:1.5px solid var(--line);background:var(--white)}
+.kstat b{display:block;font-size:1.05rem;margin-bottom:4px}.kstat small{display:block;color:var(--mu);margin-bottom:10px}
+.kstat.ok{border-color:#1f7a3a}.kstat.bad{border-color:#c62828}
+.kdet{border:1.5px solid var(--line);border-radius:16px;background:var(--white);padding:0 14px}
+.kdet summary{padding:14px 0;font-weight:600;cursor:pointer}.kdet[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}.kdet>.note{margin-bottom:12px}
+.klab{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin:16px 4px 6px}
 </style>
 </head>
 <body>
@@ -4402,7 +4432,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.83.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.84.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5357,7 +5387,7 @@ function memGoto(go) {
   setTimeout(() => {
     if (go === 'req') reqMine();
     else if (go === 'msg') msgMine();
-    else if (go === 'konto' || go === 'kasse') { extraTab = go; if (go === 'kasse') kasseLoad(); else loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }
+    else if (go === 'konto' || go === 'kasse') { extraTab = go; if (go === 'konto') kontoSub = 'costs'; if (go === 'kasse') kasseLoad(); else loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }
     else if (go === 'ask') { const el = $('askBox'); if (el && !el.hidden) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else toast('Diese Rückfrage ist nicht mehr offen'); }
   }, 80);
 }
@@ -6959,7 +6989,7 @@ function sbarSync() {
   let bar = $('sbar');
   if (!bar) {
     bar = document.createElement('nav'); bar.id = 'sbar'; bar.hidden = true; bar.setAttribute('aria-label', 'Hauptmenü');
-    bar.innerHTML = Object.keys(SB_LBL).map(k => '<button type="button" data-s="' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + SB_ICON[k] + '</svg><span>' + SB_LBL[k] + '</span></button>').join('');
+    bar.innerHTML = Object.keys(SB_LBL).map(k => '<button type="button" data-s="' + k + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + SB_ICON[k] + '</svg></span><span>' + SB_LBL[k] + '</span></button>').join('');
     document.body.appendChild(bar);
     const ch = document.createElement('div'); ch.id = 'xchips'; ch.className = 'xchips'; ch.hidden = true; $('extra').insertAdjacentElement('beforebegin', ch);
     ch.addEventListener('click', e => { const b = e.target.closest('button[data-x]'); if (b && extraTab !== b.dataset.x) sbFire(b.dataset.x); });
@@ -6968,9 +6998,10 @@ function sbarSync() {
       if (s === 'admin') { if (!adm) sbFire('admin'); return; }
       if (adm) setView('scan');
       window.scrollTo(0, 0);
+      if (s === 'konto') kontoSub = '';
       if (s === 'home') { if (extraTab) { extraTab = ''; renderExtra(); } return; }
       const want = s === 'disc' ? (SB_DISC.includes(extraTab) ? extraTab : (SB_DISC.includes(sbLastDisc) && !$('extraTabs').querySelector('[data-x=' + sbLastDisc + ']').hidden ? sbLastDisc : SB_DISC.find(x => !$('extraTabs').querySelector('[data-x=' + x + ']').hidden))) : s;
-      if (want && extraTab !== want) sbFire(want);
+      if (want && extraTab !== want) sbFire(want); else if (s === 'konto') renderExtra();
     });
   }
   const adm = !$('v-admin').hidden, on = menuNew() && (!$('extraSec').hidden || adm);
@@ -6994,6 +7025,7 @@ $('extraTabs').addEventListener('click', e => {
     setMsg(''); setView('admin'); return;
   }
   extraTab = extraTab === b.dataset.x ? '' : b.dataset.x;
+  if (extraTab === 'konto' && !b.classList.contains('on')) kontoSub = '';
   if (extraTab) tabHintSeen(true);
   if (extraTab === 'best') { if (!bestTouched) bestPeriod = bestCfg().period; loadBoard(); }
   if (extraTab === 'konto' || extraTab === 'wrap') loadMine();
@@ -7002,6 +7034,8 @@ $('extraTabs').addEventListener('click', e => {
   renderExtra();
 });
 $('extra').addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('[data-vm]');
+  if (c) { try { localStorage.setItem(VM_KEYS[c.dataset.vm], c.checked ? '1' : '0'); } catch (err) { } vmApply(); stickyCheck(); renderScan(); renderExtra(); toast((c.dataset.vm === 'simple' ? 'Einfache Ansicht ' : 'Barrierefreie Ansicht ') + (c.checked ? 'an' : 'aus')); return; }
   const sel = e.target.closest && e.target.closest('[data-bsea]'); if (!sel) return;
   bestSeason = sel.value === season().from ? '' : sel.value; S.board = null; loadBoard();
 });
@@ -7010,6 +7044,14 @@ $('extra').addEventListener('click', e => {
   const a = b.dataset.xa;
   if (a === 'menuNew') setMenu(true);
   if (a === 'menuOld') setMenu(false);
+  if (a === 'menuTgl') setMenu(!menuNew());
+  if (/^push/.test(a)) pushAct(a);
+  if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
+  if (a === 'kProfile') { acctPanel(true); window.scrollTo(0, 0); }
+  if (a === 'kPriv') { loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); }
+  if (a === 'kOut') $('logoutBtn').click();
+  if (a === 'kEgg') $('eggPrefBtn').click();
+  if (/^th(Auto|Light|Dark)$/.test(a)) { if (document.documentElement.dataset.forced === '1') toast('Der Nachtmodus ist zurzeit für alle eingeschaltet'); else { try { localStorage.setItem('strichliste_theme', a.slice(2).toLowerCase()); } catch (err) { } applyTheme(); renderThemeBtn(); renderExtra(); } }
   if (a === 'bestDay') { bestPeriod = 'day'; bestTouched = true; renderExtra(); }
   if (a === 'bestTot') { bestPeriod = 'total'; bestTouched = true; renderExtra(); }
   if (a === 'bestCat') { bestCat = b.dataset.k || ''; renderExtra(); }
@@ -7439,12 +7481,56 @@ function myPaysHTML() {
   if (L.length || LS.length) h += '<details class="pc" data-k="myPays"><summary><span><b>Meine Zahlungen</b></span><small>' + L.length + (LS.length ? ' (+' + LS.length + ' storniert)' : '') + '</small></summary>' + LS.map(p => '<div class="rw" style="opacity:.8"><span></span><span><s>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '</s><br><small>' + esc(stornoTxt(p)) + '</small></span><small><s>' + money(p.amt) + '</s></small></div>').join('') + L.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + (p.note ? '<br><small>' + esc(p.note) + '</small>' : '') + '</span><small>' + money(p.amt) + '</small></div>').join('') + '</details>';
   return h + myPrHTML(o) + '<div style="font-size:.78rem;color:var(--mu);margin-top:4px">Offen = alle Getränke (alle Tage, Preis zum Zeitpunkt der Buchung) minus deine Zahlungen und Gutschriften.</div>';
 }
+let kontoSub = '';
+const KI = {
+  cost: "<path d='M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'/>",
+  bell: "<path d='M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4'/>",
+  look: "<circle cx='12' cy='12' r='9'/><path d='M12 3v18M12 3a9 9 0 010 18'/>",
+  shield: "<path d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/>",
+  out: "<path d='M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10'/>",
+  user: "<circle cx='12' cy='8' r='4'/><path d='M4 21c0-4 3.6-6 8-6s8 2 8 6'/>",
+  egg: "<path d='M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 01-13 0C5.5 9 8 3 12 3z'/>",
+  back: "<path d='M15 5l-7 7 7 7'/>"
+};
+const kIc = k => '<span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[k] + '</svg></span>';
+const kRow = (a, ic, t, d, tag) => '<button type="button" class="kr go" data-xa="' + a + '">' + kIc(ic) + '<span class="kt"><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span>' + (tag || '') + '</button>';
+const kBack = t => '<button type="button" class="kback" data-xa="kHub"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI.back + '</svg>Mein Konto</button><h2 style="margin:0 0 12px">' + t + '</h2>';
+const kSw = (attr, t, d, on) => '<label class="ksw"><span class="kt"><b>' + t + '</b><small>' + d + '</small></span><input type="checkbox" class="swi" ' + attr + (on ? ' checked' : '') + '></label>';
+function kontoHub() {
+  const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user && (S.user.email || '').split('@')[0]) || '', uid = S.user ? S.user.uid : '';
+  if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck();
+  const c = pushChk, st = !c || c.busy ? '' : c.ok === true ? '<span class="kst ok">aktiv</span>' : c.ok === false ? '<span class="kst bad">aus</span>' : '';
+  const grp = typeof gname === 'function' ? gname(myGroup()) : '';
+  return bcKontoHTML() +
+    '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
+    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
+    '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + '</div>' +
+    '<div class="kg">' + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
+}
+function kontoLook() {
+  const m = document.documentElement.dataset.mode || 'auto', forced = document.documentElement.dataset.forced === '1';
+  const th = (k, l) => '<button type="button" data-xa="th' + k + '" class="' + (m === k.toLowerCase() ? 'on' : '') + '">' + l + '</button>';
+  const egg = $('eggPrefBtn') && !$('eggPrefBtn').hidden ? '<div class="kg">' + kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') + '</div>' : '';
+  return kBack('Darstellung') +
+    '<div class="klab">Hell oder Dunkel</div><div class="kg" style="padding:12px 14px"><div class="mode" style="display:flex">' + th('Auto', 'Automatisch') + th('Light', 'Hell') + th('Dark', 'Dunkel') + '</div>' + (forced ? '<small style="color:var(--mu);display:block;margin-top:6px">Zurzeit ist der Nachtmodus für alle eingeschaltet.</small>' : '') + '</div>' +
+    '<div class="klab">Menü und Ansicht</div><div class="kg">' +
+    kSw('data-xa="menuTgl"', 'Neues Menü unten', 'Untere Leiste mit Symbolen. Aus: klassische Leiste oben. Gilt auch für WexStunden und Verwaltung.', menuNew()) +
+    kSw('data-vm="simple"', 'Einfache Ansicht', 'Nur das Wichtigste: Scan-Knopf, deine Getränke heute und Mein Konto.', vmOn('simple')) +
+    kSw('data-vm="a11y"', 'Barrierefreie Ansicht', 'Größere Schrift und Knöpfe, stärkere Kontraste, keine Animationen.', vmOn('a11y')) + '</div>' + egg +
+    '<div style="font-size:.78rem;color:var(--mu)">Diese Einstellungen gelten nur für dieses Handy.</div>';
+}
 function renderKonto() {
+  if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
+  if (kontoSub === 'look') return kontoLook();
+  if (kontoSub === 'costs') return kBack('Kosten und Buchungen') + renderKontoCosts();
+  return kontoHub();
+}
+function renderKontoCosts() {
   const bcH = bcKontoHTML();
   if (!S.myAll) return bcH + '<div class="empty">' + (S.mineLoading ? 'Lade deine Buchungen …' : 'Konnte nicht geladen werden.') + '</div>';
   const se = season(), K = kontoData(kontoPeriod);
   let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm" data-xa="kRefresh">Aktualisieren</button></div>';
-  h += '<div class="wstats" style="margin-top:0"><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + K.L.length + '</b><span style="color:var(--mu)">Getränke</span></div><div style="background:var(--white);border:1.5px solid var(--line)"><b style="color:var(--ink)">' + money(K.cost) + '</b><span style="color:var(--mu)">Kosten</span></div></div>';
+  h += '<div class="kbig"><small>Kosten · ' + (kontoPeriod === 'season' ? se.label : 'Alles') + '</small><b>' + money(K.cost) + '</b><span>' + K.L.length + ' Getränke</span></div>';
   h += myPaysHTML();
   const open = (S.myReqs || []).filter(r => r.status === 'open').length;
   h += '<div class="reqbox" style="margin:0 0 10px"><span>Stimmt etwas nicht?</span><button class="b sm" data-req="new">Korrektur beantragen</button>' + ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + '</button>' : '') + '</div>';
@@ -7458,7 +7544,7 @@ function renderKonto() {
       Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
-  return h + menuSwitchHTML() + myChecksHTML();
+  return h + myChecksHTML();
 }
 
 /* ---------- Push-Benachrichtigungen: Status prüfen, aktivieren, Testmeldung, Anleitung (Mein Konto) ---------- */
@@ -7502,7 +7588,7 @@ async function pushCheck() {
     else if (reg2 === false) rows.push([false, 'Dieses Handy ist noch nicht angemeldet – tippe auf „Aktivieren“.' + (pushLastErr ? ' (letzter Fehler: ' + pushLastErr + ')' : '')]);
     else { rows.push([null, 'Die Anmeldung konnte nicht geprüft werden (kein Netz?).']); r.ok = null; }
   } catch (e) { rows.push([null, 'Prüfung nicht möglich.']); r.ok = null; }
-  finally { r.busy = false; r.t = Date.now(); const el = $('pushChk'); if (el) el.innerHTML = pushBoxInner(); }
+  finally { r.busy = false; r.t = Date.now(); pushPaint(); }
 }
 const pushMin = () => { try { return localStorage.getItem('strichliste_pushmin') === '1'; } catch (e) { return false; } };
 function pushBoxInner() {
@@ -7517,6 +7603,17 @@ function pushBoxInner() {
   h += '<div class="row" style="margin-top:8px">' + (fix ? '<button class="b sm pri" data-xa="pushFix">Aktivieren</button>' : '') + (c.perm === 'granted' ? '<button class="b sm" data-xa="pushTest">Testmeldung</button>' : '') + '<button class="b sm" data-xa="pushRe">Neu prüfen</button><button class="b sm" data-xa="pushHelp">Anleitung</button></div>';
   return h;
 }
+function pushPaint() {
+  const a = $('pushChk'); if (a && !a.hidden) a.innerHTML = pushBoxInner();
+  const b = $('pushChk2'); if (b) b.innerHTML = pushCardHTML();
+  if (extraTab === 'konto' && !kontoSub) { try { renderExtra(); } catch (e) { } }
+}
+function pushCardHTML() {
+  const c = pushChk, busy = !c || c.busy, ok = !!c && c.ok === true, bad = !!c && c.ok === false;
+  const fix = !!c && c.ok !== true && c.perm !== 'denied' && !(c.rows[0] && c.rows[0][0] === false && !c.perm);
+  return '<div class="kstat ' + (ok ? 'ok' : bad ? 'bad' : '') + '"><b>' + (busy ? 'Wird geprüft …' : ok ? 'Benachrichtigungen sind aktiv' : bad ? 'Benachrichtigungen sind nicht aktiv' : 'Status unklar') + '</b><small>' + (ok ? 'Du bekommst Meldungen auch, wenn die App geschlossen ist.' : bad ? 'Ohne Aktivierung kommen Meldungen nur an, wenn die App offen ist.' : 'Prüfung nicht möglich, eventuell kein Netz.') + '</small>' + (fix && !busy ? '<button class="b pri" data-xa="pushFix">Aktivieren</button>' : '') + '</div>' +
+    '<details class="kdet"><summary>Details und Testmeldung</summary><div class="note" style="margin:0 0 12px">' + pushBoxInner() + '</div></details>';
+}
 function pushShow() {
   const el = $('pushChk'); if (!el) return;
   el.hidden = !(S.user && S.me); if (el.hidden) return;
@@ -7527,8 +7624,8 @@ function pushAct(a) {
   if (a === 'pushFix') pushFix();
   if (a === 'pushTest') pushTest();
   if (a === 'pushHelp') openModal(pushHelpHTML());
-  if (a === 'pushRe') { pushChk = null; pushCheck(); const e = $('pushChk'); if (e) e.innerHTML = pushBoxInner(); }
-  if (a === 'pushMin') { try { localStorage.setItem('strichliste_pushmin', pushMin() ? '0' : '1'); } catch (err) {} const e2 = $('pushChk'); if (e2) e2.innerHTML = pushBoxInner(); }
+  if (a === 'pushRe') { pushChk = null; pushCheck(); pushPaint(); }
+  if (a === 'pushMin') { try { localStorage.setItem('strichliste_pushmin', pushMin() ? '0' : '1'); } catch (err) {} pushPaint(); }
 }
 async function pushFix() {
   try {
@@ -7538,7 +7635,7 @@ async function pushFix() {
     const ok = await pushRegister(true);
     toast(ok ? 'Push ist aktiviert 🔔' : 'Anmeldung hat nicht geklappt – mit Netz noch einmal versuchen');
   } catch (e) { toast('Hat nicht geklappt'); }
-  pushChk = null; pushCheck(); const el = $('pushChk'); if (el) el.innerHTML = pushBoxInner();
+  pushChk = null; pushCheck(); pushPaint();
 }
 async function pushTest() {
   try {
@@ -13174,7 +13271,7 @@ $('updGo').addEventListener('click', () => location.reload());
     try { const u = new URL(location.href); u.searchParams.delete('go'); u.searchParams.delete('scan'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {}
     if (!S.me || isPending()) return;
     if (go === 'scan') { if (!$('startBtn').hidden && $('camBox') && !$('camBox').hidden) $('startBtn').click(); else toast('Gerade ist kein Tag aktiv'); }
-    if (go === 'konto') { extraTab = 'konto'; loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }
+    if (go === 'konto') { extraTab = 'konto'; kontoSub = 'costs'; loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }
     if (go === 'req') reqForm();
     if (go === 'msg') msgForm('msg');
     if (go === 'admin') { if (S.isAdmin || S.isBoard) setView('admin'); else noAdminGo(); }
@@ -15047,6 +15144,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.84.0', d: '2026-12-17', i: [
+    ['n', 'Mein Konto neu: Profilkarte oben, darunter Kosten, Benachrichtigungen, Darstellung und Datenschutz als Liste mit eigenen Unterseiten; Schalter statt Knöpfe; klarer Status bei den Benachrichtigungen.'],
+    ['n', 'Untere Leiste: Rahmen entfernt, der aktive Punkt ist deutlicher hervorgehoben; Auswahl bei Bestenliste und Co. gut lesbar im Dunkelmodus.'] ] },
   { v: '2.83.1', d: '2026-12-17', i: [
     ['n', 'Neues Menü: Ein roter Punkt am Admin-Tab zeigt offene Aufgaben (Anmeldungen, Anträge, Nachrichten).'] ] },
   { v: '2.83.0', d: '2026-12-17', i: [
