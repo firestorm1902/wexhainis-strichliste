@@ -4583,7 +4583,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.92.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.92.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5619,6 +5619,7 @@ function renderAcct() {
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user.email || '').split('@')[0];
   b.innerHTML = avatarHTML(S.user.uid, nm, 36) + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(nm + ' · ' + acctRole()) + '</span> ▾'; b.setAttribute('aria-label', 'Konto: ' + nm + ', ' + acctRole() + ' – Profilbild, Passwort, Abmelden');
   $('meName').textContent = nm; $('acctRoleT').textContent = acctRole(); $('txBtn').hidden = !S.isSuper; if (!S.isSuper && txEdit) txMode(false); $('acctMail').textContent = S.user.email || '';
+  ndNotice();
   if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52, true);
 }
 function acctPanel(open, full) {
@@ -7135,6 +7136,15 @@ function tabHintSeen(set) {
 
 /* ---------- Neues Menü: untere Leiste (Schalter in Mein Konto, gilt auch für WexStunden und Verwaltung) ---------- */
 const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
+/* Hinweis beim ersten Öffnen mit neuem Design (einmal je Handy und App) */
+let ndTry = false;
+function ndNotice() {
+  if (ndTry || window.__DEMO || !S.user || !S.authReady) return; ndTry = true;
+  try { if (localStorage.getItem('wex_nd_sl')) return; localStorage.setItem('wex_nd_sl', '1'); } catch (e) { return; }
+  if (!menuNew()) return;
+  setTimeout(() => { if (!$('modal').hidden) return; openModal('<h2>Neues Design</h2><ul><li><b>Untere Leiste</b> mit Reitern statt der Leiste oben.</li><li><b>Konto</b> als eigener Reiter: Profil, Passwort, Benachrichtigungen, Darstellung.</li><li><b>Karten</b> statt breiter Tabellen, neue Kasse, Statusetiketten mit Punkt.</li><li><b>Einhandmodus</b>: wichtige Knöpfe schweben unten rechts oder links.</li></ul><p>Zurückstellen: <b>Konto → Darstellung → „Neues Menü unten“</b> ausschalten. Gilt auch für WexStunden und die Verwaltung.</p><div class="row"><button type="button" class="b pri grow" data-nd="ok">Verstanden</button><button type="button" class="b grow" data-nd="old">Altes Menü zurück</button></div>'); }, 1200);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'); if (!b) return; if (b.dataset.nd === 'old') setMenu(false); closeModal(); });
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderExtra(); }
 function setMenu(n) { try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nm', n); renderExtra(); }
@@ -15424,6 +15434,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.92.1', d: '2026-12-17', i: [
+    ['m', 'Beim ersten Öffnen mit dem neuen Design erscheint einmalig ein Hinweis, was neu ist und wo man zum alten Menü zurückschaltet.']
+  ] },
   { v: '2.92.0', d: '2026-12-17', i: [
     ['m', 'Neu: Einhandmodus (Konto → Darstellung). Der Scan-Knopf bzw. die Suche in der Kasse schwebt unten rechts oder links, Menüs öffnen sich von unten. Gilt nur mit dem neuen Menü und für alle drei Apps auf diesem Handy.']
   ] },
