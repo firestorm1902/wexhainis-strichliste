@@ -1151,12 +1151,12 @@ html.nm #adminBody>section.coll.emp>h2:first-child{color:var(--mu);font-weight:6
 html.nm #adminBody .note{padding:8px 12px;font-size:.88rem}
 
 html:not(.nm) #tallySec{display:none!important}
-.tl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
-.tl:last-child{border-bottom:0}
-.tl>b{flex:0 0 34%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.tl>span{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.tl>small{flex:none;color:var(--mu);font-weight:700}
-.tl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
+.mtl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.mtl:last-child{border-bottom:0}
+.mtl>b{flex:0 0 34%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mtl>span{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.mtl>small{flex:none;color:var(--mu);font-weight:700}
+.mtl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
 .tltot{display:flex;justify-content:space-between;color:var(--mu);font-size:.85rem;margin:-4px 0 6px}
 </style>
 </head>
@@ -4501,7 +4501,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7227,7 +7227,7 @@ function renderTally() {
   $('tally').innerHTML = !ids.length ? '<div class="empty">In dieser Saison noch keine Striche.</div>' :
     '<div class="tltot"><span>' + esc(season().label) + '</span><span>' + n + ' Getränke · ' + money(K.cost) + '</span></div>' +
     ids.map(id => { const c = K.byP[id]; let g = ''; for (let r = c; r > 0; r -= 5) g += tallyGrp(Math.min(5, r));
-      return '<div class="tl"><b>' + esc(pnl(id)) + '</b><span>' + g + '</span><small>' + c + '×</small></div>'; }).join('');
+      return '<div class="mtl"><b>' + esc(pnl(id)) + '</b><span>' + g + '</span><small>' + c + '×</small></div>'; }).join('');
 }
 function renderExtra() { renderExtra0(); sbarSync(); renderTally(); }
 function renderExtra0() {
@@ -15292,6 +15292,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.5', d: '2026-12-17', i: [
+    ['b', 'Startseite (neues Menü): Die Getränkeliste war durch einen Namenskonflikt viel zu hoch gezogen – behoben.'] ] },
   { v: '2.88.4', d: '2026-12-17', i: [
     ['b', 'Admin (neues Menü): Lupe als schlichtes Symbol (aktiv = gelb) statt gelber Kugel; Suchtreffer erscheinen direkt unter dem Suchfeld.'] ] },
   { v: '2.88.3', d: '2026-12-17', i: [
