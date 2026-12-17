@@ -4609,7 +4609,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.93.8'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.93.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7213,6 +7213,21 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'
     if (show && b.hidden) { place(); if (!hint) { hint = true; try { if (!localStorage.getItem('wex_fab_hint')) { localStorage.setItem('wex_fab_hint', '1'); toast('Schwebender Knopf: tippen = Einhandmodus, halten = Bildschirm absenken, in die Tonne ziehen = ausblenden'); } } catch (er) { } } }
     b.hidden = !show; if (show && !drag) place();
   }, 1000);
+})();
+/* Nach dem Neuladen (von oben ziehen) dort weitermachen, wo man war */
+(function () {
+  const K = 'wex_nav'; let done = false, last = 0;
+  const save = () => { if (!done || !(S.user && S.authReady && S.adminChecked && !window.__DEMO)) return; try { const o = { v: $('v-admin').hidden ? 'scan' : 'admin', x: extraTab, k: kontoSub }; o.y = Math.round(window.scrollY); o.t = Date.now(); o.u = S.user.uid; sessionStorage.setItem(K, JSON.stringify(o)); } catch (e) { } };
+  addEventListener('scroll', () => { const n = Date.now(); if (n - last > 400) { last = n; save(); } }, { passive: true });
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('click', () => setTimeout(save, 300), true);
+  let n = 0; const iv = setInterval(() => {
+    if (++n > 60) { clearInterval(iv); done = true; return; }
+    if (!(S.user && S.authReady && S.adminChecked && !window.__DEMO)) return; clearInterval(iv);
+    let o = null; try { o = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { }
+    if (o && o.u === S.user.uid && Date.now() - o.t < 30 * 60000) { try { if (o.v === 'admin' && (S.isAdmin || S.isBoard)) setView('admin'); else if (o.x) { const tb = $('extraTabs').querySelector('[data-x="' + o.x + '"]'); if (tb && !tb.hidden) { extraTab = o.x; kontoSub = o.k || ''; if (o.x === 'kasse') kasseLoad(); if (o.x === 'konto') loadMine(); renderExtra(); } } } catch (e) { } if (o.y > 0) { setTimeout(() => window.scrollTo(0, o.y), 500); setTimeout(() => window.scrollTo(0, o.y), 1500); } }
+    setTimeout(() => { done = true; }, 1800);
+  }, 300);
 })();
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderExtra(); }
@@ -15503,6 +15518,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.93.9', d: '2026-12-17', i: [
+    ['m', 'Nach dem Neuladen (von oben ziehen) geht es dort weiter, wo du warst: gleiche Seite, gleicher Reiter, gleiche Stelle.']
+  ] },
   { v: '2.93.8', d: '2026-12-17', i: [
     ['a', 'Einhandmodus: Der Nach-oben-Pfeil liegt über der unteren Leiste und verdeckt nichts mehr.']
   ] },
