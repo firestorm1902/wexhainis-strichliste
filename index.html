@@ -4501,7 +4501,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13838,7 +13838,8 @@ $('adminBody').addEventListener('keydown', e => {
   document.body.appendChild(b);
   const upd = () => {
     b.classList.toggle('show', window.scrollY > 500);
-    const lb = $('lowBar'); b.style.bottom = (lb && !lb.hidden ? lb.offsetHeight + 12 : 18) + 'px';
+    const lb = $('lowBar'); const sb = $('sbar'), nb = document.documentElement.classList.contains('nm') && sb && !sb.hidden ? sb.offsetHeight : 0;
+    b.style.bottom = (nb + (lb && !lb.hidden ? lb.offsetHeight + 12 : 18)) + 'px';
   };
   addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setInterval(upd, 1500);
   b.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
@@ -15292,6 +15293,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.6', d: '2026-12-17', i: [
+    ['b', 'Neues Menü: Der Nach-oben-Pfeil sitzt jetzt über der unteren Leiste und verdeckt „Admin“ nicht mehr.'] ] },
   { v: '2.88.5', d: '2026-12-17', i: [
     ['b', 'Startseite (neues Menü): Die Getränkeliste war durch einen Namenskonflikt viel zu hoch gezogen – behoben.'] ] },
   { v: '2.88.4', d: '2026-12-17', i: [
