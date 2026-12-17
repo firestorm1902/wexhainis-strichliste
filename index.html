@@ -221,6 +221,7 @@ h2{font-weight:500;font-size:1.2rem;letter-spacing:.01em}
 .acct{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
 .acct .av{flex:none}
 .top{position:sticky;top:0;z-index:60}
+.acct-panel:not(.mini) .row:has(#avMenuBtn){display:none}
 .acct-panel .ap-mini{display:none}
 .acct-panel.mini .ap-mini{display:flex}
 .acct-panel.mini #avMenuBtn,.acct-panel.mini #avMenu,.acct-panel.mini .avbtn i{display:none!important}
@@ -4570,7 +4571,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5612,7 +5613,7 @@ function acctPanel(open, full) {
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
   if (open) p.classList.toggle('mini', !full);
   p.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
-  if (!open) { $('pwCancel').click(); avMenuToggle(false); } else { renderAcct(); pushShow(); }
+  if (!open) { $('pwCancel').click(); avMenuToggle(false); } else { renderAcct(); pushShow(); if (full) avMenuToggle(true); }
 }
 $('acctPanel').addEventListener('click', e => { const b = e.target.closest('[data-xa]'); if (b) pushAct(b.dataset.xa); });
 $('acctBtn').addEventListener('click', () => { if (S.user) acctPanel(); });
@@ -6902,7 +6903,7 @@ async function makeAvatar(file) {
     return data;
   } finally { URL.revokeObjectURL(url); }
 }
-const avMenuToggle = o => { const m = $('avMenu'); o = o == null ? m.hidden : o; m.hidden = !o; $('avMenuBtn').setAttribute('aria-expanded', String(o)); };
+const avMenuToggle = o => { const m = $('avMenu'); const P = $('acctPanel'); o = o == null ? m.hidden : o; if (!P.hidden && !P.classList.contains('mini')) o = true; m.hidden = !o; $('avMenuBtn').setAttribute('aria-expanded', String(o)); };
 $('avBtn').addEventListener('click', () => avMenuToggle());
 $('avMenuBtn').addEventListener('click', () => avMenuToggle());
 $('avMenu').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => avMenuToggle(false), 0); });
@@ -15406,6 +15407,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.7', d: '2026-12-17', i: [
+    ['n', 'Konto → Bearbeiten: Die Bildoptionen (Foto aufnehmen, Bild wählen …) stehen direkt da, ohne zusätzliches „Profilbild ändern“ zum Aufklappen.']
+  ] },
   { v: '2.90.6', d: '2026-12-17', i: [
     ['n', 'Das Fenster beim Namen oben enthält nur noch „Abmelden“. Profilbild, Passwort, Darstellung usw. sind im Reiter „Konto“ (Profil → Bearbeiten).']
   ] },
