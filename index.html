@@ -4624,7 +4624,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.96.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.96.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8492,7 +8492,7 @@ async function kasseMailAll() {
   const ch = await dlgShow({ title: 'Sammelmail an alle Offenen', msg: withMail.length + ' Person' + (withMail.length === 1 ? '' : 'en') + ' mit offenem Betrag bekommen die Mail (alle im BCC, niemand sieht die anderen). Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''), list: withMail.map(r => [r.name, money(r.open), (K[r.uid] || {}).email]), ok: 'Mail öffnen' });
   if (!ch) return;
   const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke aus der Strichliste offen. Deinen persönlichen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
-  if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name', ''); }
+  if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke und viele Grüße', S.me || '');
   location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Strichliste') + '&body=' + encodeURIComponent(L.join('\n'));
   logEv('buchung', 'Sammelmail an ' + withMail.length + ' Personen vorbereitet');
@@ -8503,7 +8503,7 @@ async function kasseWaAll() {
   const all = kasseRows().filter(r => r.open > 0.004), sum = all.reduce((a, r) => a + r.open, 0);
   if (!all.length) { toast('Niemand hat etwas offen'); return; }
   const c = S.kasseCfg || {}, L = ['🍺 Getränke-Strichliste', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
-  if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name', ''); }
+  if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke! 🙏');
   const t = L.join('\n');
   try { if (navigator.share) { await navigator.share({ text: t }); logEv('buchung', 'WhatsApp-Text zu offenen Beträgen geteilt'); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -15568,6 +15568,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.96.3', d: '2026-12-17', i: [
+    ['a', 'Sammelmail: Verwendungszweck nennt jetzt auch die Mitgliedsnummer.']
+  ] },
   { v: '2.96.2', d: '2026-12-17', i: [
     ['a', 'Rechnungstext (WhatsApp/Kopieren): Die Mitgliedsnummer steht jetzt auch im Verwendungszweck.']
   ] },
