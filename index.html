@@ -1202,6 +1202,7 @@ html.nm .dsteps i.n{background:var(--wy)}
 .kmeta{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:.82rem;margin-top:8px}
 .ktool{display:flex;gap:8px;align-items:center;margin:0 0 8px}
 .kfind{flex:1;min-width:0;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);font:inherit}
+.kact{display:flex;gap:8px;margin:0 0 10px}.kact .b{flex:1;padding:11px 8px;font-size:.95rem;border-radius:12px}
 .kmenu{position:relative;flex:none}
 .kmenu summary{list-style:none;cursor:pointer;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);border-radius:12px;background:var(--white);font-size:1.3rem;font-weight:800;color:var(--ink)}
 .kmenu summary::-webkit-details-marker{display:none}
@@ -4563,7 +4564,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7979,7 +7980,8 @@ function renderKasse() {
   const kadm = prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
   const mi = (x, l) => '<button type="button" class="kmi" data-xa="' + x + '">' + l + '</button>';
   h += '<div class="ktool">' + (R.length ? '<input id="kaFind" class="kfind" type="search" placeholder="Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search">' : '<span style="flex:1"></span>') +
-    '<details class="kmenu"><summary aria-label="Aktionen">⋯</summary><div class="kmpop">' + mi('kaRefresh', S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + mi('kaMore', (S.kasseAll ? '✓ ' : '') + 'Auch ohne Buchungen') + mi('kaExcel', 'Excel') + (kasseCanPay() ? mi('kaAskAll', '📨 An alle auffordern') + mi('kaMailAll', '✉️ Sammelmail') + mi('kaWaAll', '💬 WhatsApp-Text') : '') + '</div></details></div>';
+    '<details class="kmenu"><summary aria-label="Aktionen">⋯</summary><div class="kmpop">' + mi('kaRefresh', S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + mi('kaMore', (S.kasseAll ? '✓ ' : '') + 'Auch ohne Buchungen') + (kasseCanPay() ? mi('kaMailAll', '✉️ Sammelmail') + mi('kaWaAll', '💬 WhatsApp-Text') : '') + '</div></details></div>';
+  h += '<div class="kact"><button type="button" class="b" data-xa="kaExcel">📊 Excel-Export</button>' + (kasseCanPay() ? '<button type="button" class="b pri" data-xa="kaAskAll">📨 An alle auffordern</button>' : '') + '</div>';
   if (R.length) h += '<div class="kseg">' + [['all', 'Alle', R.length], ['open', 'Offen', nOpen], ['paid', 'Bezahlt', nPaid]].map(([f, l, n]) => '<button type="button" class="' + (filt === f ? 'on' : '') + '" data-xa="kaFilt" data-f="' + f + '">' + l + ' <em>' + n + '</em></button>').join('') + '</div>';
   if (kadm) h += '<details class="pc kadm" data-k="kaAdm"><summary><span><b>⚙️ Kasse verwalten</b><br><small>Begleichung, Rechnungsangaben, Buskosten</small></span></summary><div class="kadmin">' + kadm + '</div></details>';
   h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, Preis zum Zeitpunkt der Buchung. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
@@ -15396,6 +15398,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.5', d: '2026-12-17', i: [
+    ['n', 'Kasse: „Excel-Export“ und „An alle auffordern“ sind jetzt eigene Buttons unter der Suche, nicht mehr im ⋯-Menü.']
+  ] },
   { v: '2.90.4', d: '2026-12-17', i: [
     ['n', 'Entdecken: „Alle Titel ansehen“ ist jetzt ein eigener Button unter dem Titel statt Text neben dem Titel.']
   ] },
