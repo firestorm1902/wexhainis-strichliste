@@ -391,7 +391,7 @@ exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes
     const keys = Object.keys(r.e || {}).filter(k => k.startsWith('sl_') && !(r.g || {})[k]).map(k => k.slice(3));
     if (!keys.length) continue;
     try {
-      await ref.update({ ['rc.' + rid + '.rs']: n + 1 });
+      await ref.update({ ['rc.' + rid + '.rs']: n + 1, ['rc.' + rid + '.rl']: FieldValue.arrayUnion(now) }); // rl: Zeitpunkte des Nachsendens (Anzeige im Admin)
       await pushTo(SUPER_UIDS, { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: keys });
     } catch (e) { console.warn('nachsenden', e); }
   }
