@@ -1081,6 +1081,19 @@ html.nm .xchips{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bot
 html.nm .xchips[hidden]{display:none}
 .xchips button{flex:none;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 .84rem/1 inherit;font-family:inherit;border-radius:999px;padding:8px 14px;cursor:pointer}
 .xchips button.on{border-color:var(--wy);background:var(--wy);color:#141414}
+html.nm .xchips{gap:0;border-bottom:1px solid var(--line);margin:0 0 12px;padding:0}
+html.nm .xchips button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--mu);padding:12px 6px;white-space:nowrap;margin-bottom:-1px}
+html.nm .xchips button.on{background:transparent;border-bottom-color:var(--wy);color:var(--ink);font-weight:700}
+.brow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.bseg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.bseg button{border:0;background:transparent;color:var(--mu);font:600 .92rem/1 inherit;font-family:inherit;padding:10px 18px;cursor:pointer}
+.bseg button.on{background:var(--wy2);color:var(--ink)}
+.bref{width:42px;height:42px;border:1.5px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.bref svg,.bcat svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.bcats{display:flex;gap:8px;overflow-x:auto;margin:0 -2px 10px;padding:0 2px 2px;scrollbar-width:none}
+.bcats::-webkit-scrollbar{display:none}
+.bcat{flex:none;display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:transparent;color:var(--mu);font:600 .86rem/1 inherit;font-family:inherit;border-radius:999px;padding:8px 13px;cursor:pointer;white-space:nowrap}
+.bcat.on{border-color:var(--wy);background:var(--wy2);color:var(--ink)}
 
 /* Einstellungen (Mein Konto) als Liste mit Unterseiten */
 .kp{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--white);margin-bottom:14px}
@@ -4609,7 +4622,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.94.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.95.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7442,11 +7455,12 @@ function renderBest() {
   if (!S.board) return '<div class="empty">' + (S.boardLoading ? 'Lade Bestenliste …' : 'Bestenliste konnte nicht geladen werden.') + '</div>';
   const B = bestPeriod === 'day' ? S.board.day : S.board.total, me = S.user.uid, bc = bestCfg();
   const cats = LB_CATS.concat(bc.metric === 'na' ? [['na', 'Alkoholfrei']] : []), mk = cats.some(c => c[0] === bestCat) ? bestCat : bc.metric, mName = (cats.find(c => c[0] === mk) || [0, ''])[1];
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (bestPeriod === 'day' ? ' pri' : '') + '" data-xa="bestDay">Heute</button><button class="b sm' + (bestPeriod === 'total' ? ' pri' : '') + '" data-xa="bestTot">' + (bestSeason ? 'Saison' : 'Gesamt') + '</button><button class="b sm" data-xa="bestRefresh">Aktualisieren</button></div>';
+  let h = '<div class="brow"><span class="bseg"><button type="button" class="' + (bestPeriod === 'day' ? 'on' : '') + '" data-xa="bestDay">Heute</button><button type="button" class="' + (bestPeriod === 'total' ? 'on' : '') + '" data-xa="bestTot">' + (bestSeason ? 'Saison' : 'Gesamt') + '</button></span><button type="button" class="bref" data-xa="bestRefresh" aria-label="Aktualisieren" title="Aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 10-2.3 5.7M20 5v5h-5"/></svg></button></div>';
   if (bestPeriod === 'total') {
     h += '<div style="margin:-2px 0 8px;color:var(--mu);font-size:.85rem">Saison: <b>' + esc(season().label) + '</b></div>'; // nur die aktuell gültige Saison
   }
-  h += '<div class="row" style="margin-top:0;margin-bottom:8px;gap:6px">' + cats.map(c => '<button class="b sm' + (c[0] === mk ? ' pri' : '') + '" data-xa="bestCat" data-k="' + c[0] + '">' + esc(c[1]) + '</button>').join('') + '</div>';
+  const CI = { beer: 'M5 7h10v12H5zM15 10h3a2 2 0 010 6h-3M8 7V5M12 7V5', wasser: 'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z', spezi: 'M7 4h10l-1.5 16h-7zM8 9h8', wschorle: 'M8 3h8v6a4 4 0 01-8 0zM12 13v7M9 20h6', all: 'M17 5H7l6 7-6 7h10' };
+  h += '<div class="bcats">' + cats.map(c => '<button type="button" class="bcat' + (c[0] === mk ? ' on' : '') + '" data-xa="bestCat" data-k="' + c[0] + '">' + (CI[c[0]] ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CI[c[0]] + '"/></svg>' : '') + esc(c[1]) + '</button>').join('') + '</div>';
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
   h += '<h2 style="font-size:1.05rem">' + esc(mk === bc.metric ? bc.title : mName) + '</h2>';
@@ -15550,6 +15564,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.95.0', d: '2026-12-17', i: [
+    ['m', 'Entdecken neu geordnet: Bereiche als Tab-Leiste, Heute/Gesamt als Schalter mit Aktualisieren-Symbol, Sorten als wischbare Reihe mit Symbolen.']
+  ] },
   { v: '2.94.3', d: '2026-12-17', i: [
     ['a', 'Tag-Verwaltung: Bei „Neuer Tag“ steht in der Tagesauswahl „— Neuer Tag —“.']
   ] },
