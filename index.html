@@ -1158,6 +1158,26 @@ html:not(.nm) #tallySec{display:none!important}
 .mtl>small{flex:none;color:var(--mu);font-weight:700}
 .mtl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
 .tltot{display:flex;justify-content:space-between;color:var(--mu);font-size:.85rem;margin:-4px 0 6px}
+
+html.nm .admpick{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--white);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;font-size:1rem;font-weight:700;cursor:pointer;text-align:left}
+html.nm .admpick .pm{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:.82rem;font-weight:500}
+html.nm .admpick em,html.nm .admopt em{font-style:normal;background:var(--pen);color:#fff;border-radius:999px;padding:0 7px;font-size:.74rem;font-weight:700}
+html.nm .chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 3px 3px 0}
+html.nm .admpick[aria-expanded=true] .chev{transform:rotate(-135deg);margin:3px 3px 0 0}
+html.nm .admlist{background:var(--white);border:1.5px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden}
+html.nm .admlist[hidden]{display:none}
+html.nm .admopt{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:12px 14px;text-align:left;cursor:pointer}
+html.nm .admopt:last-child{border-bottom:0}
+html.nm .admopt.on{font-weight:700;background:var(--fill-ghost-hover,rgba(127,127,127,.12))}
+html.nm .admday{display:grid;gap:6px;width:100%;text-align:left;background:var(--white);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;font:inherit;cursor:pointer}
+html.nm .admday.act{border-color:var(--pet)}
+html.nm .admday .dt{display:flex;flex-direction:column;gap:2px}
+html.nm .admday .dt b{font-size:1.05rem}
+html.nm .admday small{color:var(--mu);font-size:.82rem}
+html.nm .dsteps{display:flex;gap:4px}
+html.nm .dsteps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+html.nm .dsteps i.d{background:var(--pet)}
+html.nm .dsteps i.n{background:var(--wy)}
 </style>
 </head>
 <body>
@@ -4501,7 +4521,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.89.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13690,12 +13710,17 @@ function adminNav(el, navX) {
   const tabBar = '<div class="admtabs" role="tablist">' + tabs.map(([t, l]) => '<button type="button" role="tab" aria-selected="' + (t === admTab) + '" class="admtab' + (t === admTab ? ' on' : '') + '" data-admtab="' + t + '">' + l + (t === 'todo' && todoN ? ' <em>' + todoN + '</em>' : '') + '</button>').join('') + '</div>';
   const NMU = document.documentElement.classList.contains('nm');
   if (NMU) {
-    nav.innerHTML = '<div class="admrow">' + tabBar + '<button type="button" class="ib' + (admQ ? ' on' : '') + '" data-admfind aria-label="Suchen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button><button type="button" class="ib" data-admmenu aria-label="Mehr">⋯</button></div>' +
+    const cur = tabs.find(([t]) => t === admTab) || tabs[0] || ['', ''];
+    nav.innerHTML = '<div class="admrow"><button type="button" class="admpick" data-admpick aria-expanded="false"><span>' + cur[1] + '</span><span class="pm">' + (todoN && admTab !== 'todo' ? '<em>' + todoN + '</em> offen' : '') + '<i class="chev"></i></span></button><button type="button" class="ib' + (admQ ? ' on' : '') + '" data-admfind aria-label="Suchen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button><button type="button" class="ib" data-admmenu aria-label="Mehr">⋯</button></div>' +
+      '<div class="admlist" hidden>' + tabs.map(([t, l]) => '<button type="button" class="admopt' + (t === admTab ? ' on' : '') + '" data-admtab="' + t + '"><span>' + l + '</span>' + (t === 'todo' && todoN ? '<em>' + todoN + '</em>' : '') + '</button>').join('') + '</div>' +
       '<div class="admfind"' + (admQ ? '' : ' hidden') + '><input id="admQ" placeholder="Suchen: Bereich, Getränk, Person, Tag …" autocomplete="off" enterkeyhint="search"><div id="admQRes" class="admqres"></div></div>' +
       '<div class="admmenu" hidden><button class="b sm" data-admord="1">⇅ Anordnen' + (hid.length ? ' (' + hid.length + ' ausgeblendet)' : '') + '</button><button class="b sm" data-admall="1">Alle auf</button><button class="b sm" data-admall="0">Alle zu</button></div>';
   } else if (admMini) { nav.classList.add('mini'); nav.innerHTML = '<div class="admminirow">' + tabBar + '<button type="button" class="b sm admminib" data-admmini aria-label="Leiste ausklappen" title="Suche und Bereiche zeigen">▾</button></div>'; }
   else nav.innerHTML = tabBar + '<div class="admfind"><input id="admQ" placeholder="🔎 Suchen: Bereich, Getränk, Person, Tag …" autocomplete="off" enterkeyhint="search"><div id="admQRes" class="admqres"></div></div>' + (secs.length > 1 ? '<div class="admnav-in">' + items.join('') + '</div>' : '') + '<div class="admnav-all"><button class="b sm admminib" data-admmini aria-label="Leiste einklappen" title="Leiste klein machen">▴ Einklappen</button><button class="b sm" data-admord="1">⇅ Anordnen' + (hid.length ? ' (' + hid.length + ' ausgeblendet)' : '') + '</button><button class="b sm" data-admall="1">Alle auf</button><button class="b sm" data-admall="0">Alle zu</button></div>';
   el.prepend(nav);
+  { const dd = NMU && !RO_now() && typeof selDayObj === 'function' ? selDayObj() : null;
+    if (dd) { const f = dayFlowSteps(dd), dn = f.st.filter(x => x.done).length, act = dd.id === S.active && !dd.closed;
+      nav.insertAdjacentHTML('beforebegin', '<button type="button" class="admday' + (act ? ' act' : '') + '" data-admtab="day"><span class="dt"><b>' + esc(dd.place || 'Ohne Ziel') + '</b><small>' + esc(dayRange(dd)) + ' · ' + (act ? 'Scannen läuft' : dd.closed ? 'abgeschlossen' : dd.ended ? 'Scannen beendet' : 'vorbereitet') + '</small></span><span class="dsteps">' + f.st.map((x, i) => '<i class="' + (x.done ? 'd' : i === f.next ? 'n' : '') + '"></i>').join('') + '</span><small class="dnx">' + (dd.closed ? 'Alles erledigt' : 'Schritt ' + Math.min(dn + 1, 5) + ' von 5 · als Nächstes: ' + esc(f.next >= 0 ? f.st[f.next].t : '–')) + '</small></button>'); } }
   { const tb = nav.querySelector('.admtabs'), on = tb && tb.querySelector('.admtab.on'); if (on) tb.scrollLeft = on.offsetLeft - (tb.clientWidth - on.offsetWidth) / 2; }
   { const ni = nav.querySelector('.admnav-in'); if (ni) ni.scrollLeft = navX || 0; }
   // kleines Handy oder große Schrift: Leiste + Kopf würden mehr als knapp die Hälfte des Bildschirms verdecken → von selbst eingeklappt starten
@@ -13791,6 +13816,7 @@ $('adminBody').addEventListener('click', e => {
     const h2 = sec.firstElementChild; admSet(h2.dataset.adm, true); sec.classList.remove('closed'); h2.setAttribute('aria-expanded', true);
     sec.scrollIntoView({ behavior: 'auto', block: 'start' }); return;
   }
+  { const pb = e.target.closest('[data-admpick]'); if (pb) { const l = $('adminBody').querySelector('.admlist'); if (l) { l.hidden = !l.hidden; pb.setAttribute('aria-expanded', String(!l.hidden)); } return; } }
   { const fb = e.target.closest('[data-admfind]'); if (fb) { const f = $('adminBody').querySelector('.admfind'); if (f) { f.hidden = !f.hidden; fb.classList.toggle('on', !f.hidden || !!admQ); if (!f.hidden) { const q = $('admQ'); if (q) q.focus(); } } return; }
     const mb = e.target.closest('[data-admmenu]'); if (mb) { const m = $('adminBody').querySelector('.admmenu'); if (m) m.hidden = !m.hidden; return; } }
   if (e.target.closest('[data-admmini]')) {
@@ -15293,6 +15319,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.89.0', d: '2026-12-17', i: [
+    ['n', 'Admin (neues Menü): Oben steht eine Karte mit dem gewählten Tag (Ziel, Datum, Status, Schritt x von 5, als Nächstes). Die Reiter sind einem Auswahlfeld gewichen: Bereich antippen, Liste öffnet sich, offene Aufgaben als roter Zähler.'] ] },
   { v: '2.88.7', d: '2026-12-17', i: [
     ['b', 'Getränkeliste auf der Startseite: Die Zeilen waren riesig, weil eine Kartenspiel-Regel mit demselben Namen dazwischenfunkte – behoben. Ziel und Datum stehen jetzt nebeneinander mit etwas Abstand.'] ] },
   { v: '2.88.6', d: '2026-12-17', i: [
