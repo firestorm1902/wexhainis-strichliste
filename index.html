@@ -1113,6 +1113,22 @@ html.nm .xchips[hidden]{display:none}
   #adminBody>*{grid-column:1/-1}
   #adminBody>section{grid-column:auto}
 }
+
+/* Admin: breite Tabellen werden auf dem Handy zu Karten; Statusetiketten einheitlich; lange Bereiche nur zeichnen, wenn sichtbar */
+.tag::before{content:'';display:inline-block;width:.5em;height:.5em;border-radius:50%;background:currentColor;margin-right:.4em;vertical-align:.05em}
+.tag.ok{color:var(--pet)}.tag.warn{color:#a86a00}
+[data-theme=dark] .tag.warn{color:#f5c000}
+#adminBody>section.coll{content-visibility:auto;contain-intrinsic-size:auto 400px}
+@media (max-width:640px){
+  table.cardtab thead{display:none}
+  table.cardtab,table.cardtab tbody,table.cardtab tr,table.cardtab td{display:block;width:100%}
+  table.cardtab tr{border:1.5px solid var(--line);border-radius:12px;background:var(--white);padding:8px 12px;margin-bottom:8px}
+  table.cardtab td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right!important;border:0;padding:5px 0}
+  table.cardtab td::before{content:attr(data-l);color:var(--mu);font-size:.8rem;text-align:left}
+  table.cardtab td:first-child{display:block;text-align:left!important;font-weight:700;font-size:1.02rem;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  table.cardtab td:first-child::before{display:none}
+  .tw:has(table.cardtab){overflow-x:visible}
+}
 </style>
 </head>
 <body>
@@ -4455,7 +4471,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.86.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.87.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9726,6 +9742,17 @@ function noAdminGo() {
   if (/^https?:\/\//i.test(url)) location.href = url;
 }
 $('backBtn').addEventListener('click', () => setView('scan'));
+/* Admin: Tabellen mit mindestens 4 Spalten bekommen Beschriftungen je Zelle (für die Kartenansicht auf dem Handy) */
+(function () {
+  const body = $('adminBody'); if (!body) return; let q = 0;
+  const run = () => { q = 0;
+    body.querySelectorAll('.tw table:not([data-lb]):not(.permtab)').forEach(t => { t.dataset.lb = '1';
+      const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.replace(/\s+/g, ' ').trim());
+      if (heads.length < 4) return; t.classList.add('cardtab');
+      t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(body, { childList: true, subtree: true });
+})();
+
 /* Wischen in Aufgaben: Anmeldungen und Anträge nach rechts = annehmen, nach links = ablehnen (immer mit Rückfrage) */
 (function () {
   const body = $('adminBody'); if (!body) return;
@@ -14448,6 +14475,7 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'storno') {
     const sc = S.dayScans.find(x => x.id === id);
+    if (!await ask('Buchung stornieren' + (sc ? ': ' + pname(sc.p) + ' von ' + nameOf(sc) : '') + '?', { title: 'Stornieren', ok: 'Stornieren', danger: true })) return;
     fire(F.deleteDoc(dref('scans', id)), 'Stornieren'); toast('Buchung storniert');
     if (sc) { adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
   }
@@ -14486,7 +14514,7 @@ adminBody.addEventListener('click', async e => {
   else if (a === 'assign') openSheet({ mode: 'assign', assignTo: id });
   else if (a === 'toggleNewProd') { showNewProd = !showNewProd; renderAdmin(); }
   else if (a === 'newScan') { showNewProd = true; renderAdmin(); openSheet({ mode: 'assign', assignTo: 'new' }); }
-  else if (a === 'toggleOff') { const pr = P(id); if (!pr) return; const off = !isOff(pr); pr.off = off; fire(F.updateDoc(dref('products', id), { off }), 'Sortiment'); logEv('getraenk', pr.name + ': ' + (off ? 'aus dem Sortiment genommen' : 'wieder im Sortiment')); toast(off ? 'Getränk ausgeblendet' : 'Getränk wieder im Sortiment'); renderAdmin(); }
+  else if (a === 'toggleOff') { const pr = P(id); if (!pr) return; const off = !isOff(pr); if (off && !await ask('„' + pr.name + '“ aus dem Sortiment nehmen? Mitglieder können es dann nicht mehr buchen.', { title: 'Sortiment', ok: 'Herausnehmen', danger: true })) return; pr.off = off; fire(F.updateDoc(dref('products', id), { off }), 'Sortiment'); logEv('getraenk', pr.name + ': ' + (off ? 'aus dem Sortiment genommen' : 'wieder im Sortiment')); toast(off ? 'Getränk ausgeblendet' : 'Getränk wieder im Sortiment'); renderAdmin(); }
   else if (a === 'addProd') {
     const name = newDraft.name.trim(); if (!name) { toast('Bitte einen Namen eingeben'); return; }
     const list = [...new Set(newDraft.codes.split(/[,;\s]+/).map(norm).filter(Boolean))].filter(c => { const o = byCode(c); if (o) toast('Barcode ' + c + ' gehört schon zu „' + o.name + '“'); return !o; });
@@ -14540,7 +14568,8 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'wkSave') {
     if (!S.isSuper) return;
-    const o = { on: $('wkOn').value === '1', day: +$('wkDay').value || 0, t: Date.now() }; S.weekly = o;
+    const o = { on: $('wkOn').value === '1', day: +$('wkDay').value || 0, t: Date.now() };
+    if (!await ask(o.on ? 'Wochenübersicht jeden ' + WEEKDAYS[o.day] + ' um 18 Uhr an alle Mitglieder senden?' : 'Wochenübersicht ausschalten?', { title: 'Wochenübersicht', ok: 'Speichern' })) return; S.weekly = o;
     fire(F.setDoc(dref('config', 'weekly'), o), 'Wochenübersicht speichern'); logEv('system', o.on ? 'stellt die Wochenübersicht auf ' + WEEKDAYS[o.day] + ' 18 Uhr' : 'schaltet die Wochenübersicht aus'); toast(o.on ? 'Wochenübersicht: ' + WEEKDAYS[o.day] : 'Wochenübersicht aus'); renderAdmin();
   }
   else if (a === 'ssDel') {
@@ -15203,6 +15232,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.87.0', d: '2026-12-17', i: [
+    ['n', 'Admin auf dem Handy: Breite Tabellen (zum Beispiel Abgleich) erscheinen als Karten, ohne seitliches Scrollen.'],
+    ['n', 'Admin: Rückfrage vor Stornieren, vor dem Herausnehmen eines Getränks aus dem Sortiment und vor der Wochenübersicht. Statusetiketten einheitlich mit Punkt.'],
+    ['n', 'Admin: lange Bereiche werden nur noch gezeichnet, wenn sie sichtbar sind – das macht lange Listen flüssiger.'] ] },
   { v: '2.86.0', d: '2026-12-17', i: [
     ['n', 'Admin, Aufgaben: Kennzahlen oben (wie viele Anmeldungen, Anträge usw.). Anmeldungen und Anträge lassen sich nach rechts wischen (annehmen) oder nach links (ablehnen), immer mit Rückfrage.'],
     ['n', 'Admin am PC oder Tablet: Bereiche stehen in zwei Spalten. Löschanträge sind jetzt standardmäßig aufgeklappt.'] ] },
