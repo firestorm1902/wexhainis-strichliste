@@ -1131,22 +1131,6 @@ html.nm .xchips[hidden]{display:none}
 }
 
 /* Neues Menü: schlanke Kopfzeile, Admin-Leiste in einer Zeile, Bereiche als Karten */
-html.nm .top{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:12px;border-bottom:1px solid #2a2a2a}
-html.nm .top::after{display:none}
-html.nm .top-in{flex:1 1 0;min-width:0;max-width:none;margin:0;padding:8px 0 8px 14px;flex-wrap:nowrap;align-items:center;gap:8px}
-html.nm #title .t1{font-size:1.35rem}
-html.nm #title .t2{display:none}
-html.nm .top-side{margin-left:0;flex-direction:row;gap:0}
-html.nm #helpBtn,html.nm #themeBtn,html.nm #backBtn{display:none!important}
-html.nm .top-side>span{gap:0!important}
-html.nm .net{font-size:0;padding:0;width:10px;height:10px;border:0;border-radius:50%;background:#4cd37b;display:inline-block}
-html.nm .net.off{background:#ffb74d}html.nm .net.err{background:#ff8a80}
-html.nm .net.off,html.nm .net.err{font-size:.7rem;width:auto;height:auto;padding:2px 8px;border:1.5px solid currentColor;border-radius:999px;background:none}
-html.nm .acct-row{margin:0;padding:0 12px 0 0;flex:none;align-items:center}
-html.nm .acct-row:not(:has(.b:not([hidden]))){display:none}
-html.nm #acctBtn{font-size:0;padding:3px;gap:0;border-radius:50%;max-width:none}
-html.nm #acctBtn>span:not(.av):not([class*=av]){display:none}
-html.nm .acct-panel{flex:0 0 auto;width:calc(100% - 24px);max-width:none}
 html.nm .admtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:1;min-width:0}
 html.nm .admtab{padding:8px 10px;font-size:.88rem}
 html.nm .admrow{display:flex;align-items:center;gap:4px}
@@ -4513,7 +4497,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5547,7 +5531,7 @@ function renderAcct() {
   const b = $('acctBtn'); if (!b) return;
   const on = !!(S.user && S.authReady); b.hidden = !on; if (!on) { $('acctPanel').hidden = true; return; }
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user.email || '').split('@')[0];
-  b.innerHTML = avatarHTML(S.user.uid, nm, 22) + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(nm + ' · ' + acctRole()) + '</span> ▾'; b.setAttribute('aria-label', 'Konto: ' + nm + ', ' + acctRole() + ' – Profilbild, Passwort, Abmelden');
+  b.innerHTML = avatarHTML(S.user.uid, nm, 36) + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(nm + ' · ' + acctRole()) + '</span> ▾'; b.setAttribute('aria-label', 'Konto: ' + nm + ', ' + acctRole() + ' – Profilbild, Passwort, Abmelden');
   $('meName').textContent = nm; $('acctRoleT').textContent = acctRole(); $('txBtn').hidden = !S.isSuper; if (!S.isSuper && txEdit) txMode(false); $('acctMail').textContent = S.user.email || '';
   if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52, true);
 }
@@ -15304,6 +15288,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.2', d: '2026-12-17', i: [
+    ['n', 'Kopfzeile wieder im bekannten Design (Logo, Hilfe, Hell/Dunkel, online, Zurück). Das Profilbild oben ist größer.'] ] },
   { v: '2.88.1', d: '2026-12-17', i: [
     ['n', 'Neues Menü: Auf der Startseite steht unten „Meine Strichliste“ – deine Getränke der Saison als Striche (je Fünfergruppe durchgestrichen).'] ] },
   { v: '2.88.0', d: '2026-12-17', i: [
