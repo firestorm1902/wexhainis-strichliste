@@ -1211,6 +1211,12 @@ html.nm .dsteps i.n{background:var(--wy)}
 .kbar.sm{height:4px;margin-top:6px}
 .kmeta{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:.82rem;margin-top:8px}
 /* Einhandmodus (nur neues Menü): wichtigste Aktion unten an der Seite, Menüs von unten */
+#ohFab{position:fixed;z-index:150;width:52px;height:52px;border-radius:50%;border:0;padding:0;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);touch-action:none;-webkit-user-select:none;user-select:none;opacity:.94}
+#ohFab[hidden]{display:none}
+#ohTrash{position:fixed;z-index:149;left:50%;bottom:28px;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;background:#2a2a2a;color:#fff;border:2px solid #666;display:flex;align-items:center;justify-content:center;transition:transform .12s,background .12s}
+#ohTrash[hidden]{display:none}
+#ohTrash.hot{background:#c62828;border-color:#ff8a80;transform:translateX(-50%) scale(1.25)}
+html.lowered body{padding-top:42vh}
 .fab.ohonly{display:none}
 .fab{position:fixed;right:14px;bottom:calc(var(--nb,0px) + 14px);z-index:60;align-items:center;justify-content:center;gap:8px;min-width:54px;height:54px;padding:0 20px;border-radius:27px;border:0;background:var(--wy);color:#141414;font:700 1rem/1 inherit;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
 html.nm.oh .fab.ohonly{display:flex}
@@ -4584,7 +4590,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.92.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.93.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7146,6 +7152,49 @@ function ndNotice() {
   setTimeout(() => { if (!$('modal').hidden) return; openModal('<h2>Neues Design</h2><ul><li><b>Untere Leiste</b> mit Reitern statt der Leiste oben.</li><li><b>Konto</b> als eigener Reiter: Profil, Passwort, Benachrichtigungen, Darstellung.</li><li><b>Karten</b> statt breiter Tabellen, neue Kasse, Statusetiketten mit Punkt.</li><li><b>Einhandmodus</b>: wichtige Knöpfe schweben unten rechts oder links.</li></ul><p>Zurückstellen: <b>Konto → Darstellung → „Neues Menü unten“</b> ausschalten. Gilt auch für WexStunden und die Verwaltung.</p><div class="row"><button type="button" class="b pri grow" data-nd="ok">Verstanden</button><button type="button" class="b grow" data-nd="old">Altes Menü zurück</button></div>'); }, 1200);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'); if (!b) return; if (b.dataset.nd === 'old') setMenu(false); closeModal(); });
+/* Schwebender Einhand-Knopf: Tippen = Einhandmodus an/aus, Halten = Bildschirm absenken, in die Tonne ziehen = ausblenden (bis zum Neuladen) */
+(function () {
+  let gone = false, drag = false, pos = { s: 'r', y: 0.6 };
+  try { const p = JSON.parse(localStorage.getItem('wex_fab_pos') || 'null'); if (p && (p.s === 'l' || p.s === 'r') && p.y >= 0 && p.y <= 1) pos = p; } catch (e) { }
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'ohFab'; b.hidden = true; b.setAttribute('aria-label', 'Einhandmodus');
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 013 0V12M11 11.5V4a1.5 1.5 0 013 0v7.5M14 11V5.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L3.7 15.6a1.5 1.5 0 012.3-1.9L8 15.5"/></svg>';
+  const tr = document.createElement('div'); tr.id = 'ohTrash'; tr.hidden = true;
+  tr.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>';
+  document.body.append(b, tr);
+  const clampY = y => Math.min(Math.max(y, 90), innerHeight - 150);
+  function place() { b.style.top = clampY(pos.y * innerHeight - 26) + 'px'; b.style.left = pos.s === 'l' ? '10px' : 'auto'; b.style.right = pos.s === 'r' ? '10px' : 'auto'; }
+  const near = e => Math.hypot(e.clientX - innerWidth / 2, e.clientY - (innerHeight - 60)) < 70;
+  const low = on => { const r = document.documentElement; r.classList.toggle('lowered', on == null ? !r.classList.contains('lowered') : on); window.scrollTo(0, 0); };
+  function tap() {
+    const r = document.documentElement;
+    if (r.classList.contains('lowered')) return low(false);
+    const on = r.classList.contains('oh'); setHand(on ? '' : (pos.s === 'l' ? 'left' : 'right'));
+    toast(on ? 'Einhandmodus aus' : 'Einhandmodus an');
+  }
+  let sx = 0, sy = 0, ox = 0, oy = 0, timer = 0, long = false;
+  b.addEventListener('pointerdown', e => {
+    b.setPointerCapture(e.pointerId); const r = b.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; drag = false; long = false;
+    timer = setTimeout(() => { if (!drag) { long = true; low(); try { navigator.vibrate && navigator.vibrate(20); } catch (er) { } } }, 550);
+  });
+  b.addEventListener('pointermove', e => {
+    if (!b.hasPointerCapture(e.pointerId)) return; const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!drag && Math.hypot(dx, dy) > 8) { drag = true; clearTimeout(timer); tr.hidden = false; }
+    if (!drag) return; b.style.left = (ox + dx) + 'px'; b.style.top = (oy + dy) + 'px'; b.style.right = 'auto'; tr.classList.toggle('hot', near(e));
+  });
+  const end = (e, ok) => {
+    clearTimeout(timer); const was = drag; drag = false; tr.hidden = true; tr.classList.remove('hot');
+    if (was) { if (ok && near(e)) { gone = true; b.hidden = true; return; } const r = b.getBoundingClientRect(); pos = { s: r.left + 26 < innerWidth / 2 ? 'l' : 'r', y: Math.min(Math.max((r.top + 26) / innerHeight, 0.1), 0.85) }; try { localStorage.setItem('wex_fab_pos', JSON.stringify(pos)); } catch (er) { } place(); }
+    else if (ok && !long) tap();
+  };
+  b.addEventListener('pointerup', e => end(e, true)); b.addEventListener('pointercancel', e => end(e, false));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  let hint = false;
+  setInterval(() => {
+    const show = !gone && !!(S.user && S.authReady && !window.__DEMO) && document.documentElement.classList.contains('nm');
+    if (show && b.hidden) { place(); if (!hint) { hint = true; try { if (!localStorage.getItem('wex_fab_hint')) { localStorage.setItem('wex_fab_hint', '1'); toast('Schwebender Knopf: tippen = Einhandmodus, halten = Bildschirm absenken, in die Tonne ziehen = ausblenden'); } } catch (er) { } } }
+    b.hidden = !show; if (show && !drag) place();
+  }, 1000);
+})();
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderExtra(); }
 function setMenu(n) { try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nm', n); renderExtra(); }
@@ -15435,6 +15484,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.93.0', d: '2026-12-17', i: [
+    ['m', 'Neu: schwebender Hand-Knopf. Tippen schaltet den Einhandmodus an oder aus, Halten senkt den Bildschirm ab. Der Knopf lässt sich verschieben und zum Ausblenden in die Tonne ziehen (bis zum Neuladen). Nur mit dem neuen Menü.']
+  ] },
   { v: '2.92.2', d: '2026-12-17', i: [
     ['m', 'Die Meldung „Neue Version da“ überdeckt offene Fenster nicht mehr (z. B. den Hinweis zum neuen Design).']
   ] },
