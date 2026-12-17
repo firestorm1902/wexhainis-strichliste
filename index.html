@@ -4624,7 +4624,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.95.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.96.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5810,7 +5810,9 @@ $('nameBtn').addEventListener('click', async () => {
   S.me = name.slice(0, 40); logEv('person', 'legt den Namen „' + name.slice(0, 40) + '“ fest');
 });
 
-const nameOf = s => (S.users[s.uid] && S.users[s.uid].name) || s.who || 'ohne Namen';
+const mnrN = u => (u && Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 0);
+const withNr = (name, u) => name + (mnrN(u) ? ' (Nr. ' + mnrN(u) + ')' : '');
+const nameOf = s => withNr((S.users[s.uid] && S.users[s.uid].name) || s.who || 'ohne Namen', S.users[s.uid]);
 
 /* =========================================================
    EASTER EGGS
@@ -8026,7 +8028,7 @@ function kasseRows() {
   const ids = new Set([...Object.keys(K.cost), ...Object.keys(paid), ...Object.keys(bon)]);
   Object.keys(K.users).forEach(k => { const u = K.users[k]; if (!goneSL(u) && !u.pending && !u.blocked && !u.slBlock) ids.add(k); });
   return [...ids].map(uid => { const u = K.users[uid] || {}, c = Math.round((K.cost[uid] || 0) * 100) / 100, p = Math.round((paid[uid] || 0) * 100) / 100, b = Math.round((bon[uid] || 0) * 100) / 100;
-    return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, bonus: b, open: Math.round((c - p - b) * 100) / 100, gone: goneSL(u) }; })
+    return { uid, name: u.name || '(Person)', nr: mnrN(u), dn: withNr(u.name || '(Person)', u), n: K.cnt[uid] || 0, cost: c, paid: p, bonus: b, open: Math.round((c - p - b) * 100) / 100, gone: goneSL(u) }; })
     .filter(r => !r.gone || r.cost || r.paid || r.bonus).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
 }
 // Was hat die Person getrunken, und was davon ist bezahlt? Zahlungen werden zuerst auf die ältesten Tage angerechnet.
@@ -8155,7 +8157,7 @@ function renderKasse() {
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
   h += R.filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
     const pl = S.kasse.pays.filter(p => p.uid === r.uid);
-    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.name) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
+    return '<details class="pc" data-pn="' + esc(r.name.toLowerCase()) + '"' + (!kaQ || r.name.toLowerCase().includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.dn) + '</b><br><small>' + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
       ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       kasseDetail(r) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><small>' + money(p.amt) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</small></div>').join('') + (S.kasse.stornos || []).filter(p => p.uid === r.uid).map(stornoRow).join('') + '</details>';
@@ -8196,7 +8198,7 @@ function invoiceData(r, reqAmt, cfgOv) {
 function invoiceText(I) {
   const c = I.cfg, L = [];
   L.push('*Rechnung ' + I.nr + '* vom ' + fmtDate(I.iso)); if (c.name) L.push(c.name);
-  L.push('', 'Für: ' + I.r.name, '', I.paidMode ? 'Getränke:' : 'Offene Getränke:');
+  L.push('', 'Für: ' + I.r.dn, '', I.paidMode ? 'Getränke:' : 'Offene Getränke:');
   I.days.forEach(d => {
     L.push('', '*' + (d.date ? fmtDate(d.date) : '?') + (d.place ? ' · ' + d.place : '') + '*');
     Object.keys(d.m).forEach(p => L.push(d.m[p] + '× ' + pnl(p) + ' ' + eur(d.m[p] * I.price(p))));
@@ -8248,7 +8250,7 @@ function invoicePdf(I) {
   const adr = String(c.addr || '').split('\n').filter(Boolean); let y0 = D.y;
   adr.forEach(l => { D.y -= 13; D.text(D.M, l, 9.5, { gray: 0.3 }); });
   D.y = y0 - 15; D.text(547, 'Nr. ' + I.nr, 10, { right: 1 }); D.y -= 13; D.text(547, 'Datum: ' + sd(I.iso), 10, { right: 1 }); if (I.due) { D.y -= 13; D.text(547, 'Zahlbar bis: ' + sd(I.due), 10, { right: 1 }); }
-  D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Rechnung an', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, I.r.name, 12, { bold: 1 });
+  D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Rechnung an', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, I.r.dn, 12, { bold: 1 });
   D.y -= 30; D.text(D.M, I.paidMode ? 'Getränke' : 'Offene Getränke', 11, { bold: 1 }); D.y -= 8;
   const head = () => { D.y -= 13; D.text(X.d, 'Datum / Ort', 8.5, { gray: 0.45 }); D.text(X.pos, 'Getränk', 8.5, { gray: 0.45 }); D.text(X.n, 'Anz.', 8.5, { gray: 0.45, right: 1 }); D.text(X.ep, 'Einzelpreis', 8.5, { gray: 0.45, right: 1 }); D.text(X.sum, 'Summe', 8.5, { gray: 0.45, right: 1 }); D.y -= 5; D.line(D.M, 547); };
   head();
@@ -8268,7 +8270,7 @@ function invoicePdf(I) {
   if (c.iban && !I.paidMode) {
     D.need(110); D.y -= 30; D.text(D.M, (I.pay ? 'Bitte überweise den Teilbetrag ' + eur(I.pay) : 'Bitte überweise den offenen Betrag') + (I.due ? ' bis ' + sd(I.due) : '') + ' auf:', 10.5, { bold: 1 });
     const row = (k, v) => { if (!v) return; D.y -= 15; D.text(D.M, k, 9.5, { gray: 0.4 }); D.text(D.M + 110, v, 10); };
-    row('Empfänger', c.name); row('IBAN', ibanFmt(c.iban)); row('BIC', c.bic); row('Bank', c.bank); row('Verwendungszweck', 'Getränke ' + I.r.name + ' ' + I.nr);
+    row('Empfänger', c.name); row('IBAN', ibanFmt(c.iban)); row('BIC', c.bic); row('Bank', c.bank); row('Verwendungszweck', 'Getränke ' + I.r.name + (I.r.nr ? ' Nr. ' + I.r.nr : '') + ' ' + I.nr);
   }
   if (c.note) { D.need(40); D.y -= 28; String(c.note).split('\n').forEach(l => { D.text(D.M, l, 9, { gray: 0.35 }); D.y -= 12; }); }
   return D.build();
@@ -8314,7 +8316,7 @@ function invoicePreviewHTML(I) {
   let h = '<div style="text-align:left;background:#fff;color:#111;border-radius:8px;padding:14px;font-size:12.5px;line-height:1.45;max-height:46vh;overflow:auto;margin:10px 0">' +
     '<div style="display:flex;justify-content:space-between;gap:10px"><div><b style="font-size:15px">' + esc(c.name || 'Rechnung') + '</b><div style="color:' + g + '">' + adr + '</div></div>' +
     '<div style="text-align:right"><b style="font-size:15px">' + (I.paidMode ? 'RECHNUNG · BEZAHLT' : 'RECHNUNG') + '</b><div>Nr. ' + esc(I.nr === '…' ? '(wird vergeben)' : I.nr) + '</div><div>Datum: ' + esc(fmtDate(I.iso)) + '</div>' + (I.due ? '<div>Zahlbar bis: ' + esc(fmtDate(I.due)) + '</div>' : '') + '</div></div>' +
-    '<div style="margin-top:12px;color:' + g + ';font-size:11px">Rechnung an</div><b>' + esc(I.r.name) + '</b>' +
+    '<div style="margin-top:12px;color:' + g + ';font-size:11px">Rechnung an</div><b>' + esc(I.r.dn) + '</b>' +
     '<div style="margin:12px 0 4px;font-weight:600">' + (I.paidMode ? 'Getränke' : 'Offene Getränke') + '</div>';
   I.days.forEach(d => {
     h += '<div style="border-top:1px solid #ddd;padding:5px 0"><b>' + esc(d.date ? fmtDate(d.date) : '?') + '</b>' + (d.place ? ' <span style="color:' + g + '">· ' + esc(d.place) + '</span>' : '') +
@@ -8323,7 +8325,7 @@ function invoicePreviewHTML(I) {
   h += '<div style="border-top:1px solid #111;margin-top:4px;padding-top:6px">' + row('Summe', eur(I.sum)) + (I.part > 0.004 ? row(I.bonus > 0.004 ? 'bereits gezahlt / gutgeschrieben' : 'bereits gezahlt', '−' + eur(I.part).replace('−', '')) : '') +
     row('<b>' + (I.paidMode ? 'Offen (alles bezahlt)' : 'Offener Betrag') + '</b>', '<b>' + eur(I.open) + '</b>', 'font-size:14px;margin-top:4px') + (I.pay ? row('<b>Zu zahlen (Teilbetrag)</b>', '<b>' + eur(I.pay) + '</b>') + row('Restbetrag danach', eur(I.rest), 'color:' + g) : '') + '</div>';
   if (c.iban && !I.paidMode) h += '<div style="margin-top:12px"><b>' + (I.pay ? 'Bitte überweise den Teilbetrag' : 'Bitte überweise den offenen Betrag') + (I.due ? ' bis ' + esc(fmtDate(I.due)) : '') + ' auf:</b>' +
-    [['Empfänger', c.name], ['IBAN', ibanFmt(c.iban)], ['BIC', c.bic], ['Bank', c.bank], ['Verwendungszweck', 'Getränke ' + I.r.name + ' ' + I.nr]].filter(x => x[1]).map(x => row('<span style="color:' + g + '">' + x[0] + '</span>', esc(x[1]))).join('') + '</div>';
+    [['Empfänger', c.name], ['IBAN', ibanFmt(c.iban)], ['BIC', c.bic], ['Bank', c.bank], ['Verwendungszweck', 'Getränke ' + I.r.name + (I.r.nr ? ' Nr. ' + I.r.nr : '') + ' ' + I.nr]].filter(x => x[1]).map(x => row('<span style="color:' + g + '">' + x[0] + '</span>', esc(x[1]))).join('') + '</div>';
   else if (!c.iban && !I.paidMode) h += '<div style="margin-top:12px;color:#a33">Ohne IBAN – bitte unter „Rechnungsangaben“ eintragen.</div>';
   if (c.note) h += '<div style="margin-top:12px;color:' + g + ';font-size:11.5px">' + esc(c.note).replace(/\n/g, '<br>') + '</div>';
   return h + '</div>';
@@ -8378,7 +8380,7 @@ async function receiptNr(R) {
 function receiptText(R) {
   const c = R.cfg, L = [];
   L.push('*Zahlungsbeleg ' + R.nr + '* vom ' + fmtDate(R.iso)); if (c.name) L.push(c.name);
-  L.push('', 'Von: ' + R.r.name, '', 'Erhaltene Zahlungen:');
+  L.push('', 'Von: ' + R.r.dn, '', 'Erhaltene Zahlungen:');
   R.pays.forEach(p => L.push(fmtDate(isoOf(new Date(p.t))) + ': ' + eur(p.amt) + (p.note ? ' (' + p.note + ')' : '') + (p.byName ? ' · ' + p.byName : '')));
   L.push('', '*Bezahlt insgesamt: ' + eur(R.paid) + '*', ...(R.bonus > 0.004 ? ['Gutschrift (Bonus): ' + eur(R.bonus)] : []), 'Getränke gesamt: ' + eur(R.cost), R.open > 0.004 ? 'Noch offen: ' + eur(R.open) : '✓ Alles bezahlt');
   if (c.note) L.push('', c.note);
@@ -8390,7 +8392,7 @@ function receiptPdf(R) {
   const adr = String(c.addr || '').split('\n').filter(Boolean); let y0 = D.y;
   adr.forEach(l => { D.y -= 13; D.text(D.M, l, 9.5, { gray: 0.3 }); });
   D.y = y0 - 15; D.text(547, 'Nr. ' + R.nr, 10, { right: 1 }); D.y -= 13; D.text(547, 'Datum: ' + sd(R.iso), 10, { right: 1 });
-  D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Beleg für', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, R.r.name, 12, { bold: 1 });
+  D.y = Math.min(D.y, y0 - 13 * adr.length) - 36; D.text(D.M, 'Beleg für', 8.5, { gray: 0.45 }); D.y -= 15; D.text(D.M, R.r.dn, 12, { bold: 1 });
   D.y -= 30; D.text(D.M, 'Erhaltene Zahlungen', 11, { bold: 1 }); D.y -= 8;
   const head = () => { D.y -= 13; D.text(X.d, 'Datum', 8.5, { gray: 0.45 }); D.text(X.art, 'Art', 8.5, { gray: 0.45 }); D.text(X.by, 'Entgegengenommen von', 8.5, { gray: 0.45 }); D.text(X.sum, 'Betrag', 8.5, { gray: 0.45, right: 1 }); D.y -= 5; D.line(D.M, 547); };
   head();
@@ -8575,10 +8577,10 @@ async function kasseDelete(id) {
 function kasseSheets() {
   const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid || r.bonus);
   const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, Preis zum Zeitpunkt der Buchung)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Gutschrift'), H('Offen')]];
-  R.forEach(r => { const i = rows.length + 1; rows.push([r.name, r.n, E(r.cost), E(r.paid), E(r.bonus || 0), { v: r.open, s: 2, f: 'C' + i + '-D' + i + '-E' + i }]); });
+  R.forEach(r => { const i = rows.length + 1; rows.push([r.dn, r.n, E(r.cost), E(r.paid), E(r.bonus || 0), { v: r.open, s: 2, f: 'C' + i + '-D' + i + '-E' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz')]];
-  S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', p.kind === 'bonus' ? 'Gutschrift' + (p.note ? ': ' + p.note : '') : (p.note || '')]));
-  (S.kasse.stornos || []).forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, p.name || '', E(p.amt), p.byName || '', 'STORNIERT – ' + stornoTxt(p)])); // zählt nicht in „Bezahlt“
+  S.kasse.pays.forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, withNr(p.name || '', S.kasse.users[p.uid]), E(p.amt), p.byName || '', p.kind === 'bonus' ? 'Gutschrift' + (p.note ? ': ' + p.note : '') : (p.note || '')]));
+  (S.kasse.stornos || []).forEach(p => pr.push([{ v: XL.date(isoOf(new Date(p.t))), s: 5 }, withNr(p.name || '', S.kasse.users[p.uid]), E(p.amt), p.byName || '', 'STORNIERT – ' + stornoTxt(p)])); // zählt nicht in „Bezahlt“
   return [{ name: 'Offene Beträge', rows, widths: [26, 10, 12, 12, 12, 12], freeze: 3 }, { name: 'Zahlungen', rows: pr, widths: [12, 26, 12, 20, 60], freeze: 1, filter: 1 }];
 }
 function kasseExcel() {
@@ -10360,7 +10362,7 @@ function renderAdmin() {
       (S.isAdmin ? '<div class="row seenbar" style="margin:0 0 8px;align-items:center"><button class="b sm" data-seen="sort">' + (seenSort ? 'Sortiert: online / zuletzt aktiv' : 'Sortiert: Name') + '</button><button class="b sm" data-seen="load">🔄 Online-Status</button><small style="color:var(--mu)">' + (SEEN ? '<b class="onl">' + ulist.filter(u => seenIsOn(seenOf(u.uid))).length + ' online</b> · Stand ' + new Date(S.seenAt || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : 'lädt …') + '</small></div>' : '') +
       ulist.map(u => {
         const me = u.uid === S.user.uid;
-        const badges = (RO ? '' : me && S.isSuper ? '<span class="tag act">Super-Admin</span>' : u.role === 'admin' ? '<span class="tag act">Getränke-Admin</span>' : u.role === 'vorstand' ? '<span class="tag act">Vorstand</span>' : u.role === 'kasse' ? '<span class="tag act">Kassenwart</span>' : '') +
+        const badges = (mnrN(u) ? '<span class="tag cls">Nr. ' + mnrN(u) + '</span>' : '') + (RO ? '' : me && S.isSuper ? '<span class="tag act">Super-Admin</span>' : u.role === 'admin' ? '<span class="tag act">Getränke-Admin</span>' : u.role === 'vorstand' ? '<span class="tag act">Vorstand</span>' : u.role === 'kasse' ? '<span class="tag act">Kassenwart</span>' : '') +
           (u.pending ? '<span class="tag" style="color:var(--amb)">wartet</span>' : '') + (u.minor ? '<span class="tag" style="color:var(--pet)">U18</span>' : '') + (u.grp && gname(u.grp) ? '<span class="tag cls">' + esc(gname(u.grp)) + '</span>' : '') +
           (u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Strichliste gesperrt</span>' : '') + (u.delreq && !RO ? '<span class="tag" style="color:var(--pen)">Löschung beantragt</span>' : '') +
           (counts[u.name.toLowerCase()] > 1 ? '<span class="tag" style="color:var(--amb)">doppelt</span>' : '') + (me ? '<span class="tag cls">du</span>' : '');
@@ -15566,6 +15568,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.96.0', d: '2026-12-17', i: [
+    ['a', 'Mitgliedsnummer überall dabei: in der Kasse, auf Rechnungen und Zahlungsbelegen (auch im Verwendungszweck), in Excel-Listen, bei Buchungen und in der Personenliste.']
+  ] },
   { v: '2.95.1', d: '2026-12-17', i: [
     ['m', 'Knopfreihen einheitlich: Mehrere Knöpfe nebeneinander sind jetzt gleich große Felder in einem Raster (neues Menü).']
   ] },
