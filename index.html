@@ -945,7 +945,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
 @keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
 .gclist{margin:6px 0 8px;padding-left:22px;font-size:.88rem}.gclist li{margin:3px 0}details.gc{border-bottom:1px solid rgba(128,128,128,.3);padding:6px 0}details.gc summary{cursor:pointer}
-.dr{position:relative;width:min(100%,330px,38vh);aspect-ratio:1;margin:6px auto}
+.dr:has(>.dr-mid){position:relative;width:min(100%,330px,38vh);aspect-ratio:1;margin:6px auto}
 .dr-c{position:absolute;width:4.8%;height:9.4%;border-radius:2px;background:repeating-linear-gradient(45deg,#8e24aa 0 2px,#5e1b73 2px 4px);border:1px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.4);box-sizing:border-box;transition:opacity .4s}
 .dr-c.used{opacity:.14;background:#888}.dr-c.king{opacity:1;background:linear-gradient(135deg,#ffd54f,#ff8f00);border-color:#fff3c4}
 .dr-c.last{opacity:1;background:#fff;border-color:#ffd54f;animation:ugGlow 1.5s ease-in-out infinite}
@@ -4501,7 +4501,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8782,7 +8782,7 @@ function renderScan() {
     $('last').hidden = true; setMainButtons(); renderExtra(); return;
   }
   const day = S.activeDay, isToday = dayToday(day);
-  info.innerHTML = '<div class="day-head"><b>' + esc(day.place || 'Ohne Ziel') + '<span>' + dayRange(day) + '</span></div>' +
+  info.innerHTML = '<div class="day-head" style="justify-content:flex-start;column-gap:14px"><b>' + esc(day.place || 'Ohne Ziel') + '</b><span>' + dayRange(day) + '</span></div>' +
     (!isToday ? '<div class="note" style="margin-top:8px">Gebucht wird auf ' + (dayEnd(day) ? 'den Tag ' : 'den ') + dayRange(day) + ', nicht auf heute.</div>' : '');
   // eigene Buchungen pro Getränk
   const mine = {}; S.myScans.forEach(s => { mine[s.p] = (mine[s.p] || 0) + 1; });
@@ -15293,6 +15293,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.7', d: '2026-12-17', i: [
+    ['b', 'Getränkeliste auf der Startseite: Die Zeilen waren riesig, weil eine Kartenspiel-Regel mit demselben Namen dazwischenfunkte – behoben. Ziel und Datum stehen jetzt nebeneinander mit etwas Abstand.'] ] },
   { v: '2.88.6', d: '2026-12-17', i: [
     ['b', 'Neues Menü: Der Nach-oben-Pfeil sitzt jetzt über der unteren Leiste und verdeckt „Admin“ nicht mehr.'] ] },
   { v: '2.88.5', d: '2026-12-17', i: [
