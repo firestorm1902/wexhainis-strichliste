@@ -1122,12 +1122,16 @@ html.nm .xchips[hidden]{display:none}
 #adminBody>section.coll{content-visibility:auto;contain-intrinsic-size:auto 400px}
 @media (max-width:640px){
   table.cardtab thead{display:none}
-  table.cardtab,table.cardtab tbody,table.cardtab tr,table.cardtab td{display:block;width:100%}
-  table.cardtab tr{border:1.5px solid var(--line);border-radius:12px;background:var(--white);padding:8px 12px;margin-bottom:8px}
-  table.cardtab td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right!important;border:0;padding:5px 0}
-  table.cardtab td::before{content:attr(data-l);color:var(--mu);font-size:.8rem;text-align:left}
-  table.cardtab td:first-child{display:block;text-align:left!important;font-weight:700;font-size:1.02rem;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  table.cardtab,table.cardtab tbody,table.cardtab tfoot,table.cardtab tr,table.cardtab td{display:block;width:100%;box-sizing:border-box}
+  table.cardtab tr{border:1.5px solid var(--line);border-radius:14px;background:var(--white);padding:10px 14px;margin-bottom:10px}
+  table.cardtab tfoot tr{border-color:var(--wy)}
+  table.cardtab td{display:flow-root;text-align:right!important;border:0;padding:7px 0;font-size:1.08rem;line-height:1.5;min-height:34px}
+  table.cardtab td::before{content:attr(data-l);float:left;color:var(--mu);font-size:1rem;text-align:left;line-height:inherit}
+  table.cardtab td:has(input,button,select){display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px}
+  table.cardtab td input{font-size:1.15rem;min-height:44px}
+  table.cardtab td:first-child{display:block;text-align:left!important;font-weight:700;font-size:1.25rem;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:4px}
   table.cardtab td:first-child::before{display:none}
+  table.cardtab tfoot td:not(:first-child){font-weight:700}
   .tw:has(table.cardtab){overflow-x:visible}
 }
 
@@ -4551,7 +4555,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9854,9 +9858,9 @@ $('backBtn').addEventListener('click', () => setView('scan'));
   const body = $('adminBody'); if (!body) return; let q = 0;
   const run = () => { q = 0;
     body.querySelectorAll('.tw table:not([data-lb]):not(.permtab)').forEach(t => { t.dataset.lb = '1';
-      const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.replace(/\s+/g, ' ').trim());
+      const heads = [...t.querySelectorAll('thead th')].map(th => th.innerHTML.replace(/-<br\s*\/?>/gi, '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
       if (heads.length < 4) return; t.classList.add('cardtab');
-      t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
+      t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(body, { childList: true, subtree: true });
 })();
 
@@ -15354,6 +15358,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.1', d: '2026-12-17', i: [
+    ['b', 'Abgleich auf dem Handy: Beschriftungen korrekt („Mitgenommen“, „Gebucht“, „Noch voll da“), größere Schrift, Summe als eigene Karte mit allen Beschriftungen.'] ] },
   { v: '2.90.0', d: '2026-12-17', i: [
     ['n', 'Kasse überarbeitet: große Anzeige „Offen“ mit Fortschrittsbalken, Filter Alle/Offen/Bezahlt, Aktionen im ⋯-Menü, Verwaltung eingeklappt, Personen als Karten mit Betrag und Statusetikett.'] ] },
   { v: '2.89.3', d: '2026-12-17', i: [
