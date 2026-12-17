@@ -680,7 +680,8 @@ exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {}, sm = a.sim;
   if (!sm || !sm.t || sm.t === (b.sim || {}).t || Date.now() - sm.t > 5 * 60000) return;
   const rid = newRid(), ts = Date.now(), name = cut(sm.name || 'Test-Mitglied', 40);
-  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test)', go: 'admin', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
+  const kenn = rid.slice(-4).toUpperCase() + ' · ' + new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' });   // eindeutige Kennung, damit mehrere Test-Nachrichten unterscheidbar sind
+  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
   let sl = null, sd = null;
   try {
     if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid }));
