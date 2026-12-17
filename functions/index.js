@@ -89,6 +89,34 @@ async function pushSuper(uids, p) {
   return st;
 }
 const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (st.fehler || []).length, h: st.zurueck || 0 }); // Ergebnis eines Push für den Posteingang (WexSuperAdmin)
+// Empfangsquittung: Jeder Test-Push trägt eine Kennung (rid). Die Handys melden beim Anzeigen zurück (pushReceipt, auch nachträglich, wenn sie offline waren);
+// config/pushtest.rc.<rid> = { s gesendet, kind, e: { '<app>_<Kürzel>': Gerät }, g: { '<app>_<Kürzel>': angezeigt um } }
+const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+async function rcptExpect(app, p, list) {
+  if (!p.rid || !list.length) return;
+  const ref = db.collection('config').doc('pushtest'), up = {};
+  up['rc.' + p.rid + '.s'] = +p.ts || Date.now(); up['rc.' + p.rid + '.kind'] = String(p.kind || '');
+  list.forEach(x => { up['rc.' + p.rid + '.e.' + app + '_' + x.k] = x.n; });
+  try {
+    await ref.update(up);
+    const d = (await ref.get()).data() || {}, ids = Object.keys(d.rc || {});
+    if (ids.length > 30) { const del = {}; ids.sort((a, b) => ((d.rc[a] || {}).s || 0) - ((d.rc[b] || {}).s || 0)).slice(0, ids.length - 30).forEach(i => { del['rc.' + i] = FieldValue.delete(); }); await ref.update(del); }
+  } catch (e) { console.warn('rcptExpect', e); }
+}
+hooks.rcptExpect = rcptExpect;
+// Warnung an den Super-Admin, wenn eines seiner Handys das Push-Abo verliert (je Gerät höchstens alle 6 Stunden; abschaltbar: config/pushtest.lossWarn = false)
+async function lossWarn(appName, labels) {
+  try {
+    const cfg = await db.collection('config').doc('pushtest').get();
+    if (cfg.exists && cfg.data().lossWarn === false) return;
+    const ref = db.collection('pushState').doc('lossWarn'), s = await ref.get(), last = (s.exists && s.data()) || {}, now = Date.now(), up = {}, fresh = [];
+    for (const l of [...new Set(labels)]) { const k = require('crypto').createHash('sha1').update(appName + '|' + l).digest('hex').slice(0, 10); if (now - (+last[k] || 0) < 6 * 3600000) continue; up[k] = now; fresh.push(l); }
+    if (!fresh.length) return;
+    await ref.set(up, { merge: true });
+    await pushTo(SUPER_UIDS, { title: '⚠️ Push-Abo verloren', body: cut(fresh.join(', '), 120) + ' (' + appName + ') – App dort einmal öffnen.', go: 'admin', tag: 'loss', noLossWarn: true });
+  } catch (e) { console.warn('lossWarn', e); }
+}
+hooks.lossWarn = lossWarn;
 async function pushTo(uids, p) {
   const list = [...new Set(uids)].filter(Boolean);
   const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
@@ -108,8 +136,8 @@ async function pushTo(uids, p) {
   if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
     st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
   if (!tokens.length) return st;
-  const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') };
-  const agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
+  const data = Object.assign({ title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
+  const exp = [], lostSuper = [], agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
     const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -120,8 +148,10 @@ async function pushTo(uids, p) {
       const c = r.error && r.error.code;
       const L = labOf(owner[chunk[k]], chunk[k]); (agg[L] = agg[L] || { ok: 0, stale: 0 }); if (!c) agg[L].ok++; else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') agg[L].stale++;
       if (c) st.fehler.push(c);
+      if (!c && p.rid) exp.push({ k: dKey(chunk[k]), n: L });
       if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+        if (SUPER_UIDS.includes(owner[chunk[k]])) lostSuper.push(L);
         // welches Gerät und wie lange angemeldet – für die Fehlersuche im Protokoll
         const sn = snaps.find(x => x.id === owner[chunk[k]]), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(chunk[k])] : null;
         (st.alt = st.alt || []).push(dv && dv.n ? dv.n + ', angemeldet vor ' + Math.round((Date.now() - (+dv.t || Date.now())) / 60000) + ' Min' : 'ältere Anmeldung ohne Angaben');
@@ -133,6 +163,8 @@ async function pushTo(uids, p) {
     }));
   }
   await pushStatWrite('sl', agg);
+  if (p.rid) await rcptExpect('sl', p, exp);
+  if (lostSuper.length && !p.noLossWarn) await lossWarn('Strichliste', lostSuper);
   return st;
 }
 
@@ -530,6 +562,24 @@ exports.pushRenew = onRequest({ region: REGION, cors: true, invoker: 'public', m
   } catch (e) { console.error('pushRenew', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
 });
 
+// Empfangsquittung: Das Handy meldet (aus dem Service Worker, ggf. verspätet), dass ein Test-Push angezeigt wurde. Prüfung wie bei pushRenew (Geräte-ID + Geheimnis).
+exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5 }, async (req, res) => {
+  try {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+    let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
+    const col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : '', okS = x => typeof x === 'string' && x.length > 0 && x.length < 600;
+    if (!col || !okS(b.u) || !okS(b.d) || !okS(b.s) || !/^[a-z0-9]{3,24}$/.test(String(b.rid)) || b.u.includes('/')) return res.status(400).json({ error: 'Ungültig' });
+    const snap = await db.collection(col).doc(b.u).get(); if (!snap.exists) return res.status(403).json({ error: 'Nicht erlaubt' });
+    const devs = snap.data().devs || {}, h = require('crypto').createHash('sha256').update(b.s).digest('hex');
+    const k = Object.keys(devs).find(x => devs[x] && devs[x].d === b.d && devs[x].h === h);
+    if (!k) return res.status(403).json({ error: 'Nicht erlaubt' });
+    const g = Math.min(+b.g || Date.now(), Date.now() + 60000), ts = +b.ts || 0, key = b.app + '_' + k, ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {};
+    if (b.rid === 'probe') { if ((d.probe && d.probe.dev || {})[key]) await ref.update({ ['probe.dev.' + key + '.rg']: g, ['probe.dev.' + key + '.rs']: ts }); }
+    else if (d.rc && d.rc[b.rid]) await ref.update({ ['rc.' + b.rid + '.g.' + key]: g });
+    res.json({ ok: true });
+  } catch (e) { console.error('pushReceipt', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
+});
+
 // 14. Backups ohne öffentlichen Link: Die Firebase Console legt beim Öffnen einer Datei einen Download-Token an
 //     (firebaseStorageDownloadTokens). Wer diesen Link kennt, kann die Datei ohne Anmeldung laden.
 //     Taucht in backups/ ein solcher Token auf, wird er sofort wieder entfernt. Download nur noch angemeldet (WexSuperAdmin).
@@ -554,7 +604,7 @@ async function sendTestPush(cfg, why) {
   for (const a of apps) {
     const fn = a === 'std' ? hooks.stdPushTo : pushTo;
     let st = null;
-    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true }) : null; }
+    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true, rid: newRid(), ts: Date.now(), kind: 'test' }) : null; }
     catch (e) { st = { fehler: [String(e && e.code || e)] }; }
     console.log('test push', TP_APP[a], JSON.stringify(st || {}));
     res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt' + (st.alt && st.alt.length ? ': ' + st.alt.join('; ') : '') + ')' : ''));
@@ -582,22 +632,23 @@ exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *',
   await ref.set({ sent: sent.concat(todo.map(t => date + ' ' + t)).slice(-50) });
   await sendTestPush(c, 'geplant ' + todo.join(', ') + ' Uhr');
 });
-// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an jedes Strichliste-Gerät des Super-Admins.
-// Jedes Abo wird einzeln ausgewertet (probe.dev.<Kürzel> = { n Gerät, t0 angemeldet, first, ok letzte Zustellung, cnt Anzahl, lost, why }),
-// so lassen sich mehrere Browser gleichzeitig testen. Ein verlorenes Abo bleibt mit seinem Zeitpunkt in der Liste stehen.
+// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an jedes Gerät des Super-Admins (Strichliste und WexStunden).
+// Jedes Abo wird einzeln ausgewertet (probe.dev.<app>_<Kürzel> = { a App, n Gerät, t0 angemeldet, first, ok letzte Zustellung, cnt Anzahl, lost, why,
+// rg/rs letzte Empfangsquittung: angezeigt um / gesendet um }). Ein verlorenes Abo bleibt mit seinem Zeitpunkt in der Liste stehen.
 exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZone: 'Europe/Berlin' }, async () => {
   const ref = db.collection('config').doc('pushtest'), s = await ref.get(); if (!s.exists) return;
   const pr = s.data().probe; if (!pr || !pr.on) return;
   if (Date.now() > (pr.until || 0)) { await ref.update({ 'probe.on': false }).catch(() => {}); return; }
-  const dv = pr.dev || {}, up = {}, now = Date.now(), items = [];
-  const snaps = await Promise.all(SUPER_UIDS.map(u => db.collection('pushTokens').doc(u).get()));
-  snaps.forEach(sn => { if (!sn.exists) return; const d = sn.data(), devs = d.devs || {};
-    (d.tokens || []).forEach(tok => { const k = dKey(tok), v = devs[k] || {}; items.push({ uid: sn.id, tok, k, n: v.n || 'unbekanntes Gerät', t0: +v.t || 0 }); }); });
+  const dv = pr.dev || {}, up = {}, now = Date.now(), items = [], cols = [['sl', 'pushTokens'], ['std', 'stdPushTokens']];
+  const snaps = await Promise.all(cols.map(c => Promise.all(SUPER_UIDS.map(u => db.collection(c[1]).doc(u).get()))));
+  cols.forEach(([a, col], ci) => snaps[ci].forEach(sn => { if (!sn.exists) return; const d = sn.data(), devs = d.devs || {};
+    (d.tokens || []).forEach(tok => { const dk = dKey(tok), v = devs[dk] || {}; items.push({ a, col, uid: sn.id, tok, dk, k: a + '_' + dk, n: v.n || 'unbekanntes Gerät', t0: +v.t || 0 }); }); }));
   // war in der Messung, steht aber nicht mehr in der Liste (anderer Push hat die ungültige Kennung schon entfernt)
   Object.keys(dv).forEach(k => { if (!dv[k].lost && !items.some(i => i.k === k)) { up['probe.dev.' + k + '.lost'] = now; up['probe.dev.' + k + '.why'] = 'Kennung wurde vom Server entfernt'; } });
+  const lostBy = { sl: [], std: [] };
   if (items.length) {
     const hh = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-    const data = { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe' };
+    const data = { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe', rid: 'probe', ts: String(now) };
     const dead = {};
     for (let a = 0; a < items.length; a += 500) {
       const chunk = items.slice(a, a + 500);
@@ -606,19 +657,36 @@ exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZo
       catch (e) { console.warn('probe send', e); continue; }
       res.responses.forEach((r, q) => {
         const it = chunk[q], c = r.error && r.error.code, p = 'probe.dev.' + it.k + '.';
-        up[p + 'n'] = it.n; up[p + 't0'] = it.t0; if (!dv[it.k]) up[p + 'first'] = now;
+        up[p + 'a'] = it.a; up[p + 'n'] = it.n; up[p + 't0'] = it.t0; if (!dv[it.k]) up[p + 'first'] = now;
         if (!c) { up[p + 'ok'] = now; up[p + 'cnt'] = FieldValue.increment(1); }
         else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
-          up[p + 'lost'] = now; up[p + 'why'] = 'von Google als ungültig gemeldet'; (dead[it.uid] = dead[it.uid] || []).push(it.tok);
+          up[p + 'lost'] = now; up[p + 'why'] = 'von Google als ungültig gemeldet'; lostBy[it.a].push(it.n);
+          const dk = it.col + '/' + it.uid; (dead[dk] = dead[dk] || { col: it.col, uid: it.uid, list: [] }).list.push(it);
         } else up[p + 'err'] = String(c).slice(0, 60);
       });
     }
-    await Promise.all(Object.keys(dead).map(async u => {
-      const r2 = db.collection('pushTokens').doc(u), sn = await r2.get();
-      if (sn.exists) { const upd = { tokens: (sn.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { upd['devs.' + dKey(t)] = FieldValue.delete(); }); await r2.update(upd); }
+    await Promise.all(Object.keys(dead).map(async x => {
+      const d0 = dead[x], r2 = db.collection(d0.col).doc(d0.uid), sn = await r2.get(), toks = d0.list.map(i => i.tok);
+      if (sn.exists) { const upd = { tokens: (sn.data().tokens || []).filter(t => !toks.includes(t)) }; d0.list.forEach(i => { upd['devs.' + i.dk] = FieldValue.delete(); }); await r2.update(upd); }
     }));
   }
   if (Object.keys(up).length) await ref.update(up).catch(e => console.warn('probe log', e));
+  if (lostBy.sl.length) await lossWarn('Strichliste', lostBy.sl);
+  if (lostBy.std.length) await lossWarn('WexStunden', lostBy.std);
+});
+// Simulierte Mitglieder-Nachricht (Knopf in WexSuperAdmin): geht denselben Weg wie eine echte Nachricht aus der Strichliste (pushSuper)
+// bzw. aus WexStunden, ohne einen Eintrag im Posteingang anzulegen. Ergebnis in config/pushtest.simres, Empfang unter rc.<rid>.
+exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
+  const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {}, sm = a.sim;
+  if (!sm || !sm.t || sm.t === (b.sim || {}).t || Date.now() - sm.t > 5 * 60000) return;
+  const rid = newRid(), ts = Date.now(), name = cut(sm.name || 'Test-Mitglied', 40);
+  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test)', go: 'admin', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
+  let sl = null, sd = null;
+  try {
+    if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid }));
+    else { sl = await pushSuper(SUPER_UIDS, p); sd = sl && sl.std || null; }
+  } catch (e) { console.warn('sim', e); }
+  await event.data.after.ref.update({ simres: { t: ts, rid, origin: sm.origin === 'std' ? 'std' : 'sl', sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
 });
 exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};
