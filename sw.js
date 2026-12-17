@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.96.4';
+const VERSION = 'strichliste-v2.96.5';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -165,15 +165,15 @@ self.addEventListener('periodicsync', event => { if (event.tag === 'wex-renew') 
 async function wexRq(c, sc) { try { const r = await c.match(sc + '__rq'); return r ? await r.json() : []; } catch (e) { return []; } }
 async function wexRcptFlush() {
   try {
-    const c = await caches.open('wex-diag'), sc = self.registration.scope, q = await wexRq(c, sc); if (!q.length) return;
-    const rest = [];
-    for (const x of q) {
+    // Jede Quittung ist ein eigener Cache-Eintrag (__rq/<rid>): so überschreiben sich gleichzeitig eintreffende Pushes nicht gegenseitig
+    const c = await caches.open('wex-diag'), sc = self.registration.scope, pre = sc + '__rq/', ks = (await c.keys()).filter(k => k.url.startsWith(pre));
+    for (const k of ks) {
+      let x; try { x = await (await c.match(k)).json(); } catch (e) { await c.delete(k); continue; }
       try {
         const r = await fetch('https://europe-west3-' + x.p + '.cloudfunctions.net/pushReceipt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) });
-        if ((r.status >= 500 || r.status === 403) && Date.now() - x.g < 2 * 864e5) rest.push(x);
-      } catch (e) { rest.push(x); }
+        if (!((r.status >= 500 || r.status === 403) && Date.now() - x.g < 2 * 864e5)) await c.delete(k);
+      } catch (e) { if (Date.now() - x.g > 2 * 864e5) await c.delete(k); }
     }
-    await c.put(sc + '__rq', new Response(JSON.stringify(rest)));
   } catch (e) {}
 }
 async function wexRcpt(n) {
@@ -181,8 +181,7 @@ async function wexRcpt(n) {
     if (!n || !n.rid) return;
     const c = await caches.open('wex-diag'), sc = self.registration.scope, rr = await c.match(sc + '__renew'); if (!rr) return;
     const g = await rr.json(); if (!g || !g.u || !g.d || !g.s || !g.p || !g.app) return;
-    const q = await wexRq(c, sc); q.push({ app: g.app, u: g.u, d: g.d, s: g.s, p: g.p, rid: String(n.rid), ts: +n.ts || 0, g: Date.now() });
-    await c.put(sc + '__rq', new Response(JSON.stringify(q.slice(-20))));
+    await c.put(sc + '__rq/' + String(n.rid), new Response(JSON.stringify({ app: g.app, u: g.u, d: g.d, s: g.s, p: g.p, rid: String(n.rid), ts: +n.ts || 0, g: Date.now() })));
   } catch (e) {}
   return wexRcptFlush();
 }
