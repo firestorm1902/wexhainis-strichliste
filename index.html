@@ -1134,8 +1134,12 @@ html.nm .xchips[hidden]{display:none}
 html.nm .admtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:1;min-width:0}
 html.nm .admtab{padding:8px 10px;font-size:.88rem}
 html.nm .admrow{display:flex;align-items:center;gap:4px}
-html.nm .admrow .ib{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--ink);font-size:1.15rem;cursor:pointer}
-html.nm .admrow .ib.on{background:var(--wy);color:#141414}
+html.nm .admrow .ib{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--ink);font-size:1.3rem;font-weight:800;cursor:pointer}
+html.nm .admrow .ib{display:flex;align-items:center;justify-content:center;padding:0;color:var(--mu)}
+html.nm .admrow .ib.on{color:var(--wy)}
+html.nm .admqres{position:static;box-shadow:none;max-height:40vh;margin-top:6px;border:1px solid var(--line);border-radius:10px}
+html.nm .admqres:empty{display:none}
+html.nm .admfind{margin-top:4px}
 html.nm .admfind[hidden],html.nm .admmenu[hidden]{display:none}
 html.nm .admmenu{display:flex;gap:6px;flex-wrap:wrap}
 html.nm .admnav{border-bottom:1px solid var(--line);padding:4px 14px 6px}
@@ -4497,7 +4501,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.88.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13686,7 +13690,7 @@ function adminNav(el, navX) {
   const tabBar = '<div class="admtabs" role="tablist">' + tabs.map(([t, l]) => '<button type="button" role="tab" aria-selected="' + (t === admTab) + '" class="admtab' + (t === admTab ? ' on' : '') + '" data-admtab="' + t + '">' + l + (t === 'todo' && todoN ? ' <em>' + todoN + '</em>' : '') + '</button>').join('') + '</div>';
   const NMU = document.documentElement.classList.contains('nm');
   if (NMU) {
-    nav.innerHTML = '<div class="admrow">' + tabBar + '<button type="button" class="ib' + (admQ ? ' on' : '') + '" data-admfind aria-label="Suchen">🔎</button><button type="button" class="ib" data-admmenu aria-label="Mehr">⋯</button></div>' +
+    nav.innerHTML = '<div class="admrow">' + tabBar + '<button type="button" class="ib' + (admQ ? ' on' : '') + '" data-admfind aria-label="Suchen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button><button type="button" class="ib" data-admmenu aria-label="Mehr">⋯</button></div>' +
       '<div class="admfind"' + (admQ ? '' : ' hidden') + '><input id="admQ" placeholder="Suchen: Bereich, Getränk, Person, Tag …" autocomplete="off" enterkeyhint="search"><div id="admQRes" class="admqres"></div></div>' +
       '<div class="admmenu" hidden><button class="b sm" data-admord="1">⇅ Anordnen' + (hid.length ? ' (' + hid.length + ' ausgeblendet)' : '') + '</button><button class="b sm" data-admall="1">Alle auf</button><button class="b sm" data-admall="0">Alle zu</button></div>';
   } else if (admMini) { nav.classList.add('mini'); nav.innerHTML = '<div class="admminirow">' + tabBar + '<button type="button" class="b sm admminib" data-admmini aria-label="Leiste ausklappen" title="Suche und Bereiche zeigen">▾</button></div>'; }
@@ -15288,6 +15292,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.4', d: '2026-12-17', i: [
+    ['b', 'Admin (neues Menü): Lupe als schlichtes Symbol (aktiv = gelb) statt gelber Kugel; Suchtreffer erscheinen direkt unter dem Suchfeld.'] ] },
   { v: '2.88.3', d: '2026-12-17', i: [
     ['n', 'Untere Leiste: Das Symbol bei „Strichliste“ ist jetzt eine Strichliste. „Meine Strichliste“ steht auf der Startseite über „Weitere Apps“.'] ] },
   { v: '2.88.2', d: '2026-12-17', i: [
