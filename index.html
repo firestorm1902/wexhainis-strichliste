@@ -221,6 +221,11 @@ h2{font-weight:500;font-size:1.2rem;letter-spacing:.01em}
 .acct{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
 .acct .av{flex:none}
 .top{position:sticky;top:0;z-index:60}
+.acct-panel .ap-mini{display:none}
+.acct-panel.mini .ap-mini{display:flex}
+.acct-panel.mini #avMenuBtn,.acct-panel.mini #avMenu,.acct-panel.mini .avbtn i{display:none!important}
+.acct-panel.mini .row:has(#avMenuBtn){display:none}
+.acct-panel.mini .avbtn{pointer-events:none}
 .acct-panel{max-width:608px;margin:0 auto 12px;background:var(--white);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:70vh;overflow:auto}
 @media (max-width:640px){.acct-panel{margin:0 12px 12px}}
 .ap-head{display:flex;align-items:center;gap:12px}
@@ -1236,6 +1241,7 @@ html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--lin
       <button class="b sm" id="acctClose" aria-label="Schließen">✕</button></div>
     <div class="row" style="margin-top:10px"><button type="button" class="b sm" id="avMenuBtn" aria-expanded="false">Profilbild ändern ▾</button></div>
     <div id="avMenu" class="avmenu" hidden><button type="button" id="avShot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z'/></svg>Foto aufnehmen</button><button type="button" id="avPick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 16l5-5 4 4 3-3 6 6M9 9h.01'/></svg>Bild wählen</button><button type="button" id="avEdit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>Bild bearbeiten</button><button type="button" id="avDel" class="dng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'/></svg>Bild entfernen</button></div>
+    <div class="row ap-mini" style="margin-top:12px"><button type="button" class="b dng" id="miniOut" style="flex:1">Abmelden</button></div>
     <div hidden id="acctLegacy"><button class="b sm" id="viewBtn" aria-haspopup="dialog">Ansicht</button><button class="b sm" id="pwBtn">Passwort ändern</button><button class="b sm" id="txBtn" hidden>Texte bearbeiten</button><button class="b sm dng" id="logoutBtn">Abmelden</button>
       <div id="pushChk" class="note" style="margin-top:10px" hidden></div>
       <div id="pwSec" hidden class="grid2" style="margin-top:10px">
@@ -4564,7 +4570,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5602,8 +5608,9 @@ function renderAcct() {
   $('meName').textContent = nm; $('acctRoleT').textContent = acctRole(); $('txBtn').hidden = !S.isSuper; if (!S.isSuper && txEdit) txMode(false); $('acctMail').textContent = S.user.email || '';
   if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52, true);
 }
-function acctPanel(open) {
+function acctPanel(open, full) {
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
+  if (open) p.classList.toggle('mini', !full);
   p.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
   if (!open) { $('pwCancel').click(); avMenuToggle(false); } else { renderAcct(); pushShow(); }
 }
@@ -5644,6 +5651,7 @@ async function logout() {
   stopAdminListeners(); stopUserListeners();
   await F.signOut(auth); hidePasswords(); setView('scan');
 }
+$('miniOut').addEventListener('click', () => $('logoutBtn').click());
 $('logoutBtn').addEventListener('click', async () => { if (await ask('Wirklich abmelden?', { title: 'Abmelden', ok: 'Abmelden', danger: true })) { acctPanel(false); logout(); } });
 // Jede Person kann Easter Eggs für sich ausschalten (gilt für das Konto, auf allen Handys); Ton nur für dieses Handy
 const eggsOff = () => !!(S.meDoc && S.meDoc.eggoff);
@@ -7192,7 +7200,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kPw') { kontoSub = 'pw'; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kPwSave') { $('pwOld').value = $('pwOld2').value; $('pwNew').value = $('pwNew2a').value; $('pwNew2').value = $('pwNew2b').value; $('pwSave').click(); }
-  if (a === 'kProfile') { acctPanel(true); window.scrollTo(0, 0); }
+  if (a === 'kProfile') { acctPanel(true, true); window.scrollTo(0, 0); }
   if (a === 'kPriv') { loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); }
   if (a === 'kHelp') $('helpBtn').click();
   if (a === 'kOut') $('logoutBtn').click();
@@ -15398,6 +15406,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.6', d: '2026-12-17', i: [
+    ['n', 'Das Fenster beim Namen oben enthält nur noch „Abmelden“. Profilbild, Passwort, Darstellung usw. sind im Reiter „Konto“ (Profil → Bearbeiten).']
+  ] },
   { v: '2.90.5', d: '2026-12-17', i: [
     ['n', 'Kasse: „Excel-Export“ und „An alle auffordern“ sind jetzt eigene Buttons unter der Suche, nicht mehr im ⋯-Menü.']
   ] },
