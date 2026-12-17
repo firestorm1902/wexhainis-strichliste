@@ -4609,7 +4609,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.94.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.94.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7570,7 +7570,7 @@ function privacyHTML() {
   let h = '<h2>Datenschutz</h2><p style="color:var(--mu);font-size:.86rem">Kurz und verständlich: was die Getränke-Strichliste über dich speichert und wer es sieht.</p>' +
     '<h3 class="sub3">Wer ist verantwortlich?</h3><p>' + esc(pc.org) + (c.name ? '. Ansprechpartner: <b>' + esc(c.name) + '</b>' : '') + (c.tel ? ', Tel. ' + esc(c.tel) : '') + '.</p>' + contactHTML() +
     '<h3 class="sub3">Was wird gespeichert?</h3>' + li([
-      '<b>Konto:</b> Vor- und Nachname, E-Mail-Adresse, Datum der Registrierung, deine Gruppe (Narrenfigur). Dein Passwort sehen wir nicht – es liegt nur verschlüsselt bei Google Firebase.',
+      '<b>Konto:</b> Vor- und Nachname, E-Mail-Adresse, Mitgliedsnummer, Datum der Registrierung, deine Gruppe (Narrenfigur). Dein Passwort sehen wir nicht – es liegt nur verschlüsselt bei Google Firebase.',
       '<b>Jede Buchung:</b> welches Getränk, wann und an welchem Tag.',
       '<b>Jugendschutz:</b> ob du unter 18 bist – nur wenn ein Admin das einträgt, damit für dich kein Alkohol gebucht werden kann.',
       '<b>Freiwillig:</b> Profilbild und „Ich fahre heute“ (nur für den einen Tag).',
@@ -15550,6 +15550,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.94.2', d: '2026-12-17', i: [
+    ['m', 'Datenschutz: Die Mitgliedsnummer steht jetzt in der Liste der gespeicherten Daten.']
+  ] },
   { v: '2.94.1', d: '2026-12-17', i: [
     ['a', 'Tag-Verwaltung: Ein „Bis“-Datum lässt sich mit einem Knopf wieder entfernen. Bei „Neuer Tag“ wird der aktuelle Tag ausgeblendet.']
   ] },
