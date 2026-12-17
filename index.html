@@ -4571,7 +4571,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.90.8'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.90.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15407,29 +15407,32 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.90.9', d: '2026-12-17', i: [
+    ['m', 'Versionsverlauf: Die Einträge der letzten Versionen (ab 2.82.6) fehlten in der Liste und stehen jetzt wieder drin.']
+  ] },
   { v: '2.90.8', d: '2026-12-17', i: [
-    ['n', 'Übungsmodus im neuen Design: Die Hinweiskarte sitzt über der unteren Leiste (nicht mehr dahinter) mit gelbem Rand oben, und die Übungs-Auswahl sieht aus wie die Listen im Konto.']
+    ['m', 'Übungsmodus im neuen Design: Die Hinweiskarte sitzt über der unteren Leiste (nicht mehr dahinter) mit gelbem Rand oben, und die Übungs-Auswahl sieht aus wie die Listen im Konto.']
   ] },
   { v: '2.90.7', d: '2026-12-17', i: [
-    ['n', 'Konto → Bearbeiten: Die Bildoptionen (Foto aufnehmen, Bild wählen …) stehen direkt da, ohne zusätzliches „Profilbild ändern“ zum Aufklappen.']
+    ['m', 'Konto → Bearbeiten: Die Bildoptionen (Foto aufnehmen, Bild wählen …) stehen direkt da, ohne zusätzliches „Profilbild ändern“ zum Aufklappen.']
   ] },
   { v: '2.90.6', d: '2026-12-17', i: [
-    ['n', 'Das Fenster beim Namen oben enthält nur noch „Abmelden“. Profilbild, Passwort, Darstellung usw. sind im Reiter „Konto“ (Profil → Bearbeiten).']
+    ['m', 'Das Fenster beim Namen oben enthält nur noch „Abmelden“. Profilbild, Passwort, Darstellung usw. sind im Reiter „Konto“ (Profil → Bearbeiten).']
   ] },
   { v: '2.90.5', d: '2026-12-17', i: [
-    ['n', 'Kasse: „Excel-Export“ und „An alle auffordern“ sind jetzt eigene Buttons unter der Suche, nicht mehr im ⋯-Menü.']
+    ['b', 'Kasse: „Excel-Export“ und „An alle auffordern“ sind jetzt eigene Buttons unter der Suche, nicht mehr im ⋯-Menü.']
   ] },
   { v: '2.90.4', d: '2026-12-17', i: [
-    ['n', 'Entdecken: „Alle Titel ansehen“ ist jetzt ein eigener Button unter dem Titel statt Text neben dem Titel.']
+    ['m', 'Entdecken: „Alle Titel ansehen“ ist jetzt ein eigener Button unter dem Titel statt Text neben dem Titel.']
   ] },
   { v: '2.90.3', d: '2026-12-17', i: [
     ['b', 'Kasse: Schrift rechts (Beträge, Status, Stornieren/Löschen) und die kleinen Zusatzzeilen sind größer.'] ] },
   { v: '2.90.2', d: '2026-12-17', i: [
-    ['n', 'Rechnung: Vorschau direkt im Dialog „Rechnung für …“, vor dem Erstellen. In den Rechnungsangaben gibt es einen Knopf „Vorschau“, der die Rechnung mit den eingegebenen (noch nicht gespeicherten) Angaben zeigt.'] ] },
+    ['b', 'Rechnung: Vorschau direkt im Dialog „Rechnung für …“, vor dem Erstellen. In den Rechnungsangaben gibt es einen Knopf „Vorschau“, der die Rechnung mit den eingegebenen (noch nicht gespeicherten) Angaben zeigt.'] ] },
   { v: '2.90.1', d: '2026-12-17', i: [
     ['b', 'Abgleich auf dem Handy: Beschriftungen korrekt („Mitgenommen“, „Gebucht“, „Noch voll da“), größere Schrift, Summe als eigene Karte mit allen Beschriftungen.'] ] },
   { v: '2.90.0', d: '2026-12-17', i: [
-    ['n', 'Kasse überarbeitet: große Anzeige „Offen“ mit Fortschrittsbalken, Filter Alle/Offen/Bezahlt, Aktionen im ⋯-Menü, Verwaltung eingeklappt, Personen als Karten mit Betrag und Statusetikett.'] ] },
+    ['b', 'Kasse überarbeitet: große Anzeige „Offen“ mit Fortschrittsbalken, Filter Alle/Offen/Bezahlt, Aktionen im ⋯-Menü, Verwaltung eingeklappt, Personen als Karten mit Betrag und Statusetikett.'] ] },
   { v: '2.89.3', d: '2026-12-17', i: [
     ['b', 'Admin (neues Menü): Der weiße Rahmen um die Bereichsauswahl ist weg.'] ] },
   { v: '2.89.2', d: '2026-12-17', i: [
@@ -15437,7 +15440,7 @@ const CHANGELOG = [
   { v: '2.89.1', d: '2026-12-17', i: [
     ['b', 'Bestenlisten: Die Zahlen rechts haben jetzt Abstand zum Rand.'] ] },
   { v: '2.89.0', d: '2026-12-17', i: [
-    ['n', 'Admin (neues Menü): Oben steht eine Karte mit dem gewählten Tag (Ziel, Datum, Status, Schritt x von 5, als Nächstes). Die Reiter sind einem Auswahlfeld gewichen: Bereich antippen, Liste öffnet sich, offene Aufgaben als roter Zähler.'] ] },
+    ['a', 'Admin (neues Menü): Oben steht eine Karte mit dem gewählten Tag (Ziel, Datum, Status, Schritt x von 5, als Nächstes). Die Reiter sind einem Auswahlfeld gewichen: Bereich antippen, Liste öffnet sich, offene Aufgaben als roter Zähler.'] ] },
   { v: '2.88.7', d: '2026-12-17', i: [
     ['b', 'Getränkeliste auf der Startseite: Die Zeilen waren riesig, weil eine Kartenspiel-Regel mit demselben Namen dazwischenfunkte – behoben. Ziel und Datum stehen jetzt nebeneinander mit etwas Abstand.'] ] },
   { v: '2.88.6', d: '2026-12-17', i: [
@@ -15447,44 +15450,44 @@ const CHANGELOG = [
   { v: '2.88.4', d: '2026-12-17', i: [
     ['b', 'Admin (neues Menü): Lupe als schlichtes Symbol (aktiv = gelb) statt gelber Kugel; Suchtreffer erscheinen direkt unter dem Suchfeld.'] ] },
   { v: '2.88.3', d: '2026-12-17', i: [
-    ['n', 'Untere Leiste: Das Symbol bei „Strichliste“ ist jetzt eine Strichliste. „Meine Strichliste“ steht auf der Startseite über „Weitere Apps“.'] ] },
+    ['m', 'Untere Leiste: Das Symbol bei „Strichliste“ ist jetzt eine Strichliste. „Meine Strichliste“ steht auf der Startseite über „Weitere Apps“.'] ] },
   { v: '2.88.2', d: '2026-12-17', i: [
-    ['n', 'Kopfzeile wieder im bekannten Design (Logo, Hilfe, Hell/Dunkel, online, Zurück). Das Profilbild oben ist größer.'] ] },
+    ['m', 'Kopfzeile wieder im bekannten Design (Logo, Hilfe, Hell/Dunkel, online, Zurück). Das Profilbild oben ist größer.'] ] },
   { v: '2.88.1', d: '2026-12-17', i: [
-    ['n', 'Neues Menü: Auf der Startseite steht unten „Meine Strichliste“ – deine Getränke der Saison als Striche (je Fünfergruppe durchgestrichen).'] ] },
+    ['m', 'Neues Menü: Auf der Startseite steht unten „Meine Strichliste“ – deine Getränke der Saison als Striche (je Fünfergruppe durchgestrichen).'] ] },
   { v: '2.88.0', d: '2026-12-17', i: [
-    ['n', 'Neues Menü: schlanke Kopfzeile in einer Zeile (Logo, Meldungen, Profilbild), ohne Warnstreifen. Hilfe steht jetzt unter Konto, Hell/Dunkel unter Darstellung.'],
-    ['n', 'Admin: Reiter in einer Zeile, Suche hinter der Lupe, Anordnen/Alle auf/Alle zu im ⋯-Menü. Bereiche als Karten, leere Bereiche grau und flach.'] ] },
+    ['m', 'Neues Menü: schlanke Kopfzeile in einer Zeile (Logo, Meldungen, Profilbild), ohne Warnstreifen. Hilfe steht jetzt unter Konto, Hell/Dunkel unter Darstellung.'],
+    ['a', 'Admin: Reiter in einer Zeile, Suche hinter der Lupe, Anordnen/Alle auf/Alle zu im ⋯-Menü. Bereiche als Karten, leere Bereiche grau und flach.'] ] },
   { v: '2.87.0', d: '2026-12-17', i: [
-    ['n', 'Admin auf dem Handy: Breite Tabellen (zum Beispiel Abgleich) erscheinen als Karten, ohne seitliches Scrollen.'],
-    ['n', 'Admin: Rückfrage vor Stornieren, vor dem Herausnehmen eines Getränks aus dem Sortiment und vor der Wochenübersicht. Statusetiketten einheitlich mit Punkt.'],
-    ['n', 'Admin: lange Bereiche werden nur noch gezeichnet, wenn sie sichtbar sind – das macht lange Listen flüssiger.'] ] },
+    ['a', 'Admin auf dem Handy: Breite Tabellen (zum Beispiel Abgleich) erscheinen als Karten, ohne seitliches Scrollen.'],
+    ['a', 'Admin: Rückfrage vor Stornieren, vor dem Herausnehmen eines Getränks aus dem Sortiment und vor der Wochenübersicht. Statusetiketten einheitlich mit Punkt.'],
+    ['a', 'Admin: lange Bereiche werden nur noch gezeichnet, wenn sie sichtbar sind – das macht lange Listen flüssiger.'] ] },
   { v: '2.86.0', d: '2026-12-17', i: [
-    ['n', 'Admin, Aufgaben: Kennzahlen oben (wie viele Anmeldungen, Anträge usw.). Anmeldungen und Anträge lassen sich nach rechts wischen (annehmen) oder nach links (ablehnen), immer mit Rückfrage.'],
-    ['n', 'Admin am PC oder Tablet: Bereiche stehen in zwei Spalten. Löschanträge sind jetzt standardmäßig aufgeklappt.'] ] },
+    ['a', 'Admin, Aufgaben: Kennzahlen oben (wie viele Anmeldungen, Anträge usw.). Anmeldungen und Anträge lassen sich nach rechts wischen (annehmen) oder nach links (ablehnen), immer mit Rückfrage.'],
+    ['a', 'Admin am PC oder Tablet: Bereiche stehen in zwei Spalten. Löschanträge sind jetzt standardmäßig aufgeklappt.'] ] },
   { v: '2.85.0', d: '2026-12-17', i: [
-    ['n', 'Konto-Fenster aufgeräumt: nur noch Profil und ein Menü „Profilbild ändern“. Benachrichtigungen, Ansicht und Abmelden stehen unter Mein Konto.'],
-    ['n', 'Passwort ändern ist jetzt eine eigene Seite unter Mein Konto.'],
-    ['n', 'Super-Admin: „Texte in der App bearbeiten“ steht jetzt in den Admin-Einstellungen.'] ] },
+    ['m', 'Konto-Fenster aufgeräumt: nur noch Profil und ein Menü „Profilbild ändern“. Benachrichtigungen, Ansicht und Abmelden stehen unter Mein Konto.'],
+    ['m', 'Passwort ändern ist jetzt eine eigene Seite unter Mein Konto.'],
+    ['s', 'Super-Admin: „Texte in der App bearbeiten“ steht jetzt in den Admin-Einstellungen.'] ] },
   { v: '2.84.2', d: '2026-12-17', i: [
-    ['n', 'Das Konto-Fenster oben klappt jetzt ein, wenn man woanders hintippt oder die untere Leiste benutzt.'] ] },
+    ['m', 'Das Konto-Fenster oben klappt jetzt ein, wenn man woanders hintippt oder die untere Leiste benutzt.'] ] },
   { v: '2.84.1', d: '2026-12-17', i: [
     ['b', 'Neues Menü: Kurze Meldungen („… an/aus“) blieben über der unteren Leiste hängen – jetzt verschwinden sie wieder.'] ] },
   { v: '2.84.0', d: '2026-12-17', i: [
-    ['n', 'Mein Konto neu: Profilkarte oben, darunter Kosten, Benachrichtigungen, Darstellung und Datenschutz als Liste mit eigenen Unterseiten; Schalter statt Knöpfe; klarer Status bei den Benachrichtigungen.'],
-    ['n', 'Untere Leiste: Rahmen entfernt, der aktive Punkt ist deutlicher hervorgehoben; Auswahl bei Bestenliste und Co. gut lesbar im Dunkelmodus.'] ] },
+    ['m', 'Mein Konto neu: Profilkarte oben, darunter Kosten, Benachrichtigungen, Darstellung und Datenschutz als Liste mit eigenen Unterseiten; Schalter statt Knöpfe; klarer Status bei den Benachrichtigungen.'],
+    ['m', 'Untere Leiste: Rahmen entfernt, der aktive Punkt ist deutlicher hervorgehoben; Auswahl bei Bestenliste und Co. gut lesbar im Dunkelmodus.'] ] },
   { v: '2.83.1', d: '2026-12-17', i: [
-    ['n', 'Neues Menü: Ein roter Punkt am Admin-Tab zeigt offene Aufgaben (Anmeldungen, Anträge, Nachrichten).'] ] },
+    ['a', 'Neues Menü: Ein roter Punkt am Admin-Tab zeigt offene Aufgaben (Anmeldungen, Anträge, Nachrichten).'] ] },
   { v: '2.83.0', d: '2026-12-17', i: [
-    ['n', 'Neues Menü: Untere Leiste mit Strichliste, Entdecken (Bestenliste, Sammelalbum, Rückblick), Kasse, Konto und Admin. Unter Mein Konto lässt sich zwischen „Neu (unten)“ und „Klassisch (oben)“ umschalten.'] ] },
+    ['m', 'Neues Menü: Untere Leiste mit Strichliste, Entdecken (Bestenliste, Sammelalbum, Rückblick), Kasse, Konto und Admin. Unter Mein Konto lässt sich zwischen „Neu (unten)“ und „Klassisch (oben)“ umschalten.'] ] },
   { v: '2.82.18', d: '2026-12-17', i: [
-    ['n', 'Push-Geräteliste: Bei jedem Abo-Eintrag steht jetzt die App-Version (zur Fehlersuche).'] ] },
+    ['m', 'Push-Geräteliste: Bei jedem Abo-Eintrag steht jetzt die App-Version (zur Fehlersuche).'] ] },
   { v: '2.82.17', d: '2026-12-17', i: [
-    ['n', 'Push-Tests: Das Handy meldet dem Server zurück, wann ein Test-Push angezeigt wurde – auch nachträglich, wenn es zwischendurch offline war.'] ] },
+    ['a', 'Push-Tests: Das Handy meldet dem Server zurück, wann ein Test-Push angezeigt wurde – auch nachträglich, wenn es zwischendurch offline war.'] ] },
   { v: '2.82.16', d: '2026-12-17', i: [
     ['b', 'Benachrichtigungen: Symbol und Bild werden mit vollständiger Adresse angegeben (Versuch für Samsung Internet, das statt des Bildes einen Platzhalter zeigte).'] ] },
   { v: '2.82.15', d: '2026-12-17', i: [
-    ['n', 'Push-Geräteliste: Bei Chrome steht jetzt die Versionsnummer dabei (z. B. „Chrome 145“), damit Chrome und Chrome Beta unterscheidbar sind.'] ] },
+    ['m', 'Push-Geräteliste: Bei Chrome steht jetzt die Versionsnummer dabei (z. B. „Chrome 145“), damit Chrome und Chrome Beta unterscheidbar sind.'] ] },
   { v: '2.82.14', d: '2026-12-16', i: [
     ['b', 'Push: Edge auf Android wurde in der Geräteliste als „Chrome“ geführt und heißt jetzt „Edge“.'] ] },
   { v: '2.82.13', d: '2026-12-16', i: [
@@ -15494,15 +15497,15 @@ const CHANGELOG = [
   { v: '2.82.11', d: '2026-12-15', i: [
     ['b', 'Schiffe versenken: Auf dem iPhone/iPad (Safari) kam der Zug des Gegners oft verzögert an. Während einer Runde fragt das Spiel dort jetzt zusätzlich alle paar Sekunden direkt beim Server nach.'] ] },
   { v: '2.82.10', d: '2026-12-15', i: [
-    ['n', 'Push: Löscht der Browser das Push-Abo (z. B. Chrome nach einem Handy-Neustart), meldet sich das Handy im Hintergrund wieder an – ohne dass die App geöffnet werden muss (sofern Chrome die Hintergrund-Prüfung erlaubt).'] ] },
+    ['m', 'Push: Löscht der Browser das Push-Abo (z. B. Chrome nach einem Handy-Neustart), meldet sich das Handy im Hintergrund wieder an – ohne dass die App geöffnet werden muss (sofern Chrome die Hintergrund-Prüfung erlaubt).'] ] },
   { v: '2.82.9', d: '2026-12-15', i: [
-    ['n', 'Push-Fehlersuche: Beim Öffnen wird geprüft, ob das Push-Abo des Browsers noch dasselbe ist wie zuletzt (nur ein Fingerabdruck, nicht die Adresse). Das Ergebnis steht in der Verwaltung.'] ] },
+    ['m', 'Push-Fehlersuche: Beim Öffnen wird geprüft, ob das Push-Abo des Browsers noch dasselbe ist wie zuletzt (nur ein Fingerabdruck, nicht die Adresse). Das Ergebnis steht in der Verwaltung.'] ] },
   { v: '2.82.8', d: '2026-12-15', i: [
-    ['n', 'Push-Fehlersuche: Ersetzt das System das Push-Abo dieses Handys (z. B. nach einem Neustart), wird das vermerkt und in der Verwaltung angezeigt.'] ] },
+    ['m', 'Push-Fehlersuche: Ersetzt das System das Push-Abo dieses Handys (z. B. nach einem Neustart), wird das vermerkt und in der Verwaltung angezeigt.'] ] },
   { v: '2.82.7', d: '2026-12-15', i: [
     ['b', 'Push: Nach der automatischen Neu-Anmeldung prüft „Benachrichtigungen“ die neue Kennung (vorher konnte trotz erfolgreicher Anmeldung „noch nicht angemeldet“ stehen). Scheitert die Anmeldung, steht der Grund dabei.'] ] },
   { v: '2.82.6', d: '2026-12-15', i: [
-    ['n', 'Push-Geräte: Zu jedem Handy wird jetzt auch das Modell mit angegeben (soweit der Browser es verrät).'] ] },
+    ['m', 'Push-Geräte: Zu jedem Handy wird jetzt auch das Modell mit angegeben (soweit der Browser es verrät).'] ] },
   { v: '2.82.5', d: '2026-12-15', i: [
     ['b', 'Push: Wird die Kennung dieses Handys vom Server als ungültig entfernt, holt sich das Handy beim nächsten Öffnen automatisch eine neue statt die alte erneut einzutragen. Bei einem Fehler steht jetzt der Grund unter „Benachrichtigungen“. Ein Handy trägt sich nicht mehr mehrfach ein: alte Kennungen desselben Geräts werden beim Anmelden ersetzt.'] ] },
   { v: '2.82.4', d: '2026-12-15', i: [
