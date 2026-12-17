@@ -1095,6 +1095,13 @@ html.nm .xchips[hidden]{display:none}
 .kdet{border:1.5px solid var(--line);border-radius:16px;background:var(--white);padding:0 14px}
 .kdet summary{padding:14px 0;font-weight:600;cursor:pointer}.kdet[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}.kdet>.note{margin-bottom:12px}
 .klab{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin:16px 4px 6px}
+
+.avmenu{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px;background:var(--white)}
+.avmenu[hidden]{display:none}
+.avmenu button{display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:12px 14px;text-align:left;cursor:pointer}
+.avmenu button:last-child{border-bottom:0}.avmenu button[hidden]{display:none}
+.avmenu button.dng{color:var(--pen,#c62828)}
+.avmenu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -1108,7 +1115,9 @@ html.nm .xchips[hidden]{display:none}
     <div class="ap-head"><button type="button" class="avbtn" id="avBtn" aria-label="Profilbild ändern"><span id="meAv"></span><i>Ändern</i></button>
       <span class="ap-who"><b id="meName"></b><small id="acctRoleT"></small><small id="meGrp"></small><small id="acctMail"></small></span>
       <button class="b sm" id="acctClose" aria-label="Schließen">✕</button></div>
-    <div class="row" style="margin-top:10px"><button class="b sm" id="avShot">📷 Foto aufnehmen</button><button class="b sm" id="avPick">🖼️ Bild wählen</button><button type="button" class="b sm" id="avEdit" hidden>✏️ Bild bearbeiten</button><button type="button" class="b sm" id="avDel" hidden>Bild entfernen</button><button class="b sm" id="viewBtn" aria-haspopup="dialog">👓 Ansicht</button><button class="b sm" id="pwBtn">Passwort ändern</button><button class="b sm" id="txBtn" hidden>✏️ Texte bearbeiten</button><button class="b sm dng" id="logoutBtn">Abmelden</button></div>
+    <div class="row" style="margin-top:10px"><button type="button" class="b sm" id="avMenuBtn" aria-expanded="false">Profilbild ändern ▾</button></div>
+    <div id="avMenu" class="avmenu" hidden><button type="button" id="avShot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z'/></svg>Foto aufnehmen</button><button type="button" id="avPick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 16l5-5 4 4 3-3 6 6M9 9h.01'/></svg>Bild wählen</button><button type="button" id="avEdit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>Bild bearbeiten</button><button type="button" id="avDel" class="dng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'/></svg>Bild entfernen</button></div>
+    <div hidden id="acctLegacy"><button class="b sm" id="viewBtn" aria-haspopup="dialog">Ansicht</button><button class="b sm" id="pwBtn">Passwort ändern</button><button class="b sm" id="txBtn" hidden>Texte bearbeiten</button><button class="b sm dng" id="logoutBtn">Abmelden</button>
       <div id="pushChk" class="note" style="margin-top:10px" hidden></div>
       <div id="pwSec" hidden class="grid2" style="margin-top:10px">
         <label class="f full">Aktuelles Passwort<input id="pwOld" type="password" autocomplete="current-password"></label>
@@ -1116,6 +1125,7 @@ html.nm .xchips[hidden]{display:none}
         <label class="f">Wiederholen<input id="pwNew2" type="password" autocomplete="new-password"></label>
         <div class="full row" style="margin-top:0"><button class="b pri" id="pwSave">Passwort speichern</button><button class="b" id="pwCancel">Abbrechen</button></div>
       </div>
+    </div>
   </div>
 </header>
 <div class="wrap">
@@ -4434,7 +4444,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.84.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.85.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5475,7 +5485,7 @@ function renderAcct() {
 function acctPanel(open) {
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
   p.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
-  if (!open) $('pwCancel').click(); else { renderAcct(); pushShow(); }
+  if (!open) { $('pwCancel').click(); avMenuToggle(false); } else { renderAcct(); pushShow(); }
 }
 $('acctPanel').addEventListener('click', e => { const b = e.target.closest('[data-xa]'); if (b) pushAct(b.dataset.xa); });
 $('acctBtn').addEventListener('click', () => { if (S.user) acctPanel(); });
@@ -5490,6 +5500,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('acctPan
 $('avPick').addEventListener('click', () => $('avIn').click());
 $('avShot').addEventListener('click', () => $('avCam').click());
 $('txBtn').addEventListener('click', () => txMode(!txEdit));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-txedit]')) { setView('scan'); txMode(true); } });
 // Beim Abmelden: Kennung dieses Handys vom Server entfernen, sonst kommen Pushes weiter an
 async function pushUnregister() {
   try {
@@ -5602,7 +5613,7 @@ $('pwSave').addEventListener('click', async () => {
   try {
     await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, oldPw));
     await F.updatePassword(auth.currentUser, nw);
-    toast('Passwort geändert'); $('pwCancel').click(); logEv('person', 'ändert das eigene Passwort');
+    toast('Passwort geändert'); $('pwCancel').click(); if (kontoSub === 'pw') { kontoSub = ''; renderExtra(); } logEv('person', 'ändert das eigene Passwort');
   } catch (err) { toast(authMsg(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' ? 'auth/wrong-current' : err.code)); }
   btn.disabled = false;
 });
@@ -6763,7 +6774,10 @@ async function makeAvatar(file) {
     return data;
   } finally { URL.revokeObjectURL(url); }
 }
-$('avBtn').addEventListener('click', () => $('avIn').click());
+const avMenuToggle = o => { const m = $('avMenu'); o = o == null ? m.hidden : o; m.hidden = !o; $('avMenuBtn').setAttribute('aria-expanded', String(o)); };
+$('avBtn').addEventListener('click', () => avMenuToggle());
+$('avMenuBtn').addEventListener('click', () => avMenuToggle());
+$('avMenu').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => avMenuToggle(false), 0); });
 // Profilbild anderer vergrößern (überall, wo avatarHTML ein Bild zeigt)
 (function () {
   const box = document.createElement('div');
@@ -7056,6 +7070,8 @@ $('extra').addEventListener('click', e => {
   if (a === 'menuTgl') setMenu(!menuNew());
   if (/^push/.test(a)) pushAct(a);
   if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
+  if (a === 'kPw') { kontoSub = 'pw'; renderExtra(); window.scrollTo(0, 0); }
+  if (a === 'kPwSave') { $('pwOld').value = $('pwOld2').value; $('pwNew').value = $('pwNew2a').value; $('pwNew2').value = $('pwNew2b').value; $('pwSave').click(); }
   if (a === 'kProfile') { acctPanel(true); window.scrollTo(0, 0); }
   if (a === 'kPriv') { loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); }
   if (a === 'kOut') $('logoutBtn').click();
@@ -7497,6 +7513,7 @@ const KI = {
   look: "<circle cx='12' cy='12' r='9'/><path d='M12 3v18M12 3a9 9 0 010 18'/>",
   shield: "<path d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/>",
   out: "<path d='M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10'/>",
+  lock: "<rect x='5' y='11' width='14' height='9' rx='2'/><path d='M8 11V8a4 4 0 018 0v3'/>",
   user: "<circle cx='12' cy='8' r='4'/><path d='M4 21c0-4 3.6-6 8-6s8 2 8 6'/>",
   egg: "<path d='M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 01-13 0C5.5 9 8 3 12 3z'/>",
   back: "<path d='M15 5l-7 7 7 7'/>"
@@ -7514,7 +7531,7 @@ function kontoHub() {
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
     '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + '</div>' +
-    '<div class="kg">' + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
+    '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
 function kontoLook() {
   const m = document.documentElement.dataset.mode || 'auto', forced = document.documentElement.dataset.forced === '1';
@@ -7531,6 +7548,7 @@ function kontoLook() {
 function renderKonto() {
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
   if (kontoSub === 'look') return kontoLook();
+  if (kontoSub === 'pw') return kBack('Passwort ändern') + '<div class="kg" style="padding:12px 14px"><div class="grid2"><label class="f full">Aktuelles Passwort<input id="pwOld2" type="password" autocomplete="current-password"></label><label class="f">Neues Passwort<input id="pwNew2a" type="password" autocomplete="new-password"></label><label class="f">Wiederholen<input id="pwNew2b" type="password" autocomplete="new-password"></label></div><div class="row"><button type="button" class="b pri" data-xa="kPwSave">Passwort speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Mindestens 6 Zeichen.</div></div>';
   if (kontoSub === 'costs') return kBack('Kosten und Buchungen') + renderKontoCosts();
   return kontoHub();
 }
@@ -10465,6 +10483,7 @@ function settingsSection() {
   const c = S.contact || {}, b = bestCfg(), people = Object.keys(S.users).filter(k => !goneSL(S.users[k]) && !S.users[k].pending).map(k => ({ uid: k, name: S.users[k].name || '' })).sort((x, y) => x.name.localeCompare(y.name, 'de'));
   const opt = (L, cur) => L.map(x => '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>').join('');
   let h = '<section><h2>Einstellungen (Super-Admin)</h2>';
+  h += '<div class="row" style="margin:0 0 10px"><button type="button" class="b" data-txedit>Texte in der App bearbeiten</button></div>';
   h += tdCfgHTML();
   h += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
   h += '<h3 class="sub3">Übungsmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
@@ -15153,6 +15172,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.85.0', d: '2026-12-17', i: [
+    ['n', 'Konto-Fenster aufgeräumt: nur noch Profil und ein Menü „Profilbild ändern“. Benachrichtigungen, Ansicht und Abmelden stehen unter Mein Konto.'],
+    ['n', 'Passwort ändern ist jetzt eine eigene Seite unter Mein Konto.'],
+    ['n', 'Super-Admin: „Texte in der App bearbeiten“ steht jetzt in den Admin-Einstellungen.'] ] },
   { v: '2.84.2', d: '2026-12-17', i: [
     ['n', 'Das Konto-Fenster oben klappt jetzt ein, wenn man woanders hintippt oder die untere Leiste benutzt.'] ] },
   { v: '2.84.1', d: '2026-12-17', i: [
