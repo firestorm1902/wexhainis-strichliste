@@ -1217,6 +1217,14 @@ html.nm .dsteps i.n{background:var(--wy)}
 #ohTrash[hidden]{display:none}
 #ohTrash.hot{background:#c62828;border-color:#ff8a80;transform:translateX(-50%) scale(1.25)}
 html.nm.oh body{padding-top:32vh}
+html.nm.oh .fab.ohonly{display:none}
+html.nm.oh .ktool,html.nm.oh .kseg{position:fixed;left:12px;right:12px;z-index:60;margin:0;padding:8px;background:var(--white);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4);box-sizing:border-box}
+html.nm.oh .ktool{bottom:calc(var(--nb,0px) + 8px)}
+html.nm.oh .kseg{bottom:calc(var(--nb,0px) + 68px)}
+html.nm.oh #extra:has(.ktool){padding-bottom:140px}
+html.nm.oh .admnav{position:fixed;top:auto;bottom:calc(var(--nb,0px) + 8px);left:12px;right:12px;margin:0;padding:8px;z-index:60;background:var(--white);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+html.nm.oh #adminBody{padding-bottom:90px}
+html.nm.oh .admlist,html.nm.oh .admmenu{bottom:calc(var(--nb,0px) + 84px)}
 html.nm.oh .shipin{padding-top:calc(16vh + env(safe-area-inset-top))}
 html.nm.oh .shiptop{order:99;margin:auto 0 0;padding:10px 0 4px;position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));background:inherit;flex-direction:row-reverse}
 html.nm.oh .shiptop h2{text-align:left}
@@ -4597,7 +4605,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.93.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.93.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15491,6 +15499,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.93.6', d: '2026-12-17', i: [
+    ['b', 'Einhandmodus in der Kasse: Suche und Filter (Alle/Offen/Bezahlt) liegen unten fest.'],
+    ['a', 'Einhandmodus im Admin-Bereich: Bereichsauswahl und Suche liegen unten fest.']
+  ] },
   { v: '2.93.5', d: '2026-12-17', i: [
     ['m', 'Einhandmodus: In den Minigames liegt „Verlassen“ jetzt unten und der Inhalt sitzt etwas tiefer.']
   ] },
