@@ -4378,7 +4378,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.82.17'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.82.18'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13218,7 +13218,7 @@ async function pushRegisterRun(force) {
     const stale = had && !(snap.exists() && (snap.data().tokens || []).includes(tok));
     // Vergleich beim Öffnen (vor jeder Neu-Anmeldung): war die Abo-Adresse noch dieselbe, als der Server die Kennung verworfen hatte?
     let evs = []; try { evs = JSON.parse(localStorage.getItem('strichliste_pushev') || '[]'); } catch (e) {}
-    const ev = (epPrev && epPrev !== ep0) || stale ? { t: Date.now(), a: epPrev, b: ep0, s: stale ? 1 : 0 } : null;
+    const ev = (epPrev && epPrev !== ep0) || stale ? { t: Date.now(), a: epPrev, b: ep0, s: stale ? 1 : 0, v: APP_VERSION } : null;
     if (ev) { evs = evs.concat([ev]).slice(-3); try { localStorage.setItem('strichliste_pushev', JSON.stringify(evs)); } catch (e) {} }
     if (stale) {
       try { await mm.deleteToken(msg); } catch (e) {}
@@ -13228,13 +13228,13 @@ async function pushRegisterRun(force) {
     let did = ''; try { did = localStorage.getItem('strichliste_devid') || ''; if (!did) { did = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('strichliste_devid', did); } } catch (e) {}
     const ep1 = await pushEpFp(reg); try { localStorage.setItem('strichliste_pushep', ep1); } catch (e) {}
     const bgi = await pushBgInit(reg, 'sl', S.user.uid, did, 'strichliste_pushsec');
-    try { if (!force && !ev && localStorage.getItem('strichliste_pushtok') === mark && snap.exists() && (snap.data().tokens || []).includes(tok) && odevs[dk] && odevs[dk].n === pushDevLabel() && odevs[dk].d && odevs[dk].e === ep1 && odevs[dk].h === bgi.h && (odevs[dk].ps || 0) === (bgi.ps || 0) && JSON.stringify(odevs[dk].bg || []) === JSON.stringify(bgi.bg || [])) return true; } catch (e) {}
+    try { if (!force && !ev && localStorage.getItem('strichliste_pushtok') === mark && snap.exists() && (snap.data().tokens || []).includes(tok) && odevs[dk] && odevs[dk].n === pushDevLabel() && odevs[dk].d && odevs[dk].e === ep1 && odevs[dk].av === APP_VERSION && odevs[dk].h === bgi.h && (odevs[dk].ps || 0) === (bgi.ps || 0) && JSON.stringify(odevs[dk].bg || []) === JSON.stringify(bgi.bg || [])) return true; } catch (e) {}
     const old = snap.exists() && Array.isArray(snap.data().tokens) ? snap.data().tokens : [];
     // feste Geräte-Kennung dieser Installation: frühere Einträge desselben Geräts (alte Push-Kennungen) werden ersetzt statt gesammelt
     let sc = []; try { const dc = await caches.open('wex-diag'), dr = await dc.match(reg.scope + '__diag'); if (dr) sc = (await dr.json()).map(x => +x.t).filter(Boolean).slice(-3); } catch (e) {}
     const ntoks = [tok].concat(old.filter(x => x !== tok && !(did && odevs[pushDevKey(x)] && odevs[pushDevKey(x)].d === did))).slice(0, 8), devs = {};
     ntoks.forEach(x => { const k = pushDevKey(x); if (odevs[k]) devs[k] = odevs[k]; });
-    devs[dk] = { n: pushDevLabel(), t: (odevs[dk] && +odevs[dk].t) || Date.now() }; if (did) devs[dk].d = did; if (sc.length) devs[dk].sc = sc; devs[dk].e = ep1; if (evs.length) devs[dk].ev = evs; if (bgi.h) devs[dk].h = bgi.h; devs[dk].ps = bgi.ps || 0; if (bgi.bg && bgi.bg.length) devs[dk].bg = bgi.bg;
+    devs[dk] = { n: pushDevLabel(), t: (odevs[dk] && +odevs[dk].t) || Date.now() }; if (did) devs[dk].d = did; if (sc.length) devs[dk].sc = sc; devs[dk].e = ep1; devs[dk].av = APP_VERSION; if (evs.length) devs[dk].ev = evs; if (bgi.h) devs[dk].h = bgi.h; devs[dk].ps = bgi.ps || 0; if (bgi.bg && bgi.bg.length) devs[dk].bg = bgi.bg;
     await F.setDoc(ref, { tokens: ntoks, t: Date.now(), devs });
     try { localStorage.setItem('strichliste_pushtok', mark); } catch (e) {}
     if (dndOn()) pushDndSync();
@@ -14970,6 +14970,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.82.18', d: '2026-12-17', i: [
+    ['n', 'Push-Geräteliste: Bei jedem Abo-Eintrag steht jetzt die App-Version (zur Fehlersuche).'] ] },
   { v: '2.82.17', d: '2026-12-17', i: [
     ['n', 'Push-Tests: Das Handy meldet dem Server zurück, wann ein Test-Push angezeigt wurde – auch nachträglich, wenn es zwischendurch offline war.'] ] },
   { v: '2.82.16', d: '2026-12-17', i: [
