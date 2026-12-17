@@ -1129,6 +1129,38 @@ html.nm .xchips[hidden]{display:none}
   table.cardtab td:first-child::before{display:none}
   .tw:has(table.cardtab){overflow-x:visible}
 }
+
+/* Neues Menü: schlanke Kopfzeile, Admin-Leiste in einer Zeile, Bereiche als Karten */
+html.nm .top{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:12px;border-bottom:1px solid #2a2a2a}
+html.nm .top::after{display:none}
+html.nm .top-in{flex:1 1 0;min-width:0;max-width:none;margin:0;padding:8px 0 8px 14px;flex-wrap:nowrap;align-items:center;gap:8px}
+html.nm #title .t1{font-size:1.35rem}
+html.nm #title .t2{display:none}
+html.nm .top-side{margin-left:0;flex-direction:row;gap:0}
+html.nm #helpBtn,html.nm #themeBtn,html.nm #backBtn{display:none!important}
+html.nm .top-side>span{gap:0!important}
+html.nm .net{font-size:0;padding:0;width:10px;height:10px;border:0;border-radius:50%;background:#4cd37b;display:inline-block}
+html.nm .net.off{background:#ffb74d}html.nm .net.err{background:#ff8a80}
+html.nm .net.off,html.nm .net.err{font-size:.7rem;width:auto;height:auto;padding:2px 8px;border:1.5px solid currentColor;border-radius:999px;background:none}
+html.nm .acct-row{margin:0;padding:0 12px 0 0;flex:none;align-items:center}
+html.nm .acct-row:not(:has(.b:not([hidden]))){display:none}
+html.nm #acctBtn{font-size:0;padding:3px;gap:0;border-radius:50%;max-width:none}
+html.nm #acctBtn>span:not(.av):not([class*=av]){display:none}
+html.nm .acct-panel{flex:0 0 auto;width:calc(100% - 24px);max-width:none}
+html.nm .admtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:1;min-width:0}
+html.nm .admtab{padding:8px 10px;font-size:.88rem}
+html.nm .admrow{display:flex;align-items:center;gap:4px}
+html.nm .admrow .ib{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--ink);font-size:1.15rem;cursor:pointer}
+html.nm .admrow .ib.on{background:var(--wy);color:#141414}
+html.nm .admfind[hidden],html.nm .admmenu[hidden]{display:none}
+html.nm .admmenu{display:flex;gap:6px;flex-wrap:wrap}
+html.nm .admnav{border-bottom:1px solid var(--line);padding:4px 14px 6px}
+html.nm #adminBody>section.coll{background:var(--white);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+html.nm section.coll>h2:first-child{font-family:inherit;font-size:1rem;font-weight:700;margin:0}
+html.nm section.coll:not(.closed)>h2:first-child{margin-bottom:10px}
+html.nm #adminBody>section.coll.emp{background:transparent;border-style:dashed;padding:8px 14px}
+html.nm #adminBody>section.coll.emp>h2:first-child{color:var(--mu);font-weight:600;font-size:.92rem}
+html.nm #adminBody .note{padding:8px 12px;font-size:.88rem}
 </style>
 </head>
 <body>
@@ -4471,7 +4503,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.87.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.88.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7101,6 +7133,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kPwSave') { $('pwOld').value = $('pwOld2').value; $('pwNew').value = $('pwNew2a').value; $('pwNew2').value = $('pwNew2b').value; $('pwSave').click(); }
   if (a === 'kProfile') { acctPanel(true); window.scrollTo(0, 0); }
   if (a === 'kPriv') { loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); }
+  if (a === 'kHelp') $('helpBtn').click();
   if (a === 'kOut') $('logoutBtn').click();
   if (a === 'kEgg') $('eggPrefBtn').click();
   if (/^th(Auto|Light|Dark)$/.test(a)) { if (document.documentElement.dataset.forced === '1') toast('Der Nachtmodus ist zurzeit für alle eingeschaltet'); else { try { localStorage.setItem('strichliste_theme', a.slice(2).toLowerCase()); } catch (err) { } applyTheme(); renderThemeBtn(); renderExtra(); } }
@@ -7543,6 +7576,7 @@ const KI = {
   lock: "<rect x='5' y='11' width='14' height='9' rx='2'/><path d='M8 11V8a4 4 0 018 0v3'/>",
   user: "<circle cx='12' cy='8' r='4'/><path d='M4 21c0-4 3.6-6 8-6s8 2 8 6'/>",
   egg: "<path d='M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 01-13 0C5.5 9 8 3 12 3z'/>",
+  help: "<circle cx='12' cy='12' r='9'/><path d='M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17h.01'/>",
   back: "<path d='M15 5l-7 7 7 7'/>"
 };
 const kIc = k => '<span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[k] + '</svg></span>';
@@ -7558,7 +7592,7 @@ function kontoHub() {
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
     '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + '</div>' +
-    '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
+    '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
 function kontoLook() {
   const m = document.documentElement.dataset.mode || 'auto', forced = document.documentElement.dataset.forced === '1';
@@ -13617,7 +13651,7 @@ function adminNav(el, navX) {
           : '<button type="button" class="bellrow" data-askgo="' + esc(a.day) + '"><span>' + esc(a.name) + '</span><span>' + esc(String(a.answer).slice(0, 80)) + '</span><small>Abgleich ›</small></button>') +
           '<button type="button" class="b sm" data-askrm="' + a.id + '" aria-label="Meldung endgültig löschen">🗑</button></div>'; }).join('') +
         (orph.length > 1 ? '<div class="row"><button class="b sm dng" data-askrm="*">Alle ' + orph.length + ' ohne Tag löschen</button></div>' : '') : '')
-      : '<div class="note ok">Keine offenen Anträge, Anmeldungen oder Nachrichten. 👍</div>';
+      : '<div class="note ok">Alles erledigt – keine offenen Anträge, Anmeldungen oder Nachrichten. 👍</div>';
     const kpis = todoN ? (byTab.todo || []).map(x => { const k = x.firstElementChild.dataset.adm, n = (x.firstElementChild.textContent.match(/\((\d+)\)\s*$/) || [])[1]; return n ? '<div class="kpi"><b>' + n + '</b><span>' + esc(ADM_SHORT[k] || secTitle(k) || k) + '</span></div>' : ''; }).join('') : '';
     const kpiH = kpis ? '<div class="kpis">' + kpis + '</div><div style="font-size:.78rem;color:var(--mu);margin:-4px 0 10px">Tipp: Anmeldungen und Anträge nach rechts wischen = annehmen, nach links = ablehnen (mit Rückfrage).</div>' : '';
     box.innerHTML = kpiH + dayCard + (dayCard ? '<h3 class="sub3" style="margin-top:12px">📥 Offene Aufgaben' + (todoN ? ' (' + todoN + ')' : '') + '</h3>' : '') + box.innerHTML;
@@ -13629,19 +13663,25 @@ function adminNav(el, navX) {
   const allSecs = secs; secs = secs.filter(x => !x.hidden);
   const items = secs.map((sec, i) => {
     const h2 = sec.firstElementChild, k = h2.dataset.adm, open = admOpen(k);
-    sec.id = 'adm' + i; sec.classList.add('coll'); sec.classList.toggle('closed', !open);
+    sec.id = 'adm' + i; sec.classList.add('coll'); sec.classList.toggle('emp', /\(0\)\s*$/.test(h2.textContent)); sec.classList.toggle('closed', !open);
     h2.setAttribute('role', 'button'); h2.tabIndex = 0; h2.setAttribute('aria-expanded', open);
     const n = (h2.textContent.match(/\((\d+)\)\s*$/) || [])[1];
     return '<button class="admchip' + (k === 'Neue Anmeldungen' ? ' hot' : '') + '" data-admgo="' + i + '">' + esc(secTitle(k) || ADM_SHORT[k] || k) + (n ? ' <em>' + n + '</em>' : '') + '</button>';
   });
   const nav = document.createElement('nav'); nav.className = 'admnav'; nav.setAttribute('aria-label', 'Admin-Bereiche');
   const tabBar = '<div class="admtabs" role="tablist">' + tabs.map(([t, l]) => '<button type="button" role="tab" aria-selected="' + (t === admTab) + '" class="admtab' + (t === admTab ? ' on' : '') + '" data-admtab="' + t + '">' + l + (t === 'todo' && todoN ? ' <em>' + todoN + '</em>' : '') + '</button>').join('') + '</div>';
-  if (admMini) { nav.classList.add('mini'); nav.innerHTML = '<div class="admminirow">' + tabBar + '<button type="button" class="b sm admminib" data-admmini aria-label="Leiste ausklappen" title="Suche und Bereiche zeigen">▾</button></div>'; }
+  const NMU = document.documentElement.classList.contains('nm');
+  if (NMU) {
+    nav.innerHTML = '<div class="admrow">' + tabBar + '<button type="button" class="ib' + (admQ ? ' on' : '') + '" data-admfind aria-label="Suchen">🔎</button><button type="button" class="ib" data-admmenu aria-label="Mehr">⋯</button></div>' +
+      '<div class="admfind"' + (admQ ? '' : ' hidden') + '><input id="admQ" placeholder="Suchen: Bereich, Getränk, Person, Tag …" autocomplete="off" enterkeyhint="search"><div id="admQRes" class="admqres"></div></div>' +
+      '<div class="admmenu" hidden><button class="b sm" data-admord="1">⇅ Anordnen' + (hid.length ? ' (' + hid.length + ' ausgeblendet)' : '') + '</button><button class="b sm" data-admall="1">Alle auf</button><button class="b sm" data-admall="0">Alle zu</button></div>';
+  } else if (admMini) { nav.classList.add('mini'); nav.innerHTML = '<div class="admminirow">' + tabBar + '<button type="button" class="b sm admminib" data-admmini aria-label="Leiste ausklappen" title="Suche und Bereiche zeigen">▾</button></div>'; }
   else nav.innerHTML = tabBar + '<div class="admfind"><input id="admQ" placeholder="🔎 Suchen: Bereich, Getränk, Person, Tag …" autocomplete="off" enterkeyhint="search"><div id="admQRes" class="admqres"></div></div>' + (secs.length > 1 ? '<div class="admnav-in">' + items.join('') + '</div>' : '') + '<div class="admnav-all"><button class="b sm admminib" data-admmini aria-label="Leiste einklappen" title="Leiste klein machen">▴ Einklappen</button><button class="b sm" data-admord="1">⇅ Anordnen' + (hid.length ? ' (' + hid.length + ' ausgeblendet)' : '') + '</button><button class="b sm" data-admall="1">Alle auf</button><button class="b sm" data-admall="0">Alle zu</button></div>';
   el.prepend(nav);
+  { const tb = nav.querySelector('.admtabs'), on = tb && tb.querySelector('.admtab.on'); if (on) tb.scrollLeft = on.offsetLeft - (tb.clientWidth - on.offsetWidth) / 2; }
   { const ni = nav.querySelector('.admnav-in'); if (ni) ni.scrollLeft = navX || 0; }
   // kleines Handy oder große Schrift: Leiste + Kopf würden mehr als knapp die Hälfte des Bildschirms verdecken → von selbst eingeklappt starten
-  if (admMiniAuto && !admMini) { const th = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 0; if (nav.offsetHeight + th > innerHeight * 0.45) { admMini = true; admMiniAuto = false; setTimeout(renderAdmin, 0); } }
+  if (admMiniAuto && !admMini && !NMU) { const th = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 0; if (nav.offsetHeight + th > innerHeight * 0.45) { admMini = true; admMiniAuto = false; setTimeout(renderAdmin, 0); } }
   { const q = $('admQ'); if (q) { q.value = admQ; if (admQFocus) { q.focus({ preventScroll: true }); try { q.setSelectionRange(admQ.length, admQ.length); } catch (e) {} } if (admQ) admFindFill(); } }
 }
 function ordHTML() {
@@ -13733,6 +13773,8 @@ $('adminBody').addEventListener('click', e => {
     const h2 = sec.firstElementChild; admSet(h2.dataset.adm, true); sec.classList.remove('closed'); h2.setAttribute('aria-expanded', true);
     sec.scrollIntoView({ behavior: 'auto', block: 'start' }); return;
   }
+  { const fb = e.target.closest('[data-admfind]'); if (fb) { const f = $('adminBody').querySelector('.admfind'); if (f) { f.hidden = !f.hidden; fb.classList.toggle('on', !f.hidden || !!admQ); if (!f.hidden) { const q = $('admQ'); if (q) q.focus(); } } return; }
+    const mb = e.target.closest('[data-admmenu]'); if (mb) { const m = $('adminBody').querySelector('.admmenu'); if (m) m.hidden = !m.hidden; return; } }
   if (e.target.closest('[data-admmini]')) {
     admMini = !admMini; admMiniAuto = false; try { localStorage.setItem('admMini', admMini ? '1' : '0'); } catch (x) {}
     if (admMini) admQ = '';
@@ -15232,6 +15274,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.88.0', d: '2026-12-17', i: [
+    ['n', 'Neues Menü: schlanke Kopfzeile in einer Zeile (Logo, Meldungen, Profilbild), ohne Warnstreifen. Hilfe steht jetzt unter Konto, Hell/Dunkel unter Darstellung.'],
+    ['n', 'Admin: Reiter in einer Zeile, Suche hinter der Lupe, Anordnen/Alle auf/Alle zu im ⋯-Menü. Bereiche als Karten, leere Bereiche grau und flach.'] ] },
   { v: '2.87.0', d: '2026-12-17', i: [
     ['n', 'Admin auf dem Handy: Breite Tabellen (zum Beispiel Abgleich) erscheinen als Karten, ohne seitliches Scrollen.'],
     ['n', 'Admin: Rückfrage vor Stornieren, vor dem Herausnehmen eines Getränks aus dem Sortiment und vor der Wochenübersicht. Statusetiketten einheitlich mit Punkt.'],
