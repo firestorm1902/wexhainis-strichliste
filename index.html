@@ -546,6 +546,7 @@ html.party.fx-beat .b.pri{animation:partyHue 3s linear infinite,fxBeat 1s ease-i
 .ibtns{display:flex;flex-direction:column;align-items:center;gap:4px}
 .steps{margin:6px 0 8px;padding-left:22px}.steps li{margin:6px 0}
 .steps .ico{display:inline-flex;vertical-align:middle;border:1.5px solid currentColor;border-radius:6px;padding:1px 3px}
+body:has(#modal:not([hidden])) .updbar{display:none}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:96;max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#141414;color:#fff;border:2px solid var(--wy);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:.9rem}
 .updbar[hidden]{display:none}
 /* installierte App: Platz für Statusleiste und Home-Balken */
@@ -4583,7 +4584,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.92.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.92.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15434,6 +15435,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.92.2', d: '2026-12-17', i: [
+    ['m', 'Die Meldung „Neue Version da“ überdeckt offene Fenster nicht mehr (z. B. den Hinweis zum neuen Design).']
+  ] },
   { v: '2.92.1', d: '2026-12-17', i: [
     ['m', 'Beim ersten Öffnen mit dem neuen Design erscheint einmalig ein Hinweis, was neu ist und wo man zum alten Menü zurückschaltet.']
   ] },
