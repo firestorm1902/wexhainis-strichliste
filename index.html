@@ -1191,10 +1191,10 @@ html:not(.nm) #tallySec{display:none!important}
 .mtl>span{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .mtl>small{flex:none;color:var(--mu);font-weight:700}
 .mtl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
-.tltot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--ink);font-size:1.1rem;font-weight:700;margin:-4px 0 6px;cursor:pointer}
-.tltot span:first-child{color:var(--mu);font-size:.95rem;font-weight:600}
+.tltot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--ink);font-size:1.1rem;font-weight:700;margin:2px 0 8px;padding:10px 12px;background:var(--wy2);border:1.5px solid var(--wy);border-radius:12px;cursor:pointer}
+.tltot span:first-child{color:var(--ink);font-size:.95rem;font-weight:600}
 #tallyH{display:flex;justify-content:space-between;align-items:baseline;gap:10px;cursor:pointer}
-#tallyH small{font-size:.85rem;font-weight:700;color:var(--mu);white-space:nowrap}
+#tallyH small{font-size:.85rem;font-weight:700;color:var(--ink);white-space:nowrap;background:var(--wy2);border:1.5px solid var(--wy);border-radius:999px;padding:6px 11px}
 .mtl>b{font-size:1.1rem}
 .mtl>small{font-size:1.1rem;color:var(--ink)}
 .rwb{padding:9px 0;font-size:1rem}
@@ -4637,7 +4637,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.99.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.99.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15588,6 +15588,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.99.1', d: '2026-12-18', i: [
+    ['m', 'Meine Strichliste: „Kosten & Buchungen“ und die Summe sind leicht gelb hervorgehoben.'] ] },
   { v: '2.99.0', d: '2026-12-18', i: [
     ['m', 'Meine Strichliste: Anzahl und Betrag sind größer. Tippst du auf „Meine Strichliste“ oder die Summe, öffnet sich „Kosten und Buchungen“. Dort sind die Zeilen je Getränk und Tag ebenfalls größer.'] ] },
   { v: '2.98.0', d: '2026-12-18', i: [
