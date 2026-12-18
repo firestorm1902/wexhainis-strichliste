@@ -592,7 +592,7 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
     if (!k) return res.status(403).json({ error: 'Nicht erlaubt' });
     const g = Math.min(+b.g || Date.now(), Date.now() + 60000), ts = +b.ts || 0, key = b.app + '_' + k, ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {};
     if (b.rid === 'probe') { if ((d.probe && d.probe.dev || {})[key]) await ref.update({ ['probe.dev.' + key + '.rg']: g, ['probe.dev.' + key + '.rs']: ts }); }
-    else if (d.rc && d.rc[b.rid]) await ref.update({ ['rc.' + b.rid + '.g.' + key]: g });
+    else if (d.rc && d.rc[b.rid]) await ref.update({ ['rc.' + b.rid + (b.st === 'r' ? '.v.' : '.g.') + key]: g }); // st=r: Push im Service Worker angekommen (noch vor dem Anzeigen)
     res.json({ ok: true });
   } catch (e) { console.error('pushReceipt', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
 });

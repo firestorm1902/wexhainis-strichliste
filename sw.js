@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.96.5';
+const VERSION = 'strichliste-v2.96.6';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -105,7 +105,7 @@ self.addEventListener('push', event => {
   let p = {};
   try { p = event.data ? event.data.json() : {}; } catch (e) { try { p = { body: event.data.text() }; } catch (e2) {} }
   const n = p.data || p.notification || p, title = n.title || 'Getränke-Strichliste';
-  event.waitUntil(self.registration.showNotification(title, { body: n.body || '', tag: n.tag || 'bell', data: { go: n.go || '' }, icon: new URL('icons/icon-192.png', self.registration.scope).href, badge: new URL('icons/badge-96.png', self.registration.scope).href, renotify: true }).then(() => wexRcpt(n)).catch(() => {}));
+  event.waitUntil(wexRcpt(n, 'r').then(() => self.registration.showNotification(title, { body: n.body || '', tag: n.tag || 'bell', data: { go: n.go || '' }, icon: new URL('icons/icon-192.png', self.registration.scope).href, badge: new URL('icons/badge-96.png', self.registration.scope).href, renotify: true }).then(() => wexRcpt(n)).catch(() => {})).then(wexRcptFlush));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
@@ -176,14 +176,14 @@ async function wexRcptFlush() {
     }
   } catch (e) {}
 }
-async function wexRcpt(n) {
+async function wexRcpt(n, st) {
   try {
     if (!n || !n.rid) return;
     const c = await caches.open('wex-diag'), sc = self.registration.scope, rr = await c.match(sc + '__renew'); if (!rr) return;
     const g = await rr.json(); if (!g || !g.u || !g.d || !g.s || !g.p || !g.app) return;
-    await c.put(sc + '__rq/' + String(n.rid), new Response(JSON.stringify({ app: g.app, u: g.u, d: g.d, s: g.s, p: g.p, rid: String(n.rid), ts: +n.ts || 0, g: Date.now() })));
+    await c.put(sc + '__rq/' + String(n.rid) + (st ? '.r' : ''), new Response(JSON.stringify({ st: st || '', app: g.app, u: g.u, d: g.d, s: g.s, p: g.p, rid: String(n.rid), ts: +n.ts || 0, g: Date.now() })));
   } catch (e) {}
-  return wexRcptFlush();
+  return st ? undefined : wexRcptFlush();
 }
 self.addEventListener('message', e => { if (e.data === 'wex-flush') e.waitUntil(wexRcptFlush()); });
 
