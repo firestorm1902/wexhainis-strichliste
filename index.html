@@ -1352,7 +1352,7 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 }
 @media (prefers-reduced-motion:no-preference){.mtl path.dr{stroke-dasharray:1;stroke-dashoffset:1;animation:tlDraw .3s ease-out forwards;animation-delay:calc(var(--i) * 90ms)}}
 @keyframes tlDraw{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:no-preference){.tl line.td{stroke-dasharray:1;stroke-dashoffset:1;animation:tlDraw .3s ease-out forwards;animation-delay:calc(var(--i) * 90ms)}}
+@media (prefers-reduced-motion:no-preference){.tl path.td{stroke-dasharray:1;stroke-dashoffset:1;animation:tlDraw .3s ease-out forwards;animation-delay:calc(var(--i) * 90ms)}}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
@@ -4700,7 +4700,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.103.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.103.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4737,8 +4737,8 @@ function tally(n, prev) {
   const A = k => k >= prev ? ' class="td" pathLength="1" style="--i:' + Math.min(k - prev, 24) + '"' : '';
   const grp = k => {
     let s = '<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">';
-    for (let i = 0; i < Math.min(k, 4); i++) s += '<line' + A(base + i) + ' x1="' + (4 + i * 6.5) + '" y1="2" x2="' + (4 + i * 6.5) + '" y2="20"/>';
-    if (k === 5) s += '<line' + A(base + 4) + ' x1="1" y1="17" x2="27" y2="5"/>';
+    for (let i = 0; i < Math.min(k, 4); i++) s += '<path' + A(base + i) + ' d="M' + (4 + i * 6.5) + ' 2V20"/>';
+    if (k === 5) s += '<path' + A(base + 4) + ' d="M1 17L27 5"/>';
     base += k;
     return s + '</g></svg>';
   };
@@ -15838,6 +15838,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.103.1', d: '2026-12-19', i: [
+    ['m', 'Scannen: Striche zeichnen sich jetzt zuverlässig (Pfade statt Linien).'] ] },
   { v: '2.103.0', d: '2026-12-19', i: [
     ['m', 'Beim Wechsel zwischen hellem und dunklem Modus breitet sich der neue Modus als Kreis aus.'] ] },
   { v: '2.102.11', d: '2026-12-19', i: [
