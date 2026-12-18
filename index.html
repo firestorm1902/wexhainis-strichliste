@@ -1298,6 +1298,37 @@ html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--lin
 :is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="r"]{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
 :is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="l"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%);mask-image:linear-gradient(to right,transparent,#000 12%)}
 :is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="lr"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent)}
+
+/* ---------- Bewegung (2.102.0): Halten zum Bestätigen, Zahlen-Odometer, Meldungs-Stapel, Häkchen, Tab-Gleiten, Zusammenklappen ---------- */
+.b.hold{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.b.hold::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.25;transform:scaleX(var(--hp,0));transform-origin:left;pointer-events:none}
+.b.hold.rel::after{transition:transform .25s ease-out}
+u.od{display:inline-block;height:1.15em;overflow:hidden;vertical-align:top;text-decoration:none}
+u.odc{display:flex;flex-direction:column;text-decoration:none;transition:transform .9s cubic-bezier(.2,.8,.2,1);will-change:transform}
+u.odc>i{display:block;height:1.15em;line-height:1.15;font-style:normal}
+u.odx{text-decoration:none}
+#toast{display:none}
+#toastStack{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;max-width:92vw}
+html.nm #toastStack{bottom:calc(var(--nb,0px) + 12px)}
+#toastStack .ti{pointer-events:auto;display:flex;align-items:center;gap:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:18px;font-size:.88rem;font-weight:600;text-align:left;width:max-content;max-width:min(92vw,460px);animation:tin .28s cubic-bezier(.2,.9,.3,1.2);transition:opacity .25s,transform .25s}
+[data-theme=dark] #toastStack .ti{background:#f1ede2;color:#141414}
+html.a11y #toastStack .ti{font-size:1.05rem;padding:14px 20px}
+#toastStack .ti.out{opacity:0;transform:translateY(8px) scale(.96)}
+#toastStack .ti:not(:last-child){opacity:.82;transform:scale(.97)}
+@keyframes tin{from{opacity:0;transform:translateY(14px) scale(.94)}}
+.ck{width:20px;height:20px;flex:none;fill:none;stroke:#34c759;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ck circle{stroke-dasharray:1;stroke-dashoffset:1;animation:ckd .45s ease-out forwards}
+.ck path{stroke-dasharray:1;stroke-dashoffset:1;animation:ckd .3s .35s ease-out forwards}
+@keyframes ckd{to{stroke-dashoffset:0}}
+tr.rm td{padding-top:0;padding-bottom:0;font-size:0;line-height:0;opacity:0;border-color:transparent;transition:all .3s ease}
+.rm:not(tr){overflow:hidden;opacity:0;max-height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;border-width:0;transition:all .3s ease}
+html.nm #sbar button{z-index:1}
+html.nm #sbar #sbpill{position:absolute;top:8px;left:0;width:56px;height:30px;border-radius:15px;background:var(--wy);z-index:0;pointer-events:none;transition:transform .32s cubic-bezier(.3,1.2,.5,1),width .16s ease-out}
+html.nm #sbar.pl button.on .ic{background:transparent}
+@media (prefers-reduced-motion:reduce){
+  u.odc,#sbpill,#toastStack .ti,.ck circle,.ck path,.b.hold.rel::after,tr.rm td,.rm:not(tr){animation:none!important;transition:none!important}
+  .ck circle,.ck path{stroke-dashoffset:0}
+}
 </style>
 </head>
 <body>
@@ -4642,7 +4673,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.101.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4661,7 +4692,17 @@ const dayRange = d => fmtDate(d.date) + (dayEnd(d) ? ' – ' + fmtDate(dayEnd(d)
 const dayToday = d => { const t = todayISO(); return t >= d.date && t <= (dayEnd(d) || d.date); };
 const dayLabel = d => dayRange(d) + (d.place ? ' – ' + d.place : '');
 let toastT;
-function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(m, ms) { // Stapel: mehrere Meldungen übereinander, Tippen schließt; Erfolg zeichnet ein Häkchen
+  let t = $('toastStack'); if (!t) { t = document.createElement('div'); t.id = 'toastStack'; t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
+  const bad = /fehler|fehlgeschlagen|nicht möglich|abgelehnt|ohne Netz|offline/i.test(m); if (bad) restoreRows();
+  const it = document.createElement('div'); it.className = 'ti'; it.setAttribute('role', bad ? 'alert' : 'status');
+  if (!bad) it.insertAdjacentHTML('afterbegin', '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12.5l3.2 3.2L17 9" pathLength="1"/></svg>');
+  const sp = document.createElement('span'); sp.textContent = m; it.append(sp);
+  const gone = () => { it.classList.add('out'); setTimeout(() => it.remove(), 260); };
+  it.onclick = gone; t.append(it);
+  while (t.children.length > 4) t.firstChild.remove();
+  setTimeout(gone, ms || (bad ? 4500 : 2600));
+}
 function tally(n) {
   if (n <= 0 || n > 60) return '';
   const grp = k => {
@@ -5404,7 +5445,7 @@ function txBarText() {
    lässt sich ändern. Gemerkt wird „Originaltext → neuer Text“ (config/texts.g); Texte mit Ziffern (Mengen, Preise, Daten),
    Eingabefelder, die Getränkeliste und der Admin-Bereich sind ausgenommen. */
 S.textsG = {}; try { S.textsG = JSON.parse(localStorage.getItem('strichliste_textsg') || '{}') || {}; } catch (e) {}
-const TXG_SKIP = '#adminBody, #acctPanel, #acctBtn, #themeBtn, #net, #eggPrefBtn, .day-head, #txBar, #toast, #list, #meName, #ver, .avlist, .board, script, style, textarea, select, option, input, [data-tx], .av, #egg';
+const TXG_SKIP = '#adminBody, #acctPanel, #acctBtn, #themeBtn, #net, #eggPrefBtn, .day-head, #txBar, #toast, #toastStack, #list, #meName, #ver, .avlist, .board, script, style, textarea, select, option, input, [data-tx], .av, #egg';
 const txgOk = t => t.length >= 2 && /[A-Za-zÄÖÜäöüß]/.test(t) && !/\d/.test(t) && t.length <= 400;
 function txgNodes(root) {
   const out = [], w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => {
@@ -6951,8 +6992,7 @@ function smallAvHint() {
   im.onload = () => {
     if (im.naturalWidth >= 320) return;
     try { localStorage.setItem('strichliste_avhint', String(v.t)); } catch (e) {}
-    toast('Dein Profilbild ist noch klein. Lade es unter „Bild“ neu hoch, dann sieht man es vergrößert schärfer.');
-    clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 9000);
+    toast('Dein Profilbild ist noch klein. Lade es unter „Bild“ neu hoch, dann sieht man es vergrößert schärfer.', 9000);
   };
   im.src = v.img;
 }
@@ -7310,6 +7350,7 @@ function sbarSync() {
   bar.querySelectorAll('button').forEach(b => { b.hidden = !show[b.dataset.s]; b.classList.toggle('on', b.dataset.s === cur); b.classList.toggle('hasb', b.dataset.s === 'admin' && an > 0); });
   const ch = $('xchips'), showCh = on && !adm && disc.length > 1 && cur === 'disc';
   ch.hidden = !showCh;
+  sbPill();
   if (showCh) ch.innerHTML = disc.map(x => '<button type="button" data-x="' + x + '"' + (x === extraTab ? ' class="on"' : '') + '>' + $('extraTabs').querySelector('[data-x=' + x + ']').textContent + '</button>').join('');
 }
 $('extraTabs').addEventListener('click', e => {
@@ -13376,6 +13417,60 @@ $('adminBody').addEventListener('click', async e => {
 
 /* ---------- Einheitliche Abfragen statt Browser-Fenster (confirm/prompt) ---------- */
 let dlgResolve = null, dlgDateVal = '', dlgVals = {};
+
+/* ---------- Bewegung ---------- */
+const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+// Zeile, auf deren Knopf zuletzt getippt wurde (für das Zusammenklappen nach „Löschen“)
+let lastRow = null;
+document.addEventListener('click', e => { const b = e.target.closest('button'); lastRow = b ? b.closest('tr,li,.rw') : null; }, true);
+function collapseRow(el) {
+  if (!el || !el.isConnected || RM()) return;
+  if (el.tagName !== 'TR') { el.style.maxHeight = el.offsetHeight + 'px'; void el.offsetHeight; }
+  el.classList.add('rm');
+}
+function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.classList.remove('rm'); el.style.maxHeight = ''; }); }
+// Zahlen rollen (Odometer): nur wenn sich der Wert seit dem letzten Anzeigen geändert hat, beim ersten Mal von 0
+const odoSeen = new Map();
+function odoRun() {
+  if (RM()) return;
+  document.querySelectorAll('.kpi b, .tltot > span:last-child').forEach(b => {
+    if (b.dataset.od) return;
+    const sp = b.parentElement.querySelector('span'), key = b.tagName === 'B' ? 'k|' + (sp ? sp.textContent : '') : 't|' + (b.parentElement.id || 'tl'), txt = b.textContent;
+    b.dataset.od = '1';
+    if (odoSeen.get(key) === txt) return;
+    const prev = odoSeen.get(key) || ''; odoSeen.set(key, txt);
+    if (!/\d/.test(txt) || txt.length > 24) return;
+    b.setAttribute('aria-label', txt);
+    const cols = [];
+    b.innerHTML = [...txt].map((ch, i) => {
+      if (!/\d/.test(ch)) return '<u class="odx" aria-hidden="true">' + esc(ch) + '</u>';
+      const from = prev.length === txt.length && /\d/.test(prev[i]) ? +prev[i] : 0;
+      cols.push([from, +ch]);
+      return '<u class="od" aria-hidden="true"><u class="odc" style="transform:translateY(' + (-from * 1.15) + 'em)">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<i>' + d + '</i>').join('') + '</u></u>';
+    }).join('');
+    const els = b.querySelectorAll('.odc'); void b.offsetHeight;
+    requestAnimationFrame(() => els.forEach((el, n) => { el.style.transitionDelay = (n * 50) + 'ms'; el.style.transform = 'translateY(' + (-cols[n][1] * 1.15) + 'em)'; }));
+  });
+}
+let odoT = 0;
+new MutationObserver(() => { if (odoT) return; odoT = setTimeout(() => { odoT = 0; try { odoRun(); } catch (e) {} }, 60); }).observe(document.body, { childList: true, subtree: true });
+// Tab-Markierung gleitet zum neuen Tab und streckt sich dabei
+let pillX = null;
+function sbPill() {
+  const bar = $('sbar'); if (!bar || bar.hidden) return;
+  let p = $('sbpill'); if (!p) { bar.insertAdjacentHTML('afterbegin', '<span id="sbpill"></span>'); p = $('sbpill'); }
+  const on = bar.querySelector('button.on'); if (!on || !on.offsetWidth) { p.style.display = 'none'; bar.classList.remove('pl'); return; }
+  p.style.display = ''; bar.classList.add('pl');
+  const x = on.offsetLeft + on.offsetWidth / 2 - 28;
+  if (pillX === null || RM()) { p.style.transition = 'none'; p.style.transform = 'translateX(' + x + 'px)'; void p.offsetWidth; p.style.transition = ''; }
+  else if (Math.abs(x - pillX) > 1) {
+    const lo = Math.min(x, pillX); p.style.width = (56 + Math.abs(x - pillX)) + 'px'; p.style.transform = 'translateX(' + lo + 'px)';
+    setTimeout(() => { p.style.width = '56px'; p.style.transform = 'translateX(' + x + 'px)'; }, 170);
+  }
+  pillX = x;
+}
+addEventListener('resize', () => { pillX = null; sbPill(); });
+
 function dlgShow(o) {
   return new Promise(res => {
     if (dlgResolve) dlgResolve(o.input ? null : false);
@@ -13387,7 +13482,9 @@ function dlgShow(o) {
       (o.date ? '<label class="dlg-date" style="display:block;margin:12px 0 4px;text-align:left;font-size:.85rem;opacity:.85">Eingegangen am (Datum auf dem Kontoauszug, optional)<input id="dlgDate" type="date" value="' + esc(todayISO()) + '" max="' + esc(todayISO()) + '" style="display:block;width:100%;margin-top:4px;font-size:1.05rem;padding:10px;box-sizing:border-box"></label>' : '') +
       (o.fields ? o.fields.map(f => '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(f.label) + (f.type === 'area' ? '<textarea id="dlgF_' + f.id + '" maxlength="' + (f.max || 500) + '" rows="' + (f.rows || 4) + '" placeholder="' + esc(f.ph || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + esc(f.val || '') + '</textarea>' : f.type === 'select' ? '<select id="dlgF_' + f.id + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + f.opts.map(([v, l]) => '<option value="' + esc(String(v)) + '"' + (String(v) === String(f.val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' : '<input id="dlgF_' + f.id + '" maxlength="' + (f.max || 100) + '" placeholder="' + esc(f.ph || '') + '" value="' + esc(f.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">') + '</label>').join('') : '') +
       (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '');
-    $('dlgOk').textContent = okL; $('dlgOk').className = 'b ' + (danger ? 'dng solid' : 'pri');
+    const holdOk = !!(danger && !o.input && !o.fields && !o.date && !o.choices);
+    $('dlgOk').textContent = okL + (holdOk ? ' · gedrückt halten' : ''); $('dlgOk').className = 'b ' + (danger ? 'dng solid' : 'pri') + (holdOk ? ' hold' : '');
+    $('dlgOk').dataset.hold = holdOk ? '1' : ''; $('dlgOk').style.setProperty('--hp', 0);
     $('dlgNo').textContent = o.cancel || 'Abbrechen';
     $('dlg').hidden = false;
     setTimeout(() => { const i = $('dlgIn'); if (i) i.focus(); else $('dlgOk').focus({ preventScroll: true }); }, 60);
@@ -13403,7 +13500,17 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.preventDefault(); dlgClose($('dlgIn') ? null : false); }
   if (e.key === 'Enter') { if (e.target && e.target.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopPropagation(); $('dlgOk').click(); }
 }, true);
-const ask = (msg, o) => dlgShow(Object.assign({ msg }, o || {}));
+// Gedrückt halten zum Bestätigen (Tastatur und Eingabetaste bestätigen sofort)
+(function () {
+  const ok = $('dlgOk'); let raf = 0, t0 = 0;
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; ok.classList.add('rel'); ok.style.setProperty('--hp', 0); };
+  const step = () => { const p = Math.min(1, (performance.now() - t0) / (RM() ? 350 : 800)); ok.style.setProperty('--hp', p); if (p >= 1) { raf = 0; ok.click(); } else raf = requestAnimationFrame(step); };
+  ok.addEventListener('pointerdown', ev => { if (ok.dataset.hold !== '1' || ev.button) return; ev.preventDefault(); t0 = performance.now(); ok.classList.remove('rel'); ok.style.setProperty('--hp', 0); try { ok.setPointerCapture(ev.pointerId); } catch (x) {} raf = requestAnimationFrame(step); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => ok.addEventListener(n, () => { if (raf) stop(); }));
+  ok.addEventListener('contextmenu', ev => { if (ok.dataset.hold === '1') ev.preventDefault(); });
+  ok.addEventListener('click', ev => { if (ok.dataset.hold === '1' && ev.detail !== 0) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+})();
+const ask = async (msg, o) => { const row = lastRow, r = await dlgShow(Object.assign({ msg }, o || {})); if (r === true && o && o.danger && /löschen|entfernen/i.test(o.ok || '')) collapseRow(row); return r; };
 const askText = (msg, def, o) => dlgShow(Object.assign({ msg, def, input: true, ok: 'OK' }, o || {}));
 /* Super-Admin löscht etwas Großes: erst Passwort, dann automatisches Backup (JSON-Datei), dann letzte Bestätigung.
    pw: schon geprüftes Passwort überspringt die Abfrage (z. B. „Zurücksetzen“ mit eigenem Passwortfeld). */
@@ -15624,6 +15731,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.0', d: '2026-12-19', i: [
+    ['m', 'Neue Bewegungen: Die gelbe Markierung in der unteren Leiste gleitet zum neuen Tab, Meldungen stapeln sich und zeichnen bei Erfolg ein Häkchen, Zahlen rollen auf den neuen Wert. Mit „Bewegung reduzieren“ am Handy bleibt alles ruhig.'],
+    ['a', 'Gefährliche Aktionen (Löschen, Entfernen, Sperren, Ablehnen) bestätigt man durch Gedrückthalten des Knopfs; gelöschte Zeilen klappen zusammen.'] ] },
   { v: '2.101.0', d: '2026-12-18', i: [
     ['s', 'Online-Status wird jetzt auch je Gerät gespeichert (für die Geräteliste der Test-Pushs in der Verwaltung).'] ] },
   { v: '2.100.4', d: '2026-12-18', i: [
