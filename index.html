@@ -1356,6 +1356,8 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
+.tl svg,.mtl>span svg{filter:url(#chalk)}.tl g{stroke-width:2.8}.mtl svg path{stroke-width:2.8;stroke-linecap:round}
+@media (prefers-reduced-motion:no-preference){.tl path.td,.mtl path.dr{animation-duration:.4s!important;animation-timing-function:cubic-bezier(.35,.1,.4,1)!important;animation-delay:calc(var(--i) * 230ms)!important}}
 </style>
 </head>
 <body>
@@ -4700,7 +4702,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.103.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.104.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4730,6 +4732,11 @@ function toast(m, ms) { // Stapel: mehrere Meldungen übereinander, Tippen schli
   while (t.children.length > 4) t.firstChild.remove();
   setTimeout(gone, ms || (bad ? 4500 : 2600));
 }
+// Kreide-Optik: leicht schiefe, krumme Striche + körniger Filter
+const chalkW = k => Math.sin(k * 12.9898 + 1.7) * 0.9;
+function chalkV(x, k) { const a = chalkW(k), b = chalkW(k + 40) * .8; return 'M' + (x + a).toFixed(2) + ' 2Q' + (x + b + a * .3).toFixed(2) + ' 11 ' + (x - a).toFixed(2) + ' 20'; }
+function chalkD(k, o) { const a = chalkW(k + 9); return 'M1 ' + (o ? 16 : 17) + 'Q' + (14 + a).toFixed(2) + ' ' + (o ? 10.5 : 11 + a).toFixed(2) + ' 27 ' + (o ? 6 : 5); }
+(function () { const f = () => { if (document.getElementById('chalkF')) return; document.body.insertAdjacentHTML('beforeend', '<svg id="chalkF" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="chalk" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="1.7" numOctaves="1" seed="8" result="n2"/><feColorMatrix in="n2" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>'); }; if (document.body) f(); else addEventListener('DOMContentLoaded', f); })();
 function tally(n, prev) {
   if (n <= 0 || n > 60) return '';
   prev = prev === undefined || RM() ? 1e9 : prev;
@@ -4737,8 +4744,8 @@ function tally(n, prev) {
   const A = k => k >= prev ? ' class="td" pathLength="1" style="--i:' + Math.min(k - prev, 24) + '"' : '';
   const grp = k => {
     let s = '<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">';
-    for (let i = 0; i < Math.min(k, 4); i++) s += '<path' + A(base + i) + ' d="M' + (4 + i * 6.5) + ' 2V20"/>';
-    if (k === 5) s += '<path' + A(base + 4) + ' d="M1 17L27 5"/>';
+    for (let i = 0; i < Math.min(k, 4); i++) s += '<path' + A(base + i) + ' d="' + chalkV(4 + i * 6.5, base + i) + '"/>';
+    if (k === 5) s += '<path' + A(base + 4) + ' d="' + chalkD(base + 4) + '"/>';
     base += k;
     return s + '</g></svg>';
   };
@@ -7508,8 +7515,8 @@ function mineIn(period) {
 // Striche zeichnen sich nacheinander (nur neue bzw. beim ersten Anzeigen / nach Ansichtswechsel)
 function tallyGrp(n, base, prev) {
   const P = (d, k) => '<path d="' + d + '"' + (k >= prev ? ' class="dr" pathLength="1" style="--i:' + (k - prev) + '"' : '') + '/>';
-  let l = ''; for (let i = 0; i < Math.min(n, 4); i++) l += P('M' + (3 + i * 7) + ' 2v18', base + i);
-  if (n >= 5) l += P('M1 16L27 6', base + 4);
+  let l = ''; for (let i = 0; i < Math.min(n, 4); i++) l += P(chalkV(3 + i * 7, base + i), base + i);
+  if (n >= 5) l += P(chalkD(base + 4, 1), base + 4);
   return '<svg viewBox="0 0 ' + (n >= 4 ? 28 : 3 + n * 7) + ' 22" width="' + (n >= 4 ? 28 : 3 + n * 7) + '" aria-hidden="true">' + l + '</svg>';
 }
 var tlSeen = new Map(), tlSig = null;
@@ -15838,6 +15845,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.104.0', d: '2026-12-19', i: [
+    ['m', 'Striche sehen jetzt aus wie mit Kreide gemalt und zeichnen sich langsam nacheinander.'] ] },
   { v: '2.103.1', d: '2026-12-19', i: [
     ['m', 'Scannen: Striche zeichnen sich jetzt zuverlässig (Pfade statt Linien).'] ] },
   { v: '2.103.0', d: '2026-12-19', i: [
