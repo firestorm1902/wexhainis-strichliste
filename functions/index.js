@@ -401,8 +401,8 @@ exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes
   if (sl && sl.at) {
     try {
       if (sl.at <= now) {
-        // Serie: noch weitere Nachrichten offen → nächster Termin alle `every` Minuten (höchstens 20 Stück)
-        const left = Math.min(+sl.left || 0, 19), every = Math.max(1, Math.min(+sl.every || 5, 60));
+        // Serie: noch weitere Nachrichten offen → nächster Termin alle `every` Minuten (höchstens 100 Stück)
+        const left = Math.min(+sl.left || 0, 99), every = Math.max(1, Math.min(+sl.every || 5, 60));
         await db.collection('config').doc('pushtest').update({ simlater: left > 0 ? { at: Math.max(+sl.at + every * 60000, now + 60000), origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), every, left: left - 1 } : FieldValue.delete(), sim: { t: now, origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), name: 'Test-Mitglied' } });
       }
     } catch (e) { console.warn('simlater', e); }
