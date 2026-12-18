@@ -446,11 +446,15 @@ service cloud.firestore {
     match /slseen/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['open', 'on', 'login', 'v'])
+        && request.resource.data.keys().hasOnly(['open', 'on', 'login', 'v', 'dev', 'devs'])
         && request.resource.data.open == request.time
         && (!('on' in request.resource.data) || request.resource.data.on is bool)
         && (!('login' in request.resource.data) || request.resource.data.login is int)
-        && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20));
+        && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20))
+        // „zuletzt online“ je Gerät (ab Strichliste 2.101.0 / Stundentracker 1.32.0): dev = Geräte-ID, devs[dev] = Serverzeit
+        && (!('dev' in request.resource.data) || (request.resource.data.dev is string && request.resource.data.dev.size() <= 24
+            && request.resource.data.devs is map && request.resource.data.devs.size() <= 12
+            && request.resource.data.devs[request.resource.data.dev] == request.time));
       allow delete: if isSuper();
     }
 
@@ -557,11 +561,15 @@ service cloud.firestore {
     match /stdseen/{uid} {
       allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['open', 'on', 'login', 'v'])
+        && request.resource.data.keys().hasOnly(['open', 'on', 'login', 'v', 'dev', 'devs'])
         && request.resource.data.open == request.time
         && (!('on' in request.resource.data) || request.resource.data.on is bool)
         && (!('login' in request.resource.data) || request.resource.data.login is int)
-        && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20));
+        && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20))
+        // „zuletzt online“ je Gerät (ab Strichliste 2.101.0 / Stundentracker 1.32.0): dev = Geräte-ID, devs[dev] = Serverzeit
+        && (!('dev' in request.resource.data) || (request.resource.data.dev is string && request.resource.data.dev.size() <= 24
+            && request.resource.data.devs is map && request.resource.data.devs.size() <= 12
+            && request.resource.data.devs[request.resource.data.dev] == request.time));
       allow delete: if isSuper();
     }
     // Stundentracker: Nachrichten an Stunden-Admins (an den Super-Admin gehen sie in msgs, den gemeinsamen Posteingang).
