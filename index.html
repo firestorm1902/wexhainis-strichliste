@@ -4676,7 +4676,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.9'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.10'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11268,21 +11268,18 @@ function msgForm(kind) {
     (mine ? '<div style="margin-top:8px"><button class="linkbtn" data-msg="mine">Meine Nachrichten (' + mine + ')</button></div>' : ''));
   setTimeout(() => { const t = $('msgText'); if (t) t.focus(); }, 50);
 }
-// Papierflieger: fliegt vom Senden-Knopf nach oben rechts davon
+// Wespe: summt aus dem Senden-Knopf nach oben rechts davon
 function planeFly(b) {
   try {
     if (RM() || !b) return;
-    const r = b.getBoundingClientRect(); let c = getComputedStyle(b).backgroundColor; if (!c || /rgba\(0, 0, 0, 0\)|transparent/.test(c)) c = '#f5c400';
+    const r = b.getBoundingClientRect();
     const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true');
-    p.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:34px;height:34px;left:' + (r.left + r.width / 2 - 17) + 'px;top:' + (r.top + r.height / 2 - 17) + 'px;color:' + c + ';filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))';
-    p.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
+    p.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:46px;height:32px;left:' + (r.left + r.width / 2 - 23) + 'px;top:' + (r.top + r.height / 2 - 16) + 'px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))';
+    p.innerHTML = '<svg viewBox="0 0 40 28" width="46" height="32"><g class="wg" style="transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="17" cy="8" rx="9" ry="5" fill="#fff" fill-opacity=".65" transform="rotate(-25 17 8)"/></g><g class="wg" style="transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="23" cy="7" rx="8" ry="4.5" fill="#fff" fill-opacity=".55" transform="rotate(-10 23 7)"/></g><path d="M3.5 17L-1 18.5" stroke="#111" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="14" cy="17" rx="11" ry="6.5" fill="#f5c400"/><path d="M10 11.5v11M16 11v12M21 12.2v9.6" stroke="#111" stroke-width="3"/><circle cx="27" cy="16" r="5" fill="#111"/><circle cx="33" cy="16" r="4" fill="#f5c400"/><circle cx="34.6" cy="15" r="1.3" fill="#111"/><path d="M35 12.5q3-4 5-3" stroke="#111" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>';
     document.body.appendChild(p);
-    const dx = innerWidth * 0.55, dy = -innerHeight * 0.5;
-    p.animate([
-      { transform: 'translate(0,0) rotate(-15deg) scale(1)', opacity: 1 },
-      { transform: 'translate(' + dx * 0.25 + 'px,' + dy * 0.05 + 'px) rotate(-5deg) scale(1.15)', opacity: 1, offset: 0.3 },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(-40deg) scale(.45)', opacity: 0 }
-    ], { duration: 1200, easing: 'cubic-bezier(.45,0,.55,1)' }).onfinish = () => p.remove();
+    p.querySelectorAll('.wg').forEach((g, i) => g.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(.25)' }], { duration: 65, iterations: Infinity, direction: 'alternate', delay: i * 20 }));
+    const W = innerWidth * 0.6, H = innerHeight * 0.65, pts = [[0, 0, 0, .8], [.12, -.1, -12, .9], [.25, -.05, 8, 1], [.4, -.28, -18, 1], [.55, -.2, 6, .9], [.75, -.45, -24, .7], [1, -.62, -30, .45]];
+    p.animate(pts.map((q, i) => ({ transform: 'translate(' + q[0] * W + 'px,' + q[1] * H + 'px) rotate(' + q[2] + 'deg) scale(' + q[3] + ')', opacity: i === pts.length - 1 ? 0 : 1, offset: i / (pts.length - 1) })), { duration: 1700, easing: 'ease-in-out' }).onfinish = () => p.remove();
   } catch (e) {}
 }
 const msgHint = k => k === 'bug' ? 'Was ist passiert? Was hast du davor gemacht?' : k === 'idea' ? 'Was können wir besser machen?' : 'Deine Nachricht';
@@ -15817,6 +15814,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.10', d: '2026-12-19', i: [
+    ['m', 'Kontakt & Feedback: Beim Senden fliegt eine kleine Wespe davon (statt des Papierfliegers).'] ] },
   { v: '2.102.9', d: '2026-12-19', i: [
     ['m', 'Auch beim Löschen von Nachrichten fällt der Eintrag in den Mülleimer.'] ] },
   { v: '2.102.8', d: '2026-12-19', i: [
