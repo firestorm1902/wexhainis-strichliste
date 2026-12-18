@@ -4638,7 +4638,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.99.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.100.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10430,7 +10430,7 @@ function renderAdmin() {
     '<button class="b sm" data-act="csvAll">Alle Tage als CSV</button><button class="b sm" data-act="backup">Backup speichern</button>' + (S.isSuper ? '<button class="b sm" data-act="srvBackup">Backup auf Server sichern</button>' : '') + '</div>' +
     backupBox() +
     (S.isSuper ? '<div class="danger"><b>⚠️ Vorsicht – kann nicht rückgängig gemacht werden</b><div class="row" style="margin-top:6px"><button class="b sm" data-act="restore">Backup importieren</button>' +
-      (day ? '<button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
+      (day ? '<button class="b sm dng" data-act="resetDay">Diesen Tag zurücksetzen</button><button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
       '<button class="b sm dng" data-act="resetToggle">Zurücksetzen / Werkszustand …</button></div>' : '') +
     (S.isSuper && showReset ? '<div class="grid2" id="rsBox" style="margin-top:10px;border:2px solid var(--pen);border-radius:12px;padding:12px;background:var(--white)">' + resetFormHTML() + '</div>' : '') +
     (S.isSuper ? '</div>' : '') +
@@ -10453,7 +10453,7 @@ const shopScans = {};
    Jede Bewegung steht in stockmv. Mindestbestand (products.min) → Nachkaufliste. */
 let lgType = 'in', lgLog = null, lgBusy = false, lgCursor = null, lgMore = false;
 const LG_TYPES = [['in', 'Wareneingang'], ['out', 'Entnahme'], ['inv', 'Inventur (Ist-Bestand)']];
-const LG_LABEL = { in: 'Wareneingang', out: 'Entnahme', inv: 'Inventur', 'tag-out': 'Für Tag abgebucht', 'tag-out-undo': 'Tag verworfen – zurückgebucht', 'tag-back': 'Vom Tag zurück' };
+const LG_LABEL = { in: 'Wareneingang', out: 'Entnahme', inv: 'Inventur', 'tag-out': 'Für Tag abgebucht', 'tag-out-undo': 'Tag verworfen – zurückgebucht', 'tag-back-undo': 'Tag zurückgesetzt – Rückgabe zurückgenommen', 'tag-back': 'Vom Tag zurück' };
 const stockOf = p => p.stock || 0;
 function packTxt(p, n) {
   const pk = (p.packs || []).filter(k => k.n > 1).sort((a, b) => b.n - a.n)[0];
@@ -14851,6 +14851,29 @@ adminBody.addEventListener('click', async e => {
     logEv('tag', 'verwirft ' + dayLabel(day) + (back.length ? ' – Lager zurückgebucht: ' + back.map(pid => so[pid] + '× ' + pname(pid)).join(', ') : ''), day.id);
     toast('Tag verworfen' + (back.length ? ' – Lager zurückgebucht' : '')); window.scrollTo(0, 0); renderAdmin();
   }
+  else if (a === 'resetDay' && day && S.isSuper) {
+    const so = day.stockOut || {}, sb = day.stockBack || {};
+    if (!await ask('„' + dayLabel(day) + '“ komplett zurücksetzen? Gelöscht werden alle ' + S.dayScans.length + ' Buchungen des Tages, die Einlade- und Zählwerte, Bus-Check-ins und Rückfragen/Rückgängig-Einträge. Das Lager wird zurückgebucht. Der Tag selbst (Datum und Ort) bleibt und startet wieder bei „Einladen“.', { title: 'Tag zurücksetzen?', ok: 'Weiter', cancel: 'Abbrechen', danger: true })) return;
+    if (!await superGuard('Tag „' + dayLabel(day) + '“ zurücksetzen (' + S.dayScans.length + ' Buchungen)')) return;
+    prog.open('Tag „' + dayLabel(day) + '“ wird zurückgesetzt'); prog.set('Zähle Einträge …', 0, 0);
+    try {
+      const ops = [];
+      for (const c of ['scans', 'asks', 'undos', 'buscosts', 'checkins', 'busloc', 'busgeo', 'drv']) { try { (await F.getDocs(F.query(col(c), F.where('day', '==', day.id)))).docs.forEach(d => ops.push({ ref: d.ref, del: true })); } catch (e) { console.warn('reset', c, e); } }
+      prog.set('Lösche Einträge …', 0, ops.length);
+      await commitInChunks(ops, k => prog.set(null, k, ops.length));
+      Object.keys(so).forEach(pid => { if (so[pid] > 0 && P(pid)) lagerMove(pid, so[pid], 'tag-out-undo', { day: day.id }); });
+      Object.keys(sb).forEach(pid => { if (sb[pid] > 0 && P(pid)) lagerMove(pid, -sb[pid], 'tag-back-undo', { day: day.id }); });
+      const del = F.deleteField(), upd = { load: del, count: del, loadDone: del, stockOut: del, stockBack: del, ended: del, closed: del, packed: del, 'bus.roster': del };
+      await F.updateDoc(dref('days', day.id), upd);
+      ['load', 'count', 'loadDone', 'stockOut', 'stockBack', 'ended', 'closed', 'packed'].forEach(k => { delete day[k]; });
+      if (day.bus) delete day.bus.roster;
+      if (S.active === day.id) fire(F.setDoc(dref('meta', 'state'), { active: null }, { merge: true }), 'Tag deaktivieren');
+      S.dayScans = []; markDirty(day.id);
+      logEv('tag', 'setzt ' + dayLabel(day) + ' zurück (' + ops.length + ' Einträge gelöscht, Lager zurückgebucht)', day.id);
+      prog.done('„' + dayLabel(day) + '“ ist zurückgesetzt – ' + ops.length + ' Einträge gelöscht. Das Backup von vorher liegt im Download-Ordner.');
+    } catch (err) { prog.done('Zurücksetzen fehlgeschlagen' + (navigator.onLine ? ': ' + (err.code || err.message) : ' – Internet nötig') + '. Was bis dahin gelöscht war, bleibt gelöscht – das Backup von vorher liegt im Download-Ordner.', false); }
+    renderAdmin();
+  }
   else if (a === 'delDay' && day && S.isSuper) {
     if (!await ask('„' + dayLabel(day) + '“ mit allen ' + S.dayScans.length + ' Buchungen löschen?')) return;
     if (!await superGuard('Tag „' + dayLabel(day) + '“ mit ' + S.dayScans.length + ' Buchungen löschen')) return;
@@ -15589,6 +15612,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.100.0', d: '2026-12-18', i: [
+    ['s', 'Super-Admin: „Diesen Tag zurücksetzen“ (Admin → Einstellungen, bei „Vorsicht“). Löscht alle Buchungen, Zählwerte, Bus-Check-ins und Rückfragen des Tages, bucht das Lager zurück und lässt den Tag mit Datum und Ort stehen. Vorher Passwort und automatisches Backup.'] ] },
   { v: '2.99.3', d: '2026-12-18', i: [
     ['m', 'Einhandmodus: „Kontakt & Feedback“ und die Versionszeile werden im Admin-Bereich nicht mehr von der unteren Leiste verdeckt.'] ] },
   { v: '2.99.2', d: '2026-12-18', i: [
