@@ -1191,7 +1191,15 @@ html:not(.nm) #tallySec{display:none!important}
 .mtl>span{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .mtl>small{flex:none;color:var(--mu);font-weight:700}
 .mtl svg{height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round;fill:none}
-.tltot{display:flex;justify-content:space-between;color:var(--mu);font-size:.85rem;margin:-4px 0 6px}
+.tltot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--ink);font-size:1.1rem;font-weight:700;margin:-4px 0 6px;cursor:pointer}
+.tltot span:first-child{color:var(--mu);font-size:.95rem;font-weight:600}
+#tallyH{display:flex;justify-content:space-between;align-items:baseline;gap:10px;cursor:pointer}
+#tallyH small{font-size:.85rem;font-weight:700;color:var(--mu);white-space:nowrap}
+.mtl>b{font-size:1.1rem}
+.mtl>small{font-size:1.1rem;color:var(--ink)}
+.rwb{padding:9px 0;font-size:1rem}
+.rwb span:nth-child(2){font-size:1.12rem}
+.rwb small{font-size:1.1rem;font-weight:700;color:var(--ink)}
 
 html.nm .admpick{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--white);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;font-size:1rem;font-weight:700;cursor:pointer;text-align:left}
 html.nm .admpick .pm{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:.82rem;font-weight:500}
@@ -1377,7 +1385,7 @@ html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--lin
       <div class="mode" id="histTabs" style="display:inline-flex;margin-bottom:8px"><button data-h="all" class="on">Für alle</button><button data-h="mine">Deine</button></div>
       <div id="hist"></div>
     </section>
-    <section id="tallySec" hidden><h2>Meine Strichliste</h2><div id="tally"></div></section>
+    <section id="tallySec" hidden><h2 id="tallyH" role="button" tabindex="0">Meine Strichliste<small>Kosten &amp; Buchungen ›</small></h2><div id="tally"></div></section>
     <div id="appLinksM" class="applinks" hidden></div>
   </main>
 
@@ -4629,7 +4637,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.98.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.99.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7432,10 +7440,12 @@ function renderTally() {
   const K = kontoData('season'), ids = Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]), n = ids.reduce((a, i) => a + K.byP[i], 0);
   sec.hidden = false;
   $('tally').innerHTML = !ids.length ? '<div class="empty">In dieser Saison noch keine Striche.</div>' :
-    '<div class="tltot"><span>' + esc(season().label) + '</span><span>' + n + ' Getränke · ' + money(K.cost) + '</span></div>' +
+    '<div class="tltot" role="button" tabindex="0" aria-label="Kosten und Buchungen öffnen"><span>' + esc(season().label) + '</span><span>' + n + ' Getränke · ' + money(K.cost) + '</span></div>' +
     ids.map(id => { const c = K.byP[id]; let g = ''; for (let r = c; r > 0; r -= 5) g += tallyGrp(Math.min(5, r));
       return '<div class="mtl"><b>' + esc(pnl(id)) + '</b><span>' + g + '</span><small>' + c + '×</small></div>'; }).join('');
 }
+document.addEventListener('click', e => { if (e.target.closest('#tallyH, #tallySec .tltot')) memGoto('konto'); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#tallyH, #tallySec .tltot')) { e.preventDefault(); memGoto('konto'); } });
 function renderExtra() { renderExtra0(); sbarSync(); renderTally(); }
 function renderExtra0() {
   const sec = $('extraSec');
@@ -7886,12 +7896,12 @@ function renderKontoCosts() {
   h += '<div class="reqbox" style="margin:0 0 10px"><span>Stimmt etwas nicht?</span><button class="b sm" data-req="new">Korrektur beantragen</button>' + ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + '</button>' : '') + '</div>';
   h = bcH + h;
   if (!K.L.length && !K.B.length) return h + '<div class="empty">In diesem Zeitraum keine Buchungen.</div>' + myChecksHTML();
-  h += '<h2 style="font-size:1.05rem">Nach Getränk</h2>' + Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]).map(id => '<div class="rw"><span></span><span>' + esc(pnl(id)) + '</span><small>' + K.byP[id] + '× · ' + money(K.byP[id] * K.price(id)) + '</small></div>').join('');
+  h += '<h2 style="font-size:1.05rem">Nach Getränk</h2>' + Object.keys(K.byP).sort((a, b) => K.byP[b] - K.byP[a]).map(id => '<div class="rw rwb"><span></span><span>' + esc(pnl(id)) + '</span><small>' + K.byP[id] + '× · ' + money(K.byP[id] * K.price(id)) + '</small></div>').join('');
   h += '<h2 style="font-size:1.05rem;margin-top:14px">Nach Tag</h2><div class="tabhint" style="margin-bottom:2px">Tag antippen für die Details</div>' + Object.keys(K.byDay).sort((a, b) => dayDate(K.byDay[b][0]).localeCompare(dayDate(K.byDay[a][0]))).map(id => {
     const l = K.byDay[id], di = (S.dayInfo || {})[id] || {}, m = {};
     l.forEach(s => { const k = pkOf(s); m[k] = (m[k] || 0) + 1; });
     return '<details class="pc" data-k="kd' + id + '"><summary><span><b>' + esc(di.date ? dayRange(di) : '?') + '</b><br><small>' + esc(di.place || '') + '</small></span><small>' + l.filter(s => s._bus == null).length + ' · ' + money(l.reduce((a, s) => a + spr(s), 0)) + '</small></summary>' +
-      Object.keys(m).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
+      Object.keys(m).map(p => '<div class="rw rwb"><span></span><span>' + esc(pnl(p)) + '</span><small>' + m[p] + '× · ' + money(m[p] * K.price(p)) + '</small></div>').join('') + '</details>';
   }).join('');
   h += '<div class="row"><button class="b pri" data-xa="kExcel">Als Excel speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Kosten mit dem Preis zum Zeitpunkt der Buchung.</div>';
   return h + myChecksHTML();
@@ -15578,6 +15588,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.99.0', d: '2026-12-18', i: [
+    ['m', 'Meine Strichliste: Anzahl und Betrag sind größer. Tippst du auf „Meine Strichliste“ oder die Summe, öffnet sich „Kosten und Buchungen“. Dort sind die Zeilen je Getränk und Tag ebenfalls größer.'] ] },
   { v: '2.98.0', d: '2026-12-18', i: [
     ['m', 'Optik: feinere, halbtransparente Rahmen, im Dunkelmodus mehr Tiefe bei Dialogen und gleich helle Statusfarben. Waagerechte Listen blenden den Rand weich aus.']
   ] },
