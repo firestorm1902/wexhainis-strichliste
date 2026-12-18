@@ -82,8 +82,8 @@ async function pushSuper(uids, p) {
   try {
     if (hooks.stdPushTo) {
       const sn = await Promise.all([...new Set(uids)].filter(Boolean).map(u => db.collection('pushTokens').doc(u).get())), labs = [];
-      sn.forEach(s => { if (s.exists) Object.values(s.data().devs || {}).forEach(d => { if (d && d.n) labs.push(d.n); }); });
-      st.std = await hooks.stdPushTo(uids, { ...p, go: '', skipLabels: labs });
+      sn.forEach(s => { if (s.exists) Object.entries(s.data().devs || {}).forEach(([k, d]) => { if (d && d.n && (!p.onlyKeys || p.onlyKeys.includes(k))) labs.push(d.n); }); });
+      st.std = await hooks.stdPushTo(uids, { ...p, go: '', skipLabels: labs, onlyKeys: p.onlyKeysStd });
     }
   } catch (e) { console.warn('pushSuper', e); }
   return st;
@@ -641,12 +641,14 @@ exports.backupTokenNeu = onObjectFinalized(stOpt, ev => stripToken(ev.data).catc
 //     Geplant: alle 15 Minuten prüfen, ob eine Uhrzeit fällig ist (Fenster 20 Min., jeder Termin nur einmal, Stand in pushState/testpush).
 //     „Nicht stören“ gilt nicht. Ergebnis im Server-Protokoll („test push …“) und im Protokoll (log, Typ system).
 const TP_APP = { sl: 'WexGetränke', std: 'WexStunden' };
+// Geräte-Auswahl für Tests (config/pushtest.devs = ['sl_<Kürzel>', 'std_<Kürzel>', …]); leer = alle Geräte. Ergebnis: Kürzel-Liste je App oder undefined
+const devSel = (cfg, app) => { const l = Array.isArray(cfg && cfg.devs) ? cfg.devs.filter(x => typeof x === 'string') : []; return l.length ? l.filter(x => x.startsWith(app + '_')).map(x => x.slice(app.length + 1)) : undefined; };
 async function sendTestPush(cfg, why) {
   const apps = (Array.isArray(cfg.apps) && cfg.apps.length ? cfg.apps : ['sl']).filter(a => TP_APP[a]), res = [];
   for (const a of apps) {
     const fn = a === 'std' ? hooks.stdPushTo : pushTo;
     let st = null;
-    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true, rid: newRid(), ts: Date.now(), kind: 'test' }) : null; }
+    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true, rid: newRid(), ts: Date.now(), kind: 'test', onlyKeys: devSel(cfg, a) }) : null; }
     catch (e) { st = { fehler: [String(e && e.code || e)] }; }
     console.log('test push', TP_APP[a], JSON.stringify(st || {}));
     res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt' + (st.alt && st.alt.length ? ': ' + st.alt.join('; ') : '') + ')' : ''));
@@ -725,10 +727,11 @@ exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/
   const kenn = rid.slice(-4).toUpperCase() + ' · ' + new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' });   // eindeutige Kennung, damit mehrere Test-Nachrichten unterscheidbar sind
   const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
   let sl = null, sd = null;
+  const kSl = devSel(a, 'sl'), kStd = devSel(a, 'std');   // Geräte-Auswahl aus der Verwaltung
   try {
-    if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid }));
-    else if (sm.origin === 'both') { sl = await pushTo(SUPER_UIDS, p); sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid })); }   // beide Apps, jedes Gerät in jeder App (ohne Zusammenfassen gleicher Handys)
-    else { sl = await pushSuper(SUPER_UIDS, p); sd = sl && sl.std || null; }
+    if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid, onlyKeys: kStd }));
+    else if (sm.origin === 'both') { sl = await pushTo(SUPER_UIDS, Object.assign({}, p, { onlyKeys: kSl })); sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid, onlyKeys: kStd })); }   // beide Apps, jedes Gerät in jeder App (ohne Zusammenfassen gleicher Handys)
+    else { sl = await pushSuper(SUPER_UIDS, Object.assign({}, p, { onlyKeys: kSl, onlyKeysStd: kStd })); sd = sl && sl.std || null; }
   } catch (e) { console.warn('sim', e); }
   await event.data.after.ref.update({ simres: { t: ts, rid, origin: sm.origin === 'std' ? 'std' : sm.origin === 'both' ? 'both' : 'sl', sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
 });

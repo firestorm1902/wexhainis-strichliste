@@ -59,6 +59,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     const now = Date.now(), owner = {}, tokens = [], held = [];
     snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
       if (typeof t !== 'string' || owner[t]) return;
+      if (p.onlyKeys && !p.onlyKeys.includes(dKey(t))) return; // nur bestimmte Geräte (Test-Auswahl in der Verwaltung)
       // skipLabels: Geräte, die dieselbe Meldung schon über die Strichliste bekommen (Doppelte vermeiden, siehe pushSuper in index.js)
       if (p.skipLabels && p.skipLabels.length) { const dv = (s.data().devs || {})[dKey(t)]; if (dv && p.skipLabels.includes(dv.n)) return; }
       const end = p.noDnd ? 0 : (dnd[s.id] || {})[dKey(t)]; // noDnd: Test-Push ignoriert „Nicht stören“
