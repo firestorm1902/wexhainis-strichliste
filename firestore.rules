@@ -518,6 +518,15 @@ service cloud.firestore {
             && request.resource.data.okBy == request.auth.uid
             && request.resource.data.okByName == profile().get('name', '')
             && request.resource.data.okAt is number
+            && request.resource.data.name == get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('name', ''))
+        // Nachtragen für ein Mitglied (ab Stundentracker 1.31.0): Stunden-Admin, direkt bestätigt mit Vermerk, kein Einsatz nötig
+        || (isStdAdmin() && request.resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
+            && request.resource.data.get('status', '') == 'ok'
+            && !request.resource.data.keys().hasAny(['eins', 'grund'])
+            && request.resource.data.okBy == request.auth.uid
+            && request.resource.data.okByName == profile().get('name', '')
+            && request.resource.data.okAt is number
+            && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('std', false) == true
             && request.resource.data.name == get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('name', ''));
       allow update: if isSuper()
         || (isStdAdmin() && resource.data.uid != request.auth.uid && stundeOk(request.resource.data)
