@@ -1363,6 +1363,7 @@ html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s
 .spin{pointer-events:none;opacity:.85}.spin::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.5em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spinr .7s linear infinite}
 .skv{display:inline-block;vertical-align:middle;width:3.2em;height:.95em;border-radius:6px;background:linear-gradient(100deg,var(--line) 30%,rgb(128 128 128 / .3) 50%,var(--line) 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
 @media (prefers-reduced-motion:reduce){.spin::before,.skv{animation:none}}
+@media (display-mode:standalone){html,body{overscroll-behavior-y:contain}}
 </style>
 </head>
 <body>
@@ -4707,7 +4708,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.104.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.105.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5688,7 +5689,7 @@ function bellHistHTML() {
 // Meldungen für Mitglieder: dorthin springen, wo man sie liest
 function memGoto(go) {
   closeModal(); setView('scan');
-  if (go === 'upd') { location.reload(); return; }
+  if (go === 'upd') { softReload(); return; }
   setTimeout(() => {
     if (go === 'req') reqMine();
     else if (go === 'msg') msgMine();
@@ -13536,6 +13537,60 @@ document.addEventListener('click', e => {
   const t = (b.textContent || '').trim();
   if (/^(✓\s*)?(Erledigt|Genehmigen|Annehmen|Freischalten|Freigeben|Gelesen|Bestätigen)/.test(t) || t === '✓' || /^Stundentracker freigeben/.test(t)) checkPop(b);
 }, true);
+// Neu laden mit Animation (Update, Herunterziehen): Bildschirm blendet ein, dreht einen Kreis und lädt neu; danach blendet er wieder aus
+function rlOverlay(show) {
+  if (document.getElementById('rlov')) return document.getElementById('rlov');
+  const o = document.createElement('div'); o.id = 'rlov'; o.setAttribute('aria-hidden', 'true');
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#111);display:flex;align-items:center;justify-content:center;transition:opacity .3s;opacity:' + (show ? 1 : 0);
+  o.innerHTML = '<div style="width:46px;height:46px;border:4px solid var(--line,#444);border-top-color:var(--wy,#f5c400);border-radius:50%;animation:spinr .8s linear infinite"></div>';
+  document.body.appendChild(o); if (!show) requestAnimationFrame(() => { o.style.opacity = '1'; });
+  return o;
+}
+function softReload() {
+  try { sessionStorage.setItem('wex_rl', '1'); } catch (e) {}
+  if (RM()) { location.reload(); return; }
+  rlOverlay(false); setTimeout(() => location.reload(), 360);
+}
+(function () {
+  let f = false; try { f = sessionStorage.getItem('wex_rl') === '1'; sessionStorage.removeItem('wex_rl'); } catch (e) {}
+  if (!f || RM() || !document.body) return;
+  const o = rlOverlay(true), done = () => setTimeout(() => { o.style.opacity = '0'; setTimeout(() => o.remove(), 350); }, 250);
+  if (document.readyState === 'complete') done(); else addEventListener('load', done);
+  setTimeout(() => { if (o.isConnected) { o.style.opacity = '0'; setTimeout(() => o.remove(), 350); } }, 5000);
+})();
+// Herunterziehen zum Aktualisieren (nur in der installierten App; im Browser macht das der Browser selbst)
+(function () {
+  let st = false; try { st = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+  if (!st) return;
+  let sy = 0, act = false, pull = 0, ind = null;
+  const mk = () => {
+    if (ind) return ind;
+    ind = document.createElement('div'); ind.setAttribute('aria-hidden', 'true');
+    ind.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);width:42px;height:42px;margin-left:-21px;border-radius:50%;background:var(--dlg,#222);color:var(--ink,#fff);border:1px solid var(--line,#555);box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:99990;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transform:translateY(-70px)';
+    ind.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
+    document.body.appendChild(ind); return ind;
+  };
+  const set = (p, anim) => { const i = mk(); i.style.transition = anim ? 'transform .25s,opacity .25s' : 'none'; i.style.opacity = Math.min(1, p / 40); i.style.transform = 'translateY(' + (p - 70) + 'px) rotate(' + (p * 4) + 'deg)'; i.style.color = p >= 64 ? 'var(--wy,#f5c400)' : 'var(--ink,#fff)'; };
+  addEventListener('touchstart', e => {
+    act = false; pull = 0;
+    if (e.touches.length !== 1 || window.scrollY > 2) return;
+    let n = e.target; if (n.closest && n.closest('input,textarea,select,dialog,.modal,#dlg,#modal,.fbov,[role=dialog],video,canvas,#map,#rlov')) return;
+    while (n && n !== document.body) { if (n.scrollTop > 0) return; n = n.parentElement; }
+    sy = e.touches[0].clientY; act = true;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!act) return;
+    const d = e.touches[0].clientY - sy;
+    if (d <= 0 || window.scrollY > 2) { if (pull) set(0, true); pull = 0; if (d <= 0) return; act = window.scrollY <= 2; return; }
+    pull = Math.min(90, d * .5); set(pull, false);
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (!act) return; act = false;
+    if (pull >= 64 && !RM()) { const i = mk(); i.style.transition = 'transform .2s'; i.style.transform = 'translateY(10px)'; i.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 700, iterations: Infinity }); softReload(); }
+    else if (pull) set(0, true);
+    pull = 0;
+  }, { passive: true });
+})();
 function binDrop(el) {
   try {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -13955,7 +14010,7 @@ function appBusy() {
 }
 function updWhenIdle() {
   if (updIdleTimer) return;
-  updIdleTimer = setInterval(() => { if (!appBusy()) { clearInterval(updIdleTimer); updIdleTimer = null; location.reload(); } }, 2000);
+  updIdleTimer = setInterval(() => { if (!appBusy()) { clearInterval(updIdleTimer); updIdleTimer = null; softReload(); } }, 2000);
 }
 /* „Alle Handys aktualisieren“ (Super-Admin, config/app): Handys mit älterer Version holen sich die neue und laden neu, sobald niemand etwas macht.
    Höchstens 3 Versuche je Auslösung (falls GitHub Pages die neue Version noch nicht ausliefert), mindestens 1 Minute Abstand. */
@@ -13974,7 +14029,7 @@ function forceUpdate(c) {
     $('updBar').hidden = false; updWhenIdle();
   }, wait);
 }
-$('updGo').addEventListener('click', () => location.reload());
+$('updGo').addEventListener('click', () => softReload());
 // Schnellstart „Getränk buchen“ (App-Verknüpfung): Kamera direkt starten
 // Schnellzugriffe (langes Drücken aufs App-Symbol): ?scan=1, ?go=konto|req|msg|admin
 (function () {
@@ -15906,6 +15961,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.105.0', d: '2026-12-19', i: [
+    ['m', 'Neu laden mit Animation: Beim Update und beim Herunterziehen (in der installierten App) blendet der Bildschirm mit einem Kreis über und wieder aus.'] ] },
   { v: '2.104.6', d: '2026-12-19', i: [
     ['m', 'Kosten & Buchungen: Beim Aktualisieren dreht sich ein kleiner Kreis im Knopf.'] ] },
   { v: '2.104.5', d: '2026-12-19', i: [
