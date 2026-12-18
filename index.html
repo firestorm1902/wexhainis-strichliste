@@ -7481,7 +7481,7 @@ function tallyGrp(n, base, prev) {
   if (n >= 5) l += P('M1 16L27 6', base + 4);
   return '<svg viewBox="0 0 ' + (n >= 4 ? 28 : 3 + n * 7) + ' 22" width="' + (n >= 4 ? 28 : 3 + n * 7) + '" aria-hidden="true">' + l + '</svg>';
 }
-const tlSeen = new Map(); let tlSig = null;
+var tlSeen = new Map(), tlSig = null;
 function renderTally() {
   const sec = $('tallySec'); if (!sec) return;
   const on = document.documentElement.classList.contains('nm') && S.user && S.authReady;
@@ -13456,7 +13456,7 @@ function collapseRow(el) {
 function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.classList.remove('rm'); el.style.maxHeight = ''; }); }
 // Zahlen rollen (Odometer): nur wenn sich der Wert seit dem letzten Anzeigen geändert hat, beim ersten Mal von 0
 const odoSeen = new Map();
-const viewSig = () => [typeof extraTab === 'undefined' ? '' : extraTab, typeof kontoSub === 'undefined' ? '' : kontoSub, $('v-admin') && !$('v-admin').hidden ? 'a' : '', $('extraSec') && !$('extraSec').hidden ? 'x' : ''].join('|');
+function viewSig() { return [typeof extraTab === 'undefined' ? '' : extraTab, typeof kontoSub === 'undefined' ? '' : kontoSub, $('v-admin') && !$('v-admin').hidden ? 'a' : '', $('extraSec') && !$('extraSec').hidden ? 'x' : ''].join('|'); }
 let odoSig = null;
 function odoRun() {
   if (RM()) return;
