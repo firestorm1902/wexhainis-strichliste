@@ -1357,7 +1357,7 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 ::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
 .tl svg,.mtl>span svg{filter:url(#chalk)}.tl g{stroke-width:2.8}.mtl svg path{stroke-width:2.8;stroke-linecap:round}
-@media (prefers-reduced-motion:no-preference){.tl path.td,.mtl path.dr{animation-duration:.4s!important;animation-timing-function:cubic-bezier(.35,.1,.4,1)!important;animation-delay:calc(var(--i) * 230ms)!important}}
+@media (prefers-reduced-motion:no-preference){.tl path.td,.mtl path.dr{animation-duration:.4s!important;animation-timing-function:cubic-bezier(.35,.1,.4,1)!important;animation-delay:calc(var(--i) * 230ms - var(--e, 0) * 1ms)!important}}
 </style>
 </head>
 <body>
@@ -4702,7 +4702,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.104.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.104.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4739,9 +4739,10 @@ function chalkD(k, o) { const a = chalkW(k + 9); return 'M1 ' + (o ? 16 : 17) + 
 (function () { const f = () => { if (document.getElementById('chalkF')) return; document.body.insertAdjacentHTML('beforeend', '<svg id="chalkF" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="chalk" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="1.7" numOctaves="1" seed="8" result="n2"/><feColorMatrix in="n2" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>'); }; if (document.body) f(); else addEventListener('DOMContentLoaded', f); })();
 function tally(n, prev) {
   if (n <= 0 || n > 60) return '';
+  let el = 0; if (Array.isArray(prev)) { el = prev[1]; prev = prev[0]; }
   prev = prev === undefined || RM() ? 1e9 : prev;
   let base = 0;
-  const A = k => k >= prev ? ' class="td" pathLength="1" style="--i:' + Math.min(k - prev, 24) + '"' : '';
+  const A = k => k >= prev ? ' class="td" pathLength="1" style="--i:' + Math.min(k - prev, 24) + ';--e:' + el + '"' : '';
   const grp = k => {
     let s = '<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">';
     for (let i = 0; i < Math.min(k, 4); i++) s += '<path' + A(base + i) + ' d="' + chalkV(4 + i * 6.5, base + i) + '"/>';
@@ -4753,7 +4754,15 @@ function tally(n, prev) {
   return h + (n % 5 ? grp(n % 5) : '');
 }
 var scSeen = new Map(), scSig = null;
-function scPrev(day, id, n) { const p = scSeen.has(id) ? Math.min(scSeen.get(id), n) : 0; scSeen.set(id, n); return p; }
+// Merkt, ab welchem Strich gezeichnet wird. Wird die Liste während der Animation neu aufgebaut (z. B. durch die Serverbestätigung), läuft sie mit dem richtigen Zeitversatz weiter.
+function chalkPrev(map, id, n) {
+  const now = Date.now(), e = map.get(id);
+  if (!e) { map.set(id, { n, prev: 0, t: now }); return [0, 0]; }
+  if (n === e.n) return now - e.t < 4000 ? [e.prev, now - e.t] : [n, 0];
+  if (n > e.n) { const pr = now - e.t < 4000 ? Math.min(e.prev, e.n) : e.n; map.set(id, { n, prev: pr, t: now }); return [pr, 0]; }
+  map.set(id, { n, prev: n, t: now }); return [n, 0];
+}
+function scPrev(day, id, n) { return chalkPrev(scSeen, id, n); }
 function parsePacks(txt) {
   const out = [];
   String(txt || '').split(/[;\n]+/).forEach(part => {
@@ -7513,8 +7522,8 @@ function mineIn(period) {
 
 /* Startseite (neues Menü): eigene Striche der Saison je Getränk als Strichliste */
 // Striche zeichnen sich nacheinander (nur neue bzw. beim ersten Anzeigen / nach Ansichtswechsel)
-function tallyGrp(n, base, prev) {
-  const P = (d, k) => '<path d="' + d + '"' + (k >= prev ? ' class="dr" pathLength="1" style="--i:' + (k - prev) + '"' : '') + '/>';
+function tallyGrp(n, base, prev, el) {
+  const P = (d, k) => '<path d="' + d + '"' + (k >= prev ? ' class="dr" pathLength="1" style="--i:' + Math.min(k - prev, 24) + ';--e:' + (el || 0) + '"' : '') + '/>';
   let l = ''; for (let i = 0; i < Math.min(n, 4); i++) l += P(chalkV(3 + i * 7, base + i), base + i);
   if (n >= 5) l += P(chalkD(base + 4, 1), base + 4);
   return '<svg viewBox="0 0 ' + (n >= 4 ? 28 : 3 + n * 7) + ' 22" width="' + (n >= 4 ? 28 : 3 + n * 7) + '" aria-hidden="true">' + l + '</svg>';
@@ -7531,8 +7540,8 @@ function renderTally() {
   const vs = viewSig(); if (vs !== tlSig) { tlSig = vs; tlSeen.clear(); }
   $('tally').innerHTML = !ids.length ? '<div class="empty">In dieser Saison noch keine Striche.</div>' :
     '<div class="tltot" role="button" tabindex="0" aria-label="Kosten und Buchungen öffnen"><span>' + esc(season().label) + '</span><span>' + n + ' Getränke · ' + money(K.cost) + '</span></div>' +
-    ids.map(id => { const c = K.byP[id]; const pv = RM() ? 1e9 : (tlSeen.has(id) ? Math.min(tlSeen.get(id), c) : 0); tlSeen.set(id, c);
-      let g = '', b = 0; for (let r = c; r > 0; r -= 5) { g += tallyGrp(Math.min(5, r), b, pv); b += 5; }
+    ids.map(id => { const c = K.byP[id]; const pa = chalkPrev(tlSeen, id, c), pv = RM() ? 1e9 : pa[0];
+      let g = '', b = 0; for (let r = c; r > 0; r -= 5) { g += tallyGrp(Math.min(5, r), b, pv, pa[1]); b += 5; }
       return '<div class="mtl"><b>' + esc(pnl(id)) + '</b><span>' + g + '</span><small>' + c + '×</small></div>'; }).join('');
 }
 document.addEventListener('click', e => { if (e.target.closest('#tallyH, #tallySec .tltot')) memGoto('konto'); });
@@ -15845,6 +15854,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.104.1', d: '2026-12-19', i: [
+    ['m', 'Beim +1-Buchen zeichnet sich der neue Strich zuverlässig, auch wenn die Liste dabei neu aufgebaut wird.'] ] },
   { v: '2.104.0', d: '2026-12-19', i: [
     ['m', 'Striche sehen jetzt aus wie mit Kreide gemalt und zeichnen sich langsam nacheinander.'] ] },
   { v: '2.103.1', d: '2026-12-19', i: [
