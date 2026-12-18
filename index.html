@@ -196,7 +196,7 @@ small.dsub{display:block;font-size:.68rem;font-weight:400;opacity:.8;line-height
 </style>
 <style>
 /* ---- Wexhainer Narrenzunft: Wespe in Schwarz und Gelb ---- */
-:root{--bg:#f6f3ea;--ink:#141414;--mu:#5c574b;--line:#d8d1bf;--wy:#f5c000;--wy2:#fff2bf;--pen:#c62828;--pet:#1f6b3b;--amb:#9a5b00;--white:#fff}
+:root{--bg:oklch(.965 .008 90);--ink:#141414;--mu:#5c574b;--line:rgb(0 0 0 / .1);--wy:#f5c000;--wy2:#fff2bf;--pen:oklch(.5 .17 27);--pet:oklch(.5 .12 150);--amb:oklch(.5 .11 65);--white:#fff;--dlg:#fff;--edge:0 0 0 0 transparent}
 body{padding-top:0;background:var(--bg)}
 h1,h2,.day-head b,.prod-h b,.cnt{font-family:"Oswald","Arial Narrow",system-ui,sans-serif}
 h2{font-weight:500;font-size:1.2rem;letter-spacing:.01em}
@@ -649,7 +649,7 @@ section.coll.closed>:not(h2:first-child){display:none!important}
 [data-theme=dark] .admchip.hot,[data-theme=dark] .admchip em{color:#141414}
 #themeBtn{padding:4px 9px;font-size:.74rem;border-radius:999px}
 /* ---- Nachtmodus ---- */
-:root[data-theme=dark]{--bg:#121211;--ink:#f1ede2;--mu:#aaa392;--line:#3a372f;--white:#1e1d1a;--wy2:#3a3215;--pet:#6cc58a;--pen:#ff7366;--amb:#e3a64a;color-scheme:dark}
+:root[data-theme=dark]{--bg:oklch(.16 .004 90);--ink:#f1ede2;--mu:#aaa392;--line:rgb(255 255 255 / .1);--white:oklch(.2 .004 90);--dlg:oklch(.25 .005 90);--edge:inset 0 1px 0 rgb(255 255 255 / .06);--wy2:#3a3215;--pet:oklch(.78 .12 150);--pen:oklch(.78 .13 27);--amb:oklch(.78 .12 75);color-scheme:dark}
 [data-theme=dark] .top,[data-theme=dark] .egg-in,[data-theme=dark] .wcard,[data-theme=dark] .lowbar{background-color:#0a0a0a}
 [data-theme=dark] .top::after,[data-theme=dark] .wcard::before{background:repeating-linear-gradient(-45deg,#0a0a0a 0 9px,var(--wy) 9px 18px)}
 [data-theme=dark] .egg-in{background-image:linear-gradient(#0a0a0a,#0a0a0a),repeating-linear-gradient(-45deg,#0a0a0a 0 10px,var(--wy) 10px 20px)}
@@ -1280,6 +1280,11 @@ html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--lin
 .kasse-w .rw>small:last-child,.kasse-w .rw>span:last-child{font-size:1.05rem}
 .kasse-w .rw>small:last-child .linkbtn,.kasse-w .linkbtn{font-size:1rem;padding:6px 4px}
 .kasse-w .pc summary small{font-size:.95rem}
+/* Design-Details: Tiefe im Dunkelmodus, weicher Rand an waagerechten Listen */
+.dlg-in,.modal-in,.acct-panel{background:var(--dlg);box-shadow:var(--edge),0 10px 30px rgba(0,0,0,.35)}
+:is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="r"]{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
+:is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="l"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%);mask-image:linear-gradient(to right,transparent,#000 12%)}
+:is(.tw,.admnav-in,.admtabs,.xchips,.bcats)[data-fade="lr"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent)}
 </style>
 </head>
 <body>
@@ -4624,7 +4629,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.97.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.98.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7807,6 +7812,11 @@ const kSw = (attr, t, d, on) => '<label class="ksw"><span class="kt"><b>' + t + 
 /* ---------- Mitgliedsnummer: im Profil eintragen, Erinnerung bis sie da ist ---------- */
 const mnrOf = () => { const n = S.meDoc && S.meDoc.mnr; return Number.isInteger(n) && n > 0 ? n : 0; };
 const mnrParse = v => { const d = String(v || '').replace(/\D/g, '').replace(/^0+/, ''); return d && d.length <= 6 ? parseInt(d, 10) : 0; };
+const fadeSel = '.tw, .admnav-in, .admtabs, .xchips, .bcats';
+const fadeUpd = el => { const m = el.scrollWidth - el.clientWidth; if (m < 4) return el.removeAttribute('data-fade'); const l = el.scrollLeft > 4, r = el.scrollLeft < m - 4; el.setAttribute('data-fade', l && r ? 'lr' : l ? 'l' : r ? 'r' : ''); };
+let fadeT; const fadeAll = () => { cancelAnimationFrame(fadeT); fadeT = requestAnimationFrame(() => document.querySelectorAll(fadeSel).forEach(fadeUpd)); };
+document.addEventListener('scroll', e => { if (e.target && e.target.matches && e.target.matches(fadeSel)) fadeUpd(e.target); }, true);
+window.addEventListener('resize', fadeAll); new MutationObserver(fadeAll).observe(document.body, { childList: true, subtree: true }); fadeAll();
 document.addEventListener('input', e => { const t = e.target; if (t && t.classList && t.classList.contains('mnrin')) { const v = t.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 6); if (v !== t.value) t.value = v; } });
 function mnrDialog(remind) {
   if (!S.user) return;
@@ -15568,6 +15578,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.98.0', d: '2026-12-18', i: [
+    ['m', 'Optik: feinere, halbtransparente Rahmen, im Dunkelmodus mehr Tiefe bei Dialogen und gleich helle Statusfarben. Waagerechte Listen blenden den Rand weich aus.']
+  ] },
   { v: '2.97.1', d: '2026-12-18', i: [
     ['s', 'Offline-Test-Knopf wieder entfernt (er konnte Pushes nicht stoppen und half beim Testen nicht).']
   ] },
