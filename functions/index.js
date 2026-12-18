@@ -13,7 +13,7 @@
    9. Getränk ausgebucht                  → Getränke-Admins und Super-Admin
   10. Nachricht des Super-Admins (an alle / Admins und Vorstand / einzelne) → die Empfänger
   16. Backup per Knopf (Super-Admin, App: Einstellungen → Backup/Export) → Datei backups/manuell-…
-  15. Tag beendet / abgeschlossen → sofort ein Backup im Storage (backups/tag-…)
+  15. Tag abgeschlossen (nicht schon bei „Scannen beenden“) → sofort ein Backup im Storage (backups/tag-…)
   14. Automatisches Backup (täglich 3 Uhr) → Datei im Firebase Storage (Ordner backups/), gleiches Format wie der Backup-Knopf in der App
   13. Backup überfällig (config/backup: every Tage, t = letztes Backup) → Super-Admin, täglich um 9 Uhr, bis ein Backup gemacht wurde (nur Server)
    „Nicht stören“ (App ab v2.43.0): Handys in der Pause (prefs/{Nutzer-ID}.pushDnd) bekommen bis zum Ende nichts.
@@ -551,13 +551,14 @@ const bkOpt = { region: REGION, memory: '512MiB', timeoutSeconds: 300 };
 exports.autoBackup = onSchedule({ ...bkOpt, schedule: 'every day 03:00', timeZone: 'Europe/Berlin' }, async () => {
   await saveBackup('strichliste-backup-', new Date().toISOString().slice(0, 10), 'automatisch (Server)', 30);
 });
-// 15. Tag beendet oder abgeschlossen → sofort ein Backup (Ordner backups/, Dateiname tag-DATUM-ID-…; die letzten 30 bleiben)
+// 15. Tag abgeschlossen → sofort ein Backup (Ordner backups/, Dateiname tag-DATUM-ID-…; die letzten 30 bleiben)
 exports.backupBeiTagEnde = onDocumentUpdated({ ...bkOpt, document: 'days/{id}' }, async event => {
   const b = event.data.before.data() || {}, a = event.data.after.data() || {};
-  const ended = !b.ended && !!a.ended, closed = b.closed !== true && a.closed === true;
-  if (!ended && !closed) return;
+  // Nur beim Abschließen („Tag abschließen“), nicht schon bei „Scannen beenden“
+  const closed = b.closed !== true && a.closed === true;
+  if (!closed) return;
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-  await saveBackup('tag-', (a.date || 'tag') + '-' + event.params.id.slice(0, 8) + '-' + (closed ? 'abgeschlossen' : 'beendet') + '-' + stamp, 'automatisch bei Tagesende (Server)', 30);
+  await saveBackup('tag-', (a.date || 'tag') + '-' + event.params.id.slice(0, 8) + '-' + 'abgeschlossen' + '-' + stamp, 'automatisch beim Tag-Abschließen (Server)', 30);
 });
 
 // (Jedes Server-Backup meldet sich per Push beim Super-Admin: Erfolg mit Buchungszahl, Fehler als Warnung.)
