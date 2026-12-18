@@ -4673,7 +4673,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13431,8 +13431,12 @@ function collapseRow(el) {
 function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.classList.remove('rm'); el.style.maxHeight = ''; }); }
 // Zahlen rollen (Odometer): nur wenn sich der Wert seit dem letzten Anzeigen geändert hat, beim ersten Mal von 0
 const odoSeen = new Map();
+let odoSig = null;
 function odoRun() {
   if (RM()) return;
+  // Ansicht gewechselt (Tab, Unterseite, Admin): alle Zahlen rollen wieder neu
+  const sig = [typeof extraTab === 'undefined' ? '' : extraTab, typeof kontoSub === 'undefined' ? '' : kontoSub, $('v-admin') && !$('v-admin').hidden ? 'a' : '', $('extraSec') && !$('extraSec').hidden ? 'x' : ''].join('|');
+  if (sig !== odoSig) { odoSig = sig; odoSeen.clear(); }
   const SEL = '.kpi b, .tltot > span:last-child, .khero > b, .kbig > b, .wstats b, .kamt > b';
   document.querySelectorAll(SEL).forEach(b => {
     if (b.dataset.od) return;
@@ -15733,6 +15737,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.3', d: '2026-12-19', i: [
+    ['m', 'Beim Wechsel des Tabs oder der Ansicht rollen die Zahlen wieder neu.'] ] },
   { v: '2.102.2', d: '2026-12-19', i: [
     ['m', 'Kasse und Kosten & Buchungen: Die großen Beträge rollen jetzt auf den neuen Wert.'] ] },
   { v: '2.102.1', d: '2026-12-19', i: [
