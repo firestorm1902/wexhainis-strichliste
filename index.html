@@ -4673,7 +4673,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11253,6 +11253,23 @@ function msgForm(kind) {
     (mine ? '<div style="margin-top:8px"><button class="linkbtn" data-msg="mine">Meine Nachrichten (' + mine + ')</button></div>' : ''));
   setTimeout(() => { const t = $('msgText'); if (t) t.focus(); }, 50);
 }
+// Papierflieger: fliegt vom Senden-Knopf nach oben rechts davon
+function planeFly(b) {
+  try {
+    if (RM() || !b) return;
+    const r = b.getBoundingClientRect(); let c = getComputedStyle(b).backgroundColor; if (!c || /rgba\(0, 0, 0, 0\)|transparent/.test(c)) c = '#f5c400';
+    const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true');
+    p.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:34px;height:34px;left:' + (r.left + r.width / 2 - 17) + 'px;top:' + (r.top + r.height / 2 - 17) + 'px;color:' + c + ';filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))';
+    p.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
+    document.body.appendChild(p);
+    const dx = innerWidth * 0.55, dy = -innerHeight * 0.5;
+    p.animate([
+      { transform: 'translate(0,0) rotate(-15deg) scale(1)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.25 + 'px,' + dy * 0.05 + 'px) rotate(-5deg) scale(1.15)', opacity: 1, offset: 0.3 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(-40deg) scale(.45)', opacity: 0 }
+    ], { duration: 1200, easing: 'cubic-bezier(.45,0,.55,1)' }).onfinish = () => p.remove();
+  } catch (e) {}
+}
 const msgHint = k => k === 'bug' ? 'Was ist passiert? Was hast du davor gemacht?' : k === 'idea' ? 'Was können wir besser machen?' : 'Deine Nachricht';
 function msgMine() {
   const L = S.myMsgs || [];
@@ -11277,6 +11294,7 @@ document.addEventListener('click', e => {
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
+    planeFly(document.querySelector('[data-msg="send"]'));
     closeModal(); toast(kind === 'bug' ? 'Danke für die Meldung!' : kind === 'idea' ? 'Danke für dein Feedback!' : 'Nachricht gesendet');
     setTimeout(() => offerNotify('eine Antwort da ist'), 1200);
   }
@@ -15737,6 +15755,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.4', d: '2026-12-19', i: [
+    ['m', 'Kontakt & Feedback: Beim Senden fliegt ein Papierflieger davon.'] ] },
   { v: '2.102.3', d: '2026-12-19', i: [
     ['m', 'Beim Wechsel des Tabs oder der Ansicht rollen die Zahlen wieder neu.'] ] },
   { v: '2.102.2', d: '2026-12-19', i: [
