@@ -60,11 +60,32 @@ window.inNight = function (c) {
   if (a == null || b == null || a === b) return false;
   return a < b ? n >= a && n < b : n >= a || n < b;
 };
+/* Hell/Dunkel-Wechsel: heller bzw. dunkler Kreis breitet sich von der Fingerstelle aus */
+var thX = null, thY = null;
+addEventListener('pointerdown', function (e) { thX = e.clientX; thY = e.clientY; }, true);
+function themeSwap(cur, next, set) {
+  var R = document.documentElement, red = false;
+  try { red = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  if (!cur || cur === next || red || !document.body) { set(); return; }
+  var x = thX == null ? innerWidth - 40 : thX, y = thY == null ? 40 : thY;
+  if (document.startViewTransition) {
+    try {
+      var t = document.startViewTransition(set);
+      t.ready.then(function () {
+        var rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        R.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + rad + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' });
+      }).catch(function () {});
+      return;
+    } catch (e) {}
+  }
+  R.classList.add('thx'); set(); setTimeout(function () { R.classList.remove('thx'); }, 500);
+}
 window.applyTheme = function () {
   let m = 'auto'; try { m = localStorage.getItem('strichliste_theme') || 'auto'; } catch (e) {}
   const c = themeCfg(), night = inNight(c), forced = !!c.force && night;
   const dark = forced || m === 'dark' || (m === 'auto' && ((window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) || night));
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const nx = dark ? 'dark' : 'light';
+  themeSwap(document.documentElement.dataset.theme, nx, function () { document.documentElement.dataset.theme = nx; });
   document.documentElement.dataset.mode = m;
   document.documentElement.dataset.forced = forced ? '1' : '';
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = '#141414';
@@ -1332,6 +1353,9 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 @media (prefers-reduced-motion:no-preference){.mtl path.dr{stroke-dasharray:1;stroke-dashoffset:1;animation:tlDraw .3s ease-out forwards;animation-delay:calc(var(--i) * 90ms)}}
 @keyframes tlDraw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:no-preference){.tl line.td{stroke-dasharray:1;stroke-dashoffset:1;animation:tlDraw .3s ease-out forwards;animation-delay:calc(var(--i) * 90ms)}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
+html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
 </style>
 </head>
 <body>
@@ -4676,7 +4700,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.11'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.103.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15814,6 +15838,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.103.0', d: '2026-12-19', i: [
+    ['m', 'Beim Wechsel zwischen hellem und dunklem Modus breitet sich der neue Modus als Kreis aus.'] ] },
   { v: '2.102.11', d: '2026-12-19', i: [
     ['m', 'Mülleimer beim Löschen jetzt als roter Kreis, auch auf schwarzem Hintergrund gut sichtbar.'] ] },
   { v: '2.102.10', d: '2026-12-19', i: [
