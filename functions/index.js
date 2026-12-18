@@ -393,7 +393,9 @@ async function nachsendenRun(rid, r, manuell) {
   return keys.length;
 }
 exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
-  const d = (await db.collection('config').doc('pushtest').get()).data() || {}, now = Date.now(), AFTER = [4, 14, 30];
+  const d = (await db.collection('config').doc('pushtest').get()).data() || {}, now = Date.now();
+  // Einstellbar im Admin (config/pushtest.resendCfg = { on, at: [Minuten, …] }); Standard 4/14/30 Min.
+  const cfg = d.resendCfg || {}, AFTER = Array.isArray(cfg.at) ? cfg.at.map(Number).filter(x => x >= 1 && x <= 1430).sort((a, b) => a - b).slice(0, 8) : [4, 14, 30], RS_ON = cfg.on !== false;
   // Verzögerte Test-Nachricht (Admin: „Mitglieder-Nachricht simulieren“ mit Verzögerung): Zeit erreicht → sofort auslösen
   const sl = d.simlater;
   if (sl && sl.at) {
@@ -406,8 +408,9 @@ exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes
     } catch (e) { console.warn('simlater', e); }
   }
   for (const [rid, r] of Object.entries(d.rc || {})) {
+    if (!RS_ON) break;
     const n = +r.rs || 0, age = (now - (+r.s || 0)) / 60000;
-    if (n >= AFTER.length || age < AFTER[n] || age > 90) continue;
+    if (n >= AFTER.length || age < AFTER[n] || age > AFTER[n] + 90) continue;
     try { await nachsendenRun(rid, r, false); } catch (e) { console.warn('nachsenden', e); }
   }
 });
