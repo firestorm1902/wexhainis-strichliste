@@ -4673,7 +4673,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13433,9 +13433,11 @@ function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.cla
 const odoSeen = new Map();
 function odoRun() {
   if (RM()) return;
-  document.querySelectorAll('.kpi b, .tltot > span:last-child').forEach(b => {
+  const SEL = '.kpi b, .tltot > span:last-child, .khero > b, .kbig > b, .wstats b, .kamt > b';
+  document.querySelectorAll(SEL).forEach(b => {
     if (b.dataset.od) return;
-    const sp = b.parentElement.querySelector('span'), key = b.tagName === 'B' ? 'k|' + (sp ? sp.textContent : '') : 't|' + (b.parentElement.id || 'tl'), txt = b.textContent;
+    const sp = b.parentElement.querySelector('span'), row = b.closest('[data-k]'), txt = b.textContent,
+      key = row ? 'r|' + row.dataset.k + '|' + [...row.querySelectorAll(SEL)].indexOf(b) : b.tagName === 'B' ? 'k|' + b.parentElement.className + '|' + (sp ? sp.textContent : '') + (b.parentElement.querySelector('small') ? b.parentElement.querySelector('small').textContent : '') : 't|' + (b.parentElement.id || 'tl');
     b.dataset.od = '1';
     if (odoSeen.get(key) === txt) return;
     const prev = odoSeen.get(key) || ''; odoSeen.set(key, txt);
@@ -15731,6 +15733,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.2', d: '2026-12-19', i: [
+    ['m', 'Kasse und Kosten & Buchungen: Die großen Beträge rollen jetzt auf den neuen Wert.'] ] },
   { v: '2.102.1', d: '2026-12-19', i: [
     ['a', 'Auch Abmelden, Ersetzen, Überschreiben, Beenden und Ausschalten bestätigt man jetzt durch Gedrückthalten.'] ] },
   { v: '2.102.0', d: '2026-12-19', i: [
