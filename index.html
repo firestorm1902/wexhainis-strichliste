@@ -4676,7 +4676,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.102.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.102.7'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13456,12 +13456,40 @@ const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').m
 // Zeile, auf deren Knopf zuletzt getippt wurde (für das Zusammenklappen nach „Löschen“)
 let lastRow = null;
 document.addEventListener('click', e => { const b = e.target.closest('button'); lastRow = b ? b.closest('tr,li,.rw') : null; }, true);
+// Gelöschtes fällt in einen Mülleimer: Kopie der Zeile schrumpft, kippt und fällt hinein, der Deckel klappt auf
+function binDrop(el) {
+  try {
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const cs = getComputedStyle(el), bin = document.createElement('div'), g = document.createElement('div');
+    const bx = innerWidth / 2, by = innerHeight - 120;
+    bin.setAttribute('aria-hidden', 'true');
+    bin.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;width:46px;height:52px;left:' + (bx - 23) + 'px;top:' + (by - 26) + 'px;color:#ff6b6b;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))';
+    bin.innerHTML = '<svg viewBox="0 0 24 27" width="46" height="52" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g class="bl" style="transform-origin:5px 6px"><path d="M3 6h18M9 6V3.5h6V6"/></g><path d="M5 9l1.2 14a2 2 0 002 1.8h7.6a2 2 0 002-1.8L19 9M10 12.5v8M14 12.5v8"/></svg>';
+    let bg = cs.backgroundColor; if (!bg || /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) bg = getComputedStyle(document.body).backgroundColor || '#222';
+    const w = Math.min(r.width, innerWidth - 20);
+    g.setAttribute('aria-hidden', 'true');
+    g.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1.5px solid rgba(128,128,128,.5);border-radius:14px;padding:10px 14px;left:' + r.left + 'px;top:' + r.top + 'px;width:' + w + 'px;height:' + Math.min(r.height, 90) + 'px;background:' + bg + ';color:' + cs.color + ';font:' + cs.font + ';box-shadow:0 6px 18px rgba(0,0,0,.4)';
+    g.textContent = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+    document.body.append(bin, g);
+    el.style.visibility = 'hidden';
+    const dx = bx - (r.left + w / 2), dy = by - 10 - (r.top + Math.min(r.height, 90) / 2);
+    bin.animate([{ opacity: 0, transform: 'translateY(16px) scale(.6)' }, { opacity: 1, transform: 'none', offset: .2 }, { opacity: 1, transform: 'none', offset: .85 }, { opacity: 0, transform: 'translateY(8px) scale(.9)' }], { duration: 1100, easing: 'ease-out' }).onfinish = () => bin.remove();
+    const lid = bin.querySelector('.bl');
+    lid.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-38deg) translateY(-1px)', offset: .25 }, { transform: 'rotate(-38deg) translateY(-1px)', offset: .7 }, { transform: 'rotate(0)' }], { duration: 1000, easing: 'ease-in-out', fill: 'both' });
+    g.animate([
+      { transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1 },
+      { transform: 'translate(' + dx * .55 + 'px,' + (dy * .45 - 20) + 'px) scale(.55) rotate(-8deg)', opacity: 1, offset: .45 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.12) rotate(14deg)', opacity: .2 }
+    ], { duration: 650, delay: 120, easing: 'cubic-bezier(.45,0,.85,.55)', fill: 'both' }).onfinish = () => g.remove();
+  } catch (e) { el.style.visibility = ''; }
+}
 function collapseRow(el) {
   if (!el || !el.isConnected || RM()) return;
+  binDrop(el);
   if (el.tagName !== 'TR') { el.style.maxHeight = el.offsetHeight + 'px'; void el.offsetHeight; }
   el.classList.add('rm');
 }
-function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.classList.remove('rm'); el.style.maxHeight = ''; }); }
+function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.style.visibility = ''; el.classList.remove('rm'); el.style.maxHeight = ''; }); }
 // Zahlen rollen (Odometer): nur wenn sich der Wert seit dem letzten Anzeigen geändert hat, beim ersten Mal von 0
 const odoSeen = new Map();
 function viewSig() { return [typeof extraTab === 'undefined' ? '' : extraTab, typeof kontoSub === 'undefined' ? '' : kontoSub, $('v-admin') && !$('v-admin').hidden ? 'a' : '', $('extraSec') && !$('extraSec').hidden ? 'x' : ''].join('|'); }
@@ -15771,6 +15799,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.102.7', d: '2026-12-19', i: [
+    ['m', 'Beim Löschen fällt der Eintrag in einen Mülleimer.'] ] },
   { v: '2.102.6', d: '2026-12-19', i: [
     ['m', 'Scannen: Die Striche in der Getränkeliste zeichnen sich beim Laden und bei jedem neuen Getränk.'] ] },
   { v: '2.102.5', d: '2026-12-19', i: [
