@@ -1358,6 +1358,11 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
 .tl svg,.mtl>span svg{filter:url(#chalk)}.tl g{stroke-width:2.8}.mtl svg path{stroke-width:2.8;stroke-linecap:round}
 @media (prefers-reduced-motion:no-preference){.tl path.td,.mtl path.dr{animation-duration:.4s!important;animation-timing-function:cubic-bezier(.35,.1,.4,1)!important;animation-delay:calc(var(--i) * 160ms - var(--e, 0) * 1ms)!important}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.spin{pointer-events:none;opacity:.85}.spin::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.5em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spinr .7s linear infinite}
+.skv{display:inline-block;vertical-align:middle;width:3.2em;height:.95em;border-radius:6px;background:linear-gradient(100deg,var(--line) 30%,rgb(128 128 128 / .3) 50%,var(--line) 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin::before,.skv{animation:none}}
 </style>
 </head>
 <body>
@@ -4702,7 +4707,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.104.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.104.6'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8008,7 +8013,7 @@ function renderKontoCosts() {
   const bcH = bcKontoHTML();
   if (!S.myAll) return bcH + '<div class="empty">' + (S.mineLoading ? 'Lade deine Buchungen …' : 'Konnte nicht geladen werden.') + '</div>';
   const se = season(), K = kontoData(kontoPeriod);
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm" data-xa="kRefresh">Aktualisieren</button></div>';
+  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm' + (S.mineLoading ? ' spin' : '') + '" data-xa="kRefresh">Aktualisieren</button></div>';
   h += '<div class="kbig"><small>Kosten · ' + (kontoPeriod === 'season' ? se.label : 'Alles') + '</small><b>' + money(K.cost) + '</b><span>' + K.L.length + ' Getränke</span></div>';
   h += myPaysHTML();
   const open = (S.myReqs || []).filter(r => r.status === 'open').length;
@@ -15901,6 +15906,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.104.6', d: '2026-12-19', i: [
+    ['m', 'Kosten & Buchungen: Beim Aktualisieren dreht sich ein kleiner Kreis im Knopf.'] ] },
   { v: '2.104.5', d: '2026-12-19', i: [
     ['m', 'Meldungen unten sind im dunklen Modus jetzt dunkel statt weiß. Stornieren: Ein roter Stempel „STORNIERT“ schlägt auf die Zeile, bevor sie verschwindet.'] ] },
   { v: '2.104.4', d: '2026-12-19', i: [
