@@ -383,18 +383,28 @@ async function flushHeld(ref, snap) {
 // Pause ist von selbst abgelaufen (kein Schreibvorgang) → alle paar Minuten nachsehen
 // Nachsenden: Test-Pushes (mit Kennung), die ein Gerät nach 4 / 14 / 30 Minuten noch nicht quittiert hat, gehen an genau dieses Gerät noch einmal
 // (gleiche Kennung und gleiches Tag: eine schon angezeigte Meldung wird nur ersetzt, nicht doppelt). Höchstens 3 Wiederholungen, nur Strichliste-Geräte des Super-Admins.
+async function nachsendenRun(rid, r, manuell) {
+  const keys = Object.keys(r.e || {}).filter(k => k.startsWith('sl_') && !(r.g || {})[k]).map(k => k.slice(3));
+  if (!keys.length || !r.p) return 0;
+  const ref = db.collection('config').doc('pushtest'), now = Date.now();
+  const up = { ['rc.' + rid + '.rl']: FieldValue.arrayUnion(manuell ? now + 0.5 : now) }; if (!manuell) up['rc.' + rid + '.rs'] = FieldValue.increment(1);
+  await ref.update(up); // rl: Zeitpunkte des Nachsendens (Anzeige im Admin; ,5 = von Hand)
+  await pushTo(SUPER_UIDS, { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: keys });
+  return keys.length;
+}
 exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
-  const ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {}, now = Date.now(), AFTER = [4, 14, 30];
+  const d = (await db.collection('config').doc('pushtest').get()).data() || {}, now = Date.now(), AFTER = [4, 14, 30];
   for (const [rid, r] of Object.entries(d.rc || {})) {
     const n = +r.rs || 0, age = (now - (+r.s || 0)) / 60000;
-    if (!r.p || n >= AFTER.length || age < AFTER[n] || age > 90) continue;
-    const keys = Object.keys(r.e || {}).filter(k => k.startsWith('sl_') && !(r.g || {})[k]).map(k => k.slice(3));
-    if (!keys.length) continue;
-    try {
-      await ref.update({ ['rc.' + rid + '.rs']: n + 1, ['rc.' + rid + '.rl']: FieldValue.arrayUnion(now) }); // rl: Zeitpunkte des Nachsendens (Anzeige im Admin)
-      await pushTo(SUPER_UIDS, { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: keys });
-    } catch (e) { console.warn('nachsenden', e); }
+    if (n >= AFTER.length || age < AFTER[n] || age > 90) continue;
+    try { await nachsendenRun(rid, r, false); } catch (e) { console.warn('nachsenden', e); }
   }
+});
+// Von Hand: Der Admin schreibt resend { rid, t } – die offenen Geräte dieses Laufs bekommen den Push sofort erneut (zählt nicht gegen die automatischen Versuche)
+exports.pushNachsendenJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
+  const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {}, rs = a.resend;
+  if (!rs || !rs.t || rs.t === (b.resend || {}).t || Date.now() - rs.t > 2 * 60000 || !a.rc || !a.rc[rs.rid]) return;
+  try { await nachsendenRun(String(rs.rid), a.rc[rs.rid], true); } catch (e) { console.warn('nachsenden von Hand', e); }
 });
 exports.pushNachNichtStoeren = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
   const s = await db.collection('pushHeld').where('until', '<=', Date.now()).get();
