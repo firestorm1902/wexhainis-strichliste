@@ -4638,7 +4638,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.100.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.100.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -14853,12 +14853,13 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'resetDay' && day && S.isSuper) {
     const so = day.stockOut || {}, sb = day.stockBack || {};
-    if (!await ask('„' + dayLabel(day) + '“ komplett zurücksetzen? Gelöscht werden alle ' + S.dayScans.length + ' Buchungen des Tages, die Einlade- und Zählwerte, Bus-Check-ins und Rückfragen/Rückgängig-Einträge. Das Lager wird zurückgebucht. Der Tag selbst (Datum und Ort) bleibt und startet wieder bei „Einladen“.', { title: 'Tag zurücksetzen?', ok: 'Weiter', cancel: 'Abbrechen', danger: true })) return;
+    if (!await ask('„' + dayLabel(day) + '“ komplett zurücksetzen? Gelöscht werden alle ' + S.dayScans.length + ' Buchungen des Tages, die Einlade- und Zählwerte, Bus-Check-ins, Korrekturanträge, Rückfragen und Rückgängig-Einträge. Das Lager wird zurückgebucht. Der Tag selbst (Datum und Ort) bleibt und startet wieder bei „Einladen“.', { title: 'Tag zurücksetzen?', ok: 'Weiter', cancel: 'Abbrechen', danger: true })) return;
     if (!await superGuard('Tag „' + dayLabel(day) + '“ zurücksetzen (' + S.dayScans.length + ' Buchungen)')) return;
     prog.open('Tag „' + dayLabel(day) + '“ wird zurückgesetzt'); prog.set('Zähle Einträge …', 0, 0);
     try {
       const ops = [];
-      for (const c of ['scans', 'asks', 'undos', 'buscosts', 'checkins', 'busloc', 'busgeo', 'drv']) { try { (await F.getDocs(F.query(col(c), F.where('day', '==', day.id)))).docs.forEach(d => ops.push({ ref: d.ref, del: true })); } catch (e) { console.warn('reset', c, e); } }
+      for (const c of ['scans', 'reqs', 'asks', 'undos', 'buscosts', 'checkins', 'busloc', 'busgeo', 'drv', 'live', 'ueggs']) { try { (await F.getDocs(F.query(col(c), F.where('day', '==', day.id)))).docs.forEach(d => ops.push({ ref: d.ref, del: true })); } catch (e) { console.warn('reset', c, e); } }
+      ops.push({ ref: dref('dused', day.id), del: true });
       prog.set('Lösche Einträge …', 0, ops.length);
       await commitInChunks(ops, k => prog.set(null, k, ops.length));
       Object.keys(so).forEach(pid => { if (so[pid] > 0 && P(pid)) lagerMove(pid, so[pid], 'tag-out-undo', { day: day.id }); });
@@ -15612,6 +15613,8 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.100.1', d: '2026-12-18', i: [
+    ['s', 'Tag zurücksetzen löscht jetzt auch Korrekturanträge, Easter-Egg-Meldungen und die Getränke-Zähler des Tages – der Tag ist danach wie neu angelegt.'] ] },
   { v: '2.100.0', d: '2026-12-18', i: [
     ['s', 'Super-Admin: „Diesen Tag zurücksetzen“ (Admin → Einstellungen, bei „Vorsicht“). Löscht alle Buchungen, Zählwerte, Bus-Check-ins und Rückfragen des Tages, bucht das Lager zurück und lässt den Tag mit Datum und Ort stehen. Vorher Passwort und automatisches Backup.'] ] },
   { v: '2.99.3', d: '2026-12-18', i: [
