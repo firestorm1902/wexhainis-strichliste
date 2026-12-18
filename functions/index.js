@@ -403,7 +403,7 @@ exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes
       if (sl.at <= now) {
         // Serie: noch weitere Nachrichten offen → nächster Termin alle `every` Minuten (höchstens 20 Stück)
         const left = Math.min(+sl.left || 0, 19), every = Math.max(1, Math.min(+sl.every || 5, 60));
-        await db.collection('config').doc('pushtest').update({ simlater: left > 0 ? { at: Math.max(+sl.at + every * 60000, now + 60000), origin: sl.origin === 'std' ? 'std' : 'sl', every, left: left - 1 } : FieldValue.delete(), sim: { t: now, origin: sl.origin === 'std' ? 'std' : 'sl', name: 'Test-Mitglied' } });
+        await db.collection('config').doc('pushtest').update({ simlater: left > 0 ? { at: Math.max(+sl.at + every * 60000, now + 60000), origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), every, left: left - 1 } : FieldValue.delete(), sim: { t: now, origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), name: 'Test-Mitglied' } });
       }
     } catch (e) { console.warn('simlater', e); }
   }
@@ -726,9 +726,10 @@ exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/
   let sl = null, sd = null;
   try {
     if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid }));
+    else if (sm.origin === 'both') { sl = await pushTo(SUPER_UIDS, p); sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid })); }   // beide Apps, jedes Gerät in jeder App (ohne Zusammenfassen gleicher Handys)
     else { sl = await pushSuper(SUPER_UIDS, p); sd = sl && sl.std || null; }
   } catch (e) { console.warn('sim', e); }
-  await event.data.after.ref.update({ simres: { t: ts, rid, origin: sm.origin === 'std' ? 'std' : 'sl', sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
+  await event.data.after.ref.update({ simres: { t: ts, rid, origin: sm.origin === 'std' ? 'std' : sm.origin === 'both' ? 'both' : 'sl', sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
 });
 exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};
