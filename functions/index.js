@@ -394,6 +394,13 @@ async function nachsendenRun(rid, r, manuell) {
 }
 exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
   const d = (await db.collection('config').doc('pushtest').get()).data() || {}, now = Date.now(), AFTER = [4, 14, 30];
+  // Verzögerte Test-Nachricht (Admin: „Mitglieder-Nachricht simulieren“ mit Verzögerung): Zeit erreicht → sofort auslösen
+  const sl = d.simlater;
+  if (sl && sl.at) {
+    try {
+      if (sl.at <= now) await db.collection('config').doc('pushtest').update({ simlater: FieldValue.delete(), sim: { t: now, origin: sl.origin === 'std' ? 'std' : 'sl', name: 'Test-Mitglied' } });
+    } catch (e) { console.warn('simlater', e); }
+  }
   for (const [rid, r] of Object.entries(d.rc || {})) {
     const n = +r.rs || 0, age = (now - (+r.s || 0)) / 60000;
     if (n >= AFTER.length || age < AFTER[n] || age > 90) continue;
