@@ -1385,6 +1385,12 @@ html.batw[data-theme=dark] .zw .bg,html.batw2 .zw .bg{display:inline}
 @keyframes crnS{0%,84%,100%{transform:rotate(-10deg) scale(1);filter:none}90%{transform:rotate(-4deg) scale(1.25);filter:brightness(1.6) drop-shadow(0 0 4px #ffd84a)}}
 html.fx-low .rank.r1 b::after,html.fx-off .rank.r1 b::after{animation:none}
 
+.setgs{display:flex;flex-direction:column;gap:8px}
+.setg.pc{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--white)}
+.setg.pc[open]{border-color:var(--wy)}
+.setg>summary small{font-size:.8rem}
+.setb{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.setb>h3.sub3:first-child{margin-top:0}
 /* ---------- Bewegung 2 (v2.116.0): Hover/Druck, Spotlight, Scroll Reveal, Glas-Kopfleiste, Nach oben ----------
    Gesteuert über Klassen am <html>, die das Skript „Bewegung 2" unten setzt (wfx-h, wfx-s, wfx-r, wfx-g).
    Einzeln ausschalten: im Skript in WFX den Wert auf 0 setzen. */
@@ -4758,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.116.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.117.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11066,49 +11072,50 @@ function settingsSection() {
   const c = S.contact || {}, b = bestCfg(), people = Object.keys(S.users).filter(k => !goneSL(S.users[k]) && !S.users[k].pending).map(k => ({ uid: k, name: S.users[k].name || '' })).sort((x, y) => x.name.localeCompare(y.name, 'de'));
   const opt = (L, cur) => L.map(x => '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>').join('');
   let h = '<section><h2>Einstellungen (Super-Admin)</h2>';
-  h += '<div class="row" style="margin:0 0 10px"><button type="button" class="b" data-txedit>Texte in der App bearbeiten</button></div>';
-  h += tdCfgHTML();
-  h += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
-  h += '<h3 class="sub3">Übungsmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
+  let gApp = '', gVis = '', gBest = '', gUndo = '', gTd = '', gLook = '', gDemo = '', gCt = '';
+  gApp += '<div class="row" style="margin:0 0 10px"><button type="button" class="b" data-txedit>Texte in der App bearbeiten</button></div>';
+  gTd += tdCfgHTML();
+  gApp += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
+  gDemo += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
     DEMO_TRACKS.map(t => '<label class="chk" style="margin-bottom:4px"><input type="checkbox" data-demotr="' + t[0] + '"' + (demoOff().includes(t[0]) ? '' : ' checked') + '> ' + t[1] + ' ' + t[2] + '</label>').join('');
-  h += '<h3 class="sub3">Kontakt</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei „Konto wartet auf Freischaltung“, „gesperrt“, „keine Rechte“ und in der Hilfe.</div>' +
+  gCt += '<h3 class="sub3">Kontakt</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei „Konto wartet auf Freischaltung“, „gesperrt“, „keine Rechte“ und in der Hilfe.</div>' +
     '<div class="grid2"><label class="f full">Name<input id="ctName" value="' + esc(c.name || S.me || '') + '"></label>' +
     '<div class="f" style="font-size:.82rem;color:var(--mu);align-self:end">Mitglieder schreiben dir über den Posteingang in der App.</div>' +
     '<label class="f">Telefon<input id="ctTel" value="' + esc(c.tel || '') + '" placeholder="0171 1234567" inputmode="tel"></label>' +
     '<label class="f full">Weiterleitung, wenn Mitglieder 5× auf den Titel tippen (leer = nichts passiert)<input id="ctNoAdmin" value="' + esc(c.noAdmin || '') + '" placeholder="https://wexhainer.de/" inputmode="url" autocapitalize="off"></label>' +
     '<div class="full"><button class="b pri sm" data-set="contactSave">Kontakt speichern</button></div></div>';
   const pv = privCfg();
-  h += '<h3 class="sub3">Datenschutzhinweis</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Steht bei der Registrierung und unten auf jeder Seite. Bitte vom Vorstand bzw. Datenschutz-Verantwortlichen prüfen lassen. <button class="linkbtn" data-set="privacyShow">Vorschau</button></div>' +
+  gCt += '<h3 class="sub3">Datenschutzhinweis</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Steht bei der Registrierung und unten auf jeder Seite. Bitte vom Vorstand bzw. Datenschutz-Verantwortlichen prüfen lassen. <button class="linkbtn" data-set="privacyShow">Vorschau</button></div>' +
     '<div class="grid2"><label class="f full">Verantwortlicher Verein<input id="pvOrg" value="' + esc(pv.org) + '"></label>' +
     '<label class="f full">Wie lange werden Daten aufbewahrt?<textarea id="pvKeep" rows="3" class="ta">' + esc(pv.keep) + '</textarea></label>' +
     '<label class="f full">Zusätzlicher Text (optional)<textarea id="pvExtra" rows="2" class="ta">' + esc(pv.extra) + '</textarea></label>' +
     '<div class="full"><button class="b pri sm" data-set="privacySave">Datenschutz speichern</button></div></div>';
-  h += partyAdmin();
+  const gParty = partyAdmin();
   const uc = undoCfg();
-  h += '<h3 class="sub3">Rückgängig nach dem Buchen</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach jeder Buchung erscheint kurz „Rückgängig“. Jedes Zurücknehmen wird mit Person, Getränk und Uhrzeit gemerkt; fehlt beim Abgleich etwas, zeigt die App es dort an. Ohne Rückgängig bleibt nur „Korrektur beantragen“.</div>' +
+  gUndo += '<h3 class="sub3">Rückgängig nach dem Buchen</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach jeder Buchung erscheint kurz „Rückgängig“. Jedes Zurücknehmen wird mit Person, Getränk und Uhrzeit gemerkt; fehlt beim Abgleich etwas, zeigt die App es dort an. Ohne Rückgängig bleibt nur „Korrektur beantragen“.</div>' +
     '<div class="grid2"><label class="chk full"><input type="checkbox" id="unOn"' + (uc.on ? ' checked' : '') + '> Rückgängig erlauben</label>' +
     '<label class="f">Zeit dafür (Sekunden, 3–120)<input class="n" id="unSecs" inputmode="numeric" value="' + uc.secs + '" style="width:80px"></label>' +
     '<div class="full"><button class="b pri sm" data-set="undoSave">Rückgängig speichern</button></div></div>';
   if (S.isSuper) {
     const ac = S.appCfg || {};
-    h += '<h3 class="sub3">App-Update an alle</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach dem Hochladen einer neuen Version (GitHub Pages braucht bis zu ca. 10 Minuten): Alle gerade offenen Handys mit älterer Version holen sich <b>v' + esc(APP_VERSION) + '</b> und laden neu – jeweils erst, wenn dort gerade niemand etwas macht. Neue Versionen laden auch ohne diesen Knopf automatisch, nur später.</div>' +
+    gApp += '<h3 class="sub3">App-Update an alle</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach dem Hochladen einer neuen Version (GitHub Pages braucht bis zu ca. 10 Minuten): Alle gerade offenen Handys mit älterer Version holen sich <b>v' + esc(APP_VERSION) + '</b> und laden neu – jeweils erst, wenn dort gerade niemand etwas macht. Neue Versionen laden auch ohne diesen Knopf automatisch, nur später.</div>' +
       (ac.force ? '<div style="font-size:.82rem;margin-bottom:6px">Zuletzt: v' + esc(ac.v || '?') + ' am ' + esc(new Date(ac.force).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) + (ac.byName ? ' von ' + esc(ac.byName) : '') + '</div>' : '') +
       '<div class="row"><button class="b sm pri" data-set="forceUpd">⬆️ Alle Handys aktualisieren</button></div>';
   }
   const tc = themeCfg();
-  h += '<h3 class="sub3">Nachtmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">In dieser Zeit wird die App bei „Auto“ dunkel (außerdem, wenn das Handy auf dunkel steht). Mit „Erzwingen“ ist sie in der Zeit für alle dunkel – auch für alle, die „Hell“ gewählt haben.' + (inNight(tc) ? ' <b>Gerade ist Nachtzeit.</b>' : '') + '</div>' +
+  gLook = '<h3 class="sub3">Nachtmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">In dieser Zeit wird die App bei „Auto“ dunkel (außerdem, wenn das Handy auf dunkel steht). Mit „Erzwingen“ ist sie in der Zeit für alle dunkel – auch für alle, die „Hell“ gewählt haben.' + (inNight(tc) ? ' <b>Gerade ist Nachtzeit.</b>' : '') + '</div>' +
     '<div class="grid2"><label class="f">Dunkel ab<input type="time" id="thFrom" value="' + esc(tc.from) + '"></label>' +
     '<label class="f">bis<input type="time" id="thTo" value="' + esc(tc.to) + '"></label>' +
     '<label class="chk full"><input type="checkbox" id="thForce"' + (tc.force ? ' checked' : '') + '> Nachtmodus in dieser Zeit für alle erzwingen</label>' +
     '<div class="full row" style="margin-top:0"><button class="b pri sm" data-set="themeSave">Nachtmodus speichern</button><button class="b sm" data-set="themeReset">Standard (19–7 Uhr, nicht erzwingen)</button></div></div>';
-  h += '<h3 class="sub3">Wer sieht was?</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Standard: ausgeblendet. Gezählt wird trotzdem – beim Einschalten sind die Daten da. „Mein Konto“ sehen immer alle.</div>' +
+  gVis += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Standard: ausgeblendet. Gezählt wird trotzdem – beim Einschalten sind die Daten da. „Mein Konto“ sehen immer alle.</div>' +
     FEATURES.map(([f, label]) => {
       const fc = (S.features || {})[f] || {}, m = fc.mode || 'none', uids = fc.uids || [];
       return '<div class="feat"><label class="f">' + label + '<select data-feat="' + f + '">' + opt(FEAT_MODES, m) + '</select></label>' +
         (m === 'list' ? '<details class="pc" data-k="feat' + f + '"><summary><b>Personen auswählen</b><small>' + uids.length + ' ausgewählt</small></summary><div class="featlist">' +
           people.map(x => '<label class="chk"><input type="checkbox" data-featu="' + f + '|' + x.uid + '"' + (uids.includes(x.uid) ? ' checked' : '') + '> ' + esc(x.name) + '</label>').join('') + '</div></details>' : '') + '</div>';
     }).join('');
-  h += '<h3 class="sub3">Bestenliste – Regeln</h3><div class="grid2">' +
+  gBest += '<div class="grid2">' +
     '<label class="f full">Personen-Wertung nach (vorausgewählt)<select data-bst="metric">' + opt(BEST_METRIC, b.metric) + '</select></label>' +
     '<div class="full" style="font-size:.78rem;color:var(--mu);margin-top:-4px">In der Bestenliste kann jeder zwischen Bier, Wasser, Spezi, Weinschorle und Gesamt umschalten. Wasser zählt nach der Sorte „Wasser“; Spezi und Weinschorle werden am Getränkenamen erkannt („Spezi“, „…weinschorle“). Für die Zeit davor einmal „Zähler neu berechnen“ tippen.</div>' +
     '<label class="f">Überschrift<input data-bst="title" value="' + esc(b.title) + '"></label>' +
@@ -11116,6 +11123,19 @@ function settingsSection() {
     '<label class="f">Gruppen-Wertung<select data-bst="groups">' + opt([['1', 'anzeigen'], ['0', 'ausblenden']], b.groups ? '1' : '0') + '</select></label>' +
     '<label class="f">Gruppen sortiert nach<select data-bst="gsort">' + opt(BEST_GSORT, b.gsort) + '</select></label>' +
     '<label class="f">Startansicht<select data-bst="period">' + opt([['day', 'heute'], ['total', 'gesamt']], b.period) + '</select></label></div>';
+  // v2.117.0: in aufklappbare Gruppen sortiert, jede mit kurzer Statuszeile
+  const fOn = FEATURES.filter(([k]) => ((S.features || {})[k] || {}).mode && (S.features || {})[k].mode !== 'none').length;
+  const uc2 = undoCfg(), tc2 = themeCfg(), dOn = DEMO_TRACKS.filter(t => !demoOff().includes(t[0])).length, ac2 = S.appCfg || {};
+  const grp = (k, ico, t, st, body) => '<details class="pc setg" data-k="set' + k + '"><summary><span><b>' + ico + ' ' + t + '</b><br><small>' + esc(st) + '</small></span></summary><div class="setb">' + body + '</div></details>';
+  h += '<div class="setgs">' +
+    grp('app', '📱', 'App & Updates', 'Versionsverlauf ' + (S.features && S.features.changelog === false ? 'aus' : 'an') + (ac2.force ? ' · zuletzt Update v' + (ac2.v || '?') + ' an alle' : '') + ' · Texte bearbeiten', gApp) +
+    grp('vis', '👁️', 'Wer sieht was?', fOn + ' von ' + FEATURES.length + ' Bereichen freigegeben', gVis) +
+    grp('best', '🏆', 'Bestenliste', '„' + b.title + '“ · Top ' + b.top + ' · Gruppen ' + (b.groups ? 'an' : 'aus'), gBest) +
+    grp('book', '🍺', 'Buchen & TooDruck', 'Rückgängig ' + (uc2.on ? uc2.secs + ' Sek.' : 'aus') + ' · TooDruck sperrt ' + tdLocks().length + ' Bereiche', gUndo + gTd) +
+    grp('look', '🌙', 'Nachtmodus & Party', 'Dunkel ' + tc2.from + '–' + tc2.to + ' Uhr' + (tc2.force ? ' (erzwungen)' : '') + ' · Party ' + (partyAllowed() ? (partyOn() ? 'läuft' : 'erlaubt') : 'aus'), gLook + gParty) +
+    grp('demo', '🎓', 'Übungsmodus', dOn + ' von ' + DEMO_TRACKS.length + ' Übungen freigegeben', gDemo) +
+    grp('ct', '📇', 'Kontakt & Datenschutz', (c.name || S.me || 'kein Name') + (c.tel ? ' · ' + c.tel : ' · keine Telefonnummer'), gCt) +
+    '</div>';
   return h + '</section>';
 }
 $('adminBody').addEventListener('click', e => {
@@ -16429,6 +16449,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.117.0', d: '2026-12-19', i: [
+    ['s', 'Einstellungen (Super-Admin) aufgeräumt: sieben aufklappbare Gruppen mit kurzer Statuszeile – App & Updates, Wer sieht was?, Bestenliste, Buchen & TooDruck, Nachtmodus & Party, Übungsmodus, Kontakt & Datenschutz.']
+  ] },
   { v: '2.116.0', d: '2026-12-19', i: [
     ['m', 'Neue Animationen: Knöpfe reagieren beim Antippen spürbar, Abschnitte blenden beim Scrollen sanft ein, die Kopfleiste wird beim Scrollen durchscheinend. Richtet sich nach der Effekt-Einstellung (Normal / Dezent / Aus).'],
     ['a', 'Verwaltung am PC: Kennzahl-Kacheln leuchten unter der Maus.']
