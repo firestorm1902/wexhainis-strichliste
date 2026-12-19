@@ -1022,5 +1022,106 @@ service cloud.firestore {
       allow delete: if adminCan('bookings') || (slActive() && resource.data.uid == request.auth.uid && undoOk(resource.data));
       allow update: if adminCan('bookings');
     }
+
+    // ---- WexUmzug: Umzüge, Busplätze, Tauschbörse (Repo wexhainis-umzug) ----
+    // umzcfg/main: admins = Nutzer-IDs der Umzug-Admins (pflegen Termine, melden Mitglieder ab). Setzt nur der Super-Admin.
+    // umzuege/{eid}: Termin. umzSeat/{eid}_{n}: Busplatz n, gehört uid; offer = in der Tauschbörse freigegeben.
+    // umzBus/{eid}_{uid}: Merker „hat einen Busplatz“ (verhindert zwei Plätze pro Person). umzSelf/{eid}_{uid}: fährt selber.
+    function umzCfgP() { return /databases/$(database)/documents/umzcfg/main; }
+    function umzAdmin() { return isSuper() || (isActive() && exists(umzCfgP()) && request.auth.uid in get(umzCfgP()).data.get('admins', [])); }
+    function umzEv(eid) { return get(/databases/$(database)/documents/umzuege/$(eid)).data; }
+    function umzBusP(eid, uid) { return /databases/$(database)/documents/umzBus/$(eid + '_' + uid); }
+    function umzSelfP(eid, uid) { return /databases/$(database)/documents/umzSelf/$(eid + '_' + uid); }
+    function umzSeatP(eid, n) { return /databases/$(database)/documents/umzSeat/$(eid + '_' + string(n)); }
+    function umzEvOk(d) {
+      return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.get('time', '') is string && d.get('time', '').size() <= 40
+        && d.get('place', '') is string && d.get('place', '').size() <= 80
+        && d.get('kind', '') is string && d.get('kind', '').size() <= 30
+        && d.get('dep', '') is string && d.get('dep', '').size() <= 120
+        && d.get('note', '') is string && d.get('note', '').size() <= 500
+        && d.bus is bool && d.cap is int && d.cap >= 0 && d.cap <= 150
+        && d.get('closed', false) is bool;
+    }
+    // Anmeldung offen: Termin existiert und ist nicht geschlossen
+    function umzOpen(eid) { return umzEv(eid).get('closed', false) != true; }
+    function umzSeatOk(d, id) {
+      return d.keys().hasOnly(['eid', 'n', 'uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT'])
+        && d.eid is string && d.n is int && id == d.eid + '_' + string(d.n)
+        && d.n >= 1 && d.n <= umzEv(d.eid).cap && umzEv(d.eid).bus == true
+        && d.offer is bool && d.t is number;
+    }
+
+    match /umzcfg/{id} {
+      allow read: if canSee();
+      allow write: if isSuper();
+    }
+    match /umzuege/{eid} {
+      allow read: if canSee();
+      allow create, update: if umzAdmin() && umzEvOk(request.resource.data);
+      allow delete: if umzAdmin();
+    }
+    match /umzSeat/{id} {
+      allow read: if canSee();
+      // Platz nehmen: eigener Platz, Nummer innerhalb der Buskapazität, im selben Schreibvorgang den eigenen Merker umzBus anlegen
+      allow create: if isActive() && umzSeatOk(request.resource.data, id)
+        && umzOpen(request.resource.data.eid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.offer == false
+        && !('prev' in request.resource.data)
+        && !exists(umzBusP(request.resource.data.eid, request.auth.uid))
+        && getAfter(umzBusP(request.resource.data.eid, request.auth.uid)).data.n == request.resource.data.n
+        && !existsAfter(umzSelfP(request.resource.data.eid, request.auth.uid));
+      allow update: if umzAdmin()
+        // eigenen Platz in der Tauschbörse freigeben oder zurückziehen
+        || (isActive() && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'offT'])
+            && request.resource.data.offer is bool)
+        // freigegebenen Platz übernehmen: der bisherige Inhaber ist damit abgemeldet (sein Merker wird im selben Schreibvorgang gelöscht)
+        || (isActive() && resource.data.offer == true && resource.data.uid != request.auth.uid
+            && umzOpen(resource.data.eid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT'])
+            && umzSeatOk(request.resource.data, id)
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.name == profile().get('name', '')
+            && request.resource.data.offer == false
+            && request.resource.data.prev == resource.data.uid
+            && request.resource.data.prevName == resource.data.name
+            && !exists(umzBusP(resource.data.eid, request.auth.uid))
+            && getAfter(umzBusP(resource.data.eid, request.auth.uid)).data.n == resource.data.n
+            && !existsAfter(umzSelfP(resource.data.eid, request.auth.uid))
+            && !existsAfter(umzBusP(resource.data.eid, resource.data.uid)));
+      // eigenen Platz abgeben (Merker im selben Schreibvorgang löschen)
+      allow delete: if umzAdmin()
+        || (isActive() && resource.data.uid == request.auth.uid && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
+    }
+    match /umzBus/{id} {
+      allow read: if canSee();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['eid', 'uid', 'n'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.eid is string && request.resource.data.n is int
+        && id == request.resource.data.eid + '_' + request.auth.uid
+        && getAfter(umzSeatP(request.resource.data.eid, request.resource.data.n)).data.uid == request.auth.uid;
+      // löschen, sobald der Platz nicht mehr dieser Person gehört (abgegeben oder übernommen)
+      allow delete: if umzAdmin()
+        || (isActive() && (!existsAfter(umzSeatP(resource.data.eid, resource.data.n))
+            || getAfter(umzSeatP(resource.data.eid, resource.data.n)).data.uid != resource.data.uid));
+    }
+    match /umzSelf/{id} {
+      allow read: if canSee();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['eid', 'uid', 'name', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.eid is string && request.resource.data.t is number
+        && id == request.resource.data.eid + '_' + request.auth.uid
+        && umzOpen(request.resource.data.eid)
+        && !existsAfter(umzBusP(request.resource.data.eid, request.auth.uid));
+      allow delete: if umzAdmin() || (isActive() && resource.data.uid == request.auth.uid);
+    }
   }
 }
