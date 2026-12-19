@@ -4794,7 +4794,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.130.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.131.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7710,7 +7710,7 @@ function renderBest() {
   if (myI < 0 && S.user) h += (P_.length ? '<div style="text-align:center;color:var(--mu)">…</div>' : '') + row(mine, P_.length);
   // Gruppen
   if (!bc.groups) return h;
-  const byCat = mk !== 'all' && mk !== bc.metric, gv = byCat ? (x => x[mk] || 0) : x => bc.gsort === 'perHead' ? x.all / Math.max(1, x.n) : bc.gsort === 'na' ? x.na : bc.gsort === 'share' ? x.na / Math.max(1, x.all) : x.all;
+  const byCat = mk !== 'all' && mk !== 'na', gv /* v2.131.0: Bier usw. auch als Startwertung nach Kategorie */ = byCat ? (x => x[mk] || 0) : x => bc.gsort === 'perHead' ? x.all / Math.max(1, x.n) : bc.gsort === 'na' ? x.na : bc.gsort === 'share' ? x.na / Math.max(1, x.all) : x.all;
   const G = groupsAll().map(g => { const m = (B.g || {})[g.id] || {}; const n = Object.values(B.p || {}).filter(x => x.g === g.id).length; return { id: g.id, name: g.name, all: m.all || 0, na: m.na || 0, wasser: m.wasser || 0, spezi: m.spezi || 0, wschorle: m.wschorle || 0, beer: m.beer || 0, n }; }).filter(x => byCat ? gv(x) > 0 : x.all > 0).sort((a, b) => gv(b) - gv(a) || b.all - a.all);
   h += '<h2 style="font-size:1.05rem;margin-top:14px">Gruppen <small style="font-weight:400;color:var(--mu);font-size:.8rem">' + esc(byCat ? 'meiste ' + mName : (BEST_GSORT.find(x => x[0] === bc.gsort) || BEST_GSORT[0])[1]) + '</small></h2>';
   if (!G.length) h += '<div class="empty">' + (myGroup() ? 'Noch keine Buchungen.' : 'Du bist noch keiner Narrenfigur zugeordnet – das macht der Admin.') + '</div>';
@@ -16613,6 +16613,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.131.0', d: '2026-12-19', i: [['m', 'Bestenliste: Bei Bier, Wasser, Spezi und Weinschorle zeigt die Gruppen-Wertung jetzt immer diese Sorte pro Gruppe, auch wenn sie die vorausgewählte Wertung ist.']] },
   { v: '2.130.0', d: '2026-12-19', i: [['m', 'Folge-Wespe jetzt auch am Handy: Wer wild hin und her wischt, bekommt Besuch – sie folgt dem Finger.']] },
   { v: '2.129.0', d: '2026-12-19', i: [
     ['m', 'Wichtige Meldungen (z. B. Zahlungsaufforderung, Freischaltung) werden noch einmal gesendet, wenn sie nicht angekommen sind. Dafür meldet die App jetzt, dass sie geöffnet wurde.']
