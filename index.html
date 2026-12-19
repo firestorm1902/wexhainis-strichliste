@@ -4793,7 +4793,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.121.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.122.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13957,7 +13957,7 @@ new MutationObserver(() => {
   const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const HAT = '<path d="M10.5 22Q13 7 27 10.5Q22.5 14 24 22Z" fill="#d94b4b" stroke="#a52c2c" stroke-width=".7" stroke-linejoin="round"/><path d="M9.5 22.5h16" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="10.5" r="2.8" fill="#fff"/>';
-  // Wespe von der Seite (schaut nach links). mode: fly | coffee | clean | sleep
+  // Wespe von der Seite (schaut nach links). mode: fly | coffee | clean | sleep | beer | wave | tally
   function wsp(mode, xmas, w, bat) {
     const sl = mode === 'sleep', o = 'transform-box:fill-box;'; bat = !!bat && !sl;
     let s = '<svg viewBox="-14 0 86 58" width="' + (w || 86) + '" height="' + Math.round((w || 86) * 58 / 86) + '" aria-hidden="true" style="overflow:visible">';
@@ -13970,8 +13970,11 @@ new MutationObserver(() => {
     s += sl ? '<path d="M11.5 30q3 3 6 0" stroke="#f5c400" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : bat ? '<path d="M9.5 29.5l7 1.6-7 2z" fill="#fff"/><path d="M9 25L10.5 10 16.5 19Q18.5 18.3 20.5 19L26 10 27 25Z" fill="#0b0b10" stroke="#555" stroke-width=".7" stroke-linejoin="round"/>' : '<circle cx="14.5" cy="29.5" r="3.3" fill="#f5c400"/><circle cx="13.4" cy="29.5" r="1.3" fill="#111"/>';
     if (mode === 'coffee') s += '<path d="M30 40Q18 45 5 41" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-12 34h12v7q0 5-6 5q-6 0-6-5z" fill="#f4efe4" stroke="#8a8372" stroke-width="1"/><path d="M0 36q4.5 0 4.5 3.5T0 43" stroke="#8a8372" stroke-width="1.4" fill="none"/><ellipse cx="-6" cy="34" rx="6" ry="1.6" fill="#6b4226"/><g class="st"><path d="M-9 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M-3 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>';
     if (mode === 'clean') s += '<g class="lg" style="' + o + 'transform-origin:100% 100%"><path d="M27 39Q23 31 17 21" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/></g>';
+    if (mode === 'beer') s += '<path d="M30 40Q18 45 4 41" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><g class="mg" style="transform-box:fill-box;transform-origin:100% 50%"><path d="M-13 31h13v13q0 2.5-2.5 2.5h-8q-2.5 0-2.5-2.5z" fill="#f2b01e" stroke="#8a6a1c" stroke-width="1"/><path d="M0 34q5 0 5 4.5T0 43" stroke="#8a6a1c" stroke-width="1.6" fill="none"/><path d="M-14 31.5q0-3.5 3.5-3.2q1.5-2.6 4.5-1.6q2.6-1.8 5 .4q3 .2 2.5 4.4z" fill="#fff" stroke="#d8d2c4" stroke-width=".7"/><circle class="bb" cx="-9" cy="42" r="1" fill="#fff" fill-opacity=".7"/><circle class="bb" cx="-4" cy="39" r=".8" fill="#fff" fill-opacity=".7"/></g>';
+    if (mode === 'wave') s += '<path d="M30 42Q16 47 5 42" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><g class="wv" style="transform-box:fill-box;transform-origin:50% 100%"><path d="M5 42Q-1 35 1 25" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="1.2" cy="23.6" r="2.4" fill="#111"/></g><g class="bub" style="transform-box:fill-box;transform-origin:100% 100%;opacity:0"><rect x="-24" y="-8" width="30" height="13" rx="6.5" fill="#fff" stroke="#111" stroke-width="1.2"/><path d="M1 4.6l5 5.4-1.2-5.4" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/><text class="tx" x="-9" y="1.6" text-anchor="middle" font-size="8" font-weight="800" fill="#111" font-family="system-ui,sans-serif">Narri!</text></g>';
+    if (mode === 'tally') s += '<path d="M30 41Q20 46 9 42" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><g transform="rotate(-6 -7 40)"><rect x="-15" y="30" width="16" height="20" rx="1.5" fill="#fffdf6" stroke="#8a8372" stroke-width="1"/><g stroke="#333" stroke-width="1.3" stroke-linecap="round"><path class="tm" d="M-12 34.5v10"/><path class="tm" d="M-9.5 34.5v10"/><path class="tm" d="M-7 34.5v10"/><path class="tm" d="M-4.5 34.5v10"/><path class="tm" d="M-13.5 43.5L-3 35.5"/></g></g><g class="pc" style="transform-box:fill-box"><path d="M10 42.5L1.5 38" stroke="#e0a100" stroke-width="2.4" stroke-linecap="round"/><path d="M1.5 38l-1.8-.9" stroke="#333" stroke-width="2.2" stroke-linecap="round"/></g>';
     if (sl) s += '<text class="zz" x="-8" y="14" font-size="10" font-weight="700" fill="#cfc9b8">z</text><text class="zz" x="-14" y="5" font-size="13" font-weight="700" fill="#cfc9b8">Z</text>';
-    if (sl || (xmas && !bat)) s += HAT;
+    if (sl) s += HAT; /* Mütze nur zum Schlafen */
     return s + '</svg>';
   }
   const batOn = () => { const c = document.documentElement; return c.classList.contains('batw2') || (c.classList.contains('batw') && c.dataset.theme === 'dark'); };
@@ -14000,15 +14003,17 @@ new MutationObserver(() => {
     beam();
     setTimeout(() => { c.classList.add('batw2'); zs.forEach(z => { try { z.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: .5 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' }); } catch (e) {} }); if (!zs.length) cross(true); }, 800);
   }
-  // ---- Rand-Wespe: sitzt kurz am Bildschirmrand (Kaffee bis 10 Uhr, nachts schlafend, sonst Fühler putzen)
+  // ---- Rand-Wespe: sitzt kurz am Bildschirmrand (nachts schlafend, sonst zufällig: Kaffee bis 10 Uhr, Fühler putzen, Bier ab 10 Uhr, winken mit „Narri!“, Strichliste führen)
   let edge = null;
   function edgeWasp(f) {
     if (edge || (!f && (!OK() || typing()))) return;
     const d = new Date(), h = d.getHours(), xm = d.getMonth() === 11;
-    const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : h < 10 ? 'coffee' : 'clean'), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : pick(h < 10 ? ['coffee', 'coffee', 'clean', 'wave', 'tally'] : ['clean', 'beer', 'wave', 'tally'])), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
     const el = edge = document.createElement('div'); el.setAttribute('aria-hidden', 'true');
     el.style.cssText = 'position:fixed;z-index:99990;width:86px;height:58px;top:' + Math.round(R(.22, .6) * innerHeight) + 'px;' + (side > 0 ? 'right' : 'left') + ':-6px;cursor:pointer;touch-action:manipulation;filter:' + FLT();
     el.innerHTML = '<div style="transform:scaleX(' + side + ')">' + wsp(mode, xm || (f && f.xm), 86, batOn()) + '</div>';
+    if (side < 0) el.querySelectorAll('.tx').forEach(t => { t.style.cssText = 'transform-box:fill-box;transform-origin:center;transform:scaleX(-1)'; });
     document.body.appendChild(el);
     const wg = el.querySelector('.wg'), fl = flap(wg, 55); let gone = false;
     const on = (sel, kf, o) => { const n = el.querySelector(sel); if (n) try { n.animate(kf, o); } catch (e) {} };
@@ -14019,6 +14024,9 @@ new MutationObserver(() => {
       else flap(wg, 420);
       if (mode === 'coffee') { on('.st', [{ transform: 'translateY(0)', opacity: .9 }, { transform: 'translateY(-5px)', opacity: .1 }], { duration: 1400, iterations: Infinity }); on('.an', [{ transform: 'rotate(0)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }], { duration: 2200, iterations: Infinity }); }
       if (mode === 'clean') { on('.lg', [{ transform: 'rotate(-6deg)' }, { transform: 'rotate(10deg)' }], { duration: 230, iterations: Infinity, direction: 'alternate' }); on('.an', [{ transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }], { duration: 230, iterations: Infinity, direction: 'alternate' }); }
+      if (mode === 'beer') { on('.mg', [{ transform: 'none' }, { transform: 'translate(5px,-4px) rotate(28deg)', offset: .35 }, { transform: 'translate(5px,-4px) rotate(28deg)', offset: .6 }, { transform: 'none', offset: .85 }, { transform: 'none' }], { duration: 2800, iterations: Infinity, easing: 'ease-in-out' }); el.querySelectorAll('.bb').forEach((b, i) => { try { b.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'translateY(-7px)', opacity: 0 }], { duration: 1300, iterations: Infinity, delay: i * 500 }); } catch (e) {} }); }
+      if (mode === 'wave') { on('.wv', [{ transform: 'rotate(-22deg)' }, { transform: 'rotate(18deg)' }], { duration: 260, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); on('.bub', [{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.12)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 380, delay: 120, fill: 'forwards', easing: 'ease-out' }); }
+      if (mode === 'tally') { on('.pc', [{ transform: 'translate(0,0)' }, { transform: 'translate(-1.5px,1.5px)' }], { duration: 170, iterations: Infinity, direction: 'alternate' }); el.querySelectorAll('.tm').forEach((m, i) => { try { m.animate([{ opacity: 0 }, { opacity: 0, offset: .08 + i * .15 }, { opacity: 1, offset: .1 + i * .15 }, { opacity: 1, offset: .92 }, { opacity: 0 }], { duration: 4600, iterations: Infinity }); } catch (e) {} }); }
       setTimeout(leave, mode === 'sleep' ? R(8000, 11000) : R(5500, 8000));
     }; } catch (e) {}
     el.addEventListener('click', () => { hap(12); if (mode === 'sleep') { try { el.animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], { duration: 260 }); } catch (e) {} setTimeout(leave, 280); } else leave(); });
@@ -16505,6 +16513,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.122.0', d: '2026-12-19', i: [
+    ['m', 'Die Rand-Wespe trägt die Mütze nur noch beim Schlafen und hat drei neue Auftritte: Bier trinken (ab 10 Uhr), winken mit „Narri!“ und Strichliste führen. Welcher kommt, ist zufällig.'],
+  ] },
   { v: '2.121.1', d: '2026-12-19', i: [
     ['m', 'Benachrichtigungen → „Neu prüfen“ zeigt jetzt kurz „Wird geprüft …“ mit Ladekreis und danach das Ergebnis als Meldung.'],
   ] },
