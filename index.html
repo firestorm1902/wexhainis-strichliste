@@ -1384,6 +1384,36 @@ html.batw[data-theme=dark] .zw .bg,html.batw2 .zw .bg{display:inline}
 .rank.r1 b::after{content:"👑";display:inline-block;margin-left:5px;font-size:.9em;transform:rotate(-10deg);animation:crnS 4.5s ease-in-out infinite}
 @keyframes crnS{0%,84%,100%{transform:rotate(-10deg) scale(1);filter:none}90%{transform:rotate(-4deg) scale(1.25);filter:brightness(1.6) drop-shadow(0 0 4px #ffd84a)}}
 html.fx-low .rank.r1 b::after,html.fx-off .rank.r1 b::after{animation:none}
+
+/* ---------- Bewegung 2 (v2.116.0): Hover/Druck, Spotlight, Scroll Reveal, Glas-Kopfleiste, Nach oben ----------
+   Gesteuert über Klassen am <html>, die das Skript „Bewegung 2" unten setzt (wfx-h, wfx-s, wfx-r, wfx-g).
+   Einzeln ausschalten: im Skript in WFX den Wert auf 0 setzen. */
+:root{--dur-fast:150ms;--dur-base:250ms;--ease-out:cubic-bezier(.22,1,.36,1)}
+/* Hover/Druck-Feedback: nur Effekte „Normal“ und ohne „Bewegung reduzieren“ */
+html.wfx-h :is(.b:not(.hold)){transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast),opacity var(--dur-fast)}
+@media (hover:hover){
+  html.wfx-h :is(.b:not(.hold)):hover:not(:disabled){transform:translateY(-2px);box-shadow:0 4px 12px rgb(0 0 0 / .14)}
+}
+html.wfx-h :is(.b:not(.hold)):active:not(:disabled){transform:scale(.97);transition-duration:100ms}
+/* Cursor Spotlight: nur Desktop mit Maus */
+@media (hover:hover) and (pointer:fine){
+  html.wfx-s :is(.kpis .kpi){position:relative;isolation:isolate;overflow:hidden}
+  html.wfx-s :is(.kpis .kpi)::before,html.wfx-s :is(.kpis .kpi)::after{content:'';position:absolute;pointer-events:none;opacity:0;transition:opacity 300ms}
+  html.wfx-s :is(.kpis .kpi)::after{inset:0;z-index:-1;background:radial-gradient(500px circle at var(--x,50%) var(--y,50%),rgb(245 192 0 / .10),transparent 40%)}
+  html.wfx-s :is(.kpis .kpi)::before{inset:-1px;border-radius:inherit;padding:1px;background:radial-gradient(250px circle at var(--x,50%) var(--y,50%),rgb(245 192 0 / .6),transparent 45%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  html.wfx-s :is(.kpis .kpi).wfx-lit::before,html.wfx-s :is(.kpis .kpi).wfx-lit::after{opacity:1}
+}
+/* Scroll Reveal: nur einmal, nur was beim Rendern unterhalb des Bildschirms liegt */
+html.wfx-r .rv{opacity:0;transform:translateY(24px)}
+html.wfx-r .rv.in{opacity:1;transform:none;transition:opacity 700ms var(--ease-out),transform 700ms var(--ease-out);transition-delay:calc(var(--rvi,0) * 80ms)}
+@media (max-width:860px){html.wfx-r .rv{transform:translateY(12px)}html.wfx-r .rv.in{transition-duration:450ms;transition-delay:calc(var(--rvi,0) * 50ms)}}
+/* Glas-Kopfleiste ab 24px Scrolltiefe: gleiche Höhe, nur durchscheinend mit Schatten.
+   Das Glas liegt auf ::before, damit fixierte Elemente in der Kopfleiste (Menüs, Panels) nicht verrutschen. */
+html.wfx-g header.top::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:rgb(20 20 20 / .84);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:0 1px 0 rgb(255 255 255 / .08),0 6px 18px rgb(0 0 0 / .18);opacity:0}
+html.wfx-g.wfx-sc header.top{background-color:transparent!important}
+html.wfx-g.wfx-sc header.top::before{opacity:1}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.wfx-g header.top::before{background:rgb(20 20 20 / .96)}}
+html[data-theme=dark].wfx-g header.top::before{background:rgb(10 10 10 / .84)}
 </style>
 </head>
 <body>
@@ -4728,7 +4758,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.115.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.116.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -14921,7 +14951,7 @@ $('adminBody').addEventListener('keydown', e => {
     b.style.bottom = (nb + (lb && !lb.hidden ? lb.offsetHeight + 12 : 18)) + 'px';
   };
   addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setInterval(upd, 1500);
-  b.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+  b.addEventListener('click', () => scrollTo({ top: 0, behavior: RM() || fxMode() !== 'normal' ? 'auto' : 'smooth' }));
 })();
 
 /* ---------- CSV / Backup ---------- */
@@ -16399,6 +16429,10 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.116.0', d: '2026-12-19', i: [
+    ['m', 'Neue Animationen: Knöpfe reagieren beim Antippen spürbar, Abschnitte blenden beim Scrollen sanft ein, die Kopfleiste wird beim Scrollen durchscheinend. Richtet sich nach der Effekt-Einstellung (Normal / Dezent / Aus).'],
+    ['a', 'Verwaltung am PC: Kennzahl-Kacheln leuchten unter der Maus.']
+  ] },
   { v: '2.115.4', d: '2026-12-19', i: [
     ['m', 'Rand-Wespe im Dunkelmodus besser sichtbar.']
   ] },
@@ -17314,6 +17348,102 @@ document.addEventListener('visibilitychange', () => {
 });
 renderAll();
 if (configured) initFirebase().catch(err => { console.error(err); S.dbError = S.online ? 'Firebase konnte nicht geladen werden: ' + err.message : 'Offline und die App ist noch nicht auf diesem Gerät gespeichert. Einmal mit Internet öffnen.'; renderAll(); });
+</script>
+<script>
+/* ---------- Bewegung 2 (v2.116.0): Hover/Druck, Spotlight, Scroll Reveal, Glas-Kopfleiste, Nach oben ----------
+   Einzeln ausschalten: Wert in WFX auf 0 setzen. Richtet sich nach der Effekt-Einstellung der App
+   (Normal / Dezent / Aus) und nach „Bewegung reduzieren“ des Geräts. */
+(function () {
+  const WFX = { hover: 1, spot: 1, reveal: 1, glass: 1, top: 1 };
+  const CFG = {
+    hover: 1, spot: '.kpis .kpi', reveal: 'main > section, #adminBody > section, #adminBody > details', skip: '', glass: 1, top: null
+  };
+  const R = document.documentElement;
+  let mqRM = null; try { mqRM = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) {}
+  const lvl = () => R.classList.contains('fx-off') ? 'aus' : R.classList.contains('fx-low') ? 'dezent' : 'normal';
+  const full = () => lvl() === 'normal' && !(mqRM && mqRM.matches);
+  function sync() {
+    R.classList.toggle('wfx-h', !!(WFX.hover && CFG.hover) && full());
+    R.classList.toggle('wfx-s', !!(WFX.spot && CFG.spot) && full());
+    R.classList.toggle('wfx-r', !!(WFX.reveal && CFG.reveal) && full());
+    R.classList.toggle('wfx-g', !!(WFX.glass && CFG.glass) && lvl() !== 'aus');
+  }
+  sync();
+  new MutationObserver(sync).observe(R, { attributes: true, attributeFilter: ['class'] });
+  try { mqRM && mqRM.addEventListener('change', sync); } catch (e) {}
+  const hasIO = 'IntersectionObserver' in window;
+  const mark = top => { const s = document.createElement('div'); s.setAttribute('aria-hidden', 'true'); s.style.cssText = 'position:absolute;left:0;top:' + top + ';width:1px;height:1px;pointer-events:none;visibility:hidden'; document.body.prepend(s); return s; };
+
+  /* Glas-Kopfleiste: ab 24px Scrolltiefe (IntersectionObserver auf einem unsichtbaren Punkt oben) */
+  if (WFX.glass && CFG.glass && hasIO) new IntersectionObserver(([e]) => R.classList.toggle('wfx-sc', !e.isIntersecting)).observe(mark('24px'));
+
+  /* Cursor Spotlight: ein pointermove-Listener, Updates per requestAnimationFrame */
+  if (WFX.spot && CFG.spot) {
+    let raf = 0, ev = null;
+    const frame = () => {
+      raf = 0; if (!ev) return;
+      document.querySelectorAll(CFG.spot).forEach(k => {
+        const r = k.getBoundingClientRect(), p = 120;
+        const near = r.width > 0 && ev.clientX > r.left - p && ev.clientX < r.right + p && ev.clientY > r.top - p && ev.clientY < r.bottom + p;
+        k.classList.toggle('wfx-lit', near);
+        if (near) { k.style.setProperty('--x', (ev.clientX - r.left) + 'px'); k.style.setProperty('--y', (ev.clientY - r.top) + 'px'); }
+      });
+    };
+    document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !R.classList.contains('wfx-s')) return; ev = e; if (!raf) raf = requestAnimationFrame(frame); }, { passive: true });
+    document.addEventListener('mouseleave', () => { ev = null; document.querySelectorAll('.wfx-lit').forEach(k => k.classList.remove('wfx-lit')); });
+  }
+
+  /* Scroll Reveal: neue Abschnitte unterhalb des Bildschirms blenden beim ersten Hineinscrollen ein.
+     Was beim Rendern schon sichtbar ist, wird nie versteckt. Ohne JavaScript bleibt alles sichtbar. */
+  if (WFX.reveal && CFG.reveal && hasIO) {
+    const seen = new WeakSet(), watched = new Set();
+    const done = el => { el.classList.remove('rv', 'in'); el.style.removeProperty('--rvi'); };
+    const io = new IntersectionObserver(es => {
+      let i = 0;
+      es.forEach(e => {
+        if (!e.isIntersecting) return;
+        const el = e.target; io.unobserve(el); watched.delete(el);
+        el.style.setProperty('--rvi', Math.min(i++, 5)); el.classList.add('in');
+        el.addEventListener('transitionend', t => { if (t.target === el && t.propertyName === 'opacity') done(el); });
+        setTimeout(() => done(el), 1600);
+      });
+    }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
+    let q = 0;
+    const scan = () => {
+      q = 0;
+      watched.forEach(el => { if (!el.isConnected) { io.unobserve(el); watched.delete(el); } });
+      if (!R.classList.contains('wfx-r')) { watched.forEach(el => { io.unobserve(el); done(el); }); watched.clear(); return; }
+      const vh = innerHeight;
+      document.querySelectorAll(CFG.reveal).forEach(el => {
+        if (seen.has(el)) return; seen.add(el);
+        if (CFG.skip && el.closest(CFG.skip)) return;
+        const r = el.getBoundingClientRect();
+        if (!r.height || r.top < vh) return;
+        el.classList.add('rv'); watched.add(el); io.observe(el);
+      });
+    };
+    const queue = () => { if (!q) q = requestAnimationFrame(scan); };
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    queue();
+  }
+
+  /* Nach-oben-Knopf: erscheint nach einer Bildschirmhöhe, weiches Scrollen nur hier */
+  if (WFX.top && CFG.top) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wfx-top'; b.setAttribute('aria-label', 'Nach oben'); b.title = 'Nach oben';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    document.body.append(b);
+    let on = false;
+    const place = () => { if (!on) return; let p = { bottom: 24, left: false }; try { p = CFG.top(); } catch (e) {} b.style.bottom = Math.round(p.bottom) + 'px'; b.classList.toggle('left', !!p.left); };
+    const show = v => { on = v; place(); b.classList.toggle('show', v); };
+    if (hasIO) new IntersectionObserver(([e]) => show(!e.isIntersecting && e.boundingClientRect.top < 0)).observe(mark('100vh'));
+    setInterval(place, 1000); addEventListener('resize', place);
+    b.addEventListener('click', () => {
+      try { scrollTo({ top: 0, behavior: full() ? 'smooth' : 'auto' }); } catch (e) { scrollTo(0, 0); }
+      const t = document.querySelector(CFG.focus || 'main');
+      if (t) { if (!t.hasAttribute('tabindex')) { t.setAttribute('tabindex', '-1'); t.classList.add('wfx-ft'); } try { t.focus({ preventScroll: true }); } catch (e) {} }
+    });
+  }
+})();
 </script>
 </body>
 </html>
