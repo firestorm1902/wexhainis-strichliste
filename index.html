@@ -1161,7 +1161,7 @@ html.nm .row:has(> button + button):not(:has(> :not(button))) > button{width:100
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 .kpi{border:1.5px solid var(--line);border-radius:14px;background:var(--white);padding:10px 14px}
 .kpi b{display:block;font:700 1.8rem/1.1 Oswald,system-ui,sans-serif}.kpi span{color:var(--mu);font-size:.85rem}
-#adminBody .rw.swp{transition:transform .15s,background .15s;touch-action:pan-y}
+#adminBody .rw.swp{touch-action:pan-y}
 @media (min-width:1000px){
   #v-admin{max-width:1100px}
   #adminBody{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px!important;align-items:start}
@@ -1420,6 +1420,21 @@ html.wfx-g.wfx-sc header.top{background-color:transparent!important}
 html.wfx-g.wfx-sc header.top::before{opacity:1}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.wfx-g header.top::before{background:rgb(20 20 20 / .96)}}
 html[data-theme=dark].wfx-g header.top::before{background:rgb(10 10 10 / .84)}
+
+/* ---------- App-Gefühl (v2.118.0): Federn, Dialoge rein/raus, Inhalt tritt zurück, Druck-Feedback, Glas-Leiste unten ----------
+   Gesteuert vom Skript „App-Gefühl" unten. Richtet sich nach Effekte (Normal/Dezent/Aus) und „Bewegung reduzieren". */
+.af-bt{transition:transform 420ms cubic-bezier(.22,1,.36,1),border-radius 420ms cubic-bezier(.22,1,.36,1),filter 420ms}
+.af-bk{transform:scale(.955);border-radius:18px;filter:brightness(.92)}
+html.af-on .dlg-in{animation:none}
+
+/* Druck-Feedback sofort beim Antippen, in jeder Effekt-Stufe */
+@media (prefers-reduced-motion:no-preference){html:not(.fx-off) :is(.b:not(.hold),#sbar button):active:not(:disabled){transform:scale(.97);transition:transform 80ms cubic-bezier(.22,1,.36,1)}}
+html.fx-off :is(.b:not(.hold),#sbar button):active:not(:disabled){filter:brightness(.9)}
+@media (prefers-reduced-motion:reduce){:is(.b:not(.hold),#sbar button):active:not(:disabled){filter:brightness(.9)}}
+/* Untere Leiste durchscheinend, Inhalt scrollt darunter durch */
+html.wfx-g.nm #sbar{background:transparent!important}
+html.wfx-g.nm #sbar::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--white) 78%,transparent);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.wfx-g.nm #sbar::before{background:var(--white)}}
 </style>
 </head>
 <body>
@@ -4764,7 +4779,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.117.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.118.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10281,18 +10296,27 @@ $('backBtn').addEventListener('click', () => setView('scan'));
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(body, { childList: true, subtree: true });
 })();
 
-/* Wischen in Aufgaben: Anmeldungen und Anträge nach rechts = annehmen, nach links = ablehnen (immer mit Rückfrage) */
+/* Wischen in Aufgaben: Anmeldungen und Anträge nach rechts = annehmen, nach links = ablehnen (immer mit Rückfrage).
+   Die Zeile klebt am Finger, federt am Rand nach, ein schneller kurzer Wisch reicht. */
 (function () {
   const body = $('adminBody'); if (!body) return;
-  let sx = 0, sy = 0, row = null, dx = 0, on = false;
+  const AF = () => window.wexAF;
+  let sx = 0, sy = 0, row = null, dx = 0, raw = 0, on = false, tr = null;
   const rowOf = t => { const r = t.closest && t.closest('.rw'); if (!r) return null; const h = r.closest('section') && r.closest('section').firstElementChild; const k = h && h.dataset.adm;
     if (!['Neue Anmeldungen', 'Korrekturanträge'].includes(k)) return null; return r.querySelector('button.pri[data-act]') && r.querySelector('button.dng[data-act]') ? r : null; };
-  const reset = () => { if (row) { row.style.transform = ''; row.style.background = ''; row.classList.remove('swp'); } row = null; dx = 0; on = false; };
-  body.addEventListener('touchstart', e => { if (e.touches.length !== 1 || (e.target.closest && e.target.closest('button,input,select,textarea,a'))) return; row = rowOf(e.target); if (!row) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; on = false; }, { passive: true });
-  body.addEventListener('touchmove', e => { if (!row) return; dx = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
-    if (!on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { reset(); return; } if (Math.abs(dx) > 14) { on = true; row.classList.add('swp'); } }
-    if (on) { row.style.transform = 'translateX(' + Math.max(-140, Math.min(140, dx)) + 'px)'; row.style.background = dx > 0 ? 'rgba(31,122,58,.25)' : 'rgba(198,40,40,.25)'; } }, { passive: true });
-  body.addEventListener('touchend', async () => { const r = row, d = dx, was = on; reset(); if (!r || !was || Math.abs(d) < 110) return;
+  const paint = (r, x) => { r.style.transform = x ? 'translateX(' + x + 'px)' : ''; r.style.background = x ? (x > 0 ? 'rgba(31,122,58,.25)' : 'rgba(198,40,40,.25)') : ''; };
+  const reset = () => { if (row) { paint(row, 0); row.classList.remove('swp'); } row = null; dx = 0; raw = 0; on = false; };
+  body.addEventListener('touchstart', e => { if (e.touches.length !== 1 || (e.target.closest && e.target.closest('button,input,select,textarea,a'))) return; row = rowOf(e.target); if (!row) return;
+    let base = 0; if (AF()) { base = AF().curX(row); AF().stop(row); }
+    sx = e.touches[0].clientX - base; sy = e.touches[0].clientY; dx = base; raw = base; on = !!base; tr = AF() ? AF().tracker() : null; if (tr) tr.add(e.touches[0].clientX, e.timeStamp);
+    if (on) { row.classList.add('swp'); paint(row, base); } }, { passive: true });
+  body.addEventListener('touchmove', e => { if (!row) return; raw = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
+    if (!on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(raw)) { reset(); return; } if (Math.abs(raw) > 14) { on = true; row.classList.add('swp'); } }
+    if (tr) tr.add(e.touches[0].clientX, e.timeStamp);
+    if (on) { dx = AF() ? AF().rubber(raw, 120, 90) : Math.max(-140, Math.min(140, raw)); paint(row, dx); } }, { passive: true });
+  body.addEventListener('touchend', async () => { const r = row, d = raw, shown = dx, was = on, v = tr ? tr.v() : 0; reset(); if (!r || !was) return;
+    if (AF() && AF().mode() !== 'off' && shown) AF().spring(r, { transform: 'translateX(' + shown + 'px)' }, { transform: 'none' }, { v: -v, dist: Math.abs(shown), response: .36 });
+    if (!(Math.abs(d) >= 110 || (Math.abs(v) > .45 && Math.abs(d) > 30 && Math.sign(v) === Math.sign(d)))) return;
     const btn = r.querySelector(d > 0 ? 'button.pri[data-act]' : 'button.dng[data-act]'); if (!btn) return;
     const label = (r.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (await ask((d > 0 ? 'Annehmen: ' : 'Ablehnen: ') + label + ' ?', { title: 'Bestätigen', ok: d > 0 ? 'Annehmen' : 'Ablehnen', danger: d < 0 })) btn.click(); });
@@ -13814,32 +13838,43 @@ function zwRun() {
 }
 new MutationObserver(() => { if (zwT) return; zwT = setTimeout(() => { zwT = 0; try { zwRun(); } catch (e) {} }, 80); }).observe(document.body, { childList: true, subtree: true });
 // Wischgesten: nach links = Löschen/Entfernen, nach rechts = Erledigt/Gelesen/Genehmigen (löst den Knopf der Zeile aus, Rückfragen bleiben)
+// Die Zeile klebt am Finger, federt am Rand nach, ein schneller kurzer Wisch reicht, Zurückfedern übernimmt den Schwung.
 (function () {
   const DEL = /^(🗑️?\s*)?(Löschen|Entfernen)$/, OKB = /^(✓\s*)?(Erledigt|Gelesen|Genehmigen|Annehmen)$/, ROW = 'details.pc, .rq, .msgi, .msg, .item, li';
   const find = (row, re) => [...row.querySelectorAll('button')].find(b => re.test(b.textContent.trim()) && !b.disabled);
+  const AF = () => window.wexAF;
   let t = null;
+  const paint = (row, x) => { const c = x < 0 ? '224,64,47' : '43,182,115', a = Math.min(1, Math.abs(x) / 90); row.style.transform = x ? 'translateX(' + x + 'px)' : ''; row.style.boxShadow = x ? (x < 0 ? 'inset -8px' : 'inset 8px') + ' 0 0 rgba(' + c + ',' + a + ')' : ''; };
   addEventListener('touchstart', e => {
-    t = null; if (e.touches.length !== 1 || e.target.closest('input,select,textarea,[contenteditable],.dlg,#modal,#dlg,.hseg,.mode')) return;
+    t = null; window.__wexRow = false; if (e.touches.length !== 1 || e.target.closest('input,select,textarea,[contenteditable],.dlg,#modal,#dlg,.hseg,.mode')) return;
     let row = e.target.closest(ROW);
     while (row && !find(row, DEL) && !find(row, OKB)) row = row.parentElement && row.parentElement.closest(ROW);
     if (!row) return;
-    t = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, mode: '', del: find(row, DEL), ok: find(row, OKB) };
+    window.__wexRow = true;
+    let base = 0; if (AF()) { base = AF().curX(row); AF().stop(row); }
+    t = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, base, raw: base, dx: base, mode: base ? 'h' : '', del: find(row, DEL), ok: find(row, OKB), tr: AF() ? AF().tracker() : null };
+    if (base) { row.style.transition = 'none'; paint(row, base); }
+    if (t.tr) t.tr.add(t.x, e.timeStamp);
   }, { passive: true });
   addEventListener('touchmove', e => {
     if (!t || t.mode === 'v') return;
-    const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y;
+    const x = e.touches[0].clientX, dx = x - t.x, dy = e.touches[0].clientY - t.y;
     if (!t.mode) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; t.mode = Math.abs(dx) > Math.abs(dy) * 1.6 ? 'h' : 'v'; if (t.mode === 'v') return; }
-    const b = dx < 0 ? t.del : t.ok; if (!b) { t.dx = 0; t.row.style.transform = ''; return; }
     if (e.cancelable) e.preventDefault();
-    t.dx = Math.max(-150, Math.min(150, dx * .8));
-    const c = dx < 0 ? '224,64,47' : '43,182,115', a = Math.min(1, Math.abs(t.dx) / 90);
-    t.row.style.transition = 'none'; t.row.style.transform = 'translateX(' + t.dx + 'px)'; t.row.style.boxShadow = (dx < 0 ? 'inset -8px' : 'inset 8px') + ' 0 0 rgba(' + c + ',' + a + ')';
+    if (t.tr) t.tr.add(x, e.timeStamp);
+    t.raw = t.base + dx;
+    const b = t.raw < 0 ? t.del : t.ok;
+    t.dx = !b ? (AF() ? AF().rubber(t.raw, 0, 40) : 0) : (AF() ? AF().rubber(t.raw, 120, 90) : Math.max(-150, Math.min(150, t.raw)));
+    t.row.style.transition = 'none'; paint(t.row, t.dx);
   }, { passive: false });
   const end = () => {
     if (!t || t.mode !== 'h') { t = null; return; }
-    const { row, dx } = t, b = dx < 0 ? t.del : t.ok, go = Math.abs(dx) >= 96 && b; t = null;
-    row.style.transition = 'transform .2s ease-out, box-shadow .2s'; row.style.transform = ''; row.style.boxShadow = '';
-    setTimeout(() => { row.style.transition = ''; }, 260);
+    const { row, dx, raw } = t, v = t.tr ? t.tr.v() : 0, b = raw < 0 ? t.del : t.ok;
+    const go = !!b && (Math.abs(raw) >= 96 || (Math.abs(v) > .45 && Math.abs(raw) > 30 && Math.sign(v) === Math.sign(raw))); t = null;
+    row.style.transition = ''; paint(row, 0);
+    if (AF() && AF().mode() !== 'off' && dx) {
+      AF().spring(row, { transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }, { v: go ? 0 : -v, dist: Math.abs(dx), response: .36 });
+    }
     if (go) { hap(20); b.click(); }
   };
   addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', end, { passive: true });
@@ -16449,6 +16484,11 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.118.0', d: '2026-12-19', i: [
+    ['m', 'Fenster und Dialoge gleiten auf demselben Weg wieder hinaus, auf dem sie gekommen sind, der Inhalt dahinter tritt leicht zurück.'],
+    ['m', 'Knöpfe reagieren schon beim Antippen, auch bei Effekte „Dezent“. Die untere Leiste ist durchscheinend.'],
+    ['a', 'Wischen über Zeilen und in Aufgaben: Die Zeile klebt am Finger, federt am Rand nach, ein schneller kurzer Wisch reicht.'],
+  ] },
   { v: '2.117.0', d: '2026-12-19', i: [
     ['s', 'Einstellungen (Super-Admin) aufgeräumt: sieben aufklappbare Gruppen mit kurzer Statuszeile – App & Updates, Wer sieht was?, Bestenliste, Buchen & TooDruck, Nachtmodus & Party, Übungsmodus, Kontakt & Datenschutz.']
   ] },
@@ -17465,6 +17505,190 @@ if (configured) initFirebase().catch(err => { console.error(err); S.dbError = S.
       const t = document.querySelector(CFG.focus || 'main');
       if (t) { if (!t.hasAttribute('tabindex')) { t.setAttribute('tabindex', '-1'); t.classList.add('wfx-ft'); } try { t.focus({ preventScroll: true }); } catch (e) {} }
     });
+  }
+})();
+</script>
+<script>
+/* ---------- App-Gefühl (v2.118.0) ----------
+   Federn statt fester Dauer (unterbrechbar, Schwung wird übernommen), Dialoge und Leisten gehen den Weg zurück,
+   auf dem sie kamen, der Inhalt dahinter tritt leicht zurück. Effekte „Aus“: keine Animation,
+   „Dezent“ oder „Bewegung reduzieren“: nur Überblenden. Gesten folgen dem Finger immer. */
+(function () {
+  const CFG = {
+    main: 'main#v-scan:not([hidden]), main#v-admin:not([hidden])',
+    ov: [
+      { s: '#dlg', p: ':scope > .dlg-in', k: 'pop' },
+      { s: '#modal', p: ':scope > .modal-in', k: 'auto' },
+      { s: '#sheet', p: ':scope > .sheet-in', k: 'auto' },
+      { s: '#payPop', p: ':scope > .paypop-in', k: 'pop' }
+    ]
+  };
+  const R = document.documentElement; R.classList.add('af-on');
+  let mq = null; try { mq = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) {}
+  const mode = () => R.classList.contains('fx-off') ? 'off' : (R.classList.contains('fx-low') || (mq && mq.matches)) ? 'fade' : 'full';
+  let LIN = false; try { LIN = CSS.supports('transition-timing-function', 'linear(0, 1)'); } catch (e) {}
+  document.addEventListener('touchstart', () => {}, { passive: true }); /* :active sofort auch auf iOS */
+
+  /* Feder als CSS-Easing: response = Dauer einer Schwingung (s), damping 1 = kein Nachwippen, v0 = Anfangsschwung (Strecken pro Sekunde) */
+  const cache = new Map();
+  function ease(response, damping, v0) {
+    const key = response + '|' + damping + '|' + Math.round(v0 * 4) / 4; if (cache.has(key)) return cache.get(key);
+    const w = 2 * Math.PI / response, z = damping, wd = w * Math.sqrt(Math.max(0, 1 - z * z));
+    const X = t => z < 1 ? Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w - v0) / wd) * Math.sin(wd * t)) : Math.exp(-w * t) * (1 + (w - v0) * t);
+    const dt = 1 / 60, pts = []; let t = 0, prev = 1;
+    for (; t < 2; t += dt) { const x = X(t); pts.push(1 - x); if (t > .08 && Math.abs(x) < .002 && Math.abs(x - prev) / dt < .05) break; prev = x; }
+    pts.push(1);
+    const r = { e: 'linear(' + pts.map(p => +p.toFixed(4)).join(', ') + ')', d: Math.round(t * 1000) };
+    cache.set(key, r); return r;
+  }
+  /* Element per Feder animieren. o.v = Fingertempo in px/ms, o.dist = Strecke in px (für den Schwung) */
+  function spring(el, from, to, o) {
+    o = o || {};
+    let v0 = o.dist ? (o.v || 0) * 1000 / o.dist : 0; v0 = Math.max(-40, Math.min(40, v0));
+    const damp = o.damping != null ? o.damping : (Math.abs(v0) > 4 ? .74 : 1);
+    const s = LIN ? ease(o.response || .38, damp, v0) : { e: 'cubic-bezier(.22,1,.36,1)', d: Math.round((o.response || .38) * 900) };
+    stop(el);
+    const a = el.animate([from, to], { duration: s.d, easing: s.e, fill: o.fill || 'none' }); a.id = 'wsp';
+    return a;
+  }
+  function stop(el) { try { el.getAnimations().forEach(a => { if (a.id === 'wsp') a.cancel(); }); } catch (e) {} }
+  /* aktuelle Verschiebung (px) eines laufenden translateX */
+  const curX = el => { try { return new DOMMatrixReadOnly(getComputedStyle(el).transform).m41; } catch (e) { return 0; } };
+  /* Gummiband am Rand */
+  const rubber = (x, lim, d) => { const a = Math.abs(x); if (a <= lim) return x; const o = a - lim; return Math.sign(x) * (lim + (1 - 1 / (o * .55 / d + 1)) * d); };
+  /* Fingertempo aus den letzten ~80 ms */
+  function tracker() {
+    const h = [];
+    return {
+      add(x, t) { h.push([x, t]); while (h.length > 2 && t - h[0][1] > 100) h.shift(); },
+      v() { if (h.length < 2) return 0; const a = h[0], b = h[h.length - 1], dt = b[1] - a[1]; return dt > 0 ? (b[0] - a[0]) / dt : 0; }
+    };
+  }
+  window.wexAF = { spring, stop, curX, rubber, tracker, mode };
+
+  /* ---- Dialoge, Sheets, Seitenleisten: rein und auf demselben Weg wieder raus ---- */
+  const FROM = {
+    pop: { transform: 'translateY(12px) scale(.92)', opacity: 0 },
+    sheet: { transform: 'translateY(100%)', opacity: 1 },
+    side: { transform: 'translateX(100%)', opacity: 1 },
+    fade: { opacity: 0 }
+  };
+  const ON = { transform: 'none', opacity: 1 };
+  const st = new Map();
+  const isOpen = el => !el.hidden;
+  const kindOf = (o, p) => {
+    if (o.k !== 'auto') return o.k;
+    const r = p.getBoundingClientRect();
+    return r.bottom >= innerHeight - 24 && (r.top > innerHeight * .25 || r.height >= innerHeight - 4) ? 'sheet' : 'pop';
+  };
+  /* Inhalt tritt zurück (nur Effekte „Normal“, nur wenn darin nichts fixiert ist, das sonst verrutscht) */
+  let backEl = null;
+  function fixedInside(m) {
+    const all = m.getElementsByTagName('*'); if (all.length > 6000) return true;
+    for (let i = 0; i < all.length; i++) { const e = all[i]; if (e.offsetParent === null && e.getClientRects().length === 0) continue; const p = getComputedStyle(e).position; if (p === 'fixed') return true; }
+    return false;
+  }
+  function back() {
+    const open = CFG.ov.some(o => o.back !== false && o.els.some(isOpen));
+    if (open && mode() === 'full') {
+      if (backEl) return;
+      const m = [...document.querySelectorAll(CFG.main)].find(e => e.offsetParent !== null || e.getClientRects().length);
+      if (!m || fixedInside(m)) return;
+      const r = m.getBoundingClientRect();
+      m.style.transformOrigin = '50% ' + Math.round(innerHeight / 2 - r.top) + 'px';
+      m.classList.add('af-bt'); void m.offsetWidth; m.classList.add('af-bk'); backEl = m;
+    } else if (!open && backEl) {
+      const m = backEl; backEl = null; m.classList.remove('af-bk');
+      const done = () => { if (!m.classList.contains('af-bk')) { m.classList.remove('af-bt'); m.style.transformOrigin = ''; } };
+      if (mode() === 'off') done(); else setTimeout(done, 460);
+    }
+  }
+  function show(el, o) {
+    const s = st.get(el) || {}; st.set(el, s);
+    s.disp = getComputedStyle(el).display;
+    const p = o.p ? el.querySelector(o.p) : null, tgt = p || el;
+    let fromT = null, fromB = null;
+    if (s.ghost) { /* während des Rausgehens wieder geöffnet: von der aktuellen Stelle zurück */
+      const gt = s.gp || s.ghost; const cs = getComputedStyle(gt); fromT = { transform: cs.transform, opacity: cs.opacity };
+      fromB = getComputedStyle(s.ghost).opacity; s.ghost.remove(); s.ghost = null; s.gp = null;
+    }
+    back();
+    const m = mode(); if (m === 'off' || s.skipIn) { s.skipIn = false; return; }
+    if (m === 'fade') { el.animate([{ opacity: fromB != null ? fromB : 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }); return; }
+    const k = kindOf(o, tgt); s.k = k;
+    if (p) el.animate([{ opacity: fromB != null ? fromB : 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    spring(tgt, fromT || FROM[k], ON, { response: k === 'pop' ? .34 : .42 });
+  }
+  function hide(el, o) {
+    const s = st.get(el) || {}; st.set(el, s);
+    back();
+    if (s.skipOut) { s.skipOut = false; return; }
+    const m = mode(); if (m === 'off' || !s.disp || s.disp === 'none') return;
+    const g = el.cloneNode(true);
+    const si = el.querySelectorAll('input,textarea,select'), gi = g.querySelectorAll('input,textarea,select');
+    si.forEach((x, i) => { if (gi[i]) { try { gi[i].value = x.value; gi[i].checked = x.checked; } catch (e) {} } });
+    g.setAttribute('aria-hidden', 'true'); g.inert = true; g.style.setProperty('display', s.disp, 'important'); g.style.pointerEvents = 'none';
+    el.after(g); s.ghost = g;
+    const gp = o.p ? g.querySelector(o.p) : null; s.gp = gp;
+    if (s.st != null) (gp || g).scrollTop = s.st;
+    let a;
+    if (m === 'fade') a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-in', fill: 'forwards' });
+    else {
+      const k = s.k || 'pop';
+      if (gp) g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: 40, easing: 'ease-in', fill: 'forwards' });
+      const from = s.from || ON; s.from = null;
+      a = spring(gp || g, from, FROM[k], { response: k === 'pop' ? .3 : .36, v: s.v || 0, dist: s.dist || 0, fill: 'forwards' }); s.v = 0; s.dist = 0;
+    }
+    a.onfinish = () => { if (s.ghost === g) { s.ghost = null; s.gp = null; } g.remove(); };
+  }
+  CFG.ov.forEach(o => {
+    o.els = [...document.querySelectorAll(o.s)];
+    o.els.forEach(el => {
+      el.addEventListener('scroll', e => { const s = st.get(el); if (s) s.st = e.target.scrollTop; }, { capture: true, passive: true });
+      new MutationObserver(rs => rs.forEach(r => {
+        const was = r.oldValue === null, now = !el.hidden;
+        if (!was && now) show(el, o); else if (was && !now) hide(el, o);
+      })).observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+    });
+  });
+  window.wexAF.ovState = el => { const s = st.get(el) || {}; st.set(el, s); return s; };
+
+  /* ---- Seitenleiste mit dem Finger nach rechts wegwischen ---- */
+  if (CFG.drawer) {
+    const d = document.querySelector(CFG.drawer.s), sh = CFG.drawer.shade ? document.querySelector(CFG.drawer.shade) : null;
+    let t = null;
+    const scrollsX = el => { for (; el && el !== d; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true; } return false; };
+    d && d.addEventListener('touchstart', e => {
+      t = null; if (e.touches.length !== 1 || e.target.closest('input,textarea,select,[contenteditable]') || scrollsX(e.target)) return;
+      const x = e.touches[0].clientX; const base = curX(d); stop(d);
+      if (base) d.style.transform = 'translateX(' + base + 'px)';
+      t = { x, y: e.touches[0].clientY, base, mode: '', w: d.offsetWidth, tr: tracker(), dx: base }; t.tr.add(x, e.timeStamp);
+    }, { passive: true });
+    d && d.addEventListener('touchmove', e => {
+      if (!t || t.mode === 'v') return;
+      const x = e.touches[0].clientX, dx = x - t.x, dy = e.touches[0].clientY - t.y;
+      if (!t.mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; t.mode = (dx > 0 || t.base) && Math.abs(dx) > Math.abs(dy) * 1.3 ? 'h' : 'v'; if (t.mode === 'v') { if (t.base) settle(0); return; } }
+      if (e.cancelable) e.preventDefault();
+      t.tr.add(x, e.timeStamp);
+      const raw = t.base + dx; t.dx = raw < 0 ? rubber(raw, 0, 60) : raw;
+      d.style.transform = 'translateX(' + t.dx + 'px)';
+      if (sh) sh.style.opacity = String(Math.max(0, 1 - t.dx / t.w));
+    }, { passive: false });
+    const settle = v => {
+      const from = { transform: 'translateX(' + t.dx + 'px)' };
+      d.style.transform = ''; if (sh) sh.style.opacity = '';
+      if (mode() !== 'off') { spring(d, from, { transform: 'none' }, { v: -v, dist: Math.abs(t.dx) || 1, response: .4 }); if (sh) sh.animate([{ opacity: Math.max(0, 1 - t.dx / t.w) }, { opacity: 1 }], { duration: 200 }); }
+      t = null;
+    };
+    const end = () => {
+      if (!t || t.mode !== 'h') { t = null; return; }
+      const v = t.tr.v(), go = t.dx > t.w * .4 || (v > .35 && t.dx > 20);
+      if (!go) return settle(v);
+      const s = window.wexAF.ovState(d); s.from = { transform: 'translateX(' + t.dx + 'px)', opacity: 1 }; s.v = v; s.dist = Math.max(1, t.w - t.dx); s.k = 'side';
+      d.style.transform = ''; if (sh) sh.style.opacity = '';
+      t = null; CFG.drawer.close();
+    };
+    d && d.addEventListener('touchend', end, { passive: true }); d && d.addEventListener('touchcancel', end, { passive: true });
   }
 })();
 </script>
