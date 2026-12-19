@@ -1442,6 +1442,12 @@ html.wfx-g.nm #sbar::before{content:'';position:absolute;inset:0;z-index:-1;poin
 /* ---------- Strich-Icons statt Emojis (v2.120.0): Knöpfe, Überschriften, Hinweise ---------- */
 svg.wi{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;margin-right:.4em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 svg.wi.solo{margin-right:0;width:1.25em;height:1.25em}
+
+/* ---------- Weicher Menüwechsel (v2.121.0) ---------- */
+html.vt-out :is(main#v-scan, main#v-admin){opacity:0;transition:opacity 110ms ease-in}
+#vtBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:200;pointer-events:none;background:var(--wy,#f5c400);transform-origin:0 50%;transform:scaleX(0);opacity:0}
+#vtBar.go{opacity:1;transform:scaleX(.7);transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 80ms}
+#vtBar.done{opacity:0;transform:scaleX(1);transition:transform 160ms ease-out,opacity 220ms 120ms}
 </style>
 </head>
 <body>
@@ -4786,7 +4792,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.120.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.121.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16495,6 +16501,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.121.0', d: '2026-12-19', i: [
+    ['m', 'Weicher Wechsel zwischen den Menüpunkten unten: Der Inhalt blendet kurz aus, oben läuft eine dünne Ladeleiste, dann gleitet die neue Seite herein.'],
+  ] },
   { v: '2.120.0', d: '2026-12-19', i: [
     ['m', 'Knöpfe, Überschriften und Hinweise zeigen Strich-Icons im Stil der unteren Leiste statt Emojis. Party, Spiele und Avatare behalten ihre Emojis.'],
   ] },
@@ -17763,6 +17772,47 @@ if (configured) initFirebase().catch(err => { console.error(err); S.dbError = S.
     if (pend.size && !q) q = requestAnimationFrame(run);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   scan(document.body);
+})();
+</script>
+<script>
+/* ---------- Weicher Menüwechsel (v2.121.0) ----------
+   Tippen auf einen Menüpunkt: Inhalt blendet kurz aus (oben läuft eine dünne Ladeleiste),
+   umschalten passiert unsichtbar (auch der Sprung nach oben), dann gleitet der neue Inhalt weich herein.
+   Effekte „Aus“: sofort wie bisher. „Dezent“ oder „Bewegung reduzieren“: nur Überblenden. */
+(function () {
+  const BTN = '#sbar button[data-s], #xchips button[data-x]', MAIN = 'main#v-scan, main#v-admin', HOLD = 130;
+  const R = document.documentElement;
+  let mq = null; try { mq = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) {}
+  const mode = () => R.classList.contains('fx-off') ? 'off' : (R.classList.contains('fx-low') || (mq && mq.matches)) ? 'fade' : 'full';
+  const bar = document.createElement('div'); bar.id = 'vtBar'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar);
+  let pass = false, timer = 0;
+  const mains = () => [...document.querySelectorAll(MAIN)].filter(m => !m.hidden && m.getClientRects().length);
+  function enter() {
+    const m = mode();
+    R.classList.remove('vt-out');
+    bar.classList.remove('go'); bar.classList.add('done'); setTimeout(() => bar.classList.remove('done'), 420);
+    mains().forEach(el => {
+      try { el.getAnimations().forEach(a => { if (a.id === 'vt') a.cancel(); }); } catch (e) {}
+      const a = el.animate(m === 'full' ? [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: m === 'full' ? 300 : 180, easing: 'cubic-bezier(.22,1,.36,1)' });
+      a.id = 'vt';
+    });
+  }
+  document.addEventListener('click', e => {
+    if (pass) return;
+    const b = e.target.closest && e.target.closest(BTN); if (!b || b.disabled) return;
+    if (mode() === 'off' || b.classList.contains('on') || b.getAttribute('aria-current') === 'page') return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    clearTimeout(timer);
+    /* Markierung sofort umsetzen, damit der Finger sofort eine Antwort sieht */
+    b.parentElement && b.parentElement.querySelectorAll(':scope > button.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    R.classList.add('vt-out'); bar.classList.remove('done'); void bar.offsetWidth; bar.classList.add('go');
+    timer = setTimeout(() => {
+      pass = true; try { b.click(); } finally { pass = false; }
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => requestAnimationFrame(enter));
+    }, HOLD);
+  }, true);
 })();
 </script>
 </body>
