@@ -93,12 +93,18 @@ const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (s
 // config/pushtest.rc.<rid> = { s gesendet, kind, e: { '<app>_<Kürzel>': Gerät }, g: { '<app>_<Kürzel>': angezeigt um } }
 const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 hooks.newRid = newRid;
+// Nächster Nachsende-Zeitpunkt (ms, auf 15 Min. gerundet, nur innerhalb des Tagesfensters) – für die Anzeige in der Verwaltung
+function rsNextT(cfg, s, stepMin, now) { let t = Math.max((+s || now) + stepMin * 60000, now); t = Math.ceil(t / 900000) * 900000; for (let i = 0; i < 200 && !rsHourOk(cfg, t); i++) t += 900000; return t; }
 async function rcptExpect(app, p, list) {
   if (!p.rid || !list.length || p.plog) return; // p.plog: allgemeiner Verlauf (pushLog), nicht der Test-Speicher
   if (p.resend) { // Meldung an ein Mitglied mit Nachsenden: eigener Speicher je Meldung (pushResend/{rid}), nicht config/pushtest
     const e = {}; list.forEach(x => { e[app + '_' + x.k] = x.n; });
     const base = p.resendRun ? {} : { uid: String(p.resend), app, kind: String(p.kind || ''), s: +p.ts || Date.now(), n: 0, done: false, x: p.resendX || null, p: { t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 300), g: String(p.go || ''), tg: String(p.tag || 'bell') } };
-    try { await db.collection('pushResend').doc(String(p.rid)).set(Object.assign(base, { e }), { merge: true }); } catch (err) { console.warn('rcptExpect resend', err); }
+    try {
+      if (!p.resendRun) { const cfg = await resendCfg(), steps = RS_ONLY[p.kind] ? RS_ONLY[p.kind].map(i => cfg.at[i]).filter(Boolean) : cfg.at;
+        if (cfg.on && cfg.kinds[p.kind] !== false && steps.length) { base.nx = rsNextT(cfg, base.s, steps[0], Date.now()); await db.collection('pushLog').doc(String(p.rid)).set({ nx: base.nx, rk: true }, { merge: true }).catch(() => {}); } }
+      await db.collection('pushResend').doc(String(p.rid)).set(Object.assign(base, { e }), { merge: true });
+    } catch (err) { console.warn('rcptExpect resend', err); }
     return;
   }
   const ref = db.collection('config').doc('pushtest'), up = {};
@@ -134,7 +140,7 @@ async function plogWrite(app, p, list, snaps, owner, tokens, held, exp) {
     ls.forEach((u, i) => { const sn = snaps[i], none = !sn || !sn.exists || !(sn.data().tokens || []).length;
       to[u] = { n: tokens.filter(t => owner[t] === u).length, ok: exp.filter(x => x.u === u).length, h: held.filter(x => x.uid === u).length, x: none ? 1 : 0 }; });
     exp.forEach(x => { e[app + '_' + x.k] = x.n; eu[app + '_' + x.k] = x.u; });
-    const base = p.resendRun ? { rs: FieldValue.arrayUnion(Date.now()) } : { s: +p.ts || Date.now(), app, kind: String(p.kind || ''), tg: String(p.tag || ''), t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 200), to };
+    const base = p.resendRun ? { rs: FieldValue.arrayUnion(Date.now()) } : { s: +p.ts || Date.now(), app, kind: String(p.kind || ''), tg: String(p.tag || ''), t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 200), go: String(p.go || ''), to };
     await db.collection('pushLog').doc(String(p.rid)).set(Object.assign(base, { e, eu }), { merge: true });
   } catch (err) { console.warn('plogWrite', err); }
 }
@@ -235,6 +241,7 @@ async function rsValid(r) { // ist die Sache noch offen? sonst nicht mehr nachse
     return true;
   } catch (e) { return true; }
 }
+const rsEnd = async (d, why) => { await d.ref.update({ done: true, why }); await db.collection('pushLog').doc(d.id).set({ nx: null, nw: why }, { merge: true }).catch(() => {}); };
 exports.pushNachsendenMitglieder = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 240, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
   try { const old = await db.collection('pushLog').where('s', '<', Date.now() - 14 * 864e5).limit(200).get(); await Promise.all(old.docs.map(d => d.ref.delete())); } catch (e) { console.warn('pushLog aufräumen', e); }
   const cfg = await resendCfg(), now = Date.now(), log = [];
@@ -243,13 +250,14 @@ exports.pushNachsendenMitglieder = onSchedule({ region: REGION, memory: '512MiB'
     try {
       const r = d.data(), age = (now - (+r.s || 0)) / 60000;
       const steps = RS_ONLY[r.kind] ? RS_ONLY[r.kind].map(i => cfg.at[i]).filter(Boolean) : cfg.at;
-      if (!cfg.on || cfg.kinds[r.kind] === false) { await d.ref.update({ done: true, why: 'aus' }); continue; }
-      if (age > 4320) { await d.ref.update({ done: true, why: 'abgelaufen' }); continue; }
+      if (!cfg.on || cfg.kinds[r.kind] === false) { await rsEnd(d, 'aus'); continue; }
+      if (age > 4320) { await rsEnd(d, 'abgelaufen'); continue; }
       const keys = Object.keys(r.e || {}).filter(k => k.startsWith(r.app + '_') && !(r.g || {})[k] && !(r.v || {})[k]);
-      if (!keys.length) { await d.ref.update({ done: true, why: 'quittiert' }); continue; }
-      const n = +r.n || 0; if (n >= steps.length) { await d.ref.update({ done: true, why: 'fertig' }); continue; }
+      if (!keys.length) { await rsEnd(d, 'quittiert'); continue; }
+      const n = +r.n || 0; if (n >= steps.length) { await rsEnd(d, 'fertig'); continue; }
+      { const nx = rsNextT(cfg, r.s, steps[n], now); if (r.nx !== nx) { await d.ref.update({ nx }); await db.collection('pushLog').doc(d.id).set({ nx, rk: true }, { merge: true }).catch(() => {}); } }
       const due = steps.filter(x => age >= x).length; if (due <= n || !rsHourOk(cfg, now)) continue;
-      if (!(await rsValid(r))) { await d.ref.update({ done: true, why: 'erledigt' }); continue; }
+      if (!(await rsValid(r))) { await rsEnd(d, 'erledigt'); continue; }
       const q = { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid: d.id, ts: r.s, kind: r.kind, resend: r.uid, resendRun: true, noLossWarn: true, onlyKeys: keys.map(k => k.slice(r.app.length + 1)) };
       await (r.app === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo([r.uid], q) : null) : pushTo([r.uid], q));
       await d.ref.update({ n: due, last: now }); log.push({ t: now, uid: r.uid, kind: r.kind, n: due, d: keys.length });
@@ -258,6 +266,25 @@ exports.pushNachsendenMitglieder = onSchedule({ region: REGION, memory: '512MiB'
   // erledigte Einträge nach 3 Tagen entfernen
   try { const o = await db.collection('pushResend').where('done', '==', true).limit(200).get(); await Promise.all(o.docs.filter(x => now - (+x.data().s || 0) > 3 * 864e5).map(x => x.ref.delete())); } catch (e) { console.warn('pushResend cleanup', e); }
   if (log.length) { try { const ref = db.collection('config').doc('pushresend'), cur = ((await ref.get()).data() || {}).last || []; await ref.set({ last: log.reverse().concat(cur).slice(0, 15) }, { merge: true }); } catch (e) { console.warn('pushresend last', e); } }
+});
+
+// Manuell nachsenden (Verwaltung → Push-Verlauf → „Jetzt nachsenden“): die Verwaltung trägt config/pushresend.man.<Kennung> = Zeit ein,
+// der Server sendet die Meldung noch einmal an alle Geräte, die sie nicht angezeigt haben, und entfernt den Eintrag wieder.
+exports.pushNachsendenManuell = onDocumentWritten({ ...opt, document: 'config/pushresend' }, async event => {
+  const a = event.data && event.data.after && event.data.after.data(), man = (a && a.man) || {}, ids = Object.keys(man).slice(0, 5); if (!ids.length) return;
+  const ref = event.data.after.ref;
+  for (const id of ids) {
+    try {
+      const d = await db.collection('pushLog').doc(id).get(); if (!d.exists) continue;
+      const r = d.data(), by = {};
+      Object.keys(r.e || {}).filter(k => k.startsWith(r.app + '_') && !(r.g || {})[k]).forEach(k => { const u = (r.eu || {})[k]; if (u) (by[u] = by[u] || []).push(k.slice(r.app.length + 1)); });
+      for (const u of Object.keys(by)) {
+        const q = { title: r.t, body: r.b || '', go: r.go || '', tag: r.tg || 'bell', rid: id, ts: r.s, kind: r.kind || '', resendRun: true, plog: true, noLossWarn: true, onlyKeys: by[u] };
+        await (r.app === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo([u], q) : null) : pushTo([u], q));
+      }
+    } catch (e) { console.warn('nachsendenManuell', id, e); }
+  }
+  await ref.update(Object.fromEntries(ids.map(i => ['man.' + i, FieldValue.delete()]))).catch(e => console.warn('man löschen', e));
 });
 
 exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' }, async event => {
