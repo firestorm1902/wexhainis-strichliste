@@ -4722,7 +4722,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.111.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.112.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11354,6 +11354,19 @@ function msgForm(kind) {
   setTimeout(() => { const t = $('msgText'); if (t) t.focus(); }, 50);
 }
 // Wespe: summt aus dem Senden-Knopf nach oben rechts davon
+// Titel „bricht“: zwei Hälften trennen sich an einer Zickzack-Kante, fallen weg und der Titel kommt wieder
+function titleBreak(t1) {
+  try {
+    if (!t1 || RM() || FXL()) return;
+    const r = t1.getBoundingClientRect(), cs = getComputedStyle(t1);
+    const mk = clip => { const c = document.createElement('div'); c.setAttribute('aria-hidden', 'true'); c.textContent = t1.textContent; c.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;white-space:nowrap;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;font:' + cs.font + ';color:' + cs.color + ';letter-spacing:' + cs.letterSpacing + ';text-transform:' + cs.textTransform + ';line-height:' + cs.lineHeight + ';text-shadow:' + cs.textShadow + ';clip-path:' + clip; document.body.appendChild(c); return c; };
+    const L = mk('polygon(0 0,52% 0,46% 25%,55% 50%,47% 75%,52% 100%,0 100%)'), Rr = mk('polygon(52% 0,100% 0,100% 100%,52% 100%,47% 75%,55% 50%,46% 25%)');
+    t1.style.visibility = 'hidden'; hap([30, 40, 70]);
+    const part = (el, s) => el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + s * 8 + 'px,2px) rotate(' + s * 2 + 'deg)', opacity: 1, offset: .15 }, { transform: 'translate(' + s * 26 + 'px,' + (innerHeight * .12) + 'px) rotate(' + s * 18 + 'deg)', opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+    part(L, -1); part(Rr, 1).onfinish = () => { L.remove(); Rr.remove(); };
+    setTimeout(() => { t1.style.visibility = ''; try { t1.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' }); } catch (e) {} }, 1250);
+  } catch (e) { try { t1.style.visibility = ''; } catch (x) {} }
+}
 function planeFly(b) {
   try {
     if (RM() || FXL() || !b) return;
@@ -11363,12 +11376,25 @@ function planeFly(b) {
     p.innerHTML = '<svg viewBox="0 0 76 52" width="76" height="52"><path d="M3 34L72 20L32 46Z" fill="#e4e4de"/><path d="M3 34L72 20L29 36Z" fill="#fff" stroke="#b9b9b2" stroke-width=".8" stroke-linejoin="round"/><path d="M29 36L32 46L72 20" fill="#cfcfc8" stroke="#b9b9b2" stroke-width=".8" stroke-linejoin="round"/><g transform="translate(25 3.5) scale(.82)"><g class="wg" style="transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="17" cy="8" rx="9" ry="5" fill="#fff" fill-opacity=".75" stroke="#999" stroke-width=".5" transform="rotate(-25 17 8)"/></g><g class="wg" style="transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="23" cy="7" rx="8" ry="4.5" fill="#fff" fill-opacity=".65" stroke="#999" stroke-width=".5" transform="rotate(-10 23 7)"/></g><path d="M3.5 17L-1 18.5" stroke="#111" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="14" cy="17" rx="11" ry="6.5" fill="#f5c400"/><path d="M10 11.5v11M16 11v12M21 12.2v9.6" stroke="#111" stroke-width="3"/><circle cx="27" cy="16" r="5" fill="#111"/><circle cx="33" cy="16" r="4" fill="#f5c400"/><circle cx="34.6" cy="15" r="1.3" fill="#111"/><path d="M35 12.5q3-4 5-3" stroke="#111" stroke-width="1.1" fill="none" stroke-linecap="round"/></g></svg>';
     document.body.appendChild(p);
     p.querySelectorAll('.wg').forEach((g, i) => g.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(.25)' }], { duration: 70, iterations: Infinity, direction: 'alternate', delay: i * 20 }));
-    const bell = document.getElementById('bellBtn'), br = bell && bell.offsetWidth ? bell.getBoundingClientRect() : null, sx = r.left + r.width / 2, sy = r.top + r.height / 2;
-    const tx = br ? br.left + br.width / 2 - sx : dir * W * .6, ty = br ? br.top + br.height / 2 - sy : -D, N = 12, pts = [];
-    for (let k = 0; k <= N; k++) { const u = k / N, e = u * u * (3 - 2 * u); pts.push([tx * e, ty * e + Math.sin(u * Math.PI * 2.4) * 70 * (1 - u) * (br ? 1 : 0), u]); }
-    const fr = pts.map((q, k) => { const a = pts[Math.max(0, k - 1)], c = pts[Math.min(N, k + 1)], dx = c[0] - a[0], dy = c[1] - a[1], d = Math.abs(dx) < 1 ? (tx < 0 ? -1 : 1) : (dx < 0 ? -1 : 1), rot = Math.atan2(dy, Math.max(Math.abs(dx), 1)) * 180 / Math.PI * d; return { transform: 'translate(' + q[0] + 'px,' + q[1] + 'px) rotate(' + rot + 'deg) scaleX(' + d + ') scale(' + (q[2] > .8 ? 1 - (q[2] - .8) * 3.2 : 1) + ')', opacity: q[2] > .92 ? 1 - (q[2] - .92) * 12 : 1, offset: k / N }; });
-    p.animate(fr, { duration: 4200, easing: 'linear' }).onfinish = () => p.remove();
-    if (br) setTimeout(() => { try { bell.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-22deg)' }, { transform: 'rotate(18deg)' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(8deg)' }, { transform: 'rotate(0)' }], { duration: 650 }); } catch (e) {} }, 3850);
+    const H = innerHeight, R = 64, sx = r.left + r.width / 2, sy = r.top + r.height / 2, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const cx = cl(sx, R + 12, W - R - 12), cy = cl(sy - R * 1.2, R + 12, H - R - 12);
+    const t1 = document.querySelector('#title .t1'), tr = t1 ? t1.getBoundingClientRect() : null, ok = tr && tr.width > 20 && tr.bottom > 0 && tr.top < H * .6;
+    const tx = ok ? tr.left + tr.width / 2 : cx, ty = ok ? tr.top + tr.height / 2 : -90;
+    const P0 = 700, L = 3000, C = 1900, E = 900, TOT = P0 + L + C + E, ez = u => u * u * (3 - 2 * u);
+    const pos = t => {
+      if (t < P0) { const u = ez(t / P0); return [sx + (cx - sx) * u, sy + (cy + R - sy) * u]; }
+      if (t < P0 + L) { const u = (t - P0) / L, a = (90 + 540 * (u * .75 + ez(u) * .25)) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; }
+      if (t < P0 + L + C) { const u = (t - P0 - L) / C, e = ez(u); return [cx + (tx - cx) * e + Math.sin(u * Math.PI) * 28, cy - R + (ty - cy + R) * e]; }
+      const u = (t - P0 - L - C) / E; return [tx + 50 * u * u, ty + (-110 - ty) * u * u];
+    };
+    const fr = [], dt = 50, N = Math.ceil(TOT / dt);
+    for (let k = 0; k <= N; k++) {
+      const t = Math.min(TOT, k * dt), a = pos(Math.max(0, t - dt)), b2 = pos(Math.min(TOT, t + dt)), q = pos(t), dx = b2[0] - a[0], dy = b2[1] - a[1];
+      const d = Math.abs(dx) < .5 ? (fr.length ? fr[fr.length - 1].d : 1) : dx < 0 ? -1 : 1, rot = cl(Math.atan2(dy, Math.max(Math.abs(dx), 1)) * 180 / Math.PI * d, -38, 38);
+      fr.push({ d, transform: 'translate(' + (q[0] - sx) + 'px,' + (q[1] - sy) + 'px) rotate(' + rot + 'deg) scaleX(' + d + ')', opacity: t > TOT - 250 ? (TOT - t) / 250 : 1, offset: t / TOT });
+    }
+    p.animate(fr.map(f => ({ transform: f.transform, opacity: f.opacity, offset: f.offset })), { duration: TOT, easing: 'linear' }).onfinish = () => p.remove();
+    if (ok) setTimeout(() => titleBreak(t1), P0 + L + C - 150);
   } catch (e) {}
 }
 const msgHint = k => k === 'bug' ? 'Was ist passiert? Was hast du davor gemacht?' : k === 'idea' ? 'Was können wir besser machen?' : 'Deine Nachricht';
@@ -16126,6 +16152,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.112.0', d: '2026-12-19', i: [
+    ['m', 'Nachricht senden: Die Wespe fliegt langsamer, kreist erst und fliegt dann durch den Titel, der dabei zerbricht.']
+  ] },
   { v: '2.111.1', d: '2026-12-19', i: [
     ['m', 'Unten bleibt Platz über der Menüleiste, damit „Getränk scannen“ nichts mehr verdeckt (Kontakt, Version, Datenschutz).']
   ] },
