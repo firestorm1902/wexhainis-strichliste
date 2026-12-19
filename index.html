@@ -4722,7 +4722,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.109.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.109.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8033,7 +8033,7 @@ function renderKontoCosts() {
   const bcH = bcKontoHTML();
   if (!S.myAll) return bcH + '<div class="empty">' + (S.mineLoading ? 'Lade deine Buchungen …' : 'Konnte nicht geladen werden.') + '</div>';
   const se = season(), K = kontoData(kontoPeriod);
-  let h = '<div class="row" style="margin-top:0;margin-bottom:8px"><button class="b sm' + (kontoPeriod === 'season' ? ' pri' : '') + '" data-xa="kSeason">' + se.label + '</button><button class="b sm' + (kontoPeriod === 'all' ? ' pri' : '') + '" data-xa="kAll">Alles</button><button class="b sm' + (S.mineLoading ? ' spin' : '') + '" data-xa="kRefresh">Aktualisieren</button></div>';
+  let h = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div class="mode" style="flex:1;min-width:0;flex-wrap:nowrap"><button type="button" class="' + (kontoPeriod === 'season' ? 'on' : '') + '" data-xa="kSeason" style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + se.label + '</button><button type="button" class="' + (kontoPeriod === 'all' ? 'on' : '') + '" data-xa="kAll" style="flex:0 0 auto">Alles</button></div><button class="b sm' + (S.mineLoading ? ' spin' : '') + '" data-xa="kRefresh" aria-label="Aktualisieren" title="Aktualisieren" style="flex:none;min-height:2.4rem">↻</button></div>';
   h += '<div class="kbig"><small>Kosten · ' + (kontoPeriod === 'season' ? se.label : 'Alles') + '</small><b>' + money(K.cost) + '</b><span>' + K.L.length + ' Getränke</span></div>';
   h += myPaysHTML();
   const open = (S.myReqs || []).filter(r => r.status === 'open').length;
@@ -16105,6 +16105,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.109.2', d: '2026-12-19', i: [
+    ['m', 'Kosten und Buchungen: Saison und „Alles“ als schlanke Umschaltleiste, Aktualisieren als kleiner Knopf.']
+  ] },
   { v: '2.109.1', d: '2026-12-19', i: [
     ['m', 'Anzahl und Betrag in Listen (z. B. „Nach Tag“, Übersichten) sind jetzt größer.']
   ] },
