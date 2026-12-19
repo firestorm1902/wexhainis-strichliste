@@ -1027,8 +1027,10 @@ service cloud.firestore {
     // umzcfg/main: admins = Nutzer-IDs der Umzug-Admins (pflegen Termine, melden Mitglieder ab). Setzt nur der Super-Admin.
     // umzuege/{eid}: Termin. umzSeat/{eid}_{n}: Busplatz n, gehört uid; offer = in der Tauschbörse freigegeben.
     // umzBus/{eid}_{uid}: Merker „hat einen Busplatz“ (verhindert zwei Plätze pro Person). umzSelf/{eid}_{uid}: fährt selber.
+    // Zugang zu WexUmzug: Super-Admin gibt pro Mitglied frei (users/{uid}.umz == true, Admin-App)
+    function umzActive() { return isActive() && profile().get('umz', false) == true; }
     function umzCfgP() { return /databases/$(database)/documents/umzcfg/main; }
-    function umzAdmin() { return isSuper() || (isActive() && exists(umzCfgP()) && request.auth.uid in get(umzCfgP()).data.get('admins', [])); }
+    function umzAdmin() { return isSuper() || (umzActive() && exists(umzCfgP()) && request.auth.uid in get(umzCfgP()).data.get('admins', [])); }
     function umzEv(eid) { return get(/databases/$(database)/documents/umzuege/$(eid)).data; }
     function umzBusP(eid, uid) { return /databases/$(database)/documents/umzBus/$(eid + '_' + uid); }
     function umzSelfP(eid, uid) { return /databases/$(database)/documents/umzSelf/$(eid + '_' + uid); }
@@ -1055,18 +1057,18 @@ service cloud.firestore {
     }
 
     match /umzcfg/{id} {
-      allow read: if canSee();
+      allow read: if isSuper() || umzActive();
       allow write: if isSuper();
     }
     match /umzuege/{eid} {
-      allow read: if canSee();
+      allow read: if isSuper() || umzActive();
       allow create, update: if umzAdmin() && umzEvOk(request.resource.data);
       allow delete: if umzAdmin();
     }
     match /umzSeat/{id} {
-      allow read: if canSee();
+      allow read: if isSuper() || umzActive();
       // Platz nehmen: eigener Platz, Nummer innerhalb der Buskapazität, im selben Schreibvorgang den eigenen Merker umzBus anlegen
-      allow create: if isActive() && umzSeatOk(request.resource.data, id)
+      allow create: if umzActive() && umzSeatOk(request.resource.data, id)
         && umzOpen(request.resource.data.eid)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name == profile().get('name', '')
@@ -1077,11 +1079,11 @@ service cloud.firestore {
         && !existsAfter(umzSelfP(request.resource.data.eid, request.auth.uid));
       allow update: if umzAdmin()
         // eigenen Platz in der Tauschbörse freigeben oder zurückziehen
-        || (isActive() && resource.data.uid == request.auth.uid
+        || (umzActive() && resource.data.uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'offT'])
             && request.resource.data.offer is bool)
         // freigegebenen Platz übernehmen: der bisherige Inhaber ist damit abgemeldet (sein Merker wird im selben Schreibvorgang gelöscht)
-        || (isActive() && resource.data.offer == true && resource.data.uid != request.auth.uid
+        || (umzActive() && resource.data.offer == true && resource.data.uid != request.auth.uid
             && umzOpen(resource.data.eid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT'])
             && umzSeatOk(request.resource.data, id)
@@ -1096,11 +1098,11 @@ service cloud.firestore {
             && !existsAfter(umzBusP(resource.data.eid, resource.data.uid)));
       // eigenen Platz abgeben (Merker im selben Schreibvorgang löschen)
       allow delete: if umzAdmin()
-        || (isActive() && resource.data.uid == request.auth.uid && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
+        || (umzActive() && resource.data.uid == request.auth.uid && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
     }
     match /umzBus/{id} {
-      allow read: if canSee();
-      allow create: if isActive()
+      allow read: if isSuper() || umzActive();
+      allow create: if umzActive()
         && request.resource.data.keys().hasOnly(['eid', 'uid', 'n'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.eid is string && request.resource.data.n is int
@@ -1108,13 +1110,13 @@ service cloud.firestore {
         && getAfter(umzSeatP(request.resource.data.eid, request.resource.data.n)).data.uid == request.auth.uid;
       // löschen, sobald der Platz nicht mehr dieser Person gehört (abgegeben oder übernommen)
       allow delete: if umzAdmin()
-        || (isActive() && (!existsAfter(umzSeatP(resource.data.eid, resource.data.n))
+        || (umzActive() && (!existsAfter(umzSeatP(resource.data.eid, resource.data.n))
             || getAfter(umzSeatP(resource.data.eid, resource.data.n)).data.uid != resource.data.uid));
     }
     // umzseen/{uid}: zuletzt online + genutzte App-Version (für „Versionen & Update erzwingen“ in der Admin-App)
     match /umzseen/{uid} {
       allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
-      allow create, update: if (isSuper() || isActive()) && request.auth.uid == uid
+      allow create, update: if (isSuper() || umzActive()) && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['open', 'on', 'v'])
         && request.resource.data.open == request.time
         && request.resource.data.on is bool
@@ -1122,8 +1124,8 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
     match /umzSelf/{id} {
-      allow read: if canSee();
-      allow create: if isActive()
+      allow read: if isSuper() || umzActive();
+      allow create: if umzActive()
         && request.resource.data.keys().hasOnly(['eid', 'uid', 'name', 't'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name == profile().get('name', '')
@@ -1131,7 +1133,7 @@ service cloud.firestore {
         && id == request.resource.data.eid + '_' + request.auth.uid
         && umzOpen(request.resource.data.eid)
         && !existsAfter(umzBusP(request.resource.data.eid, request.auth.uid));
-      allow delete: if umzAdmin() || (isActive() && resource.data.uid == request.auth.uid);
+      allow delete: if umzAdmin() || (umzActive() && resource.data.uid == request.auth.uid);
     }
   }
 }
