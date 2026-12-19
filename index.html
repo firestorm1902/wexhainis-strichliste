@@ -4793,7 +4793,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.126.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.127.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16582,6 +16582,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.127.0', d: '2026-12-19', i: [
+    ['m', 'Neu: Ganz oben nach unten ziehen lädt die App neu (eine Wespe zeigt, wann es reicht). Auf Unterseiten wie Konto → Passwort geht es mit einem Wisch vom linken Rand zurück.'],
+  ] },
   { v: '2.126.0', d: '2026-12-19', i: [
     ['m', 'Aktiven Reiter unten nochmal antippen scrollt weich nach oben (ist man schon oben, geht es wie bisher zur Startseite des Bereichs). „Konto“ steht jetzt ganz rechts in der Leiste. „Abmelden“, „Ablehnen“ und „Easter Eggs aus“ sind nicht mehr rot, rot bleibt für Löschen und Zurücksetzen.'],
   ] },
@@ -18045,6 +18048,95 @@ if (configured) initFirebase().catch(err => { console.error(err); S.dbError = S.
     return true;
   }
   window.wexIntro = { prime, play, store, cfg, DEF };
+})();
+</script>
+<script>
+/* ---------- Gesten: Rand-Wischen zurück, Runterziehen lädt neu ----------
+   Zurück: Auf Unterseiten (sichtbarer Zurück-Knopf .kback) vom linken Rand nach rechts wischen. Die Seite klebt am Finger,
+   ab gut einem Drittel oder mit Schwung geht es zurück, sonst federt sie zurück.
+   Neu laden: Ganz oben nach unten ziehen, eine Wespe erscheint und dreht sich; loslassen über der Schwelle lädt die App neu
+   (prüft dabei auf eine neue Version). Nicht in Fenstern, Eingabefeldern, Karten oder Spielen. */
+(function () {
+  const MAIN = 'main#v-scan, main#v-admin', BACK = '.kback', EDGE = 26, PULL = 72;
+  const AF = () => window.wexAF, R = document.documentElement;
+  const md = () => AF() ? AF().mode() : 'full';
+  const vis = el => !!el && !el.hidden && el.offsetParent !== null;
+  const main = () => [...document.querySelectorAll(MAIN)].find(vis);
+  const open = () => { try { return [...document.querySelectorAll('#egg, #modal, #ovl, .modal, #wexIntro, #introEd, #wspTest, #drawer.open, .fbov, .toppan > .card')].some(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'); } catch (e) { return false; } };
+  const noGest = el => !!(el.closest && el.closest('input, textarea, select, [contenteditable], canvas, video, iframe, .leaflet-container, .maplibregl-map, [data-nogest]'));
+  const scrolledUp = el => { for (; el && el !== document.body && el !== R; el = el.parentElement) { if (el.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true; } return false; };
+  try { R.style.overscrollBehaviorY = 'contain'; } catch (e) {}   // eingebautes Runterziehen von Chrome aus, damit nur unseres greift
+  let t = null, ind = null;
+  function indicator() {
+    if (ind) return ind;
+    ind = document.createElement('div'); ind.setAttribute('aria-hidden', 'true');
+    ind.style.cssText = 'position:fixed;left:50%;top:0;z-index:80;width:44px;height:44px;margin-left:-22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card,var(--white,#fff));box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none';
+    try { ind.innerHTML = window.wexEgg ? wexEgg.wsp('fly', false, 34) : ''; } catch (e) {}
+    document.body.appendChild(ind); return ind;
+  }
+  addEventListener('touchstart', e => {
+    t = null; if (e.touches.length !== 1 || open() || noGest(e.target)) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (x <= EDGE && BACK) {   // Zurück vom Rand
+      const b = [...document.querySelectorAll(BACK)].find(vis), m = main();
+      if (b && m) { e.stopPropagation(); t = { k: 'back', b, m, x, y, mode: '', dx: 0, tr: AF() ? AF().tracker() : null }; if (t.tr) t.tr.add(x, e.timeStamp); return; }
+    }
+    if (window.scrollY <= 0 && !scrolledUp(e.target)) { const m = main(); if (m) t = { k: 'pull', m, x, y, mode: '', dy: 0 }; }
+  }, { capture: true, passive: true });
+  addEventListener('touchmove', e => {
+    if (!t || t.mode === 'v') return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - t.x, dy = y - t.y;
+    if (!t.mode) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (t.k === 'back') t.mode = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+      else t.mode = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.4 && window.scrollY <= 0 ? 'p' : 'v';
+      if (t.mode === 'v') { t = null; return; }
+      t.m.style.willChange = 'transform';
+      if (t.k === 'back') { R.style.overflowX = 'clip'; t.m.style.boxShadow = '-10px 0 24px rgba(0,0,0,.16)'; }
+    }
+    if (e.cancelable) e.preventDefault(); e.stopPropagation();
+    if (t.k === 'back') {
+      if (t.tr) t.tr.add(x, e.timeStamp);
+      t.dx = dx > 0 ? dx : (AF() ? AF().rubber(dx, 0, 30) : 0);
+      t.m.style.transform = 'translateX(' + t.dx + 'px)';
+    } else {
+      t.dy = dy > 0 ? (AF() ? AF().rubber(dy * .8, 40, 110) : Math.min(140, dy * .5)) : 0;   // federt, zieht sich wie Gummi
+      t.m.style.transform = 'translateY(' + t.dy + 'px)';
+      const i = indicator(), top = Math.max(0, t.m.getBoundingClientRect().top - t.dy), p = Math.min(1, t.dy / PULL);
+      i.style.top = (top + t.dy / 2 - 22) + 'px'; i.style.opacity = p; i.style.transform = 'rotate(' + (t.dy * 3) + 'deg) scale(' + (.6 + .4 * p) + ')';
+      if (p >= 1 && !t.armed) { t.armed = true; try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) {} }
+      if (p < 1) t.armed = false;
+    }
+  }, { capture: true, passive: false });
+  const clean = m => { m.style.transform = ''; m.style.boxShadow = ''; m.style.willChange = ''; R.style.overflowX = ''; };
+  function end() {
+    if (!t || !t.mode || t.mode === 'v') { t = null; return; }
+    const c = t; t = null;
+    if (c.k === 'back') {
+      const w = innerWidth, v = c.tr ? c.tr.v() : 0, ok = c.dx > w * .35 || (v > .35 && c.dx > 40);
+      if (!ok || md() === 'off') {
+        if (!ok && md() !== 'off' && c.dx) { const a = AF().spring(c.m, { transform: 'translateX(' + c.dx + 'px)' }, { transform: 'none' }, { v: -v, dist: Math.abs(c.dx), response: .34 }); clean(c.m); if (a) a.onfinish = () => clean(c.m); }
+        else clean(c.m);
+        if (ok) c.b.click(); return;
+      }
+      clean(c.m);
+      const out = AF().spring(c.m, { transform: 'translateX(' + c.dx + 'px)' }, { transform: 'translateX(' + w + 'px)', opacity: .5 }, { v, dist: Math.max(1, w - c.dx), damping: 1, response: .26, fill: 'forwards' });
+      const fin = () => { try { out.cancel(); } catch (e) {} c.b.click(); try { AF().spring(c.m, { transform: 'translateX(' + (-w * .25) + 'px)', opacity: .5 }, { transform: 'none', opacity: 1 }, { response: .36 }); } catch (e) {} };
+      if (out) out.onfinish = fin; else fin();
+      return;
+    }
+    // Runterziehen
+    const i = indicator(), go = c.dy >= PULL;
+    const back = () => { clean(c.m); i.style.opacity = 0; };
+    if (!go) { if (md() !== 'off' && c.dy) { const a = AF().spring(c.m, { transform: 'translateY(' + c.dy + 'px)' }, { transform: 'none' }, { response: .32 }); clean(c.m); if (a) a.onfinish = () => {}; } back(); return; }
+    c.m.style.transition = 'transform .25s cubic-bezier(.22,1,.36,1)'; c.m.style.transform = 'translateY(' + (PULL * .75) + 'px)';
+    try { i.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 700, iterations: Infinity }); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+    let done = false; const reload = () => { if (done) return; done = true; location.reload(); };
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update && r.update()).catch(() => {}).finally(() => setTimeout(reload, 450)); else setTimeout(reload, 450); } catch (e) { setTimeout(reload, 450); }
+    setTimeout(reload, 2500);
+  }
+  addEventListener('touchend', end, { capture: true, passive: true }); addEventListener('touchcancel', end, { capture: true, passive: true });
 })();
 </script>
 </body>
