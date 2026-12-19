@@ -1370,6 +1370,13 @@ html.fx-off *,html.fx-off *::before,html.fx-off *::after{animation:none!importan
 html.fx-off .ck circle,html.fx-off .ck path{stroke-dashoffset:0!important}
 html.fx-off .tl path.td,html.fx-off .mtl path.dr,html.fx-low .tl path.td,html.fx-low .mtl path.dr{animation:none!important;stroke-dasharray:none!important;stroke-dashoffset:0!important;opacity:1!important}
 html.fx-off #rlov *,html.fx-off #rlov{animation:none!important}
+.zw{display:block;margin:0 auto 6px;color:inherit;overflow:visible}
+.zw .z{font-family:Oswald,system-ui,sans-serif;font-weight:700;fill:currentColor;opacity:0;animation:zzz 3.2s ease-in-out infinite}
+.zw .bd{transform-box:fill-box;transform-origin:50% 100%;animation:zbr 3.4s ease-in-out infinite}
+@keyframes zzz{0%{opacity:0;transform:translate(0,5px)}35%{opacity:.85}100%{opacity:0;transform:translate(6px,-12px)}}
+@keyframes zbr{50%{transform:scale(1.03,1.07)}}
+html.fx-low .zw .z{animation:none!important;opacity:.7}html.fx-low .zw .bd{animation:none!important}
+html.fx-off .zw .z{opacity:.7}
 </style>
 </head>
 <body>
@@ -4714,7 +4721,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.108.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.109.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9116,6 +9123,7 @@ async function book(pid, src) {
   F.setDoc(dref('scans', id), data).catch(err => { console.error('Buchung', err); bookRollback(day.id, pid, id, err); });
   busCostAuto(day, 'drink');
   usedInc(day.id, pid, 1);
+  try { const K = S.myAll && kontoData('season'); const n = K ? K.L.length + 1 : 0; if (n && n % 50 === 0) setTimeout(confetti, 300); } catch (e) {}
   eggsAfterBook(pid, id).catch(err => console.warn('Easter Egg', err));
   const p = P(pid), notLoaded = !((day.load || {})[pid] > 0);
   const uc = undoCfg();
@@ -13532,6 +13540,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
 // Gelöschtes fällt in einen Mülleimer: Kopie der Zeile schrumpft, kippt und fällt hinein, der Deckel klappt auf
 // Haken-Animation bei „Erledigt“, „Genehmigen“, „Freischalten“ & Co.
 function checkPop(b) {
+  hap(18);
   try {
     if (RM() || !b || b.disabled) return;
     const r = b.getBoundingClientRect(); if (!r.width) return;
@@ -13637,7 +13646,91 @@ function welcomeAnim(nameFn, readyFn) {
     }, 150);
   } catch (e) {}
 }
+// Haptik (kurzes Vibrieren; aus bei Effekte „Aus“)
+function hap(p) { try { if (fxMode() !== 'aus' && navigator.vibrate && !(typeof dndOn === 'function' && dndOn())) navigator.vibrate(p); } catch (e) {} }
+// Schlafende Wespe bei leeren Listen
+const ZW = '<svg class="zw" viewBox="0 0 84 56" width="84" height="56" aria-hidden="true"><path d="M8 51H76" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".25"/><g class="bd"><path d="M19 39L12 41" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="38" cy="38" rx="20" ry="11" fill="#f5c400"/><path d="M30 28.5v19M38 27.5v21M46 28.5v19" stroke="#111" stroke-width="4"/><ellipse cx="35" cy="28" rx="14" ry="5.5" fill="#fff" fill-opacity=".55" transform="rotate(-10 35 28)"/><circle cx="62" cy="38" r="9" fill="#111"/><path d="M57 37q2.5 3 5 0M64 37q2.5 3 5 0" stroke="#f5c400" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M66 30q4-6 8-7M62 29q1-7 4-10" stroke="#111" stroke-width="1.5" fill="none" stroke-linecap="round"/></g><text class="z" x="66" y="20" font-size="11">z</text><text class="z" x="73" y="13" font-size="14" style="animation-delay:1s">z</text><text class="z" x="79" y="5" font-size="17" style="animation-delay:2s">Z</text></svg>';
+const ZW_RE = /^(Noch (keine|nichts|niemand)|Keine |Kein |Nichts|Niemand|Alles erledigt|Gerade kein Tag|Hier ist noch|Heute noch kein)/i;
+let zwT = 0;
+function zwRun() {
+  document.querySelectorAll('.empty, p.mut, .note').forEach(e => {
+    if (e.dataset.zw || e.closest('table,.dlg,#modal,#dlg')) return;
+    const t = (e.textContent || '').trim();
+    if (!t || t.length > 170 || !ZW_RE.test(t)) return;
+    e.dataset.zw = '1'; e.insertAdjacentHTML('afterbegin', ZW); e.style.textAlign = 'center';
+  });
+}
+new MutationObserver(() => { if (zwT) return; zwT = setTimeout(() => { zwT = 0; try { zwRun(); } catch (e) {} }, 80); }).observe(document.body, { childList: true, subtree: true });
+// Wischgesten: nach links = Löschen/Entfernen, nach rechts = Erledigt/Gelesen/Genehmigen (löst den Knopf der Zeile aus, Rückfragen bleiben)
+(function () {
+  const DEL = /^(🗑️?\s*)?(Löschen|Entfernen)$/, OKB = /^(✓\s*)?(Erledigt|Gelesen|Genehmigen|Annehmen)$/, ROW = 'details.pc, .rq, .msgi, .msg, .item, li';
+  const find = (row, re) => [...row.querySelectorAll('button')].find(b => re.test(b.textContent.trim()) && !b.disabled);
+  let t = null;
+  addEventListener('touchstart', e => {
+    t = null; if (e.touches.length !== 1 || e.target.closest('input,select,textarea,[contenteditable],.dlg,#modal,#dlg,.hseg,.mode')) return;
+    let row = e.target.closest(ROW);
+    while (row && !find(row, DEL) && !find(row, OKB)) row = row.parentElement && row.parentElement.closest(ROW);
+    if (!row) return;
+    t = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, mode: '', del: find(row, DEL), ok: find(row, OKB) };
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!t || t.mode === 'v') return;
+    const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y;
+    if (!t.mode) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; t.mode = Math.abs(dx) > Math.abs(dy) * 1.6 ? 'h' : 'v'; if (t.mode === 'v') return; }
+    const b = dx < 0 ? t.del : t.ok; if (!b) { t.dx = 0; t.row.style.transform = ''; return; }
+    if (e.cancelable) e.preventDefault();
+    t.dx = Math.max(-150, Math.min(150, dx * .8));
+    const c = dx < 0 ? '224,64,47' : '43,182,115', a = Math.min(1, Math.abs(t.dx) / 90);
+    t.row.style.transition = 'none'; t.row.style.transform = 'translateX(' + t.dx + 'px)'; t.row.style.boxShadow = (dx < 0 ? 'inset -8px' : 'inset 8px') + ' 0 0 rgba(' + c + ',' + a + ')';
+  }, { passive: false });
+  const end = () => {
+    if (!t || t.mode !== 'h') { t = null; return; }
+    const { row, dx } = t, b = dx < 0 ? t.del : t.ok, go = Math.abs(dx) >= 96 && b; t = null;
+    row.style.transition = 'transform .2s ease-out, box-shadow .2s'; row.style.transform = ''; row.style.boxShadow = '';
+    setTimeout(() => { row.style.transition = ''; }, 260);
+    if (go) { hap(20); b.click(); }
+  };
+  addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', end, { passive: true });
+})();
+// Konfetti (selten: nur bei Meilensteinen)
+function confetti() {
+  try {
+    if (RM() || FXL() || !document.body) return;
+    const C = ['#f5c400', '#111', '#fff', '#e0402f', '#2bb673'], w = innerWidth, h = innerHeight;
+    for (let i = 0; i < 46; i++) {
+      const p = document.createElement('i'); p.setAttribute('aria-hidden', 'true'); const s = 6 + Math.random() * 6;
+      p.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;left:' + (w * (.15 + Math.random() * .7)) + 'px;top:' + (h * .35) + 'px;width:' + s + 'px;height:' + (s * .5) + 'px;background:' + C[i % 5] + ';border-radius:1px';
+      document.body.appendChild(p);
+      const dx = (Math.random() - .5) * w * .7, up = -(80 + Math.random() * h * .25), dn = h * .7 + Math.random() * h * .25, rot = (Math.random() - .5) * 900;
+      p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(' + dx * .5 + 'px,' + up + 'px) rotate(' + rot * .4 + 'deg)', opacity: 1, offset: .3 }, { transform: 'translate(' + dx + 'px,' + dn + 'px) rotate(' + rot + 'deg)', opacity: 0 }], { duration: 1500 + Math.random() * 900, easing: 'cubic-bezier(.3,.6,.5,1)', delay: Math.random() * 150 }).onfinish = () => p.remove();
+    }
+    hap([20, 40, 20]);
+  } catch (e) {}
+}
+// Rangliste: Zeilen gleiten an ihre neue Stelle, wenn sich Plätze tauschen
+const rkPos = new Map(); let rkSig = null;
+new MutationObserver(() => {
+  try {
+    if (!document.querySelector('.rank')) { if (rkPos.size) rkPos.clear(); return; }
+    if (RM() || FXL()) { rkPos.clear(); return; }
+    const sg = typeof viewSig === 'function' ? viewSig() : ''; if (sg !== rkSig) { rkSig = sg; rkPos.clear(); }
+    const groups = new Map(), next = new Map();
+    document.querySelectorAll('.rank').forEach(r => { const p = r.parentElement; if (!groups.has(p)) groups.set(p, []); groups.get(p).push(r); });
+    let gi = 0;
+    groups.forEach(rows => {
+      const top0 = rows[0].getBoundingClientRect().top;
+      rows.forEach(r => {
+        const nm = r.querySelector('b'), key = gi + '|' + (nm ? nm.textContent : ''), y = r.getBoundingClientRect().top - top0, old = rkPos.get(key);
+        next.set(key, y);
+        if (old != null && Math.abs(old - y) > 4 && r.animate) r.animate([{ transform: 'translateY(' + (old - y) + 'px)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      });
+      gi++;
+    });
+    rkPos.clear(); next.forEach((v, k) => rkPos.set(k, v));
+  } catch (e) {}
+}).observe(document.body, { childList: true, subtree: true });
 function binDrop(el) {
+  hap(28);
   if (FXL()) return;
   try {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -16011,6 +16104,13 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.109.0', d: '2026-12-19', i: [
+    ['m', 'Neu: schlafende Wespe bei leeren Listen und wenn kein Tag freigegeben ist.'],
+    ['m', 'Neu: kurzes Vibrieren bei Haken und Löschen (nicht bei Effekte „Aus“).'],
+    ['m', 'Neu: Wischgesten – Zeile nach links wischen löst Löschen/Entfernen aus, nach rechts Erledigt/Gelesen (Rückfragen bleiben).'],
+    ['m', 'Neu: Konfetti bei jedem 50. Getränk der Saison.'],
+    ['m', 'Neu: In Ranglisten gleiten Zeilen an ihre neue Stelle, wenn sich Plätze tauschen.']
+  ] },
   { v: '2.108.3', d: '2026-12-19', i: [
     ['a', 'Verwaltung: Anzahl und Betrag bei „Nach Person“ sind jetzt größer.']
   ] },
