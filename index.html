@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.136.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.136.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15969,6 +15969,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.136.1', d: '2026-12-19', i: [['m', 'Haken überall im gleichen Grün wie in den anderen Wex-Apps (auch im Knopf nach dem Ladekreis).']] },
   { v: '2.136.0', d: '2026-12-19', i: [['m', 'Neue Version: einheitlich in allen Wex-Apps – kurze Meldung „Neue Version wird geladen …“, dann lädt die App von selbst neu, sobald du gerade nichts eingibst (statt gelber Leiste).']] },
   { v: '2.135.0', d: '2026-12-19', i: [['m', 'Hinweise wie „E-Mail und Passwort eingeben“ zeigen ein gelbes Ausrufezeichen statt eines Hakens. Der Knopf wackelt, leere Felder werden markiert.'], ['s', 'Versionsverlauf nur noch für den Super-Admin (Schalter in den Einstellungen entfällt).']] },
   { v: '2.134.0', d: '2026-12-19', i: [['m', 'Knöpfe: Speichern & Co. zeigen einen Ladekreis und dann einen Haken, bei Fehlern wackelt der Knopf und betroffene Felder werden rot, Kopieren zeigt „Kopiert“, gesperrte Knöpfe sagen beim Antippen, warum, und Einstellungen sind federnde Schalter.']] },
@@ -16925,8 +16926,7 @@ function clRoles() { return S.isSuper ? 'mbas' : S.isAdmin ? 'mba' : S.isBoard ?
 function openChangelog() {
   const R = clRoles(), RL = { b: 'Vorstand', a: 'Admins', s: 'Super-Admin' };
   const L = CHANGELOG.map(e => Object.assign({}, e, { i: e.i.filter(x => R.includes(x[0])) })).filter(e => e.i.length);
-  let h = '<h2>🕘 Versionsverlauf</h2>' + '<div class="note" style="margin-bottom:8px">Nur für dich als Super-Admin sichtbar.</div>' +
-    '<div style="font-size:.82rem;color:var(--mu);margin-bottom:8px">Du siehst die Neuerungen für ' + ({ m: 'Mitglieder', mb: 'Mitglieder und Vorstand', mba: 'Mitglieder, Vorstand und Admins', mbas: 'alle Rollen' })[R] + '.</div>';
+  let h = '<h2>🕘 Versionsverlauf</h2>' + '<div class="wcl-n">Nur für dich als Super-Admin sichtbar.</div>';
   h += L.map(e => '<div class="clv"><div class="clh"><b>' + (e.old ? 'Version ' + esc(e.v) : 'v' + esc(e.v)) + '</b><small>' + fmtDate(e.d) + (e.old ? ' · alte Zählung' : '') + (e.v === APP_VERSION ? ' · aktuell' : '') + '</small></div><ul>' +
     e.i.map(x => '<li>' + esc(x[1]) + (x[0] !== 'm' && R.length > 1 ? ' <span class="cltag">' + RL[x[0]] + '</span>' : '') + '</li>').join('') + '</ul></div>').join('');
   openModal(h);
