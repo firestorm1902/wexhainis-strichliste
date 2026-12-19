@@ -92,8 +92,9 @@ const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (s
 // Empfangsquittung: Jeder Test-Push trägt eine Kennung (rid). Die Handys melden beim Anzeigen zurück (pushReceipt, auch nachträglich, wenn sie offline waren);
 // config/pushtest.rc.<rid> = { s gesendet, kind, e: { '<app>_<Kürzel>': Gerät }, g: { '<app>_<Kürzel>': angezeigt um } }
 const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+hooks.newRid = newRid;
 async function rcptExpect(app, p, list) {
-  if (!p.rid || !list.length) return;
+  if (!p.rid || !list.length || p.plog) return; // p.plog: allgemeiner Verlauf (pushLog), nicht der Test-Speicher
   if (p.resend) { // Meldung an ein Mitglied mit Nachsenden: eigener Speicher je Meldung (pushResend/{rid}), nicht config/pushtest
     const e = {}; list.forEach(x => { e[app + '_' + x.k] = x.n; });
     const base = p.resendRun ? {} : { uid: String(p.resend), app, kind: String(p.kind || ''), s: +p.ts || Date.now(), n: 0, done: false, x: p.resendX || null, p: { t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 300), g: String(p.go || ''), tg: String(p.tag || 'bell') } };
@@ -124,7 +125,22 @@ async function lossWarn(appName, labels) {
   } catch (e) { console.warn('lossWarn', e); }
 }
 hooks.lossWarn = lossWarn;
+// Verlauf aller Push-Meldungen an Mitglieder (pushLog/{Kennung}, nur der Super-Admin liest in WexSuperAdmin, Löschen nach 14 Tagen):
+// wer hat wann was bekommen – Geräte gesendet / angekommen (v) / angezeigt (g), zurückgehaltene („Nicht stören“) und Personen ohne Gerät
+async function plogWrite(app, p, list, snaps, owner, tokens, held, exp) {
+  if (!p.rid || p.kind === 'test' || p.noLog) return;
+  try {
+    const to = {}, e = {}, eu = {}, ls = list.slice(0, 400);
+    ls.forEach((u, i) => { const sn = snaps[i], none = !sn || !sn.exists || !(sn.data().tokens || []).length;
+      to[u] = { n: tokens.filter(t => owner[t] === u).length, ok: exp.filter(x => x.u === u).length, h: held.filter(x => x.uid === u).length, x: none ? 1 : 0 }; });
+    exp.forEach(x => { e[app + '_' + x.k] = x.n; eu[app + '_' + x.k] = x.u; });
+    const base = p.resendRun ? { rs: FieldValue.arrayUnion(Date.now()) } : { s: +p.ts || Date.now(), app, kind: String(p.kind || ''), tg: String(p.tag || ''), t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 200), to };
+    await db.collection('pushLog').doc(String(p.rid)).set(Object.assign(base, { e, eu }), { merge: true });
+  } catch (err) { console.warn('plogWrite', err); }
+}
+hooks.plogWrite = plogWrite;
 async function pushTo(uids, p) {
+  if (!p.rid && !p.noLog) p = Object.assign({}, p, { rid: newRid(), ts: Date.now(), plog: true });
   const list = [...new Set(uids)].filter(Boolean);
   const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
   // „Nicht stören“ (pro Handy): prefs/{uid}.pushDnd[Kürzel der Kennung] = Ende der Pause in ms
@@ -143,7 +159,7 @@ async function pushTo(uids, p) {
   // Empfänger (nur bei wenigen, z. B. Backup an den Super-Admin) mit Namen und Zahl der Geräte ins Protokoll
   if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
     st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
-  if (!tokens.length) return st;
+  if (!tokens.length) { await plogWrite('sl', p, list, snaps, owner, tokens, held, []); return st; }
   const data = Object.assign({ title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
   const exp = [], lostSuper = [], agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
   for (let i = 0; i < tokens.length; i += 500) {
@@ -156,7 +172,7 @@ async function pushTo(uids, p) {
       const c = r.error && r.error.code;
       const L = labOf(owner[chunk[k]], chunk[k]); (agg[L] = agg[L] || { ok: 0, stale: 0 }); if (!c) agg[L].ok++; else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') agg[L].stale++;
       if (c) st.fehler.push(c);
-      if (!c && p.rid) exp.push({ k: dKey(chunk[k]), n: L });
+      if (!c && p.rid) exp.push({ k: dKey(chunk[k]), n: L, u: owner[chunk[k]] });
       if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
         if (SUPER_UIDS.includes(owner[chunk[k]])) lostSuper.push(L);
@@ -171,7 +187,7 @@ async function pushTo(uids, p) {
     }));
   }
   await pushStatWrite('sl', agg);
-  if (p.rid) await rcptExpect('sl', p, exp);
+  if (p.rid) { await plogWrite('sl', p, list, snaps, owner, tokens, held, exp); await rcptExpect('sl', p, exp); }
   if (lostSuper.length && !p.noLossWarn) await lossWarn('Strichliste', lostSuper);
   return st;
 }
@@ -220,6 +236,7 @@ async function rsValid(r) { // ist die Sache noch offen? sonst nicht mehr nachse
   } catch (e) { return true; }
 }
 exports.pushNachsendenMitglieder = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 240, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
+  try { const old = await db.collection('pushLog').where('s', '<', Date.now() - 14 * 864e5).limit(200).get(); await Promise.all(old.docs.map(d => d.ref.delete())); } catch (e) { console.warn('pushLog aufräumen', e); }
   const cfg = await resendCfg(), now = Date.now(), log = [];
   const s = await db.collection('pushResend').where('done', '==', false).limit(400).get();
   for (const d of s.docs) {
@@ -696,6 +713,7 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
     if (b.rid === 'probe') { if ((d.probe && d.probe.dev || {})[key]) await ref.update({ ['probe.dev.' + key + '.rg']: g, ['probe.dev.' + key + '.rs']: ts }); }
     else if (d.rc && d.rc[b.rid]) await ref.update({ ['rc.' + b.rid + (b.st === 'r' ? '.v.' : '.g.') + key]: g }); // st=r: Push im Service Worker angekommen (noch vor dem Anzeigen)
     else { const rr = db.collection('pushResend').doc(String(b.rid)); if ((await rr.get()).exists) await rr.update({ [(b.st === 'r' ? 'v.' : 'g.') + key]: g }); } // Meldung mit Nachsenden
+    await db.collection('pushLog').doc(String(b.rid)).update({ [(b.st === 'r' ? 'v.' : 'g.') + key]: g }).catch(() => {}); // Verlauf
     res.json({ ok: true });
   } catch (e) { console.error('pushReceipt', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
 });

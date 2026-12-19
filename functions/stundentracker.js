@@ -54,6 +54,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   async function pushTo(uids, p) {
     const list = [...new Set(uids)].filter(Boolean);
     if (!list.length) return;
+    if (!p.rid && !p.noLog && hooks.newRid) p = Object.assign({}, p, { rid: hooks.newRid(), ts: Date.now(), plog: true });
     const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('stdPushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
     const dnd = {}; prefs.forEach(x => { if (x.exists) dnd[x.id] = x.data().stdPushDnd || {}; });
     const now = Date.now(), owner = {}, tokens = [], held = [];
@@ -74,7 +75,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     // Empfänger (nur bei wenigen, z. B. Backup an den Super-Admin) mit Namen und Zahl der Geräte ins Protokoll
     if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
       st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
-    if (!tokens.length) return st;
+    if (!tokens.length) { if (hooks.plogWrite) await hooks.plogWrite('std', p, list, snaps, owner, tokens, held, []); return st; }
     const data = Object.assign({ title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
     const exp = [], lostSuper = [], agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
     for (let i = 0; i < tokens.length; i += 500) {
@@ -86,7 +87,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
         const c = r.error && r.error.code;
         const L = labOf(owner[chunk[k]], chunk[k]); (agg[L] = agg[L] || { ok: 0, stale: 0 }); if (!c) agg[L].ok++; else if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') agg[L].stale++;
         if (c) st.fehler.push(c);
-        if (!c && p.rid) exp.push({ k: dKey(chunk[k]), n: L });
+        if (!c && p.rid) exp.push({ k: dKey(chunk[k]), n: L, u: owner[chunk[k]] });
         if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
         if (SUPER_UIDS.includes(owner[chunk[k]])) lostSuper.push(L);
@@ -101,6 +102,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
       }));
     }
     await pushStatWrite('std', agg);
+    if (p.rid && hooks.plogWrite) await hooks.plogWrite('std', p, list, snaps, owner, tokens, held, exp);
     if (p.rid && hooks.rcptExpect) await hooks.rcptExpect('std', p, exp);
     if (lostSuper.length && !p.noLossWarn && hooks.lossWarn) await hooks.lossWarn('WexStunden', lostSuper);
     return st;

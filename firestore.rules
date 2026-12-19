@@ -664,6 +664,10 @@ service cloud.firestore {
     }
     // Während „Nicht stören“ zurückgehaltene Push-Nachrichten – nur der Server (Cloud Functions) liest und schreibt
     match /stdPushHeld/{id} { allow read, write: if false; }
+    // Verlauf der Push-Meldungen an Mitglieder: schreibt nur der Server, liest nur der Super-Admin (WexSuperAdmin → Push-Tests)
+    match /pushLog/{id} { allow read: if isSuper(); allow write: if false; }
+    // Nachsende-Speicher je Meldung: nur der Server
+    match /pushResend/{id} { allow read, write: if false; }
     // Nachricht an alle: Super-Admin und Vorstand (sr = 'vorstand') schreiben, alle Freigegebenen lesen
     function stdBcOk(d) {
       return d.keys().hasOnly(['title', 'text', 'until', 't', 'by', 'byName', 'byRole'])
