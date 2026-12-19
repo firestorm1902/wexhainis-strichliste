@@ -1379,8 +1379,8 @@ html.fx-off #rlov *,html.fx-off #rlov{animation:none!important}
 html.fx-low .zw .z{animation:none!important;opacity:.7}html.fx-low .zw .bd{animation:none!important}
 html.fx-off .zw .z{opacity:.7}
 .zw .bg{display:none}
-html.batw[data-theme=dark] .zw .sg,html.batw[data-theme=dark] .zw .z,html.batw[data-theme=dark] .zw .ey{display:none!important}
-html.batw[data-theme=dark] .zw .bg{display:inline}
+html.batw[data-theme=dark] .zw .sg,html.batw[data-theme=dark] .zw .z,html.batw[data-theme=dark] .zw .ey,html.batw2 .zw .sg,html.batw2 .zw .z,html.batw2 .zw .ey{display:none!important}
+html.batw[data-theme=dark] .zw .bg,html.batw2 .zw .bg{display:inline}
 .rank.r1 b::after{content:"👑";display:inline-block;margin-left:5px;font-size:.9em;transform:rotate(-10deg);animation:crnS 4.5s ease-in-out infinite}
 @keyframes crnS{0%,84%,100%{transform:rotate(-10deg) scale(1);filter:none}90%{transform:rotate(-4deg) scale(1.25);filter:brightness(1.6) drop-shadow(0 0 4px #ffd84a)}}
 html.fx-low .rank.r1 b::after,html.fx-off .rank.r1 b::after{animation:none}
@@ -4728,7 +4728,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.115.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.115.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11390,14 +11390,14 @@ function titleBreak(t1) {
       }
     };
     // 1) Untertitel bricht zuerst
-    if (t2) { brk(t2, 2300); hap(20); }
+    if (t2) { brk(t2, 1900); hap(20); }
     // 2) kurzer Anlauf: Wexhainer wackelt, lehnt sich zurück und holt aus
-    setTimeout(() => { try { t1.animate([{ transform: 'none' }, { transform: 'translateX(-4px) rotate(-1deg)', offset: .15 }, { transform: 'translateX(4px) rotate(1deg)', offset: .3 }, { transform: 'translateX(-5px) rotate(-1.5deg)', offset: .45 }, { transform: 'translateX(-16px) scale(.97)', offset: .8 }, { transform: 'translateX(12px) scale(1.03)' }], { duration: 480, easing: 'ease-in-out' }); } catch (e) {} }, 620);
+    setTimeout(() => { try { t1.animate([{ transform: 'none' }, { transform: 'translateX(-4px) rotate(-1deg)', offset: .15 }, { transform: 'translateX(4px) rotate(1deg)', offset: .3 }, { transform: 'translateX(-5px) rotate(-1.5deg)', offset: .45 }, { transform: 'translateX(-16px) scale(.97)', offset: .8 }, { transform: 'translateX(12px) scale(1.03)' }], { duration: 440, easing: 'ease-in-out' }); } catch (e) {} }, 160);
     // 3) Wexhainer bricht mit Rums und Staub
     setTimeout(() => {
       const r = brk(t1, 1250); hap([30, 40, 70]); dust(r);
       try { const h = t1.closest('header') || t1.parentElement; h.animate([{ transform: 'none' }, { transform: 'translate(-3px,2px)', offset: .15 }, { transform: 'translate(3px,-2px)', offset: .3 }, { transform: 'translate(-2px,1px)', offset: .5 }, { transform: 'translate(1px,-1px)', offset: .75 }, { transform: 'none' }], { duration: 320 }); } catch (e) {}
-    }, 1100);
+    }, 640);
   } catch (e) { try { t1.style.visibility = ''; } catch (x) {} }
 }
 function planeFly(b) {
@@ -11430,7 +11430,7 @@ function planeFly(b) {
       fr.push({ d, transform: 'translate(' + (q[0] - sx) + 'px,' + (q[1] - sy) + 'px) rotate(' + rot + 'deg) scaleX(' + d + ')', opacity: t > TOT - 250 ? (TOT - t) / 250 : 1, offset: t / TOT });
     }
     const an = p.animate(fr.map(f => ({ transform: f.transform, opacity: f.opacity, offset: f.offset })), { duration: TOT, easing: 'linear' }); an.onfinish = () => p.remove();
-    { const tb = P0 + L + C - 120, tt = tb - 1130; let tdone = false; const poll = () => { if (!p.isConnected) return; try { if (ok && !tdone && (an.currentTime || 0) >= tt) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
+    { const tb = P0 + L + C - 120, t2e = document.querySelector('#title .t2'); let tdone = false; const nearT2 = () => { if (!t2e || (an.currentTime || 0) < P0 + L) return false; const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2, rr = t2e.getBoundingClientRect(); return Math.hypot(Math.max(rr.left - qx, 0, qx - rr.right), Math.max(rr.top - qy, 0, qy - rr.bottom)) < 34; }; const poll = () => { if (!p.isConnected) return; try { if (ok && !tdone && ((an.currentTime || 0) >= tb - 150 || nearT2())) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
       if (themeMode && !tdone && (an.currentTime || 0) >= tb) { tdone = true; themeFlip(thB); } if (typeof wakeZw === 'function') { const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2; document.querySelectorAll('svg.zw').forEach(z => { const zr = z.getBoundingClientRect(); if (zr.width && Math.hypot(qx - (zr.left + zr.width / 2), qy - (zr.top + zr.height / 2)) < 85) wakeZw(z); }); } } catch (e) {} requestAnimationFrame(poll); }; requestAnimationFrame(poll); }
   } catch (e) {}
 }
@@ -11453,6 +11453,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') msgMine();
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
+    if (text.toLowerCase().replace(/[^a-zäöüß]/g, '') === 'batman') { closeModal(); try { wexEgg.batman(); } catch (e) {} return; } // Easter Egg: keine Nachricht an den Posteingang
     if (/^(arbeitsstunden?|stundentracker|wexstunden)$/.test(text.toLowerCase().replace(/[^a-zäöüß]/g, ''))) { closeModal(); window.open('https://firestorm1902.github.io/wexhainis-stundentracker/', '_blank', 'noopener'); return; } // Stichwort: weiter zur Stunden-App, keine Nachricht
     const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
@@ -13727,7 +13728,7 @@ function themeFlip(btn) {
     try { localStorage.setItem('strichliste_theme', nx); } catch (e) {}
     applyTheme(); try { if (typeof renderThemeBtn === 'function') renderThemeBtn(); } catch (e) {}
     const zs = document.querySelectorAll('svg.zw'); zs.forEach(z => wakeZw(z, 3600));
-    setTimeout(() => { R.classList.toggle('batw', nx === 'dark'); if (nx === 'dark') zs.forEach(z => { try { z.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: .5 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' }); } catch (e) {} }); }, 900);
+    setTimeout(() => { R.classList.toggle('batw', nx === 'dark'); if (nx === 'dark') { try { wexEgg.beam(); } catch (e) {} } if (nx === 'dark') zs.forEach(z => { try { z.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: .5 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' }); } catch (e) {} }); }, 900);
   } catch (e) {}
 }
 function wakeZw(z, dur) {
@@ -13854,22 +13855,46 @@ new MutationObserver(() => {
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const HAT = '<path d="M10.5 22Q13 7 27 10.5Q22.5 14 24 22Z" fill="#d94b4b" stroke="#a52c2c" stroke-width=".7" stroke-linejoin="round"/><path d="M9.5 22.5h16" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="10.5" r="2.8" fill="#fff"/>';
   // Wespe von der Seite (schaut nach links). mode: fly | coffee | clean | sleep
-  function wsp(mode, xmas, w) {
-    const sl = mode === 'sleep', o = 'transform-box:fill-box;';
+  function wsp(mode, xmas, w, bat) {
+    const sl = mode === 'sleep', o = 'transform-box:fill-box;'; bat = !!bat && !sl;
     let s = '<svg viewBox="-14 0 86 58" width="' + (w || 86) + '" height="' + Math.round((w || 86) * 58 / 86) + '" aria-hidden="true" style="overflow:visible">';
     s += '<g class="wg" style="' + o + 'transform-origin:50% 100%"><ellipse cx="46" cy="21" rx="15" ry="6.5" fill="#fff" fill-opacity=".8" stroke="#bbb" stroke-width=".6" transform="rotate(' + (sl ? -4 : -14) + ' 46 21)"/></g>';
     s += '<path d="M66 35l7 2.5-7 2z" fill="#111"/><ellipse cx="46" cy="35" rx="20" ry="11.5" fill="#f5c400" stroke="#111" stroke-width="2"/><path d="M40 25v20M48 24.5v21M56 26v18" stroke="#111" stroke-width="4"/>';
     s += '<path d="M38 46l-2 7M46 46.5v7M54 45l2 7" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>';
-    s += '<g class="an" style="' + o + 'transform-origin:50% 100%"><path d="M14 22q-3-8-8-10M20 21q1-8 5-11" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
+    if (bat) s += '<path d="M27 33Q22 44 25 54L30 50L35 55L40 50L45 55L50 50L62 40Q46 30 27 33Z" fill="#1c1c26" stroke="#555" stroke-width=".8" stroke-linejoin="round"/><ellipse cx="42" cy="42" rx="6" ry="3.2" fill="#f5c400"/><path d="M36.5 42q2-3 3.5-1.4l2-.8 2 .8q1.5-1.6 3.5 1.4q-2-.5-3.5.8l-2-1.1-2 1.1q-1.5-1.3-3.5-.8z" fill="#111"/>';
+    else s += '<g class="an" style="' + o + 'transform-origin:50% 100%"><path d="M14 22q-3-8-8-10M20 21q1-8 5-11" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
     s += '<circle cx="18" cy="31" r="10" fill="#111"/>';
-    s += sl ? '<path d="M11.5 30q3 3 6 0" stroke="#f5c400" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : '<circle cx="14.5" cy="29.5" r="3.3" fill="#f5c400"/><circle cx="13.4" cy="29.5" r="1.3" fill="#111"/>';
+    s += sl ? '<path d="M11.5 30q3 3 6 0" stroke="#f5c400" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : bat ? '<path d="M9.5 29.5l7 1.6-7 2z" fill="#fff"/><path d="M9 25L10.5 10 16.5 19Q18.5 18.3 20.5 19L26 10 27 25Z" fill="#0b0b10" stroke="#555" stroke-width=".7" stroke-linejoin="round"/>' : '<circle cx="14.5" cy="29.5" r="3.3" fill="#f5c400"/><circle cx="13.4" cy="29.5" r="1.3" fill="#111"/>';
     if (mode === 'coffee') s += '<path d="M30 40Q18 45 5 41" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-12 34h12v7q0 5-6 5q-6 0-6-5z" fill="#f4efe4" stroke="#8a8372" stroke-width="1"/><path d="M0 36q4.5 0 4.5 3.5T0 43" stroke="#8a8372" stroke-width="1.4" fill="none"/><ellipse cx="-6" cy="34" rx="6" ry="1.6" fill="#6b4226"/><g class="st"><path d="M-9 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M-3 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>';
     if (mode === 'clean') s += '<g class="lg" style="' + o + 'transform-origin:100% 100%"><path d="M27 39Q23 31 17 21" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/></g>';
     if (sl) s += '<text class="zz" x="-8" y="14" font-size="10" font-weight="700" fill="#cfc9b8">z</text><text class="zz" x="-14" y="5" font-size="13" font-weight="700" fill="#cfc9b8">Z</text>';
-    if (sl || xmas) s += HAT;
+    if (sl || (xmas && !bat)) s += HAT;
     return s + '</svg>';
   }
+  const batOn = () => { const c = document.documentElement; return c.classList.contains('batw2') || (c.classList.contains('batw') && c.dataset.theme === 'dark'); };
   const flap = (g, ms) => { try { return g.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(.2)' }], { duration: ms, iterations: Infinity, direction: 'alternate' }); } catch (e) {} };
+  // ---- Batman: Lichtkegel mit Fledermaus-Wespen-Logo, Verwandlung per Stichwort
+  let bmN = 0;
+  function beam() {
+    if (!OK()) return;
+    const W = innerWidth, H = innerHeight, ew = Math.min(W * .8, 330), eh = ew * .56, cx = W / 2, cy = Math.max(eh / 2 + 30, H * .3), sc = ew * .5 / 100, id = 'bm' + (++bmN);
+    const BAT = 'M50 14L45 3L42 14Q36 11 28 13Q12 17 2 34Q14 29 22 35Q27 39 33 37Q39 49 50 57Q61 49 67 37Q73 39 78 35Q86 29 98 34Q88 17 72 13Q64 11 58 14L55 3Z';
+    const o = document.createElement('div'); o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:99996;pointer-events:none;overflow:hidden';
+    o.innerHTML = '<div style="position:absolute;inset:0;background:rgba(0,0,0,.45)"></div><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="position:absolute;left:0;top:0;transform-origin:50% 100%"><defs><linearGradient id="' + id + 'g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c0" stop-opacity=".05"/><stop offset="1" stop-color="#fff6c0" stop-opacity=".75"/></linearGradient><radialGradient id="' + id + 'e"><stop offset="0" stop-color="#fffbe0"/><stop offset=".72" stop-color="#ffe98a"/><stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></radialGradient><clipPath id="' + id + 'c"><path d="' + BAT + '"/></clipPath></defs>' +
+      '<polygon points="' + (cx - W * .05) + ',' + H + ' ' + (cx + W * .05) + ',' + H + ' ' + (cx + ew * .45) + ',' + cy + ' ' + (cx - ew * .45) + ',' + cy + '" fill="url(#' + id + 'g)" style="filter:blur(2px)"/>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + ew / 2 + '" ry="' + eh / 2 + '" fill="url(#' + id + 'e)"/>' +
+      '<g transform="translate(' + (cx - 50 * sc) + ',' + (cy - 30 * sc) + ') scale(' + sc + ')"><path d="' + BAT + '" fill="#0b0b10"/><g clip-path="url(#' + id + 'c)" fill="#f5c400"><rect x="0" y="27" width="100" height="4.5"/><rect x="0" y="36" width="100" height="4.5"/><rect x="0" y="45" width="100" height="4.5"/></g></g></svg>';
+    document.body.appendChild(o); hap([40, 60, 40]);
+    try { o.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: .8, offset: .3 }, { opacity: 1, offset: .38 }, { opacity: .9, offset: .55 }, { opacity: 1, offset: .62 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 2600 }).onfinish = () => o.remove(); o.querySelector('svg').animate([{ transform: 'scaleY(.25)' }, { transform: 'none' }], { duration: 450, easing: 'ease-out' }); } catch (e) { o.remove(); }
+  }
+  function batman() {
+    const c = document.documentElement, on = !c.classList.contains('batw2');
+    const zs = [...document.querySelectorAll('svg.zw')].filter(z => { const q = z.getBoundingClientRect(); return q.width && q.bottom > 0 && q.top < innerHeight; });
+    if (!on) { c.classList.remove('batw2'); zs.forEach(z => { try { wakeZw(z, 1500); } catch (e) {} }); return; }
+    zs.forEach(z => { try { wakeZw(z, 3600); } catch (e) {} });
+    beam();
+    setTimeout(() => { c.classList.add('batw2'); zs.forEach(z => { try { z.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: .5 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' }); } catch (e) {} }); if (!zs.length) cross(true); }, 800);
+  }
   // ---- Rand-Wespe: sitzt kurz am Bildschirmrand (Kaffee bis 10 Uhr, nachts schlafend, sonst Fühler putzen)
   let edge = null;
   function edgeWasp(f) {
@@ -13878,7 +13903,7 @@ new MutationObserver(() => {
     const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : h < 10 ? 'coffee' : 'clean'), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
     const el = edge = document.createElement('div'); el.setAttribute('aria-hidden', 'true');
     el.style.cssText = 'position:fixed;z-index:99990;width:86px;height:58px;top:' + Math.round(R(.22, .6) * innerHeight) + 'px;' + (side > 0 ? 'right' : 'left') + ':-6px;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))';
-    el.innerHTML = '<div style="transform:scaleX(' + side + ')">' + wsp(mode, xm || (f && f.xm)) + '</div>';
+    el.innerHTML = '<div style="transform:scaleX(' + side + ')">' + wsp(mode, xm || (f && f.xm), 86, batOn()) + '</div>';
     document.body.appendChild(el);
     const wg = el.querySelector('.wg'), fl = flap(wg, 55); let gone = false;
     const on = (sel, kf, o) => { const n = el.querySelector(sel); if (n) try { n.animate(kf, o); } catch (e) {} };
@@ -13896,10 +13921,10 @@ new MutationObserver(() => {
   const sched = first => setTimeout(() => { edgeWasp(); sched(false); }, first ? R(45000, 90000) : R(120000, 300000));
   sched(true);
   // ---- fliegende Wespe (Logo-Tipp, Schütteln, Cursor)
-  function mini(w) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));will-change:transform'; el.innerHTML = wsp('fly', false, w || 70); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
-  function cross() {
+  function mini(w, bat) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));will-change:transform'; el.innerHTML = wsp('fly', false, w || 70, bat === undefined ? batOn() : bat); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
+  function cross(bat) {
     if (!OK()) return;
-    const W = innerWidth, H = innerHeight, dir = Math.random() < .5 ? 1 : -1, y0 = R(.2, .7) * H, amp = R(30, 80), n = R(1.5, 3), el = mini(70), fr = [], N = 48, X = u => dir > 0 ? -90 + (W + 180) * u : W + 20 - (W + 180) * u, Y = u => y0 + Math.sin(u * Math.PI * 2 * n) * amp;
+    const W = innerWidth, H = innerHeight, dir = Math.random() < .5 ? 1 : -1, y0 = R(.2, .7) * H, amp = R(30, 80), n = R(1.5, 3), el = mini(70, bat), fr = [], N = 48, X = u => dir > 0 ? -90 + (W + 180) * u : W + 20 - (W + 180) * u, Y = u => y0 + Math.sin(u * Math.PI * 2 * n) * amp;
     for (let k = 0; k <= N; k++) { const u = k / N, u2 = Math.min(1, u + .02), dx = Math.abs(X(u2) - X(u)) || 1, dy = Y(u2) - Y(u); fr.push({ transform: 'translate(' + X(u) + 'px,' + Y(u) + 'px) rotate(' + cl(Math.atan2(dy, dx) * 180 / Math.PI, -35, 35) * dir + 'deg) scaleX(' + -dir + ')', offset: u }); }
     hap([15, 30, 15, 30, 15]);
     try { el.animate(fr, { duration: 3300, easing: 'linear' }).onfinish = () => el.remove(); } catch (e) { el.remove(); }
@@ -13948,7 +13973,7 @@ new MutationObserver(() => {
     if (!OK()) return;
     const b = document.createElement('div'); b.setAttribute('aria-hidden', 'true');
     b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:99992;pointer-events:none;display:flex;align-items:center;gap:8px;padding:6px 18px 6px 10px;border-radius:99px;background:#141414;color:#f5c400;border:2px solid #f5c400;font:700 1.05rem Oswald,"Arial Narrow",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap';
-    b.innerHTML = '<span style="display:block;transform:scaleX(-1);margin-right:2px">' + wsp('fly', false, 40) + '</span>Neuer Tag · ' + new Date().toLocaleDateString('de-DE', { weekday: 'long' });
+    b.innerHTML = '<span style="display:block;transform:scaleX(-1);margin-right:2px">' + wsp('fly', false, 40, batOn()) + '</span>Neuer Tag · ' + new Date().toLocaleDateString('de-DE', { weekday: 'long' });
     document.body.appendChild(b); flap(b.querySelector('.wg'), 55); hap([20, 40, 20]);
     try { b.animate([{ transform: 'translate(-50%,-90px)', opacity: 0 }, { transform: 'translate(-50%,6px)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,0)', opacity: 1, offset: .28 }, { transform: 'translate(-50%,0)', opacity: 1, offset: .86 }, { transform: 'translate(-50%,-90px)', opacity: 0 }], { duration: 3000 }).onfinish = () => b.remove(); } catch (e) { b.remove(); }
   }
@@ -13984,7 +14009,7 @@ new MutationObserver(() => {
     const crown = () => document.querySelectorAll('.rank').forEach(r => { const n = r.querySelector('.no'); r.classList.toggle('r1', !!n && n.textContent.trim() === '1'); });
     new MutationObserver(() => { clearTimeout(ct); ct = setTimeout(crown, 80); }).observe(document.body, { childList: true, subtree: true });
   } catch (e) {}
-  window.wexEgg = { edge: edgeWasp, cross, snow, shake: shakeEgg, midnight, follow, wsp };
+  window.wexEgg = { beam, batman, batOn, edge: edgeWasp, cross, snow, shake: shakeEgg, midnight, follow, wsp };
 })();
 function binDrop(el) {
   hap(28);
@@ -16361,6 +16386,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.115.1', d: '2026-12-19', i: [
+    ['m', 'Wespen-Flug: Der Titel bricht jetzt erst, wenn die Wespe dort ankommt.']
+  ] },
   { v: '2.115.0', d: '2026-12-19', i: [
     ['m', 'Neue kleine Überraschungen rund um die Wespe – schau mal genau hin.']
   ] },
