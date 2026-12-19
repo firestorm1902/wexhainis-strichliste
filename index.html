@@ -4793,7 +4793,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.125.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.125.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11505,26 +11505,41 @@ function planeFly(b) {
     const H = innerHeight, R = 52 + Math.random() * 36, sx = r.left + r.width / 2, sy = r.top + r.height / 2, cl = (v, a, b) => Math.max(a, Math.min(b, v));
     const cx = cl(sx, R + 12, W - R - 12), cy = cl(sy - R * 1.2, R + 12, H - R - 12);
     const thB = document.getElementById('themeBtn'), thR = thB && thB.offsetWidth ? thB.getBoundingClientRect() : null, themeMode = !!(thR && document.documentElement.dataset.forced !== '1' && thR.top < H * .6 && thR.bottom > 0 && Math.random() < .35);
-    const t1 = document.querySelector('#title .t1'), tr = t1 ? t1.getBoundingClientRect() : null, ok = !themeMode && tr && tr.width > 20 && tr.bottom > 0 && tr.top < H * .6;
-    const tx = themeMode ? thR.left + thR.width / 2 : ok ? tr.left + tr.width / 2 : cx, ty = themeMode ? thR.top + thR.height / 2 : ok ? tr.top + tr.height / 2 : -90;
+    // Ziel live verfolgen: Am Handy verschiebt die Tastatur die Seite beim Absenden, der Schriftzug kommt erst während des Flugs wieder ins Bild
+    const t1 = document.querySelector('#title .t1'), want = !themeMode && !!t1 && t1.getBoundingClientRect().width > 20;
+    const live = () => { const e = themeMode ? thB : (document.querySelector('#title .t1') || t1); if (!e) return null; const q = e.getBoundingClientRect(); return q.width && q.bottom > 0 && q.top < innerHeight * .6 ? [q.left + q.width / 2, q.top + q.height / 2] : null; };
+    let tgt = (themeMode || want) && live() || null, ok = !!tgt && want;
     const turns = [1, 1.5, 2, 2.5][Math.random() * 4 | 0], cw = Math.random() < .5 ? 1 : -1, sw0 = (Math.random() - .5) * 90, sw2 = (Math.random() - .5) * 110, lp = Math.random() < .4 ? 1 : 0, xo = (Math.random() - .5) * 160;
     const P0 = 700, L = 1500 + 1100 * turns, C = 1900, E = 900, TOT = P0 + L + C + E, ez = u => u * u * (3 - 2 * u);
     const ea = (90 + cw * turns * 360) * Math.PI / 180, ex = cx + R * Math.cos(ea), ey = cy + R * Math.sin(ea);
+    const T = () => tgt || [cx, -90];
     const pos = t => {
       if (t < P0) { const u = ez(t / P0); return [sx + (cx - sx) * u + Math.sin(u * Math.PI) * sw0, sy + (cy + R - sy) * u]; }
       if (t < P0 + L) { const u = (t - P0) / L, a = (90 + cw * turns * 360 * (u * .75 + ez(u) * .25)) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; }
+      const [tx, ty] = T();
       if (t < P0 + L + C) { const u = (t - P0 - L) / C, e = ez(u), w = Math.sin(u * Math.PI); return [ex + (tx - ex) * e + w * sw2 + (lp ? Math.sin(u * Math.PI * 4) * 34 * w : 0), ey + (ty - ey) * e + (lp ? (Math.cos(u * Math.PI * 4) - 1) * 14 * w : 0)]; }
       const u = (t - P0 - L - C) / E; return [tx + xo * u * u, ty + (-110 - ty) * u * u];
     };
-    const fr = [], dt = 50, N = Math.ceil(TOT / dt);
-    for (let k = 0; k <= N; k++) {
-      const t = Math.min(TOT, k * dt), a = pos(Math.max(0, t - dt)), b2 = pos(Math.min(TOT, t + dt)), q = pos(t), dx = b2[0] - a[0], dy = b2[1] - a[1];
-      const d = Math.abs(dx) < .5 ? (fr.length ? fr[fr.length - 1].d : 1) : dx < 0 ? -1 : 1, rot = cl(Math.atan2(dy, Math.max(Math.abs(dx), 1)) * 180 / Math.PI * d, -38, 38);
-      fr.push({ d, transform: 'translate(' + (q[0] - sx) + 'px,' + (q[1] - sy) + 'px) rotate(' + rot + 'deg) scaleX(' + d + ')', opacity: t > TOT - 250 ? (TOT - t) / 250 : 1, offset: t / TOT });
-    }
-    const an = p.animate(fr.map(f => ({ transform: f.transform, opacity: f.opacity, offset: f.offset })), { duration: TOT, easing: 'linear' }); an.onfinish = () => p.remove();
-    { const tb = P0 + L + C - 120, t2e = document.querySelector('#title .t2'); let tdone = false; const nearT2 = () => { if (!t2e || (an.currentTime || 0) < P0 + L) return false; const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2, rr = t2e.getBoundingClientRect(); return Math.hypot(Math.max(rr.left - qx, 0, qx - rr.right), Math.max(rr.top - qy, 0, qy - rr.bottom)) < 34; }; const poll = () => { if (!p.isConnected) return; try { if (ok && !tdone && ((an.currentTime || 0) >= tb - 150 || nearT2())) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
-      if (themeMode && !tdone && (an.currentTime || 0) >= tb) { tdone = true; themeFlip(thB); } if (typeof wakeZw === 'function') { const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2; document.querySelectorAll('svg.zw').forEach(z => { const zr = z.getBoundingClientRect(); if (zr.width && Math.hypot(qx - (zr.left + zr.width / 2), qy - (zr.top + zr.height / 2)) < 85) wakeZw(z); }); } } catch (e) {} requestAnimationFrame(poll); }; requestAnimationFrame(poll); }
+    const tb = P0 + L + C - 120, t2e = document.querySelector('#title .t2'); let tdone = false, d = 1, scrolled = false; const s0 = performance.now();
+    const nearT2 = t => { if (!t2e || t < P0 + L) return false; const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2, rr = t2e.getBoundingClientRect(); return Math.hypot(Math.max(rr.left - qx, 0, qx - rr.right), Math.max(rr.top - qy, 0, qy - rr.bottom)) < 34; };
+    const step = () => {
+      if (!p.isConnected) return;
+      const t = Math.min(TOT, performance.now() - s0);
+      try {
+        if (t < P0 + L + C - 300 && (want || themeMode)) { const v = live(); if (v) { tgt = v; if (want) ok = true; } else if (want && !scrolled && t > P0 && scrollY > 0) { scrolled = true; try { scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { scrollTo(0, 0); } } }
+        const a = pos(Math.max(0, t - 50)), b2 = pos(Math.min(TOT, t + 50)), q = pos(t), dx = b2[0] - a[0], dy = b2[1] - a[1];
+        if (Math.abs(dx) >= .5) d = dx < 0 ? -1 : 1;
+        const rot = cl(Math.atan2(dy, Math.max(Math.abs(dx), 1)) * 180 / Math.PI * d, -38, 38);
+        p.style.transform = 'translate(' + (q[0] - sx) + 'px,' + (q[1] - sy) + 'px) rotate(' + rot + 'deg) scaleX(' + d + ')';
+        p.style.opacity = t > TOT - 250 ? (TOT - t) / 250 : 1;
+        if (ok && !tdone && (t >= tb - 150 || nearT2(t))) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
+        if (themeMode && !tdone && t >= tb) { tdone = true; themeFlip(thB); }
+        if (typeof wakeZw === 'function') { const r2 = p.getBoundingClientRect(), qx = r2.left + r2.width / 2, qy = r2.top + r2.height / 2; document.querySelectorAll('svg.zw').forEach(z => { const zr = z.getBoundingClientRect(); if (zr.width && Math.hypot(qx - (zr.left + zr.width / 2), qy - (zr.top + zr.height / 2)) < 85) wakeZw(z); }); }
+      } catch (e) {}
+      if (t >= TOT) { p.remove(); return; }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   } catch (e) {}
 }
 const msgHint = k => k === 'bug' ? 'Was ist passiert? Was hast du davor gemacht?' : k === 'idea' ? 'Was können wir besser machen?' : 'Deine Nachricht';
@@ -16561,6 +16576,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.125.1', d: '2026-12-19', i: [
+    ['m', 'Nachricht senden: Die Wespe auf dem Papierflieger fliegt wieder in den Schriftzug, auch wenn die Tastatur die Seite beim Absenden verschoben hat.'],
+  ] },
   { v: '2.125.0', d: '2026-12-19', i: [
     ['m', 'Neu: Intro nach dem Anmelden. Das App-Icon schlägt zweimal mit Trommelschlag, dazu „Wexhainer“ und eine Begrüßung mit deinem Vornamen, dann fliegt die Maske auf dich zu und die App erscheint. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht. Die Texte stellt der Super-Admin in der Admin-App ein.'],
   ] },
