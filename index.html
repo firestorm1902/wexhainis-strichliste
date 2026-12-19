@@ -4747,7 +4747,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.134.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.135.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4770,7 +4770,8 @@ function toast(m, ms) { // Stapel: mehrere Meldungen übereinander, Tippen schli
   let t = $('toastStack'); if (!t) { t = document.createElement('div'); t.id = 'toastStack'; t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
   const bad = /fehler|fehlgeschlagen|nicht möglich|abgelehnt|ohne Netz|offline|falsch|stimmt nicht/i.test(m); if (bad) restoreRows();
   const it = document.createElement('div'); it.className = 'ti'; it.setAttribute('role', bad ? 'alert' : 'status');
-  if (!bad) it.insertAdjacentHTML('afterbegin', '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12.5l3.2 3.2L17 9" pathLength="1"/></svg>');
+  const hint = !bad && window.wexHint ? wexHint(m) : ''; if (hint) it.classList.add('hint');   // Hinweis („bitte … eingeben“): „!“ statt Haken
+  if (!bad) it.insertAdjacentHTML('afterbegin', hint || '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12.5l3.2 3.2L17 9" pathLength="1"/></svg>');
   const sp = document.createElement('span'); sp.textContent = m; it.append(sp);
   const gone = () => { it.classList.add('out'); setTimeout(() => it.remove(), 260); };
   it.onclick = gone; t.append(it);
@@ -11073,7 +11074,6 @@ function settingsSection() {
   let gApp = '', gVis = '', gBest = '', gUndo = '', gTd = '', gLook = '', gDemo = '', gCt = '';
   gApp += '<div class="row" style="margin:0 0 10px"><button type="button" class="b" data-txedit>Texte in der App bearbeiten</button></div>';
   gTd += tdCfgHTML();
-  gApp += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" class="wsw" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
   gDemo += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
     DEMO_TRACKS.map(t => '<label class="chk" style="margin-bottom:4px"><input type="checkbox" data-demotr="' + t[0] + '"' + (demoOff().includes(t[0]) ? '' : ' checked') + '> ' + t[1] + ' ' + t[2] + '</label>').join('');
   gCt += '<h3 class="sub3">Kontakt</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei „Konto wartet auf Freischaltung“, „gesperrt“, „keine Rechte“ und in der Hilfe.</div>' +
@@ -11126,7 +11126,7 @@ function settingsSection() {
   const uc2 = undoCfg(), tc2 = themeCfg(), dOn = DEMO_TRACKS.filter(t => !demoOff().includes(t[0])).length, ac2 = S.appCfg || {};
   const grp = (k, ico, t, st, body) => '<details class="pc setg" data-k="set' + k + '"><summary>' + GI(ico) + '<span><b>' + t + '</b><br><small>' + esc(st) + '</small></span></summary><div class="setb">' + body + '</div></details>';
   h += '<div class="setgs">' +
-    grp('app', 'phone', 'App & Updates', 'Versionsverlauf ' + (S.features && S.features.changelog === false ? 'aus' : 'an') + (ac2.force ? ' · zuletzt Update v' + (ac2.v || '?') + ' an alle' : '') + ' · Texte bearbeiten', gApp) +
+    grp('app', 'phone', 'App & Updates', 'Versionsverlauf nur für dich' + (ac2.force ? ' · zuletzt Update v' + (ac2.v || '?') + ' an alle' : '') + ' · Texte bearbeiten', gApp) +
     grp('vis', 'eye', 'Wer sieht was?', fOn + ' von ' + FEATURES.length + ' Bereichen freigegeben', gVis) +
     grp('best', 'trophy', 'Bestenliste', '„' + b.title + '“ · Top ' + b.top + ' · Gruppen ' + (b.groups ? 'an' : 'aus'), gBest) +
     grp('book', 'beer', 'Buchen & TooDruck', 'Rückgängig ' + (uc2.on ? uc2.secs + ' Sek.' : 'aus') + ' · TooDruck sperrt ' + tdLocks().length + ' Bereiche', gUndo + gTd) +
@@ -13950,9 +13950,6 @@ $('adminBody').addEventListener('change', e => {
     S.demoCfg = { off, t: Date.now() }; pubCachePut('demo', S.demoCfg); demoApply();
     fire(F.setDoc(dref('config', 'demo'), S.demoCfg), 'Übungsmodus'); logEv('system', 'Übung „' + t[2] + '“ ' + (e.target.checked ? 'eingeschaltet' : 'ausgeschaltet')); return;
   }
-  if (e.target.id !== 'clOk' || !S.isSuper) return;
-  const on = e.target.checked, F_ = Object.assign({}, S.features || {}, { changelog: on, t: Date.now() });
-  S.features = F_; fire(F.setDoc(dref('config', 'features'), F_), 'Versionsverlauf'); logEv('system', 'Versionsverlauf ' + (on ? 'eingeblendet' : 'ausgeblendet')); renderVersion();
 });
 $('adminBody').addEventListener('change', e => {
   if (e.target.id !== 'partyOk' || !S.isSuper) return;
@@ -15985,8 +15982,9 @@ function usageSection() {
 /* ---------- Versionsverlauf (Tippen auf die Versionsnummer) ----------
    Rolle je Eintrag: m = alle Mitglieder, b = Vorstand, a = Admins, s = Super-Admin.
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
-   Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
+   Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.135.0', d: '2026-12-19', i: [['m', 'Hinweise wie „E-Mail und Passwort eingeben“ zeigen ein gelbes Ausrufezeichen statt eines Hakens. Der Knopf wackelt, leere Felder werden markiert.'], ['s', 'Versionsverlauf nur noch für den Super-Admin (Schalter in den Einstellungen entfällt).']] },
   { v: '2.134.0', d: '2026-12-19', i: [['m', 'Knöpfe: Speichern & Co. zeigen einen Ladekreis und dann einen Haken, bei Fehlern wackelt der Knopf und betroffene Felder werden rot, Kopieren zeigt „Kopiert“, gesperrte Knöpfe sagen beim Antippen, warum, und Einstellungen sind federnde Schalter.']] },
   { v: '2.133.0', d: '2026-12-19', i: [['s', 'Technik: Auch Hilfsfunktionen (Wespen, Haken, Mülleimer, Effekte, Wischgesten) und das zugehörige Design kommen jetzt aus der gemeinsamen Datei aller Wexhainer-Apps.']] },
   { v: '2.132.0', d: '2026-12-19', i: [['s', 'Technik: Animationen, Gesten, Icons und Login-Intro kommen jetzt aus einer gemeinsamen Datei für alle Wexhainer-Apps.']] },
@@ -16935,13 +16933,13 @@ const CHANGELOG = [
     ['a', 'Tage anlegen, Einladen und Abgleich, Bestandswarnung, Excel-Auswertung, Benachrichtigungen.'],
     ['s', 'Historie aller Änderungen; Gruppen.'] ] }
 ];
-const clVisible = () => !!S.user && (!(S.features && S.features.changelog === false) || S.isSuper);
+const clVisible = () => !!S.user && !!S.isSuper;
 const clSeen = () => { try { return localStorage.getItem('strichliste_clseen') || ''; } catch (e) { return ''; } };
 function clRoles() { return S.isSuper ? 'mbas' : S.isAdmin ? 'mba' : S.isBoard ? 'mb' : 'm'; }
 function openChangelog() {
   const R = clRoles(), RL = { b: 'Vorstand', a: 'Admins', s: 'Super-Admin' };
   const L = CHANGELOG.map(e => Object.assign({}, e, { i: e.i.filter(x => R.includes(x[0])) })).filter(e => e.i.length);
-  let h = '<h2>🕘 Versionsverlauf</h2>' + (S.isSuper && S.features && S.features.changelog === false ? '<div class="note bad" style="margin-bottom:8px">Für alle anderen ausgeblendet (Einstellungen).</div>' : '') +
+  let h = '<h2>🕘 Versionsverlauf</h2>' + '<div class="note" style="margin-bottom:8px">Nur für dich als Super-Admin sichtbar.</div>' +
     '<div style="font-size:.82rem;color:var(--mu);margin-bottom:8px">Du siehst die Neuerungen für ' + ({ m: 'Mitglieder', mb: 'Mitglieder und Vorstand', mba: 'Mitglieder, Vorstand und Admins', mbas: 'alle Rollen' })[R] + '.</div>';
   h += L.map(e => '<div class="clv"><div class="clh"><b>' + (e.old ? 'Version ' + esc(e.v) : 'v' + esc(e.v)) + '</b><small>' + fmtDate(e.d) + (e.old ? ' · alte Zählung' : '') + (e.v === APP_VERSION ? ' · aktuell' : '') + '</small></div><ul>' +
     e.i.map(x => '<li>' + esc(x[1]) + (x[0] !== 'm' && R.length > 1 ? ' <span class="cltag">' + RL[x[0]] + '</span>' : '') + '</li>').join('') + '</ul></div>').join('');
