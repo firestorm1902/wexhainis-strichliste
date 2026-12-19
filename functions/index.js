@@ -94,6 +94,12 @@ const pst = st => ({ t: Date.now(), g: st.gesendet || 0, ok: st.ok || 0, bad: (s
 const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 async function rcptExpect(app, p, list) {
   if (!p.rid || !list.length) return;
+  if (p.resend) { // Meldung an ein Mitglied mit Nachsenden: eigener Speicher je Meldung (pushResend/{rid}), nicht config/pushtest
+    const e = {}; list.forEach(x => { e[app + '_' + x.k] = x.n; });
+    const base = p.resendRun ? {} : { uid: String(p.resend), app, kind: String(p.kind || ''), s: +p.ts || Date.now(), n: 0, done: false, x: p.resendX || null, p: { t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 300), g: String(p.go || ''), tg: String(p.tag || 'bell') } };
+    try { await db.collection('pushResend').doc(String(p.rid)).set(Object.assign(base, { e }), { merge: true }); } catch (err) { console.warn('rcptExpect resend', err); }
+    return;
+  }
   const ref = db.collection('config').doc('pushtest'), up = {};
   up['rc.' + p.rid + '.s'] = +p.ts || Date.now(); up['rc.' + p.rid + '.kind'] = String(p.kind || '');
   if (p.title) up['rc.' + p.rid + '.p'] = { t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 300), g: String(p.go || ''), tg: String(p.tag || 'bell') }; // für das erneute Senden
@@ -171,6 +177,71 @@ async function pushTo(uids, p) {
 }
 
 // 0. Neue Anmeldung wartet auf Freischaltung → Super-Admin und Admins
+
+// ---- Nachsenden an Mitglieder (ab Strichliste 2.116.0) ----
+// Wichtige Meldungen (Zahlungsaufforderung, Freischaltung, Entscheidung zum Begleichungsantrag, Stunden abgelehnt, neuer Einsatz) tragen eine Kennung.
+// Der Server merkt sich je Meldung in pushResend/{Kennung}, welche Geräte sie bekommen haben (e) und welche sie angezeigt haben (g, v).
+// Alle 5 Minuten: Geräte ohne Quittung bekommen die Meldung zu den Zeitpunkten aus config/pushresend.at (Minuten) noch einmal – nur tagsüber (from–to Uhr),
+// „Nicht stören“ gilt weiter, und es endet, sobald das Gerät quittiert, die App geöffnet wird (Signal „open“) oder die Sache erledigt ist.
+const RS_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz' };
+const RS_ONLY = { einsatz: [1] }; // Einsatz: nur der zweite Zeitpunkt (ca. 3 Std.)
+const RS_AT = [10, 180, 1440];
+async function resendCfg() {
+  try {
+    const s = await db.collection('config').doc('pushresend').get(), c = s.exists ? s.data() : {};
+    const at = Array.isArray(c.at) ? [...new Set(c.at.map(Number).filter(x => x >= 1 && x <= 4320))].sort((a, b) => a - b).slice(0, 5) : [];
+    const hh = (v, d) => (Number.isFinite(+v) && +v >= 0 && +v <= 24 && v !== null && v !== '') ? Math.round(+v) : d;
+    return { on: c.on !== false, at: at.length ? at : RS_AT, from: hh(c.from, 8), to: hh(c.to, 21), kinds: c.kinds || {} };
+  } catch (e) { return { on: true, at: RS_AT, from: 8, to: 21, kinds: {} }; }
+}
+const rsHourOk = (cfg, t) => { const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)); return cfg.from < cfg.to ? (h >= cfg.from && h < cfg.to) : (h >= cfg.from || h < cfg.to); };
+async function pushRes(app, uids, p, kind) {
+  const send = (u, q) => app === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo(u, q) : null) : pushTo(u, q);
+  const list = [...new Set(uids)].filter(Boolean), cfg = await resendCfg();
+  if (!RS_KINDS[kind] || !cfg.on || cfg.kinds[kind] === false) return send(list, p);
+  let last = null;
+  for (let i = 0; i < list.length; i += 10) await Promise.all(list.slice(i, i + 10).map(async u => { try { last = await send([u], Object.assign({}, p, { rid: newRid(), ts: Date.now(), kind, resend: u })); } catch (e) { console.warn('pushRes', kind, e); } }));
+  return list.length === 1 ? last : { gesendet: list.length };
+}
+hooks.pushRes = pushRes;
+async function rsValid(r) { // ist die Sache noch offen? sonst nicht mehr nachsenden
+  try {
+    const x = r.x || {};
+    if (r.kind === 'pay') { const s = await db.collection('payask').doc(r.uid).get(), v = s.exists && s.data(); return !!v && v.t === x.t && !v.readAt; }
+    if (r.kind === 'hours') { const s = await db.collection('stunden').doc(String(x.id || '-')).get(); return s.exists && s.data().status === 'abgelehnt'; }
+    if (r.kind === 'einsatz') {
+      const e = await db.collection('einsaetze').doc(String(x.id || '-')).get(); if (!e.exists) return false;
+      const v = e.data(); if (v.closed || v.planPub || v.done || !(+v.dl > Date.now())) return false;
+      return !(await db.collection('einsatzMeld').doc(x.id + '_' + r.uid).get()).exists;
+    }
+    if (r.kind === 'approve') { const u = await db.collection('users').doc(r.uid).get(), v = u.exists && u.data(); return !!v && v.pending !== true && !v.blocked && !v.deleted; }
+    return true;
+  } catch (e) { return true; }
+}
+exports.pushNachsendenMitglieder = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 240, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
+  const cfg = await resendCfg(), now = Date.now(), log = [];
+  const s = await db.collection('pushResend').where('done', '==', false).limit(400).get();
+  for (const d of s.docs) {
+    try {
+      const r = d.data(), age = (now - (+r.s || 0)) / 60000;
+      const steps = RS_ONLY[r.kind] ? RS_ONLY[r.kind].map(i => cfg.at[i]).filter(Boolean) : cfg.at;
+      if (!cfg.on || cfg.kinds[r.kind] === false) { await d.ref.update({ done: true, why: 'aus' }); continue; }
+      if (age > 4320) { await d.ref.update({ done: true, why: 'abgelaufen' }); continue; }
+      const keys = Object.keys(r.e || {}).filter(k => k.startsWith(r.app + '_') && !(r.g || {})[k] && !(r.v || {})[k]);
+      if (!keys.length) { await d.ref.update({ done: true, why: 'quittiert' }); continue; }
+      const n = +r.n || 0; if (n >= steps.length) { await d.ref.update({ done: true, why: 'fertig' }); continue; }
+      const due = steps.filter(x => age >= x).length; if (due <= n || !rsHourOk(cfg, now)) continue;
+      if (!(await rsValid(r))) { await d.ref.update({ done: true, why: 'erledigt' }); continue; }
+      const q = { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid: d.id, ts: r.s, kind: r.kind, resend: r.uid, resendRun: true, noLossWarn: true, onlyKeys: keys.map(k => k.slice(r.app.length + 1)) };
+      await (r.app === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo([r.uid], q) : null) : pushTo([r.uid], q));
+      await d.ref.update({ n: due, last: now }); log.push({ t: now, uid: r.uid, kind: r.kind, n: due, d: keys.length });
+    } catch (e) { console.warn('nachsendenMitglieder', d.id, e); }
+  }
+  // erledigte Einträge nach 3 Tagen entfernen
+  try { const o = await db.collection('pushResend').where('done', '==', true).limit(200).get(); await Promise.all(o.docs.filter(x => now - (+x.data().s || 0) > 3 * 864e5).map(x => x.ref.delete())); } catch (e) { console.warn('pushResend cleanup', e); }
+  if (log.length) { try { const ref = db.collection('config').doc('pushresend'), cur = ((await ref.get()).data() || {}).last || []; await ref.set({ last: log.reverse().concat(cur).slice(0, 15) }, { merge: true }); } catch (e) { console.warn('pushresend last', e); } }
+});
+
 exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' }, async event => {
   const u = event.data && event.data.data();
   if (!u || u.pending !== true) { console.log('signup: übersprungen', event.params.uid, u ? 'pending=' + u.pending : 'keine Daten'); return; }
@@ -197,7 +268,7 @@ exports.pushKontoAenderung = onDocumentUpdated({ ...opt, document: 'users/{uid}'
   const b = event.data.before.data() || {}, a = event.data.after.data() || {}, uid = event.params.uid, nm = cut(a.name, 40) || 'Ein Konto';
   const sup = SUPER_UIDS.filter(x => x !== uid);
   if (b.pending === true && a.pending !== true && !a.deleted && !a.blocked && !a.slBlock) {
-    await pushTo([uid], { title: '✅ Freigeschaltet', body: 'Du kannst jetzt Getränke buchen.', go: '', tag: 'approved:' + uid });
+    await pushRes('sl', [uid], { title: '✅ Freigeschaltet', body: 'Du kannst jetzt Getränke buchen.', go: '', tag: 'approved:' + uid }, 'approve');
   }
   const bl = x => !!(x.blocked || x.slBlock);
   if (!bl(b) && bl(a)) {
@@ -249,8 +320,8 @@ exports.pushNeuerAntrag = onDocumentCreated({ ...opt, document: 'payreq/{id}' },
 // 2. + 3. Antwort auf Antrag bzw. Storno → Mitglied
 exports.pushAntragAntwort = onDocumentUpdated({ ...opt, document: 'payreq/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid) return;
-  if (b.status === 'open' && a.status === 'ok') return pushTo([a.uid], { title: 'Begleichung gebucht ✓', body: eur(a.amt), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
-  if (b.status === 'open' && a.status === 'no') return pushTo([a.uid], { title: 'Begleichung abgelehnt', body: eur(a.amt) + (a.reason ? ' – ' + String(a.reason).slice(0, 80) : ''), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
+  if (b.status === 'open' && a.status === 'ok') return pushRes('sl', [a.uid], { title: 'Begleichung gebucht ✓', body: eur(a.amt), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status }, 'req');
+  if (b.status === 'open' && a.status === 'no') return pushRes('sl', [a.uid], { title: 'Begleichung abgelehnt', body: eur(a.amt) + (a.reason ? ' – ' + String(a.reason).slice(0, 80) : ''), go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status }, 'req');
   if (b.status === 'ok' && a.status === 'no' && a.reason === 'Zahlung storniert') return pushTo([a.uid], { title: 'Zahlung storniert', body: eur(a.amt) + ' ist wieder offen', go: 'konto', tag: 'myreq:' + event.params.id + ':' + a.status });
 });
 
@@ -259,7 +330,7 @@ exports.pushAufforderung = onDocumentWritten({ ...opt, document: 'payask/{uid}' 
   const a = event.data.after && event.data.after.data(); if (!a) return;
   const b = event.data.before && event.data.before.data();
   if (b && b.t === a.t) return; // nur echte neue Aufforderung, nicht „gelesen“-Markierung
-  await pushTo([event.params.uid], { title: '📨 Zahlungsaufforderung', body: 'Bitte ' + eur(a.amt) + ' überweisen', go: 'konto', tag: 'myask' });
+  await pushRes('sl', [event.params.uid], { title: '📨 Zahlungsaufforderung', body: 'Bitte ' + eur(a.amt) + ' überweisen', go: 'konto', tag: 'myask', resendX: { t: a.t } }, 'pay');
 });
 
 // Partymodus gestartet → alle freigeschalteten Mitglieder (außer dem, der ihn gestartet hat)
@@ -615,9 +686,15 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
     const devs = snap.data().devs || {}, h = require('crypto').createHash('sha256').update(b.s).digest('hex');
     const k = Object.keys(devs).find(x => devs[x] && devs[x].d === b.d && devs[x].h === h);
     if (!k) return res.status(403).json({ error: 'Nicht erlaubt' });
+    if (b.rid === 'open') { // App wurde geöffnet: offene Nachsende-Meldungen dieser Person in dieser App sind damit erledigt
+      const og = Math.min(+b.g || Date.now(), Date.now() + 60000), q = await db.collection('pushResend').where('uid', '==', b.u).get();
+      await Promise.all(q.docs.filter(x => { const v = x.data(); return v.app === b.app && !v.done; }).map(x => x.ref.update({ done: true, why: 'geöffnet', opened: og })));
+      return res.json({ ok: true });
+    }
     const g = Math.min(+b.g || Date.now(), Date.now() + 60000), ts = +b.ts || 0, key = b.app + '_' + k, ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {};
     if (b.rid === 'probe') { if ((d.probe && d.probe.dev || {})[key]) await ref.update({ ['probe.dev.' + key + '.rg']: g, ['probe.dev.' + key + '.rs']: ts }); }
     else if (d.rc && d.rc[b.rid]) await ref.update({ ['rc.' + b.rid + (b.st === 'r' ? '.v.' : '.g.') + key]: g }); // st=r: Push im Service Worker angekommen (noch vor dem Anzeigen)
+    else { const rr = db.collection('pushResend').doc(String(b.rid)); if ((await rr.get()).exists) await rr.update({ [(b.st === 'r' ? 'v.' : 'g.') + key]: g }); } // Meldung mit Nachsenden
     res.json({ ok: true });
   } catch (e) { console.error('pushReceipt', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
 });

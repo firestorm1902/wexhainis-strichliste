@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.128.0';
+const VERSION = 'strichliste-v2.129.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -185,5 +185,15 @@ async function wexRcpt(n, st) {
   } catch (e) {}
   return st ? undefined : wexRcptFlush();
 }
-self.addEventListener('message', e => { if (e.data === 'wex-flush') e.waitUntil(wexRcptFlush()); });
+// Signal „App geöffnet“ (höchstens alle 3 Min.): Der Server beendet damit das Nachsenden offener Meldungen an dieses Mitglied in dieser App
+async function wexOpenSignal() {
+  try {
+    const c = await caches.open('wex-diag'), sc = self.registration.scope, rr = await c.match(sc + '__renew'); if (!rr) return;
+    const g = await rr.json(); if (!g || !g.u || !g.d || !g.s || !g.p || !g.app) return;
+    const lr = await c.match(sc + '__open'), last = lr ? (+(await lr.text()) || 0) : 0; if (Date.now() - last < 3 * 60000) return;
+    await c.put(sc + '__open', new Response(String(Date.now())));
+    await fetch('https://europe-west3-' + g.p + '.cloudfunctions.net/pushReceipt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: g.app, u: g.u, d: g.d, s: g.s, rid: 'open', g: Date.now() }) });
+  } catch (e) {}
+}
+self.addEventListener('message', e => { if (e.data === 'wex-flush') e.waitUntil(wexRcptFlush().then(wexOpenSignal)); });
 

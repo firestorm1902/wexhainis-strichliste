@@ -125,7 +125,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || (b.status || 'ok') === (a.status || 'ok')) return;
     if (a.okBy && a.okBy === a.uid) return;
     if (a.status === 'ok') return pushTo([a.uid], { title: '✅ Stunden genehmigt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.okByName ? ' – von ' + cut(a.okByName, 40) : ''), go: 'list', tag: 'std-dec:' + event.params.id });
-    if (a.status === 'abgelehnt') return pushTo([a.uid], { title: '❌ Eintrag abgelehnt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.grund ? ' – ' + cut(a.grund, 100) : ''), go: 'list', tag: 'std-dec:' + event.params.id });
+    if (a.status === 'abgelehnt') { const q = { title: '❌ Eintrag abgelehnt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.grund ? ' – ' + cut(a.grund, 100) : ''), go: 'list', tag: 'std-dec:' + event.params.id, resendX: { id: event.params.id } }; return hooks.pushRes ? hooks.pushRes('std', [a.uid], q, 'hours') : pushTo([a.uid], q); }
   });
   // 3. Nachrichten an Stunden-Admins
   ex.stdPushNachricht = onDocumentCreated({ ...opt, document: 'stdmsgs/{id}' }, async event => {
@@ -166,7 +166,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     const e = event.data && event.data.data(); if (!e || e.closed || e.planPub || !(+e.dl > Date.now())) return;
     const feat = await db.collection('config').doc('stdfeat').get(); if (feat.exists && feat.data().eins === false) return;
     const dl = new Date(+e.dl).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    await pushTo((await stdUids()).filter(u => u !== e.by), { title: '🙋 Helfer gesucht: ' + cut(e.title, 50), body: dfmt(e.date) + (e.place ? ', ' + cut(e.place, 40) : '') + ' – Anmeldung bis ' + dl + ' Uhr', go: 'eins:' + event.params.id, tag: 'std-eins:' + event.params.id });
+    { const q = { title: '🙋 Helfer gesucht: ' + cut(e.title, 50), body: dfmt(e.date) + (e.place ? ', ' + cut(e.place, 40) : '') + ' – Anmeldung bis ' + dl + ' Uhr', go: 'eins:' + event.params.id, tag: 'std-eins:' + event.params.id, resendX: { id: event.params.id } }, to = (await stdUids()).filter(u => u !== e.by); await (hooks.pushRes ? hooks.pushRes('std', to, q, 'einsatz') : pushTo(to, q)); }
   });
   // 8. Nachmeldung oder abgegebene Schicht nach Veröffentlichung → Planer
   ex.stdPushNachmeldung = onDocumentWritten({ ...opt, document: 'einsatzMeld/{id}' }, async event => {
