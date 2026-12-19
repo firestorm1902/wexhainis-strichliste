@@ -4793,7 +4793,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.125.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.125.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13974,6 +13974,9 @@ new MutationObserver(() => {
   let force = false;
   const OK = () => { if (force) return !!document.body; try { return !RM() && !FXL() && !!document.body && document.visibilityState === 'visible'; } catch (e) { return false; } };
   const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  // Offenes Fenster (Easter-Egg-Popup, Dialog, Intro): zufällige Wespen warten
+  const busy = () => { try { return [...document.querySelectorAll('#egg, #modal, #ovl, .modal, #wexIntro, #introEd')].some(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none'); } catch (e) { return false; } };
+  let edgeRetry = 0;
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const HAT = '<path d="M10.5 22Q13 7 27 10.5Q22.5 14 24 22Z" fill="#d94b4b" stroke="#a52c2c" stroke-width=".7" stroke-linejoin="round"/><path d="M9.5 22.5h16" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="10.5" r="2.8" fill="#fff"/>';
   // Wespe von der Seite (schaut nach links). mode: fly | coffee | clean | sleep | beer | wave | tally
@@ -14025,7 +14028,9 @@ new MutationObserver(() => {
   // ---- Rand-Wespe: sitzt kurz am Bildschirmrand (nachts schlafend, sonst zufällig: Kaffee bis 10 Uhr, Fühler putzen, Bier ab 10 Uhr, winken mit „Dreh durch!“, Strichliste führen)
   let edge = null;
   function edgeWasp(f) {
+    if (!f && !edge && busy() && OK()) { if (edgeRetry++ < 6) setTimeout(() => edgeWasp(), 20000); return; }
     if (edge || (!f && (!OK() || typing()))) return;
+    edgeRetry = 0;
     const d = new Date(), h = d.getHours(), xm = d.getMonth() === 11;
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : pick(h < 10 ? ['coffee', 'coffee', 'clean', 'wave', 'tally'] : ['clean', 'beer', 'wave', 'tally'])), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
@@ -14038,6 +14043,7 @@ new MutationObserver(() => {
     const on = (sel, kf, o) => { const n = el.querySelector(sel); if (n) try { n.animate(kf, o); } catch (e) {} };
     const leave = () => { if (gone) return; gone = true; const ff = flap(wg, 50); try { el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + side * 150 + 'px,-60px)', opacity: 1, offset: .85 }, { transform: 'translate(' + side * 160 + 'px,-70px)', opacity: 0 }], { duration: 750, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { el.remove(); edge = null; }; } catch (e) { el.remove(); edge = null; } };
     el.__lv = leave;
+    if (!f) { const bw = setInterval(() => { if (gone || !el.isConnected) return clearInterval(bw); if (busy()) { clearInterval(bw); leave(); } }, 400); }
     try { el.animate([{ transform: 'translate(' + side * 150 + 'px,-40px)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => {
       if (fl) fl.cancel();
       if (mode === 'sleep') { el.querySelectorAll('.zz').forEach((z, i) => z.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'translateY(-8px)', opacity: 0 }], { duration: 2200, iterations: Infinity, delay: i * 700 })); }
@@ -14084,7 +14090,7 @@ new MutationObserver(() => {
   }, true);
   // ---- Dezember: ein paar Schneeflocken
   function snow() {
-    if (!OK()) return;
+    if (!OK() || (!force && busy())) return;
     const W = innerWidth, H = innerHeight;
     for (let i = 0; i < 30; i++) {
       const s = R(3, 7), d = document.createElement('i'); d.setAttribute('aria-hidden', 'true');
@@ -14096,7 +14102,7 @@ new MutationObserver(() => {
   }
   // ---- Schütteln: Wespen fliegen auseinander und sammeln sich wieder
   function shakeEgg() {
-    if (!OK()) return;
+    if (!OK() || (!force && busy())) return;
     const cx = innerWidth / 2 - 35, cy = innerHeight / 2 - 24;
     hap([20, 30, 20, 30, 20]);
     for (let i = 0; i < 7; i++) {
@@ -14114,7 +14120,7 @@ new MutationObserver(() => {
   } catch (e) {}
   // ---- Mitternacht bei geöffneter App
   function midnight() {
-    if (!OK()) return;
+    if (!OK() || (!force && busy())) return;
     const b = document.createElement('div'); b.setAttribute('aria-hidden', 'true');
     b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:99992;pointer-events:none;display:flex;align-items:center;gap:8px;padding:6px 18px 6px 10px;border-radius:99px;background:#141414;color:#f5c400;border:2px solid #f5c400;font:700 1.05rem Oswald,"Arial Narrow",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap';
     b.innerHTML = '<span style="display:block;transform:scaleX(-1);margin-right:2px">' + wsp('fly', false, 40, batOn()) + '</span>Neuer Tag · ' + new Date().toLocaleDateString('de-DE', { weekday: 'long' });
@@ -14143,7 +14149,7 @@ new MutationObserver(() => {
         pos.x = e.clientX; pos.y = e.clientY; const t = Date.now();
         if (px !== null) dist += Math.hypot(pos.x - px, pos.y - py); px = pos.x; py = pos.y;
         if (t - w0 > 8000) { w0 = t; dist = 0; }
-        if (dist > 3000 && t > cool) { dist = 0; if (OK() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
+        if (dist > 3000 && t > cool) { dist = 0; if (OK() && !busy() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
       }, { passive: true });
     }
   } catch (e) {}
@@ -16576,6 +16582,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.125.3', d: '2026-12-19', i: [
+    ['m', 'Zufällige Wespen warten, solange ein Easter-Egg-Popup oder ein anderes Fenster offen ist. Eine Rand-Wespe, die schon da sitzt, fliegt weg, sobald ein Fenster aufgeht.'],
+  ] },
   { v: '2.125.2', d: '2026-12-19', i: [
     ['m', 'Nachricht senden: Die Papierflieger-Wespe fliegt wieder ab und zu zum Hell/Dunkel-Knopf und schaltet um, auch wenn die Tastatur die Seite verschoben hat.'],
   ] },
