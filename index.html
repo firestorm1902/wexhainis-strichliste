@@ -4712,7 +4712,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.107.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.108.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13685,12 +13685,13 @@ function restoreRows() { document.querySelectorAll('.rm').forEach(el => { el.sty
 // Zahlen rollen (Odometer): nur wenn sich der Wert seit dem letzten Anzeigen geändert hat, beim ersten Mal von 0
 const odoSeen = new Map();
 function viewSig() { return [typeof extraTab === 'undefined' ? '' : extraTab, typeof kontoSub === 'undefined' ? '' : kontoSub, $('v-admin') && !$('v-admin').hidden ? 'a' : '', $('extraSec') && !$('extraSec').hidden ? 'x' : ''].join('|'); }
+function pageFade(el) { try { if (!el || RM() || !el.animate) return; el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) {} }
 let odoSig = null;
 function odoRun() {
   if (RM()) return;
   // Ansicht gewechselt (Tab, Unterseite, Admin): alle Zahlen rollen wieder neu
   const sig = viewSig();
-  if (sig !== odoSig) { odoSig = sig; odoSeen.clear(); }
+  if (sig !== odoSig) { if (odoSig !== null) pageFade(($('v-admin') && !$('v-admin').hidden) ? $('v-admin') : ($('extraSec') && !$('extraSec').hidden) ? $('extraSec') : $('v-scan')); odoSig = sig; odoSeen.clear(); }
   const SEL = '.kpi b, .tltot > span:last-child, .khero > b, .kbig > b, .wstats b, .kamt > b';
   document.querySelectorAll(SEL).forEach(b => {
     if (b.dataset.od) return;
@@ -16008,6 +16009,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.108.0', d: '2026-12-19', i: [
+    ['m', 'Beim Wechsel zwischen Bereichen blendet der Inhalt sanft ein und rutscht ein paar Pixel hoch.']
+  ] },
   { v: '2.107.1', d: '2026-12-19', i: [
     ['m', 'Rollende Zahlen: keine Lücken zwischen den Ziffern und keine verrutschten Ziffern mehr.']
   ] },
