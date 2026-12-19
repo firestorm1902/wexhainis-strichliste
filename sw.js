@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.132.0';
+const VERSION = 'strichliste-v2.133.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -87,6 +87,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Gemeinsame Bausteine (WexCore aus dem Stundentracker-Ordner): erst Netz, damit sie zur App passen; offline aus dem Cache
+  if (sameOrigin && url.pathname.indexOf('/wexhainis-stundentracker/core/') === 0) {
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => caches.match(req)));
+    return;
+  }
   // Skripte: aus dem Cache, im Hintergrund aktualisieren
   event.respondWith(
     caches.match(req).then(cached => {

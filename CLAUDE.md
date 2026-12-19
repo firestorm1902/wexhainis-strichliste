@@ -15,4 +15,9 @@ Jeder Push auf main, der `functions/` oder `firebase.json` ändert, veröffentli
 
 ## Gemeinsame Bausteine (WexCore)
 
-Bewegung, App-Gefühl (`wexAF`), Strich-Icons, Menüwechsel, Login-Intro (`wexIntro`) und Gesten liegen **nur** in `core/wex-core.js` im Repo `wexhainis-stundentracker` und werden von allen Apps per `<script src="/wexhainis-stundentracker/core/wex-core.js">` geladen. Diese App setzt davor nur ihre Einstellungen in `window.WEX_CORE`. Nicht mehr in die App zurückkopieren; Änderungen dort machen und in allen Apps testen (siehe `core/README.md`).
+Gemeinsamer Code aller Apps liegt **nur** im Ordner `core/` des Repos `wexhainis-stundentracker` (Beschreibung: `core/README.md`):
+- `wex-core.css` – gemeinsames Design (schlafende Wespe, Haken, Mülleimer, Ladeleiste, Einhand-Knopf …), per `<link>` vor dem App-CSS.
+- `wex-base.js` – Hilfsfunktionen (`fxMode`/`fxSet`/`FXL`/`RM`, `hap`, `checkPop`, `binDrop`, `collapseRow`, `lastRow`, `byeAnim`, `softReload`, `ZW`/`zwRun`, `confetti`, `planeFly`, `handMode`, `wexEgg`, Wischgesten auf Zeilen, Knopf-Rückmeldung), vor dem App-Modul geladen. Die App gibt dafür `toast` (und falls vorhanden `dndOn`, `viewSig`, `themeFlip`, `titleBreak`) über `window` frei.
+- `wex-core.js` – Bewegung, App-Gefühl (`wexAF`), Strich-Icons, Menüwechsel, Login-Intro (`wexIntro`), Gesten; Einstellungen je App in `window.WEX_CORE`.
+
+Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte `const`/`let` brechen die Seite). Änderungen im Kern abwärtskompatibel halten und in allen vier Apps testen.
