@@ -30,3 +30,4 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
   - in `firestore.rules`: eine Regel für `{app}seen`;
   - in der Admin-App: Einträge in `APPN`, `APPURL`, `APPS`, `S.seen`, `S.appCfg` und `S.liveVer`, ein Listener beim Laden und ein Zweig in `forceApp`.
 - Vorbild ist WexUmzug (`umzseen`, `config/umzapp`).
+- Neue Version und Neuladen: immer `wexUpdate({ busy })` aus `wex-base.js` nutzen (gleiche Anzeige „Neue Version wird geladen …“ und gleiches Neuladen in allen Apps), keine eigene Update-Leiste. Der Service Worker braucht `skipWaiting` + `clients.claim`.
