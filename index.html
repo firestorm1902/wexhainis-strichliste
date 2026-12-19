@@ -4793,7 +4793,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.124.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.125.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5518,7 +5518,7 @@ $('aBtn').addEventListener('click', async () => {
     S.registering = null; btn.disabled = false; renderAll();
   } else {
     btn.disabled = true;
-    try { await F.signInWithEmailAndPassword(auth, mail, pw); $('aPw').value = ''; welcomeAnim(() => S.me, () => S.meLoaded); }
+    try { (() => { try { wexIntro.prime(); } catch (e) {} })(), await F.signInWithEmailAndPassword(auth, mail, pw); $('aPw').value = ''; welcomeAnim(() => S.me, () => S.meLoaded); }
     catch (err) { toast(authMsg(err.code)); }
     btn.disabled = false;
   }
@@ -13797,6 +13797,7 @@ fxApply();
 // Anmelden: erzwungener Ladebildschirm mit Wespe, bis die App bereit ist
 function welcomeAnim(nameFn, readyFn) {
   try {
+    if (window.wexIntro && wexIntro.play({ name: nameFn, ready: readyFn, load: () => F.getDoc(F.doc(db, 'config', 'intro')).then(x => x.exists() ? x.data() : null), quiet: () => typeof dndOn === 'function' && dndOn() })) return;   // Login-Intro (Maske)
     if (RM() || fxMode() === 'aus' || !document.body) return;
     const t0 = Date.now(), min = FXL() ? 900 : 1900, o = rlOverlay(true);
     o.style.flexDirection = 'column'; o.style.gap = '20px';
@@ -16560,6 +16561,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.125.0', d: '2026-12-19', i: [
+    ['m', 'Neu: Intro nach dem Anmelden. Das App-Icon schlägt zweimal mit Trommelschlag, dazu „Wexhainer“ und eine Begrüßung mit deinem Vornamen, dann fliegt die Maske auf dich zu und die App erscheint. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht. Die Texte stellt der Super-Admin in der Admin-App ein.'],
+  ] },
   { v: '2.124.0', d: '2026-12-19', i: [
     ['m', 'Weicherer Seitenwechsel: Die neue Seite baut sich Karte für Karte auf, die Karten gleiten nacheinander herein. Das gilt auch beim Wechsel der Unter-Reiter.'],
   ] },
@@ -17909,6 +17913,102 @@ if (configured) initFirebase().catch(err => { console.error(err); S.dbError = S.
       requestAnimationFrame(() => requestAnimationFrame(enter));
     }, HOLD);
   }, true);
+})();
+</script>
+<script>
+/* ---------- Login-Intro (Maske, Ta-dum) ----------
+   Nach dem Anmelden: App-Icon schlägt zweimal (Trommelschlag), Lichtringe, Überschrift + Begrüßung,
+   dann fliegt die Maske auf einen zu und die App erscheint. Antippen überspringt.
+   Texte und An/Aus stellt der Super-Admin in der Admin-App ein (Firestore config/intro), hier zwischengespeichert. */
+(function () {
+  const ICON = 'icons/icon-512.png', KEY = 'wex_intro', F_ = ['on', 'title', 'greet', 'sub', 'drum'];
+  const DEF = { on: true, title: 'Wexhainer', greet: 'Servus, {name}!', sub: 'Schön, dass du da bist.', drum: true };
+  let ac = null, img = null;
+  const cfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {} return Object.assign({}, DEF, c); };
+  function store(d) { try { const o = {}; F_.forEach(k => { if (d && d[k] !== undefined && d[k] !== null) o[k] = d[k]; }); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+  const calm = () => { const R = document.documentElement; let rm = false; try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {} return rm || R.classList.contains('fx-off') || R.classList.contains('fx-low'); };
+  // Im Tipp auf „Anmelden“ aufrufen: Ton freischalten (iPhone) und Icon vorladen
+  function prime() {
+    try { if (!img) { img = new Image(); img.src = ICON; } } catch (e) {}
+    try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (!ac) ac = new C(); if (ac.state === 'suspended') ac.resume(); const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {}
+  }
+  // Trommelschlag: Kessel (Sinus mit fallender Tonhöhe) + Fell (kurzes Rauschen)
+  function drum(at) {
+    try {
+      if (!ac) prime(); if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      const m = ac.createDynamicsCompressor(), v = ac.createGain(); v.gain.value = .9; m.connect(v).connect(ac.destination);
+      const T0 = ac.currentTime + .02;
+      const hit = (t, f0, f1, dur, vol, nz) => {
+        [[1, 'sine'], [.5, 'triangle']].forEach(([mul, ty], k) => {
+          const o = ac.createOscillator(), g = ac.createGain(); o.type = ty;
+          o.frequency.setValueAtTime(f0 * mul, t); o.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur * .7);
+          g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * (k ? .45 : 1), t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+          o.connect(g).connect(m); o.start(t); o.stop(t + dur + .05);
+        });
+        const len = Math.floor(ac.sampleRate * .07), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = b; f.type = 'bandpass'; f.frequency.value = nz; f.Q.value = .8; g.gain.value = vol * .5;
+        n.connect(f).connect(g).connect(m); n.start(t);
+      };
+      hit(T0 + at[0], 190, 75, .38, .75, 2200);   // „Ta“
+      hit(T0 + at[1], 150, 42, 1.1, 1, 1400);     // „Dum“
+    } catch (e) {}
+  }
+  const first = n => String(n || '').trim().split(/\s+/)[0] || '';
+  const greetTxt = (g, n) => n ? String(g).split('{name}').join(n) : String(g).replace(/,?\s*\{name\}/g, '').replace(/\s+([!?.])/g, '$1');
+  /* o: { name(), ready(), load() → Promise<Daten|null>, quiet(), preview, cfg } – gibt false zurück, wenn nichts gezeigt wird */
+  function play(o) {
+    o = o || {};
+    let c = o.cfg ? Object.assign({}, DEF, o.cfg) : cfg();
+    if (!o.preview && (calm() || c.on === false || !document.body)) return false;
+    if (document.getElementById('wexIntro')) return true;
+    const t0 = performance.now(), Y = 'top:42%';
+    const el = document.createElement('div'); el.id = 'wexIntro'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'Willkommen');
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;background:radial-gradient(circle at 50% 42%,#2a2410,#0d0d0d 62%)';
+    const ring = d => '<div class="ir" style="position:absolute;inset:0;border-radius:40px;border:3px solid #f5c400;opacity:0"></div>';
+    el.innerHTML = '<div class="ib" style="position:absolute;left:50%;' + Y + ';width:156px;height:156px;margin:-78px 0 0 -78px">' + ring() + ring() +
+      '<div class="i0" style="position:absolute;inset:0"><div class="i1" style="position:absolute;inset:0;opacity:0"><div class="i2" style="position:absolute;inset:0">' +
+      '<img src="' + ICON + '" alt="" style="width:156px;height:156px;border-radius:36px;display:block;box-shadow:0 0 60px rgba(245,196,0,.45)"></div></div></div></div>' +
+      '<div class="it" style="position:absolute;left:0;right:0;top:calc(42% + 100px);text-align:center;padding:0 20px;font:700 40px/1.05 Oswald,\'Arial Narrow\',system-ui,sans-serif;letter-spacing:.02em;color:#f5c400;text-shadow:0 0 22px rgba(245,196,0,.45);opacity:0"></div>' +
+      '<div class="ig" style="position:absolute;left:0;right:0;top:calc(42% + 152px);text-align:center;padding:0 20px;opacity:0"><div class="ig1" style="font:600 22px/1.2 system-ui,-apple-system,sans-serif;color:#fff"></div><div class="ig2" style="font:400 15px/1.3 system-ui,-apple-system,sans-serif;color:#d8d2bf;margin-top:4px"></div></div>' +
+      '<div class="if" style="position:absolute;inset:0;background:#fff6c8;opacity:0;pointer-events:none"></div>';
+    document.body.appendChild(el);
+    const q = s => el.querySelector(s), A = (s, kf, op) => { const n = typeof s === 'string' ? q(s) : s; try { return n.animate(kf, op); } catch (e) { return null; } };
+    const nm = () => { try { return first(o.name && o.name()); } catch (e) { return ''; } };
+    const fill = () => { q('.it').textContent = c.title || ''; q('.ig1').textContent = greetTxt(c.greet || '', nm()); q('.ig2').textContent = c.sub || ''; };
+    fill();
+    if (!o.preview && o.load) { try { Promise.resolve(o.load()).then(d => { if (d) { store(d); if (performance.now() - t0 < 1250) { c = Object.assign({}, DEF, d); fill(); } } }).catch(() => {}); } catch (e) {} }
+    let quiet = false; try { quiet = !!(o.quiet && o.quiet()); } catch (e) {}
+    if (c.drum !== false && !quiet) drum([.95, 1.29]);
+    A('.i1', [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 550, delay: 200, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'forwards' });
+    const beat = [{ transform: 'none' }, { transform: 'scale(1.15)', offset: .3 }, { transform: 'scale(.97)', offset: .6 }, { transform: 'none' }];
+    A('.i2', beat, { duration: 340, delay: 950 }); A('.i2', beat, { duration: 380, delay: 1290 });
+    el.querySelectorAll('.ir').forEach((r, i) => A(r, [{ opacity: .9, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(2.15)' }], { duration: 900, delay: i ? 1290 : 950, easing: 'ease-out' }));
+    try { if (navigator.vibrate && !quiet) setTimeout(() => navigator.vibrate([18, 300, 30]), 950); } catch (e) {}
+    A('.it', [{ opacity: 0, transform: 'scale(.7)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 500, delay: 1290, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'forwards' });
+    A('.ig', [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 1600, fill: 'forwards' });
+    const nt = setInterval(fill, 300);
+    let done = false, pulse = null;
+    const finish = fast => {
+      if (done) return; done = true; clearInterval(nt); clearInterval(wt); if (pulse) pulse.cancel(); fill();
+      const d = fast ? 380 : 750;
+      A('.i0', [{ transform: 'none', opacity: 1, filter: 'none' }, { transform: 'scale(12)', opacity: 0, filter: 'blur(4px)' }], { duration: d, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' });
+      A('.it', [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: d * .6, fill: 'forwards' }); A('.ig', [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: d * .6, fill: 'forwards' });
+      A('.if', [{ opacity: 0 }, { opacity: .9, offset: .3 }, { opacity: 0 }], { duration: 600, delay: d * .45 });
+      const out = A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: d * .55, fill: 'forwards' });
+      setTimeout(() => el.remove(), d * .55 + 460); if (out) out.onfinish = () => el.remove();
+    };
+    // Weiter, sobald die App bereit ist (frühestens nach 2,3 s, spätestens nach 9 s); solange pulsiert die Maske leicht
+    const wt = setInterval(() => {
+      const t = performance.now() - t0; let ok = true; try { ok = o.preview || !o.ready || !!o.ready(); } catch (e) {}
+      if ((ok && t >= 2300) || t > 9000) finish(false);
+      else if (t >= 2300 && !pulse) pulse = A('.i2', [{ transform: 'none' }, { transform: 'scale(1.05)' }], { duration: 700, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+    }, 100);
+    el.addEventListener('click', () => { if (performance.now() - t0 > 400) finish(true); });
+    return true;
+  }
+  window.wexIntro = { prime, play, store, cfg, DEF };
 })();
 </script>
 </body>
