@@ -4728,7 +4728,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.115.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.115.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13872,6 +13872,8 @@ new MutationObserver(() => {
     return s + '</svg>';
   }
   const batOn = () => { const c = document.documentElement; return c.classList.contains('batw2') || (c.classList.contains('batw') && c.dataset.theme === 'dark'); };
+  const dk = () => { try { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } };
+  const FLT = () => dk() ? 'drop-shadow(0 0 1.3px #fff) drop-shadow(0 0 1px #f1ede2)' : 'drop-shadow(0 2px 3px rgba(0,0,0,.35))';
   const flap = (g, ms) => { try { return g.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(.2)' }], { duration: ms, iterations: Infinity, direction: 'alternate' }); } catch (e) {} };
   // ---- Batman: Lichtkegel mit Fledermaus-Wespen-Logo, Verwandlung per Stichwort
   let bmN = 0;
@@ -13902,7 +13904,7 @@ new MutationObserver(() => {
     const d = new Date(), h = d.getHours(), xm = d.getMonth() === 11;
     const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : h < 10 ? 'coffee' : 'clean'), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
     const el = edge = document.createElement('div'); el.setAttribute('aria-hidden', 'true');
-    el.style.cssText = 'position:fixed;z-index:99990;width:86px;height:58px;top:' + Math.round(R(.22, .6) * innerHeight) + 'px;' + (side > 0 ? 'right' : 'left') + ':-6px;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))';
+    el.style.cssText = 'position:fixed;z-index:99990;width:86px;height:58px;top:' + Math.round(R(.22, .6) * innerHeight) + 'px;' + (side > 0 ? 'right' : 'left') + ':-6px;cursor:pointer;touch-action:manipulation;filter:' + FLT();
     el.innerHTML = '<div style="transform:scaleX(' + side + ')">' + wsp(mode, xm || (f && f.xm), 86, batOn()) + '</div>';
     document.body.appendChild(el);
     const wg = el.querySelector('.wg'), fl = flap(wg, 55); let gone = false;
@@ -13933,7 +13935,7 @@ new MutationObserver(() => {
   let hid = 0;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hid = Date.now(); else if (hid && Date.now() - hid > 600000) { hid = 0; opened(); } });
   // ---- fliegende Wespe (Logo-Tipp, Schütteln, Cursor)
-  function mini(w, bat) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));will-change:transform'; el.innerHTML = wsp('fly', false, w || 70, bat === undefined ? batOn() : bat); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
+  function mini(w, bat) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;will-change:transform;filter:' + FLT(); el.innerHTML = wsp('fly', false, w || 70, bat === undefined ? batOn() : bat); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
   function cross(bat) {
     if (!OK()) return;
     const W = innerWidth, H = innerHeight, dir = Math.random() < .5 ? 1 : -1, y0 = R(.2, .7) * H, amp = R(30, 80), n = R(1.5, 3), el = mini(70, bat), fr = [], N = 48, X = u => dir > 0 ? -90 + (W + 180) * u : W + 20 - (W + 180) * u, Y = u => y0 + Math.sin(u * Math.PI * 2 * n) * amp;
@@ -16397,6 +16399,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.115.4', d: '2026-12-19', i: [
+    ['m', 'Rand-Wespe im Dunkelmodus besser sichtbar.']
+  ] },
   { v: '2.115.3', d: '2026-12-19', i: [
     ['m', 'Schneeflocken im Dezember wieder entfernt.']
   ] },
