@@ -21,3 +21,12 @@ Gemeinsamer Code aller Apps liegt **nur** im Ordner `core/` des Repos `wexhainis
 - `wex-core.js` – Bewegung, App-Gefühl (`wexAF`), Strich-Icons, Menüwechsel, Login-Intro (`wexIntro`), Gesten; Einstellungen je App in `window.WEX_CORE`.
 
 Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte `const`/`let` brechen die Seite). Änderungen im Kern abwärtskompatibel halten und in allen vier Apps testen.
+
+## Versionen, Verlauf und neue Apps (gilt für jede Wex-App)
+
+- Jede App hat eine sichtbare Versionsnummer (`APP_VERSION`) und einen Versionsverlauf (`CHANGELOG`, neueste Version oben). Bei jeder Änderung einen Eintrag ergänzen. Den Verlauf sieht nur der Super-Admin (Tippen auf die Versionsnummer).
+- Jede neue App muss in der Admin-App (`wexhainis-admin`) unter „Versionen & Update erzwingen“ erscheinen. Dafür braucht es:
+  - in der neuen App: `{app}seen/{uid}` mit `{ open: serverTimestamp, on, v: APP_VERSION }` schreiben und `config/{app}app.force` beobachten (bei Änderung neu laden);
+  - in `firestore.rules`: eine Regel für `{app}seen`;
+  - in der Admin-App: Einträge in `APPN`, `APPURL`, `APPS`, `S.seen`, `S.appCfg` und `S.liveVer`, ein Listener beim Laden und ein Zweig in `forceApp`.
+- Vorbild ist WexUmzug (`umzseen`, `config/umzapp`).

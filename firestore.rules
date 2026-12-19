@@ -1111,6 +1111,16 @@ service cloud.firestore {
         || (isActive() && (!existsAfter(umzSeatP(resource.data.eid, resource.data.n))
             || getAfter(umzSeatP(resource.data.eid, resource.data.n)).data.uid != resource.data.uid));
     }
+    // umzseen/{uid}: zuletzt online + genutzte App-Version (für „Versionen & Update erzwingen“ in der Admin-App)
+    match /umzseen/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if (isSuper() || isActive()) && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['open', 'on', 'v'])
+        && request.resource.data.open == request.time
+        && request.resource.data.on is bool
+        && request.resource.data.v is string && request.resource.data.v.size() <= 20;
+      allow delete: if isSuper();
+    }
     match /umzSelf/{id} {
       allow read: if canSee();
       allow create: if isActive()
