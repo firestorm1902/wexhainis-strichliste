@@ -1381,6 +1381,9 @@ html.fx-off .zw .z{opacity:.7}
 .zw .bg{display:none}
 html.batw[data-theme=dark] .zw .sg,html.batw[data-theme=dark] .zw .z,html.batw[data-theme=dark] .zw .ey{display:none!important}
 html.batw[data-theme=dark] .zw .bg{display:inline}
+.rank.r1 b::after{content:"👑";display:inline-block;margin-left:5px;font-size:.9em;transform:rotate(-10deg);animation:crnS 4.5s ease-in-out infinite}
+@keyframes crnS{0%,84%,100%{transform:rotate(-10deg) scale(1);filter:none}90%{transform:rotate(-4deg) scale(1.25);filter:brightness(1.6) drop-shadow(0 0 4px #ffd84a)}}
+html.fx-low .rank.r1 b::after,html.fx-off .rank.r1 b::after{animation:none}
 </style>
 </head>
 <body>
@@ -4725,7 +4728,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.114.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.115.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13844,6 +13847,145 @@ new MutationObserver(() => {
     }, 900);
   }, true);
 })();
+/* ---------- Kleine Überraschungen: Logo-Tipp, Rand-Wespe, Schnee, Schütteln, Mitternacht, Cursor-Wespe, Krone ---------- */
+(function () {
+  const OK = () => { try { return !RM() && !FXL() && !!document.body && document.visibilityState === 'visible'; } catch (e) { return false; } };
+  const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  const HAT = '<path d="M10.5 22Q13 7 27 10.5Q22.5 14 24 22Z" fill="#d94b4b" stroke="#a52c2c" stroke-width=".7" stroke-linejoin="round"/><path d="M9.5 22.5h16" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="10.5" r="2.8" fill="#fff"/>';
+  // Wespe von der Seite (schaut nach links). mode: fly | coffee | clean | sleep
+  function wsp(mode, xmas, w) {
+    const sl = mode === 'sleep', o = 'transform-box:fill-box;';
+    let s = '<svg viewBox="-14 0 86 58" width="' + (w || 86) + '" height="' + Math.round((w || 86) * 58 / 86) + '" aria-hidden="true" style="overflow:visible">';
+    s += '<g class="wg" style="' + o + 'transform-origin:50% 100%"><ellipse cx="46" cy="21" rx="15" ry="6.5" fill="#fff" fill-opacity=".8" stroke="#bbb" stroke-width=".6" transform="rotate(' + (sl ? -4 : -14) + ' 46 21)"/></g>';
+    s += '<path d="M66 35l7 2.5-7 2z" fill="#111"/><ellipse cx="46" cy="35" rx="20" ry="11.5" fill="#f5c400" stroke="#111" stroke-width="2"/><path d="M40 25v20M48 24.5v21M56 26v18" stroke="#111" stroke-width="4"/>';
+    s += '<path d="M38 46l-2 7M46 46.5v7M54 45l2 7" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>';
+    s += '<g class="an" style="' + o + 'transform-origin:50% 100%"><path d="M14 22q-3-8-8-10M20 21q1-8 5-11" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
+    s += '<circle cx="18" cy="31" r="10" fill="#111"/>';
+    s += sl ? '<path d="M11.5 30q3 3 6 0" stroke="#f5c400" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : '<circle cx="14.5" cy="29.5" r="3.3" fill="#f5c400"/><circle cx="13.4" cy="29.5" r="1.3" fill="#111"/>';
+    if (mode === 'coffee') s += '<path d="M30 40Q18 45 5 41" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-12 34h12v7q0 5-6 5q-6 0-6-5z" fill="#f4efe4" stroke="#8a8372" stroke-width="1"/><path d="M0 36q4.5 0 4.5 3.5T0 43" stroke="#8a8372" stroke-width="1.4" fill="none"/><ellipse cx="-6" cy="34" rx="6" ry="1.6" fill="#6b4226"/><g class="st"><path d="M-9 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M-3 30q-3-4 0-7t0-6" stroke="#fff" stroke-opacity=".75" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>';
+    if (mode === 'clean') s += '<g class="lg" style="' + o + 'transform-origin:100% 100%"><path d="M27 39Q23 31 17 21" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/></g>';
+    if (sl) s += '<text class="zz" x="-8" y="14" font-size="10" font-weight="700" fill="#cfc9b8">z</text><text class="zz" x="-14" y="5" font-size="13" font-weight="700" fill="#cfc9b8">Z</text>';
+    if (sl || xmas) s += HAT;
+    return s + '</svg>';
+  }
+  const flap = (g, ms) => { try { return g.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(.2)' }], { duration: ms, iterations: Infinity, direction: 'alternate' }); } catch (e) {} };
+  // ---- Rand-Wespe: sitzt kurz am Bildschirmrand (Kaffee bis 10 Uhr, nachts schlafend, sonst Fühler putzen)
+  let edge = null;
+  function edgeWasp(f) {
+    if (edge || (!f && (!OK() || typing()))) return;
+    const d = new Date(), h = d.getHours(), xm = d.getMonth() === 11;
+    const mode = (f && f.mode) || ((h >= 22 || h < 5) ? 'sleep' : h < 10 ? 'coffee' : 'clean'), side = (f && f.side) || (Math.random() < .5 ? 1 : -1);
+    const el = edge = document.createElement('div'); el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:fixed;z-index:99990;width:86px;height:58px;top:' + Math.round(R(.22, .6) * innerHeight) + 'px;' + (side > 0 ? 'right' : 'left') + ':-6px;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))';
+    el.innerHTML = '<div style="transform:scaleX(' + side + ')">' + wsp(mode, xm || (f && f.xm)) + '</div>';
+    document.body.appendChild(el);
+    const wg = el.querySelector('.wg'), fl = flap(wg, 55); let gone = false;
+    const on = (sel, kf, o) => { const n = el.querySelector(sel); if (n) try { n.animate(kf, o); } catch (e) {} };
+    const leave = () => { if (gone) return; gone = true; const ff = flap(wg, 50); try { el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + side * 150 + 'px,-60px)', opacity: 1, offset: .85 }, { transform: 'translate(' + side * 160 + 'px,-70px)', opacity: 0 }], { duration: 750, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { el.remove(); edge = null; }; } catch (e) { el.remove(); edge = null; } };
+    try { el.animate([{ transform: 'translate(' + side * 150 + 'px,-40px)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => {
+      if (fl) fl.cancel();
+      if (mode === 'sleep') { el.querySelectorAll('.zz').forEach((z, i) => z.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'translateY(-8px)', opacity: 0 }], { duration: 2200, iterations: Infinity, delay: i * 700 })); }
+      else flap(wg, 420);
+      if (mode === 'coffee') { on('.st', [{ transform: 'translateY(0)', opacity: .9 }, { transform: 'translateY(-5px)', opacity: .1 }], { duration: 1400, iterations: Infinity }); on('.an', [{ transform: 'rotate(0)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }], { duration: 2200, iterations: Infinity }); }
+      if (mode === 'clean') { on('.lg', [{ transform: 'rotate(-6deg)' }, { transform: 'rotate(10deg)' }], { duration: 230, iterations: Infinity, direction: 'alternate' }); on('.an', [{ transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }], { duration: 230, iterations: Infinity, direction: 'alternate' }); }
+      setTimeout(leave, mode === 'sleep' ? R(8000, 11000) : R(5500, 8000));
+    }; } catch (e) {}
+    el.addEventListener('click', () => { hap(12); if (mode === 'sleep') { try { el.animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], { duration: 260 }); } catch (e) {} setTimeout(leave, 280); } else leave(); });
+  }
+  const sched = first => setTimeout(() => { edgeWasp(); sched(false); }, first ? R(45000, 90000) : R(120000, 300000));
+  sched(true);
+  // ---- fliegende Wespe (Logo-Tipp, Schütteln, Cursor)
+  function mini(w) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));will-change:transform'; el.innerHTML = wsp('fly', false, w || 70); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
+  function cross() {
+    if (!OK()) return;
+    const W = innerWidth, H = innerHeight, dir = Math.random() < .5 ? 1 : -1, y0 = R(.2, .7) * H, amp = R(30, 80), n = R(1.5, 3), el = mini(70), fr = [], N = 48, X = u => dir > 0 ? -90 + (W + 180) * u : W + 20 - (W + 180) * u, Y = u => y0 + Math.sin(u * Math.PI * 2 * n) * amp;
+    for (let k = 0; k <= N; k++) { const u = k / N, u2 = Math.min(1, u + .02), dx = Math.abs(X(u2) - X(u)) || 1, dy = Y(u2) - Y(u); fr.push({ transform: 'translate(' + X(u) + 'px,' + Y(u) + 'px) rotate(' + cl(Math.atan2(dy, dx) * 180 / Math.PI, -35, 35) * dir + 'deg) scaleX(' + -dir + ')', offset: u }); }
+    hap([15, 30, 15, 30, 15]);
+    try { el.animate(fr, { duration: 3300, easing: 'linear' }).onfinish = () => el.remove(); } catch (e) { el.remove(); }
+  }
+  let tp = [], lastX = 0;
+  document.addEventListener('click', e => {
+    try {
+      if (!e.target.closest || !e.target.closest('#title, header h1, header img')) return;
+      const t = Date.now(); tp = tp.filter(x => t - x < 1400); tp.push(t);
+      if (tp.length >= 3 && t - lastX > 6000) { tp = []; lastX = t; cross(); }
+    } catch (x) {}
+  }, true);
+  // ---- Dezember: ein paar Schneeflocken
+  function snow() {
+    if (!OK()) return;
+    const W = innerWidth, H = innerHeight;
+    for (let i = 0; i < 30; i++) {
+      const s = R(3, 7), d = document.createElement('i'); d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = 'position:fixed;z-index:99989;pointer-events:none;left:' + R(0, W) + 'px;top:-12px;width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(120,150,190,.5);opacity:0';
+      document.body.appendChild(d);
+      const sw = R(-40, 40);
+      try { d.animate([{ transform: 'translate(0,0)', opacity: 0 }, { opacity: .9, offset: .1 }, { transform: 'translate(' + sw + 'px,' + (H * .5) + 'px)', opacity: .9, offset: .6 }, { transform: 'translate(' + (-sw * .6) + 'px,' + (H + 20) + 'px)', opacity: 0 }], { duration: R(5500, 9000), delay: R(0, 2500), easing: 'linear' }).onfinish = () => d.remove(); } catch (e) { d.remove(); }
+    }
+  }
+  try { if (new Date().getMonth() === 11 && !sessionStorage.getItem('wex_snow')) { sessionStorage.setItem('wex_snow', '1'); setTimeout(snow, 2500); } } catch (e) {}
+  // ---- Schütteln: Wespen fliegen auseinander und sammeln sich wieder
+  function shakeEgg() {
+    if (!OK()) return;
+    const cx = innerWidth / 2 - 35, cy = innerHeight / 2 - 24;
+    hap([20, 30, 20, 30, 20]);
+    for (let i = 0; i < 7; i++) {
+      const el = mini(60), a = R(0, Math.PI * 2), r = R(110, Math.min(innerWidth, innerHeight) * .45), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * .9, sp = R(-200, 200);
+      try { el.animate([{ transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.4)', opacity: 0 }, { transform: 'translate(' + x + 'px,' + y + 'px) rotate(' + sp + 'deg) scale(1)', opacity: 1, offset: .32 }, { transform: 'translate(' + (x + R(-24, 24)) + 'px,' + (y + R(-24, 24)) + 'px) rotate(' + sp * 1.4 + 'deg) scale(1)', opacity: 1, offset: .55 }, { transform: 'translate(' + cx + 'px,' + cy + 'px) rotate(' + sp * 2 + 'deg) scale(.5)', opacity: 0 }], { duration: 3400, easing: 'ease-in-out', delay: i * 60 }).onfinish = () => el.remove(); } catch (e) { el.remove(); }
+    }
+  }
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') {
+      let hits = [], last = 0, on = false;
+      const mv = e => { const a = e.accelerationIncludingGravity; if (!a) return; const m = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2), t = Date.now(); if (Math.abs(m - 9.81) < 14) return; if (t - (hits[hits.length - 1] || 0) > 150) hits.push(t); hits = hits.filter(x => t - x < 1300); if (hits.length >= 4 && t - last > 25000) { last = t; hits = []; shakeEgg(); } };
+      const sync = () => { const v = document.visibilityState === 'visible'; if (v && !on) { addEventListener('devicemotion', mv, { passive: true }); on = true; } else if (!v && on) { removeEventListener('devicemotion', mv); on = false; } };
+      document.addEventListener('visibilitychange', sync); sync();
+    }
+  } catch (e) {}
+  // ---- Mitternacht bei geöffneter App
+  function midnight() {
+    if (!OK()) return;
+    const b = document.createElement('div'); b.setAttribute('aria-hidden', 'true');
+    b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:99992;pointer-events:none;display:flex;align-items:center;gap:8px;padding:6px 18px 6px 10px;border-radius:99px;background:#141414;color:#f5c400;border:2px solid #f5c400;font:700 1.05rem Oswald,"Arial Narrow",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap';
+    b.innerHTML = '<span style="display:block;transform:scaleX(-1);margin-right:2px">' + wsp('fly', false, 40) + '</span>Neuer Tag · ' + new Date().toLocaleDateString('de-DE', { weekday: 'long' });
+    document.body.appendChild(b); flap(b.querySelector('.wg'), 55); hap([20, 40, 20]);
+    try { b.animate([{ transform: 'translate(-50%,-90px)', opacity: 0 }, { transform: 'translate(-50%,6px)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,0)', opacity: 1, offset: .28 }, { transform: 'translate(-50%,0)', opacity: 1, offset: .86 }, { transform: 'translate(-50%,-90px)', opacity: 0 }], { duration: 3000 }).onfinish = () => b.remove(); } catch (e) { b.remove(); }
+  }
+  let day = new Date().getDate();
+  setInterval(() => { const d = new Date().getDate(); if (d !== day) { day = d; midnight(); } }, 15000);
+  // ---- Cursor-Wespe (nur mit Maus)
+  function follow(mx0, my0, pos) {
+    const el = mini(52); let x = mx0 + 60, y = my0 - 40, vx = 0, t0 = performance.now(), end = t0 + 7000, out = false;
+    const tick = t => {
+      const bob = Math.sin(t / 170) * 5; let tx = pos.x + 26, ty = pos.y - 22 + bob;
+      if (t > end) { out = true; tx = x + 700; ty = -120; }
+      const nx = x + (tx - x) * (out ? .05 : .09), ny = y + (ty - y) * (out ? .05 : .09); vx = nx - x; x = nx; y = ny;
+      el.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + cl(vx * 2, -25, 25) + 'deg) scaleX(' + (vx >= 0 && (pos.x - x) < 0 ? 1 : (pos.x + 26 - x) < 0 ? 1 : -1) + ')';
+      if (out && (y < -80 || x > innerWidth + 80)) { el.remove(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  try {
+    if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      const pos = { x: 0, y: 0 }; let px = null, py = 0, dist = 0, w0 = Date.now(), cool = Date.now() + 30000;
+      addEventListener('mousemove', e => {
+        pos.x = e.clientX; pos.y = e.clientY; const t = Date.now();
+        if (px !== null) dist += Math.hypot(pos.x - px, pos.y - py); px = pos.x; py = pos.y;
+        if (t - w0 > 8000) { w0 = t; dist = 0; }
+        if (dist > 3000 && t > cool) { dist = 0; if (OK() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
+      }, { passive: true });
+    }
+  } catch (e) {}
+  // ---- Krone für Platz 1 in Ranglisten
+  try {
+    let ct = 0;
+    const crown = () => document.querySelectorAll('.rank').forEach(r => { const n = r.querySelector('.no'); r.classList.toggle('r1', !!n && n.textContent.trim() === '1'); });
+    new MutationObserver(() => { clearTimeout(ct); ct = setTimeout(crown, 80); }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  window.wexEgg = { edge: edgeWasp, cross, snow, shake: shakeEgg, midnight, follow, wsp };
+})();
 function binDrop(el) {
   hap(28);
   if (FXL()) return;
@@ -16219,6 +16361,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.115.0', d: '2026-12-19', i: [
+    ['m', 'Neue kleine Überraschungen rund um die Wespe – schau mal genau hin.']
+  ] },
   { v: '2.114.2', d: '2026-12-19', i: [
     ['m', 'Wespen-Flug: Erst bricht der Untertitel, dann nimmt der Schriftzug Anlauf und zerbricht mit Rums und Staub.']
   ] },
