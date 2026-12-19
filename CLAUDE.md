@@ -12,3 +12,7 @@ Strichliste, Stundentracker und WexSuperAdmin nutzen dasselbe Firebase-Projekt (
 ## Server-Funktionen veröffentlichen
 
 Jeder Push auf main, der `functions/` oder `firebase.json` ändert, veröffentlicht die Funktionen automatisch (GitHub Actions, `.github/workflows/deploy-functions.yml`, Anmeldung per Workload Identity über das Dienstkonto `github-deploy@wexhainis-getraenkestrichliste.iam.gserviceaccount.com`, nur aus diesem Repo). Kein `firebase deploy` von Hand nötig; Status im Actions-Tab.
+
+## Gemeinsame Bausteine (WexCore)
+
+Bewegung, App-Gefühl (`wexAF`), Strich-Icons, Menüwechsel, Login-Intro (`wexIntro`) und Gesten liegen **nur** in `core/wex-core.js` im Repo `wexhainis-stundentracker` und werden von allen Apps per `<script src="/wexhainis-stundentracker/core/wex-core.js">` geladen. Diese App setzt davor nur ihre Einstellungen in `window.WEX_CORE`. Nicht mehr in die App zurückkopieren; Änderungen dort machen und in allen Apps testen (siehe `core/README.md`).
