@@ -4747,7 +4747,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.133.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.134.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4768,7 +4768,7 @@ const dayLabel = d => dayRange(d) + (d.place ? ' – ' + d.place : '');
 let toastT;
 function toast(m, ms) { // Stapel: mehrere Meldungen übereinander, Tippen schließt; Erfolg zeichnet ein Häkchen
   let t = $('toastStack'); if (!t) { t = document.createElement('div'); t.id = 'toastStack'; t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
-  const bad = /fehler|fehlgeschlagen|nicht möglich|abgelehnt|ohne Netz|offline/i.test(m); if (bad) restoreRows();
+  const bad = /fehler|fehlgeschlagen|nicht möglich|abgelehnt|ohne Netz|offline|falsch|stimmt nicht/i.test(m); if (bad) restoreRows();
   const it = document.createElement('div'); it.className = 'ti'; it.setAttribute('role', bad ? 'alert' : 'status');
   if (!bad) it.insertAdjacentHTML('afterbegin', '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12.5l3.2 3.2L17 9" pathLength="1"/></svg>');
   const sp = document.createElement('span'); sp.textContent = m; it.append(sp);
@@ -4941,6 +4941,7 @@ async function initFirebase() {
     db = F.getFirestore(app);
   }
   auth = F.getAuth(app);
+  if (window.wexHook) wexHook(F, db);   // WexBase: Ladekreis/Haken bei Speichern & Co.
   F.onAuthStateChanged(auth, async u => {
     if (u && u.isAnonymous) {
       // Gast: kein Mitglied – nur für die eingeladene Runde angemeldet
@@ -5877,7 +5878,7 @@ function vmApply() {
   if (vmOn('simple') && ['best', 'album', 'wrap'].includes(extraTab)) { extraTab = ''; try { renderExtra(); } catch (e) {} }
 }
 function vmDialog() {
-  const row = (k, ic, t, d) => '<label class="vmrow"><input type="checkbox" data-vm="' + k + '"' + (vmOn(k) ? ' checked' : '') + '><span><b>' + ic + ' ' + t + '</b><small>' + d + '</small></span></label>';
+  const row = (k, ic, t, d) => '<label class="vmrow"><input type="checkbox" class="wsw" data-vm="' + k + '"' + (vmOn(k) ? ' checked' : '') + '><span><b>' + ic + ' ' + t + '</b><small>' + d + '</small></span></label>';
   openModal('<h2>👓 Ansicht</h2><p style="font-size:.9rem;color:var(--mu)">Gilt nur für dieses Handy. Beides lässt sich kombinieren und jederzeit hier wieder ausschalten.</p>' +
     row('simple', '🟢', 'Einfache Ansicht', 'Nur das Wichtigste: großer Scan-Knopf, deine Getränke heute und Mein Konto. Bestenliste, Sammelalbum, Rückblick und Easter-Egg-Popups sind ausgeblendet.') +
     row('a11y', '♿', 'Barrierefreie Ansicht', 'Größere Schrift und Knöpfe, stärkere Kontraste und Rahmen, deutlich sichtbare Auswahl, keine Animationen und Bewegungen.') +
@@ -8887,7 +8888,7 @@ function titlesEditor() {
       const k = ' data-ti="' + i + '"';
       return '<div class="pc" style="padding:8px 0"><div class="rw" style="border:0;padding:0;gap:6px"><input type="checkbox" data-ttf="on"' + k + (r.on !== false ? ' checked' : '') + ' aria-label="an" style="width:auto">' +
         '<input data-ttf="title"' + k + ' value="' + esc(r.title || '') + '" maxlength="40" style="flex:1;padding:6px 8px" aria-label="Titel">' +
-        '<button class="b sm" data-tt="up"' + k + (i ? '' : ' disabled') + ' aria-label="nach oben">↑</button><button class="b sm" data-tt="down"' + k + (i < L.length - 1 ? '' : ' disabled') + ' aria-label="nach unten">↓</button><button class="b sm dng" data-tt="del"' + k + ' aria-label="löschen">✕</button></div>' +
+        '<button class="b sm" data-tt="up"' + k + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben." aria-label="nach oben">↑</button><button class="b sm" data-tt="down"' + k + (i < L.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten." aria-label="nach unten">↓</button><button class="b sm dng" data-tt="del"' + k + ' aria-label="löschen">✕</button></div>' +
         '<div class="row" style="margin-top:6px;gap:6px;align-items:center">' + sel(TITLE_CONDS, r.cond, 'data-ttf="cond"' + k + ' style="flex:1;min-width:180px"') +
         (r.cond === 'cat' || r.cond === 'favcat' ? sel(CATS, r.cat || (r.cond === 'cat' ? 'bier' : 'wasser'), 'data-ttf="cat"' + k + ' style="flex:1;min-width:120px"') : '') +
         (TITLE_NONUM.includes(r.cond) ? '' : '<input class="n" data-ttf="n"' + k + ' inputmode="numeric" value="' + (+r.n || 0) + '" aria-label="Zahl" style="width:64px">') + '</div></div>';
@@ -9257,7 +9258,7 @@ function renderScan() {
   $('list').innerHTML = list.length ? list.map(p => {
     const n = mine[p.id] || 0, loaded = (day.load || {})[p.id] > 0, full = bookFull(day, p.id);
     return '<div class="dr"><div class="nm"><b>' + esc(p.name) + '</b><small class="' + (loaded && !full ? '' : 'low') + '">' + (full ? 'ausgebucht · ' : loaded ? '' : 'nicht mitgenommen · ') + (p.price ? money(p.price) : '') + '</small></div>' +
-      '<span class="cnt">' + n + '</span><button class="b sm" data-plus="' + p.id + '" aria-label="' + esc(p.name) + ' ohne Scan +1"' + (full ? ' disabled' : '') + '>' + (full ? 'aus' : '+1') + '</button><div class="tl">' + tally(n, scPrev(day, p.id, n)) + '</div></div>';
+      '<span class="cnt">' + n + '</span><button class="b sm" data-plus="' + p.id + '" aria-label="' + esc(p.name) + ' ohne Scan +1"' + (full ? ' disabled data-why="Nicht mehr im Lager."' : '') + '>' + (full ? 'aus' : '+1') + '</button><div class="tl">' + tally(n, scPrev(day, p.id, n)) + '</div></div>';
   }).join('') : '<div class="empty">Für heute ist noch nichts eingetragen.</div>';
   setMainButtons();
   renderHist();
@@ -10040,8 +10041,8 @@ function chkBlock(day) {
       const packs = (p.packs || []).filter(k => k.n > 1).sort((a, b) => b.n - a.n).slice(0, 2);
       return '<div class="chkrow' + (low || over ? ' low' : '') + '"><div class="chkname"><b>' + esc(p.name) + '</b><small>' + (key === 'count' ? (v == null ? 'noch nicht gezählt' : 'übrig') : 'mitgenommen') + (need ? ' · mind. ' + need : '') + (mx != null ? (over ? ' · <b class="lgover">⚠️ ' + (n - mx) + ' mehr als im Lager (' + mx + ')</b>' : ' · im Lager noch ' + (mx - n)) : '') + (key === 'count' && (day.load || {})[p.id] ? ' · mit ' + day.load[p.id] : '') + '</small></div>' +
         '<div class="chkbtns">' +
-        packs.map(k => '<button type="button" class="b pk" data-chk="' + p.id + '" data-d="-' + k.n + '" aria-label="' + esc(p.name) + ' minus ' + esc(k.l) + '"' + (n ? '' : ' disabled') + '><span>−' + k.n + '</span><small>' + esc(k.l) + '</small></button>').join('') +
-        '<button type="button" class="b" data-chk="' + p.id + '" data-d="-1" aria-label="' + esc(p.name) + ' minus 1"' + (n ? '' : ' disabled') + '>−1</button>' +
+        packs.map(k => '<button type="button" class="b pk" data-chk="' + p.id + '" data-d="-' + k.n + '" aria-label="' + esc(p.name) + ' minus ' + esc(k.l) + '"' + (n ? '' : ' disabled data-why="Davon ist noch nichts gezählt."') + '><span>−' + k.n + '</span><small>' + esc(k.l) + '</small></button>').join('') +
+        '<button type="button" class="b" data-chk="' + p.id + '" data-d="-1" aria-label="' + esc(p.name) + ' minus 1"' + (n ? '' : ' disabled data-why="Davon ist noch nichts gezählt."') + '>−1</button>' +
         '<input class="chkn chkin' + (low || over ? ' bad' : '') + '" type="number" inputmode="numeric" enterkeyhint="enter" min="0" step="1" data-chkset="' + p.id + '" value="' + (key === 'count' && v == null ? '' : n) + '" placeholder="–" aria-label="' + esc(p.name) + ' Anzahl eintippen" enterkeyhint="done">' +
         '<button type="button" class="b" data-chk="' + p.id + '" data-d="1" aria-label="' + esc(p.name) + ' plus 1"' + (full ? ' disabled title="Nicht mehr im Lager"' : '') + '>+1</button>' +
         packs.map(k => '<button type="button" class="b pk" data-chk="' + p.id + '" data-d="' + k.n + '" aria-label="' + esc(p.name) + ' plus ' + esc(k.l) + '"' + (full ? ' disabled title="Nicht mehr im Lager"' : '') + '><span>+' + k.n + '</span><small>' + esc(k.l) + '</small></button>').join('') + '</div></div>';
@@ -11072,7 +11073,7 @@ function settingsSection() {
   let gApp = '', gVis = '', gBest = '', gUndo = '', gTd = '', gLook = '', gDemo = '', gCt = '';
   gApp += '<div class="row" style="margin:0 0 10px"><button type="button" class="b" data-txedit>Texte in der App bearbeiten</button></div>';
   gTd += tdCfgHTML();
-  gApp += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
+  gApp += '<label class="chk" style="margin-bottom:8px;margin-top:10px"><input type="checkbox" class="wsw" id="clOk"' + (S.features && S.features.changelog === false ? '' : ' checked') + '> Versionsverlauf anzeigen – alle tippen unten auf die Versionsnummer und sehen, was für ihre Rolle neu ist</label>';
   gDemo += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
     DEMO_TRACKS.map(t => '<label class="chk" style="margin-bottom:4px"><input type="checkbox" data-demotr="' + t[0] + '"' + (demoOff().includes(t[0]) ? '' : ' checked') + '> ' + t[1] + ' ' + t[2] + '</label>').join('');
   gCt += '<h3 class="sub3">Kontakt</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei „Konto wartet auf Freischaltung“, „gesperrt“, „keine Rechte“ und in der Hilfe.</div>' +
@@ -11090,7 +11091,7 @@ function settingsSection() {
   const gParty = partyAdmin();
   const uc = undoCfg();
   gUndo += '<h3 class="sub3">Rückgängig nach dem Buchen</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach jeder Buchung erscheint kurz „Rückgängig“. Jedes Zurücknehmen wird mit Person, Getränk und Uhrzeit gemerkt; fehlt beim Abgleich etwas, zeigt die App es dort an. Ohne Rückgängig bleibt nur „Korrektur beantragen“.</div>' +
-    '<div class="grid2"><label class="chk full"><input type="checkbox" id="unOn"' + (uc.on ? ' checked' : '') + '> Rückgängig erlauben</label>' +
+    '<div class="grid2"><label class="chk full"><input type="checkbox" class="wsw" id="unOn"' + (uc.on ? ' checked' : '') + '> Rückgängig erlauben</label>' +
     '<label class="f">Zeit dafür (Sekunden, 3–120)<input class="n" id="unSecs" inputmode="numeric" value="' + uc.secs + '" style="width:80px"></label>' +
     '<div class="full"><button class="b pri sm" data-set="undoSave">Rückgängig speichern</button></div></div>';
   if (S.isSuper) {
@@ -11103,7 +11104,7 @@ function settingsSection() {
   gLook = '<h3 class="sub3">Nachtmodus</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">In dieser Zeit wird die App bei „Auto“ dunkel (außerdem, wenn das Handy auf dunkel steht). Mit „Erzwingen“ ist sie in der Zeit für alle dunkel – auch für alle, die „Hell“ gewählt haben.' + (inNight(tc) ? ' <b>Gerade ist Nachtzeit.</b>' : '') + '</div>' +
     '<div class="grid2"><label class="f">Dunkel ab<input type="time" id="thFrom" value="' + esc(tc.from) + '"></label>' +
     '<label class="f">bis<input type="time" id="thTo" value="' + esc(tc.to) + '"></label>' +
-    '<label class="chk full"><input type="checkbox" id="thForce"' + (tc.force ? ' checked' : '') + '> Nachtmodus in dieser Zeit für alle erzwingen</label>' +
+    '<label class="chk full"><input type="checkbox" class="wsw" id="thForce"' + (tc.force ? ' checked' : '') + '> Nachtmodus in dieser Zeit für alle erzwingen</label>' +
     '<div class="full row" style="margin-top:0"><button class="b pri sm" data-set="themeSave">Nachtmodus speichern</button><button class="b sm" data-set="themeReset">Standard (19–7 Uhr, nicht erzwingen)</button></div></div>';
   gVis += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Standard: ausgeblendet. Gezählt wird trotzdem – beim Einschalten sind die Daten da. „Mein Konto“ sehen immer alle.</div>' +
     FEATURES.map(([f, label]) => {
@@ -13962,7 +13963,7 @@ $('adminBody').addEventListener('change', e => {
 function partyAdmin() {
   const on = partyOn(), until = S.party && S.party.until, ok = partyAllowed();
   let h = '<h3 class="sub3">Partymodus 🪩</h3>';
-  if (S.isSuper) h += '<label class="chk" style="margin-bottom:6px"><input type="checkbox" id="partyOk"' + (ok ? ' checked' : '') + '> Partymodus erlauben – Admins und du können ihn dann auf der Startseite mit „🪩 Party starten“ starten</label>';
+  if (S.isSuper) h += '<label class="chk" style="margin-bottom:6px"><input type="checkbox" class="wsw" id="partyOk"' + (ok ? ' checked' : '') + '> Partymodus erlauben – Admins und du können ihn dann auf der Startseite mit „🪩 Party starten“ starten</label>';
   if (!ok) return h + '<div style="font-size:.82rem;color:var(--mu)">Zurzeit ausgeschaltet' + (S.isSuper ? '.' : ' – der Super-Admin kann ihn erlauben.') + '</div>';
   return h + '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Alle bekommen ein Fenster mit Triggerwarnung und entscheiden selbst, ob sie mitmachen.</div>' +
     '<div style="font-size:.86rem;font-weight:700;margin:6px 0 2px">Effekte' + (on ? ' (ändern sich sofort für alle)' : '') + '</div><div class="pfxwrap">' + partyFxChecks() + '</div>' +
@@ -14373,7 +14374,7 @@ function ordHTML() {
     (S.isSuper ? '<p style="font-size:.85rem;color:var(--mu)">„Admins“ = für die Getränke-Admins sichtbar, „Vorstand“ = für den Vorstand sichtbar (immer nur lesend, Excel-Export geht). „Als Standard für alle“ speichert diese Reihenfolge für alle, die keine eigene haben.</p>' : '') +
     '<div id="ordList">' + L.map((k, i) => '<div class="ordrow' + (admHidden.includes(k) ? ' off' : '') + '" data-k="' + esc(k) + '"><label class="ordshow" title="anzeigen"><input type="checkbox" data-ordshow' + (admHidden.includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' anzeigen"><small>' + (S.isSuper ? 'ich' : 'zeigen') + '</small></label>' +
       (S.isSuper ? '<label class="ordshow" title="für alle Admins"><input type="checkbox" data-ordall' + (secAllHidden().includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' für alle Admins"><small>Admins</small></label>' +
-        '<label class="ordshow" title="für den Vorstand (nur lesen)"><input type="checkbox" data-ordbd' + ((BOARD_OPTIN.includes(k) ? boardSees(k) : !secBoardHidden().includes(k)) ? ' checked' : '') + ' aria-label="' + esc(k) + ' für den Vorstand"><small>Vorstand</small></label>' : '') + '<span class="ordbtns"><button type="button" class="b sm" data-ord="up" aria-label="nach oben"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="b sm" data-ord="down" aria-label="nach unten"' + (i < L.length - 1 ? '' : ' disabled') + '>↓</button></span>' +
+        '<label class="ordshow" title="für den Vorstand (nur lesen)"><input type="checkbox" data-ordbd' + ((BOARD_OPTIN.includes(k) ? boardSees(k) : !secBoardHidden().includes(k)) ? ' checked' : '') + ' aria-label="' + esc(k) + ' für den Vorstand"><small>Vorstand</small></label>' : '') + '<span class="ordbtns"><button type="button" class="b sm" data-ord="up" aria-label="nach oben"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">↑</button><button type="button" class="b sm" data-ord="down" aria-label="nach unten"' + (i < L.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">↓</button></span>' +
       (S.isSuper ? '<label class="f ordname"><small>' + esc(k) + '</small><input data-ordt="' + esc(k) + '" maxlength="40" value="' + esc(secTitle(k)) + '" placeholder="' + esc(k) + '"></label>' : '<span class="ordname">' + esc(secTitle(k) || k) + '</span>') + '</div>').join('') + '</div>' +
     '<div class="row"><button class="b pri" id="ordSave">Speichern</button>' + (S.isSuper ? '<button class="b" id="ordDef">Speichern + als Standard für alle</button>' : '') + '<button class="b" id="ordReset">' + (secDefOrder().length ? 'Auf Standard zurücksetzen' : 'Alles zurücksetzen') + '</button></div>';
 }
@@ -15746,11 +15747,11 @@ function appLinksSection() {
     '<label class="f full">Link (https://…)<input data-alf="url" inputmode="url" autocapitalize="off" value="' + esc(x.url || '') + '"' + (x.url && !alOkUrl(x.url) ? ' style="border-color:var(--pen)"' : '') + '></label>' +
     '<label class="chk full" style="margin:0"><input type="checkbox" data-alsoon' + (x.soon ? ' checked' : '') + '> Coming soon (noch nicht antippbar, Link optional)</label>' +
     (alIsSelf(x.url) ? '<div class="full" style="font-size:.78rem;color:var(--mu)">Das ist diese App – hier wird der Link ausgeblendet, in WexStunden aber angezeigt.</div>' : '') +
-    '<div class="full row" style="margin-top:0"><button class="b sm" data-al="up"' + (i ? '' : ' disabled') + '>↑</button><button class="b sm" data-al="down"' + (i < d.items.length - 1 ? '' : ' disabled') + '>↓</button><button class="b sm dng" data-al="del">Entfernen</button></div></div></div>').join('');
+    '<div class="full row" style="margin-top:0"><button class="b sm" data-al="up"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">↑</button><button class="b sm" data-al="down"' + (i < d.items.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">↓</button><button class="b sm dng" data-al="del">Entfernen</button></div></div></div>').join('');
   const missing = AL_PRESETS.filter(p => !(d.items || []).some(x => x.url === p.url));
   h += '<div class="row"><button class="b sm" data-al="add">+ App hinzufügen</button>' + missing.map((p, i) => '<button class="b sm" data-al="preset" data-alp="' + i + '">+ ' + esc(p.name) + '</button>').join('') + '</div>';
   h += '<div id="alPv">' + alPvHTML(d) + '</div>';
-  h += '<div class="row"><button class="b pri" data-al="save"' + (alDirty ? '' : ' disabled') + '>Speichern</button>' + (alDirty ? '<button class="b" data-al="reset">Verwerfen</button>' : '') + '</div><input type="file" id="alFile" accept="image/*" hidden>';
+  h += '<div class="row"><button class="b pri" data-al="save"' + (alDirty ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button>' + (alDirty ? '<button class="b" data-al="reset">Verwerfen</button>' : '') + '</div><input type="file" id="alFile" accept="image/*" hidden>';
   return h + '</section>';
 }
 const alPvHTML = d => { const pv = appLinksHTML(d); return pv ? '<h3 class="sub3">Vorschau</h3><div class="applinks alpv">' + pv + '</div>' : ''; };
@@ -15986,6 +15987,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.134.0', d: '2026-12-19', i: [['m', 'Knöpfe: Speichern & Co. zeigen einen Ladekreis und dann einen Haken, bei Fehlern wackelt der Knopf und betroffene Felder werden rot, Kopieren zeigt „Kopiert“, gesperrte Knöpfe sagen beim Antippen, warum, und Einstellungen sind federnde Schalter.']] },
   { v: '2.133.0', d: '2026-12-19', i: [['s', 'Technik: Auch Hilfsfunktionen (Wespen, Haken, Mülleimer, Effekte, Wischgesten) und das zugehörige Design kommen jetzt aus der gemeinsamen Datei aller Wexhainer-Apps.']] },
   { v: '2.132.0', d: '2026-12-19', i: [['s', 'Technik: Animationen, Gesten, Icons und Login-Intro kommen jetzt aus einer gemeinsamen Datei für alle Wexhainer-Apps.']] },
   { v: '2.131.0', d: '2026-12-19', i: [['m', 'Bestenliste: Bei Bier, Wasser, Spezi und Weinschorle zeigt die Gruppen-Wertung jetzt immer diese Sorte pro Gruppe, auch wenn sie die vorausgewählte Wertung ist.']] },
