@@ -4794,7 +4794,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.129.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.130.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -14163,6 +14163,27 @@ new MutationObserver(() => {
       }, { passive: true });
     }
   } catch (e) {}
+  // Handy: wildes Hin-und-her-Wischen (viele Richtungswechsel, langer Weg – normales Scrollen zählt nicht) ruft die Folge-Wespe, sie folgt dann dem Finger
+  try {
+    if (matchMedia('(pointer:coarse)').matches) {
+      const pos = { x: 0, y: 0 }; let px = null, py = 0, dx0 = 0, dy0 = 0, dist = 0, rev = 0, w0 = Date.now(), cool = Date.now() + 30000;
+      addEventListener('touchmove', e => {
+        const tc = e.touches && e.touches[0]; if (!tc) return; const t = Date.now();
+        pos.x = tc.clientX; pos.y = tc.clientY;
+        if (t - w0 > 6000) { w0 = t; dist = 0; rev = 0; }
+        if (px !== null) {
+          const dx = pos.x - px, dy = pos.y - py;
+          if (Math.hypot(dx, dy) > 8) {
+            dist += Math.hypot(dx, dy);
+            if ((dx0 && dx && Math.sign(dx) !== Math.sign(dx0) && Math.abs(dx) > 8) || (dy0 && dy && Math.sign(dy) !== Math.sign(dy0) && Math.abs(dy) > 8)) rev++;
+            if (Math.abs(dx) > 8) dx0 = dx; if (Math.abs(dy) > 8) dy0 = dy; px = pos.x; py = pos.y;
+          }
+        } else { px = pos.x; py = pos.y; }
+        if (dist > 2400 && rev >= 10 && t > cool) { dist = 0; rev = 0; if (OK() && !busy() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
+      }, { passive: true });
+      addEventListener('touchend', () => { px = null; dx0 = dy0 = 0; }, { passive: true });
+    }
+  } catch (e) {}
   // ---- Krone für Platz 1 in Ranglisten
   try {
     let ct = 0;
@@ -16592,6 +16613,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.130.0', d: '2026-12-19', i: [['m', 'Folge-Wespe jetzt auch am Handy: Wer wild hin und her wischt, bekommt Besuch – sie folgt dem Finger.']] },
   { v: '2.129.0', d: '2026-12-19', i: [
     ['m', 'Wichtige Meldungen (z. B. Zahlungsaufforderung, Freischaltung) werden noch einmal gesendet, wenn sie nicht angekommen sind. Dafür meldet die App jetzt, dass sie geöffnet wurde.']
   ] },
