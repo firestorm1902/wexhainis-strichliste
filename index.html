@@ -4725,7 +4725,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.114.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.114.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11361,13 +11361,40 @@ function msgForm(kind) {
 function titleBreak(t1) {
   try {
     if (!t1 || RM() || FXL()) return;
-    const r = t1.getBoundingClientRect(), cs = getComputedStyle(t1);
-    const mk = clip => { const c = document.createElement('div'); c.setAttribute('aria-hidden', 'true'); c.textContent = t1.textContent; c.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;white-space:nowrap;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;font:' + cs.font + ';color:' + cs.color + ';letter-spacing:' + cs.letterSpacing + ';text-transform:' + cs.textTransform + ';line-height:' + cs.lineHeight + ';text-shadow:' + cs.textShadow + ';clip-path:' + clip; document.body.appendChild(c); return c; };
-    const L = mk('polygon(0 0,52% 0,46% 25%,55% 50%,47% 75%,52% 100%,0 100%)'), Rr = mk('polygon(52% 0,100% 0,100% 100%,52% 100%,47% 75%,55% 50%,46% 25%)');
-    t1.style.visibility = 'hidden'; hap([30, 40, 70]);
-    const part = (el, s) => el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + s * 8 + 'px,2px) rotate(' + s * 2 + 'deg)', opacity: 1, offset: .15 }, { transform: 'translate(' + s * 26 + 'px,' + (innerHeight * .12) + 'px) rotate(' + s * 18 + 'deg)', opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
-    part(L, -1); part(Rr, 1).onfinish = () => { L.remove(); Rr.remove(); };
-    setTimeout(() => { t1.style.visibility = ''; try { t1.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' }); } catch (e) {} }, 1250);
+    const t2 = t1.parentElement && t1.parentElement.querySelector('.t2');
+    const box = el => { const g = document.createRange(); g.selectNodeContents(el); const q = g.getBoundingClientRect(); return q.width > 4 ? q : el.getBoundingClientRect(); };
+    // Schriftzug in zwei Hälften zerbrechen; Original kommt später wieder
+    const brk = (el, back) => {
+      const r = box(el), cs = getComputedStyle(el);
+      const mk = clip => { const c = document.createElement('div'); c.setAttribute('aria-hidden', 'true'); c.textContent = el.textContent; c.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;white-space:nowrap;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;font:' + cs.font + ';color:' + cs.color + ';letter-spacing:' + cs.letterSpacing + ';text-transform:' + cs.textTransform + ';line-height:' + cs.lineHeight + ';text-shadow:' + cs.textShadow + ';clip-path:' + clip; document.body.appendChild(c); return c; };
+      const L = mk('polygon(0 0,52% 0,46% 25%,55% 50%,47% 75%,52% 100%,0 100%)'), Rr = mk('polygon(52% 0,100% 0,100% 100%,52% 100%,47% 75%,55% 50%,46% 25%)');
+      el.style.visibility = 'hidden';
+      const part = (e, s) => e.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + s * 8 + 'px,2px) rotate(' + s * 2 + 'deg)', opacity: 1, offset: .15 }, { transform: 'translate(' + s * 26 + 'px,' + (innerHeight * .12) + 'px) rotate(' + s * 18 + 'deg)', opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+      part(L, -1); part(Rr, 1).onfinish = () => { L.remove(); Rr.remove(); };
+      setTimeout(() => { el.style.visibility = ''; try { el.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' }); } catch (e) {} }, back);
+      return r;
+    };
+    // Staub: kleine Wölkchen und Krümel
+    const dust = r => {
+      for (let i = 0; i < 16; i++) {
+        const d = document.createElement('i'); d.setAttribute('aria-hidden', 'true');
+        const big = i < 11, sz = big ? 14 + Math.random() * 18 : 3 + Math.random() * 3, x = r.left + Math.random() * r.width, y = r.top + r.height * (.35 + Math.random() * .6);
+        d.style.cssText = 'position:fixed;z-index:99997;pointer-events:none;border-radius:50%;left:' + (x - sz / 2) + 'px;top:' + (y - sz / 2) + 'px;width:' + sz + 'px;height:' + sz + 'px;background:' + (big ? 'radial-gradient(circle,rgba(196,186,166,.75),rgba(196,186,166,0) 70%)' : '#8a8171');
+        document.body.appendChild(d);
+        const dx = (x - (r.left + r.width / 2)) * .6 + (Math.random() - .5) * 30, dy = big ? -10 - Math.random() * 26 : 30 + Math.random() * 60;
+        const an = d.animate([{ transform: 'translate(0,0) scale(.5)', opacity: big ? .85 : 1 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + (big ? 2.3 : 1) + ')', opacity: 0 }], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)', delay: Math.random() * 80, fill: 'forwards' });
+        an.onfinish = () => d.remove();
+      }
+    };
+    // 1) Untertitel bricht zuerst
+    if (t2) { brk(t2, 2300); hap(20); }
+    // 2) kurzer Anlauf: Wexhainer wackelt, lehnt sich zurück und holt aus
+    setTimeout(() => { try { t1.animate([{ transform: 'none' }, { transform: 'translateX(-4px) rotate(-1deg)', offset: .15 }, { transform: 'translateX(4px) rotate(1deg)', offset: .3 }, { transform: 'translateX(-5px) rotate(-1.5deg)', offset: .45 }, { transform: 'translateX(-16px) scale(.97)', offset: .8 }, { transform: 'translateX(12px) scale(1.03)' }], { duration: 480, easing: 'ease-in-out' }); } catch (e) {} }, 620);
+    // 3) Wexhainer bricht mit Rums und Staub
+    setTimeout(() => {
+      const r = brk(t1, 1250); hap([30, 40, 70]); dust(r);
+      try { const h = t1.closest('header') || t1.parentElement; h.animate([{ transform: 'none' }, { transform: 'translate(-3px,2px)', offset: .15 }, { transform: 'translate(3px,-2px)', offset: .3 }, { transform: 'translate(-2px,1px)', offset: .5 }, { transform: 'translate(1px,-1px)', offset: .75 }, { transform: 'none' }], { duration: 320 }); } catch (e) {}
+    }, 1100);
   } catch (e) { try { t1.style.visibility = ''; } catch (x) {} }
 }
 function planeFly(b) {
@@ -11400,7 +11427,7 @@ function planeFly(b) {
       fr.push({ d, transform: 'translate(' + (q[0] - sx) + 'px,' + (q[1] - sy) + 'px) rotate(' + rot + 'deg) scaleX(' + d + ')', opacity: t > TOT - 250 ? (TOT - t) / 250 : 1, offset: t / TOT });
     }
     const an = p.animate(fr.map(f => ({ transform: f.transform, opacity: f.opacity, offset: f.offset })), { duration: TOT, easing: 'linear' }); an.onfinish = () => p.remove();
-    { const tb = P0 + L + C - 120; let tdone = false; const poll = () => { if (!p.isConnected) return; try { if (ok && !tdone && (an.currentTime || 0) >= tb) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
+    { const tb = P0 + L + C - 120, tt = tb - 1130; let tdone = false; const poll = () => { if (!p.isConnected) return; try { if (ok && !tdone && (an.currentTime || 0) >= tt) { tdone = true; titleBreak(document.querySelector('#title .t1') || t1); }
       if (themeMode && !tdone && (an.currentTime || 0) >= tb) { tdone = true; themeFlip(thB); } if (typeof wakeZw === 'function') { const q = p.getBoundingClientRect(), qx = q.left + q.width / 2, qy = q.top + q.height / 2; document.querySelectorAll('svg.zw').forEach(z => { const zr = z.getBoundingClientRect(); if (zr.width && Math.hypot(qx - (zr.left + zr.width / 2), qy - (zr.top + zr.height / 2)) < 85) wakeZw(z); }); } } catch (e) {} requestAnimationFrame(poll); }; requestAnimationFrame(poll); }
   } catch (e) {}
 }
@@ -16192,6 +16219,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.114.2', d: '2026-12-19', i: [
+    ['m', 'Wespen-Flug: Erst bricht der Untertitel, dann nimmt der Schriftzug Anlauf und zerbricht mit Rums und Staub.']
+  ] },
   { v: '2.114.1', d: '2026-12-19', i: [
     ['m', 'Schlafende Wespe ohne Decke, damit man sie besser erkennt.']
   ] },
