@@ -183,7 +183,7 @@ async function pushTo(uids, p) {
 // Der Server merkt sich je Meldung in pushResend/{Kennung}, welche Geräte sie bekommen haben (e) und welche sie angezeigt haben (g, v).
 // Alle 5 Minuten: Geräte ohne Quittung bekommen die Meldung zu den Zeitpunkten aus config/pushresend.at (Minuten) noch einmal – nur tagsüber (from–to Uhr),
 // „Nicht stören“ gilt weiter, und es endet, sobald das Gerät quittiert, die App geöffnet wird (Signal „open“) oder die Sache erledigt ist.
-const RS_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz' };
+const RS_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz', plan: 'Einsatzplan veröffentlicht' };
 const RS_ONLY = { einsatz: [1] }; // Einsatz: nur der zweite Zeitpunkt (ca. 3 Std.)
 const RS_AT = [10, 180, 1440];
 async function resendCfg() {
@@ -214,6 +214,7 @@ async function rsValid(r) { // ist die Sache noch offen? sonst nicht mehr nachse
       const v = e.data(); if (v.closed || v.planPub || v.done || !(+v.dl > Date.now())) return false;
       return !(await db.collection('einsatzMeld').doc(x.id + '_' + r.uid).get()).exists;
     }
+    if (r.kind === 'plan') { const m = await db.collection('stdrem').doc(String(x.rem || '-')).get(); return m.exists && m.data().seen !== true; }
     if (r.kind === 'approve') { const u = await db.collection('users').doc(r.uid).get(), v = u.exists && u.data(); return !!v && v.pending !== true && !v.blocked && !v.deleted; }
     return true;
   } catch (e) { return true; }

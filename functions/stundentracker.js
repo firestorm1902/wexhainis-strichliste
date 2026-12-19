@@ -154,7 +154,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   ex.stdPushErinnerung = onDocumentCreated({ ...opt, document: 'stdrem/{id}' }, async event => {
     const r = event.data && event.data.data(); if (!r || !r.uid) return;
     const lines = String(r.text || '').split('\n').map(x => x.trim()).filter(Boolean);
-    await pushTo([r.uid], { title: '🔔 ' + cut(lines[0] || 'Erinnerung', 60), body: cut(lines.slice(1).join(' '), 160), go: r.eid ? 'eins:' + r.eid : 'new', tag: 'std-rem:' + event.params.id });
+    const q = { title: '🔔 ' + cut(lines[0] || 'Erinnerung', 60), body: cut(lines.slice(1).join(' '), 160), go: r.eid ? 'eins:' + r.eid : 'new', tag: 'std-rem:' + event.params.id };
+    if (r.eid && hooks.pushRes) await hooks.pushRes('std', [r.uid], { ...q, resendX: { rem: event.params.id } }, 'plan'); else await pushTo([r.uid], q);
   });
   // 6. Rechnung über fehlende Pflichtstunden
   ex.stdPushRechnung = onDocumentCreated({ ...opt, document: 'stdinv/{id}' }, async event => {
