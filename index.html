@@ -1356,6 +1356,7 @@ html.nm #sbar.pl button.on .ic{background:transparent}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
+[data-theme=dark] .tl{color:var(--wy)}
 .tl svg,.mtl>span svg{filter:url(#chalk)}.tl g{stroke-width:2.8}.mtl svg path{stroke-width:2.8;stroke-linecap:round}
 @media (prefers-reduced-motion:no-preference){.tl path.td,.mtl path.dr{animation-duration:.4s!important;animation-timing-function:cubic-bezier(.35,.1,.4,1)!important;animation-delay:calc(var(--i) * 160ms - var(--e, 0) * 1ms)!important}}
 @keyframes shim{to{background-position:-200% 0}}
@@ -4712,7 +4713,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.108.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.108.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16009,6 +16010,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.108.1', d: '2026-12-19', i: [
+    ['m', 'Dunkler Modus: Striche in der Strichliste sind jetzt gelb.']
+  ] },
   { v: '2.108.0', d: '2026-12-19', i: [
     ['m', 'Beim Wechsel zwischen Bereichen blendet der Inhalt sanft ein und rutscht ein paar Pixel hoch.']
   ] },
