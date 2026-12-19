@@ -4722,7 +4722,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.110.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.111.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13734,6 +13734,23 @@ new MutationObserver(() => {
     rkPos.clear(); next.forEach((v, k) => rkPos.set(k, v));
   } catch (e) {}
 }).observe(document.body, { childList: true, subtree: true });
+// Rückmeldung bei Knöpfen: kurzer Impuls am Knopf; Text unten nur, wenn sich danach wirklich etwas geändert hat (Knopf verschwunden/umbenannt)
+(function () {
+  const SKIP = 'nav,.tabs,#sbar,#navpill,.hseg,.mode,summary,.dlg,.dlg-in,#modal,.modal-x,.hold,[data-nofx],.bcat,.chk,.swi,label';
+  const MAP = [[/^wieder öffnen/i, 'Wieder geöffnet'], [/^(als )?gelesen/i, 'Als gelesen markiert'], [/^erledigt/i, 'Erledigt'], [/^genehmigen/i, 'Genehmigt'], [/^annehmen/i, 'Angenommen'], [/^ablehnen/i, 'Abgelehnt'], [/^freischalten/i, 'Freigeschaltet'], [/^freigeben/i, 'Freigegeben'], [/^sperren/i, 'Gesperrt'], [/^entsperren/i, 'Entsperrt'], [/^aktivieren/i, 'Aktiviert'], [/^deaktivieren/i, 'Deaktiviert'], [/^(archivieren|ablegen)/i, 'Archiviert'], [/^wiederherstellen/i, 'Wiederhergestellt'], [/^abschlie(ß|ss)en/i, 'Abgeschlossen'], [/^übernehmen/i, 'Übernommen'], [/^hinzufügen/i, 'Hinzugefügt'], [/^speichern/i, 'Gespeichert'], [/^kopieren/i, 'Kopiert']];
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled || b.closest(SKIP)) return;
+    try { if (!RM() && b.animate) b.animate([{ transform: 'scale(.94)', boxShadow: '0 0 0 0 rgba(245,196,0,.6)' }, { transform: 'scale(1)', boxShadow: '0 0 0 12px rgba(245,196,0,0)' }], { duration: 420, easing: 'ease-out' }); } catch (x) {}
+    const t0 = b.textContent, label = (t0 || '').trim().replace(/^[^A-Za-zÄÖÜäöü]+/, ''), hit = MAP.find(m => m[0].test(label)); if (!hit) return;
+    const T = () => document.querySelectorAll('#toastStack .ti, #toast .ti').length, n0 = T();
+    setTimeout(() => {
+      try {
+        if (T() > n0 || document.querySelector('#dlg:not([hidden]), #modal:not([hidden])')) return;
+        if (!b.isConnected || b.textContent !== t0 || b.disabled) { if (typeof toast === 'function') toast(hit[1]); hap(12); }
+      } catch (x) {}
+    }, 900);
+  }, true);
+})();
 function binDrop(el) {
   hap(28);
   if (FXL()) return;
@@ -16109,6 +16126,9 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Der Super-Admin kann den Verlauf unter Einstellungen für alle ausblenden (config/features.changelog = false). */
 const CHANGELOG = [
+  { v: '2.111.0', d: '2026-12-19', i: [
+    ['m', 'Knöpfe geben jetzt eine kurze Rückmeldung (Impuls am Knopf, bei Aktionen wie „Wieder öffnen“ zusätzlich eine Meldung unten).']
+  ] },
   { v: '2.110.2', d: '2026-12-19', i: [
     ['m', 'Nachricht senden: Die Wespe fliegt länger und landet an der Glocke, die dabei wackelt.']
   ] },
