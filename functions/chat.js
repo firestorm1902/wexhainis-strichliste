@@ -7,8 +7,13 @@
        - Kanal „Alle Mitglieder“ und „Ankündigungen“: alle für den Chat freigegebenen Mitglieder (users.chat) und der Super-Admin
        - Gruppenkanal g_{Gruppe}: freigegebene Mitglieder dieser Gruppe
        Nicht an: stummgeschaltete Chats (chatState/{uid}.mute[cid]) und wer den Chat gerade offen hat (chatseen/{uid}.cur, in den letzten 2 Minuten).
+    2. Nachricht bearbeitet (chatPushEdit) → die Benachrichtigung des Chats wird still mit dem neuen Text ersetzt,
+       nur wenn es die letzte Nachricht des Chats ist und nur bei Empfängern, die den Chat noch nicht gelesen haben.
+    3. Später senden (chatSchedSend, jede Minute): fällige chatSched-Einträge werden als Nachricht des Absenders
+       geschrieben (dann greift 1.). Darf der Absender dort nicht mehr schreiben, bleibt der Eintrag mit fail stehen.
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
@@ -47,7 +52,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t]) { owner[t] = s.id; tokens.push(t); } }); });
     const st = { an: uids.length, gesendet: tokens.length, ok: 0, fehler: [] };
     if (!tokens.length) return st;
-    const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') };
+    const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1';
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
       const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -86,6 +91,52 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid }));
     if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
   });
-  ex._test = { note, recipients, pushTo };
+  // Bearbeitet: Benachrichtigung still ersetzen (nur Ungelesene, nur letzte Nachricht)
+  ex.chatPushEdit = onDocumentUpdated({ region: REGION, document: 'chats/{cid}/msgs/{mid}' }, async event => {
+    const a = event.data.before.data() || {}, m = event.data.after.data() || {};
+    if (!m.ed || m.del || a.text === m.text) return;
+    const cid = event.params.cid, mid = event.params.mid, cs = await db.collection('chats').doc(cid).get();
+    if (!cs.exists) return; const c = cs.data();
+    if (!c.last || c.last.mid !== mid) return;
+    const t = m.t && m.t.toMillis ? m.t.toMillis() : 0;
+    const to = await recipients(c, cid, m.by);
+    const st = await Promise.all(to.map(u => db.collection('chatState').doc(u).get()));
+    const unread = to.filter((u, i) => !(st[i].exists && +((st[i].data().read || {})[cid] || 0) >= t));
+    const n = note(c, m); n.body = '✏️ ' + n.body;
+    const res = await pushTo(unread, Object.assign(n, { go: cid, tag: 'chat-' + cid, silent: true }));
+    if (res.fehler && res.fehler.length) console.warn('chatPushEdit', cid, JSON.stringify(res));
+  });
+
+  // Später senden
+  async function schedOne(id, x) {
+    const by = x.by, cid = x.cid;
+    const [us, cs, cfg] = await Promise.all([db.collection('users').doc(by).get(), db.collection('chats').doc(cid).get(), db.collection('chatcfg').doc('main').get()]);
+    const sup = SUPER_UIDS.includes(by), u = us.exists ? us.data() : null, c = cs.exists ? cs.data() : null;
+    if (!c) return 'Chat gibt es nicht mehr';
+    if (!sup && !okUser(u)) return 'Kein Zugang mehr zu We(x) Chat';
+    if ((c.type === 'dm' || c.type === 'group') && !(c.members || []).includes(by)) return 'Nicht mehr Mitglied des Chats';
+    if (c.type === 'chan' && !sup && c.grp !== 'all' && u.grp !== c.grp) return 'Nicht mehr in dieser Gruppe';
+    if (c.type === 'ann' && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Nur Moderatoren schreiben in Ankündigungen';
+    const name = cut((u && u.name) || 'Jemand', 40), text = String(x.text || '').slice(0, 4000);
+    const ref = db.collection('chats').doc(cid).collection('msgs').doc(), b = db.batch();
+    const m = { by, name, t: FieldValue.serverTimestamp(), kind: 'text', text };
+    if (x.reply && typeof x.reply === 'object') m.reply = { id: String(x.reply.id || ''), name: String(x.reply.name || ''), text: String(x.reply.text || '').slice(0, 200), kind: String(x.reply.kind || 'text') };
+    b.set(ref, m);
+    b.update(cs.ref, { last: { t: FieldValue.serverTimestamp(), by, name, text: text.slice(0, 120), kind: 'text', mid: ref.id } });
+    await b.commit();
+    return '';
+  }
+  ex.chatSchedSend = onSchedule({ region: REGION, schedule: 'every 1 minutes', timeZone: 'Europe/Berlin' }, async () => {
+    const s = await db.collection('chatSched').where('at', '<=', Date.now()).limit(100).get();
+    for (const d of s.docs) {
+      // erst „in Arbeit“ markieren (gegen doppeltes Senden bei überlappenden Läufen)
+      const x = await db.runTransaction(async tr => { const g = await tr.get(d.ref); if (!g.exists || g.data().fail || (g.data().busy && Date.now() - g.data().busy < 300000)) return null; tr.update(d.ref, { busy: Date.now() }); return g.data(); });
+      if (!x) continue;
+      let why = '';
+      try { why = await schedOne(d.id, x); } catch (e) { console.warn('chatSchedSend', d.id, e); why = 'Fehler beim Senden'; }
+      if (why) await d.ref.update({ fail: why, at0: x.at, at: 9e15, busy: FieldValue.delete() }); else await d.ref.delete();
+    }
+  });
+  ex._test = { note, recipients, pushTo, schedOne };
   return ex;
 };

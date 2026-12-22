@@ -1299,6 +1299,20 @@ service cloud.firestore {
         && request.resource.data.get('cur', '') is string && request.resource.data.get('cur', '').size() <= 80;
       allow delete: if isSuper();
     }
+    // Später senden: geplante Nachrichten (nur der Absender sieht sie; Server-Funktion chatSchedSend verschickt sie)
+    function chatSchedOk(d) {
+      return d.keys().hasOnly(['by', 'cid', 'at', 'text', 'reply', 't'])
+        && d.by == request.auth.uid && d.cid is string && chatCanWrite(d.cid)
+        && d.at is int && d.at > request.time.toMillis() && d.at < request.time.toMillis() + 366 * 86400000
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 4000 && d.t is int
+        && (!('reply' in d) || (d.reply is map && d.reply.keys().hasOnly(['id', 'name', 'text', 'kind']) && d.reply.text is string && d.reply.text.size() <= 200));
+    }
+    match /chatSched/{id} {
+      allow read, delete: if signedIn() && resource.data.by == request.auth.uid;
+      allow create: if chatOn() && chatSchedOk(request.resource.data);
+      allow update: if chatOn() && resource.data.by == request.auth.uid && request.resource.data.cid == resource.data.cid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['at', 'text', 't']) && chatSchedOk(request.resource.data);
+    }
     // Push-Kennungen der Handys für We(x) Chat (Server: functions/chat.js)
     match /chatPushTokens/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
