@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.141.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.141.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5530,6 +5530,7 @@ const TX_DEF = { t1: 'Wexhainis', t2: 'Getränke-Strichliste', scan: '📷 Getr�
 const TX_DYN = ['drv', 'drvOn', 'listHead', 'reqQ', 'reqBtn']; // setzt der jeweilige Render-Code selbst
 S.texts = {}; try { S.texts = JSON.parse(localStorage.getItem('strichliste_texts') || '{}') || {}; } catch (e) {}
 const tx = k => ((S.texts || {})[k] || '').trim() || TX_DEF[k] || '';
+const appTitle = () => tx('t1'), appSub = () => tx('t2'); // Titel wie oben in der App (Super-Admin kann ihn ändern, z. B. „Wexhainer“)
 let txEdit = false, txPause = false;
 function txBarText() {
   document.documentElement.classList.toggle('txpause', txPause);
@@ -6343,7 +6344,7 @@ function eggImage(e) {
     x.fillStyle = '#141414'; x.fillRect(0, 0, 1080, 1080);
     for (let i = -1080; i < 1080; i += 60) { x.fillStyle = Y; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 30, 0); x.lineTo(i + 66, 36); x.lineTo(i + 36, 36); x.fill(); x.beginPath(); x.moveTo(i, 1044); x.lineTo(i + 30, 1044); x.lineTo(i + 66, 1080); x.lineTo(i + 36, 1080); x.fill(); }
     x.textAlign = 'center';
-    x.fillStyle = Y; x.font = font('700', 44); x.fillText('WEXHAINIS GETRÄNKE-STRICHLISTE', 540, 120);
+    x.fillStyle = Y; x.font = font('700', 44); x.fillText((appTitle() + ' ' + appSub()).toUpperCase(), 540, 120);
     const wrapT = (t, y, size, col, weight, maxL) => {
       x.font = font(weight, size); x.fillStyle = col;
       const words = String(t).split(' '), lines = []; let l = '';
@@ -8964,7 +8965,7 @@ async function wrapShare() {
   const x = c.getContext('2d'), Y = '#f5c000', font = (w, s) => w + ' ' + s + 'px Oswald, "Arial Narrow", Arial, sans-serif';
   x.fillStyle = '#141414'; x.fillRect(0, 0, 1080, 1350);
   for (let i = -1350; i < 1080; i += 60) { x.fillStyle = Y; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 30, 0); x.lineTo(i + 30 + 36, 36); x.lineTo(i + 36, 36); x.fill(); x.beginPath(); x.moveTo(i, 1314); x.lineTo(i + 30, 1314); x.lineTo(i + 66, 1350); x.lineTo(i + 36, 1350); x.fill(); }
-  x.fillStyle = Y; x.font = font('700', 96); x.fillText('WEXHAINIS', 80, 170);
+  x.fillStyle = Y; x.font = font('700', 96); x.fillText(appTitle().toUpperCase(), 80, 170);
   x.fillStyle = '#fff'; x.font = font('500', 46); x.fillText('Mein Fasnets-Rückblick ' + W.se.label.replace('Fasnet ', ''), 80, 235);
   const av = AV[S.user.uid];
   const drawRest = () => {
@@ -15985,6 +15986,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.141.1', d: '2026-12-22', i: [['b', 'Fasnets-Rückblick und Teilen-Bild zeigen den eingestellten App-Titel (z. B. „Wexhainer“) statt fest „Wexhainis“.']] },
   { v: '2.141.0', d: '2026-12-22', i: [['b', 'Admin-Bereich: Nach Aktionen (z. B. Saison anlegen) flackert der Bildschirm nicht mehr – es wird nur noch Geändertes aktualisiert statt der ganzen Seite.'], ['b', 'Saison anlegen: Die Felder werden danach geleert.']] },
   { v: '2.140.0', d: '2026-12-22', i: [['b', 'Überall in der App: Nach einer Aktion bleiben aufgeklappte Bereiche offen und du bleibst an derselben Stelle (nicht nur in der Kasse).']] },
   { v: '2.139.0', d: '2026-12-22', i: [['b', 'Kasse und Konto: Nach einer Aktion (z. B. Zahlung anfordern, Zahlung buchen, Rechnung) bleibt die geöffnete Person offen und du bleibst an derselben Stelle.']] },
