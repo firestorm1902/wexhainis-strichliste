@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.138.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.139.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7638,6 +7638,7 @@ function renderTally() {
 document.addEventListener('click', e => { if (e.target.closest('#tallyH, #tallySec .tltot')) memGoto('konto'); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#tallyH, #tallySec .tltot')) { e.preventDefault(); memGoto('konto'); } });
 function renderExtra() { renderExtra0(); sbarSync(); renderTally(); }
+let lastXSig = '';
 function renderExtra0() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
@@ -7652,11 +7653,15 @@ function renderExtra0() {
   bcBadge();
   $('extraTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.x === extraTab); b.setAttribute('aria-expanded', b.dataset.x === extraTab ? 'true' : 'false'); });
   const el = $('extra');
-  if (!extraTab) { el.innerHTML = ''; return; }
+  if (!extraTab) { el.innerHTML = ''; lastXSig = ''; return; }
+  if (!['konto', 'kasse'].includes(extraTab)) lastXSig = '';
   if (extraTab === 'best') el.innerHTML = renderBest();
   if (extraTab === 'album') el.innerHTML = renderAlbum();
-  if (extraTab === 'konto') el.innerHTML = renderKonto();
-  if (extraTab === 'kasse') el.innerHTML = '<div class="kasse-w">' + renderKasse() + '</div>';
+  // v2.139.0: Kasse/Konto nach Aktionen nur abgleichen statt neu bauen – offene Personen bleiben offen, die Seite springt nicht
+  const xSig = extraTab + '|' + kontoSub, same = xSig === lastXSig && el.firstElementChild, y0 = window.scrollY; lastXSig = xSig;
+  const put = h => { if (!same) { el.innerHTML = h; return; } const t = document.createElement('div'); t.innerHTML = h; domPatch(el, t); el.querySelectorAll('details.kmenu[open]').forEach(d => { d.open = false; }); if (Math.abs(window.scrollY - y0) > 1) window.scrollTo({ top: y0, behavior: 'instant' }); };
+  if (extraTab === 'konto') put(renderKonto());
+  if (extraTab === 'kasse') put('<div class="kasse-w">' + renderKasse() + '</div>');
   bcBadge();
   if (extraTab === 'wrap') el.innerHTML = renderWrap();
 }
@@ -15999,6 +16004,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.139.0', d: '2026-12-22', i: [['b', 'Kasse und Konto: Nach einer Aktion (z. B. Zahlung anfordern, Zahlung buchen, Rechnung) bleibt die geöffnete Person offen und du bleibst an derselben Stelle.']] },
   { v: '2.138.0', d: '2026-12-22', i: [['b', 'Übungen an die neue Oberfläche angepasst: Konto, Admin und Kasse über die untere Leiste, Admin-Bereiche über das Auswahlmenü, Konto → Kosten und Buchungen, Storno mit Grund.'], ['b', '„Zeig mir, wo ich tippen soll“ zeigt den Knopf wieder zuverlässig (auch nach dem Neuzeichnen der Seite und bei Simulations-Knöpfen in der Karte).'], ['m', 'Rückgängig-Übung markiert erst Wasser, dann das richtige Rückgängig; Lager- und Bus-Übungen führen Schritt für Schritt.']] },
   { v: '2.137.1', d: '2026-12-22', i: [['b', 'Admin → Einladen/Rest zählen: +/− lässt den Bildschirm nicht mehr flackern – es wird nur noch die geänderte Zeile aktualisiert statt der ganzen Seite.']] },
   { v: '2.137.0', d: '2026-12-19', i: [['m', 'Nach dem Neuladen erscheint „Neu geladen“ mit grünem Haken – in allen Wex-Apps gleich.']] },
