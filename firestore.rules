@@ -1172,16 +1172,19 @@ service cloud.firestore {
         && l.text is string && l.text.size() <= 140 && l.name is string && l.name.size() <= 40;
     }
     function chatMsgOk(d) {
-      return d.keys().hasOnly(['by', 'name', 't', 'kind', 'text', 'media', 'thumb', 'dur', 'reply', 'lat', 'lng', 'acc', 'until', 'lu'])
+      return d.keys().hasOnly(['by', 'name', 't', 'kind', 'text', 'media', 'thumb', 'dur', 'reply', 'lat', 'lng', 'acc', 'until', 'lu', 'opts', 'multi', 'men'])
         && d.by == request.auth.uid && d.name == profile().get('name', '') && d.t == request.time
-        && d.kind in ['text', 'img', 'voice', 'loc']
+        && d.kind in ['text', 'img', 'voice', 'loc', 'poll']
+        && (d.kind != 'poll' || (d.opts is list && d.opts.size() >= 2 && d.opts.size() <= 12 && d.multi is bool && d.text.size() >= 1 && d.text.size() <= 300))
+        && (d.kind == 'poll' || !('opts' in d || 'multi' in d))
+        && (!('men' in d) || (d.men is list && d.men.size() <= 50))
         && (d.kind != 'loc' || (d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lng is number && d.lng >= -180 && d.lng <= 180 && d.acc is number && d.acc >= 0 && d.acc < 100000))
         && (d.kind == 'loc' || !('lat' in d || 'lng' in d || 'acc' in d || 'until' in d || 'lu' in d))
         && (!('until' in d) || (d.until is int && d.until > request.time.toMillis() && d.until <= request.time.toMillis() + 8 * 3600000 + 120000 && d.lu == request.time))
         && d.text is string && d.text.size() <= 4000
         && (d.kind != 'text' || d.text.size() >= 1)
         && (!('media' in d) || (d.media is string && d.media.matches('^[a-z0-9]{8,24}$')))
-        && (d.kind in ['text', 'loc'] || 'media' in d)
+        && (d.kind in ['text', 'loc', 'poll'] || 'media' in d)
         && (!('thumb' in d) || (d.thumb is string && d.thumb.size() < 8000 && d.thumb.matches('^data:image/jpeg;base64,.*')))
         && (!('dur' in d) || (d.dur is int && d.dur >= 0 && d.dur <= 300))
         && (!('reply' in d) || (d.reply is map && d.reply.keys().hasOnly(['id', 'name', 'text', 'kind']) && d.reply.text is string && d.reply.text.size() <= 200));
@@ -1220,6 +1223,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'admins'])
           && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
           && request.resource.data.admins == resource.data.get('admins', []).removeAll([request.auth.uid]))
+        // Nachricht anheften/lösen: Einzelchat beide, Gruppe Gruppen-Admins, Kanäle Moderatoren
+        || (chatIn(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin'])
+          && ((resource.data.type == 'dm' && request.auth.uid in resource.data.members) || (resource.data.type == 'group' && (request.auth.uid in resource.data.get('admins', []) || isSuper())) || (resource.data.type in ['chan', 'ann'] && chatMod()))
+          && (!('pin' in request.resource.data) || (request.resource.data.pin is map && request.resource.data.pin.keys().hasOnly(['mid', 'text', 'kind', 'by', 'name', 't'])
+            && request.resource.data.pin.text is string && request.resource.data.pin.text.size() <= 200)))
         // Haken: eigenen Eintrag „zugestellt“ (dl) bzw. „gelesen“ (rd) setzen – nur Einzel- und Gruppenchats
         || (resource.data.type in ['dm', 'group'] && chatOn() && request.auth.uid in resource.data.members
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rd', 'dl'])
@@ -1247,6 +1255,15 @@ service cloud.firestore {
             && request.resource.data.text is string && request.resource.data.text.size() <= 4000
             && (resource.data.kind != 'text' || request.resource.data.text.size() >= 1)
             && request.resource.data.ed == request.time)
+          // Umfrage: eigene Stimme setzen oder entfernen (votes.{uid} = [Index…])
+          || (resource.data.get('kind', '') == 'poll' && resource.data.get('closed', false) != true && resource.data.get('del', false) != true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+            && request.resource.data.get('votes', {}).diff(resource.data.get('votes', {})).affectedKeys().hasOnly([request.auth.uid])
+            && (!(request.auth.uid in request.resource.data.get('votes', {})) || (request.resource.data.votes[request.auth.uid] is list
+              && request.resource.data.votes[request.auth.uid].size() <= (resource.data.multi ? resource.data.opts.size() : 1))))
+          // Umfrage beenden: Ersteller oder Moderator
+          || (resource.data.get('kind', '') == 'poll' && (resource.data.by == request.auth.uid || chatMod())
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']) && request.resource.data.closed == true)
           // Live-Standort: eigene Position aktualisieren (bis Ablauf) oder beenden
           || (resource.data.by == request.auth.uid && resource.data.get('kind', '') == 'loc' && 'until' in resource.data
             && resource.data.get('del', false) != true && resource.data.get('end', false) != true
@@ -1258,7 +1275,7 @@ service cloud.firestore {
                 && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc < 100000)))
           // Für alle löschen: eigene Nachricht oder Moderator
           || ((resource.data.by == request.auth.uid || chatMod())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men'])
             && request.resource.data.del == true && request.resource.data.text == ''
             && !('media' in request.resource.data) && !('thumb' in request.resource.data) && !('lat' in request.resource.data)));
         allow delete: if false;
