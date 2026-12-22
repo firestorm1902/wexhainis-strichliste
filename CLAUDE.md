@@ -36,3 +36,6 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
 - Übungen (Übungsmodus, Strichliste: `demo/guide.js`) bei jeder Änderung der Oberfläche mit anpassen: markierte Knöpfe (`hl`), Erfolgsprüfung (`ok`) und Texte müssen zur aktuellen Oberfläche passen. Danach den Testlauf `wexhainis-strichliste/tools/uebungen-test` für alle Übungen laufen lassen (jede muss mit ENDE enden). Bekommt eine andere App einen Übungsmodus, gilt dasselbe.
 
 - Neuzeichnen nach Aktionen: Haupt-Render-Funktionen laufen über `wexKeepUI(root, fn, ansicht)` aus WexBase (Aufgeklapptes bleibt offen, Scrollposition bleibt). Für Inhalt mit nur delegierten Klicks kann `wexPatch(el, html)` statt innerHTML genutzt werden (kein Flackern). Neue Apps und neue Ansichten genauso anbinden.
+
+## Push-Liste in der Admin-App pflegen
+Alle Push-Nachrichten der Wex-Apps stehen in WexSuperAdmin unter „Push-Liste“ (`PUSH_LIST` und `PUSH_STAND` in `wexhainis-admin/index.html`). Wird eine Push hinzugefügt, geändert (Titel, Anlass, Empfänger, Nachsenden) oder entfernt – egal in welcher App oder in `wexhainis-strichliste/functions/` –, im selben Zug die Liste anpassen, `PUSH_STAND` auf das heutige Datum setzen und die Admin-App wie üblich mit Version und Changelog veröffentlichen.
