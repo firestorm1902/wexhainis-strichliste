@@ -81,7 +81,7 @@ function themeSwap(cur, next, set) {
   R.classList.add('thx'); set(); setTimeout(function () { R.classList.remove('thx'); }, 500);
 }
 window.applyTheme = function () {
-  let m = 'auto'; try { m = localStorage.getItem('strichliste_theme') || 'auto'; } catch (e) {}
+  let m = 'auto'; try { m = (localStorage.getItem('wex_theme') || localStorage.getItem('strichliste_theme')) || 'auto'; } catch (e) {}
   const c = themeCfg(), night = inNight(c), forced = !!c.force && night;
   const dark = forced || m === 'dark' || (m === 'auto' && ((window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) || night));
   const nx = dark ? 'dark' : 'light';
@@ -216,6 +216,10 @@ input[data-cnt]::placeholder{color:#b08a00;font-size:.72rem}
 small.dsub{display:block;font-size:.68rem;font-weight:400;opacity:.8;line-height:1.2}
 .fbbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;max-width:420px;margin:0 auto 14px;padding:12px 16px;font-size:1rem;font-weight:600}
 .fbbtn small{font-size:.8rem;font-weight:400;color:var(--mu)}
+/* Kopfzeile wie in allen Wex-Apps (Stundentracker, WexUmzug, WexApps): gleiche Knopfgröße für ?, Hell/Dunkel, Glocke und Konto */
+header.top #helpBtn,header.top #themeBtn,header.top #bellBtn,header.top #acctBtn{padding:4px 10px;min-height:34px;font-size:.84rem;font-weight:600;line-height:1.2;border-radius:10px;border-width:1.5px}
+header.top #helpBtn{min-width:34px;font-weight:800}
+header.top #acctBtn .av{--s:22px;width:22px;height:22px;font-size:.6rem}
 </style>
 <style>
 /* ---- Wexhainer Narrenzunft: Wespe in Schwarz und Gelb ---- */
@@ -1404,7 +1408,7 @@ html.vt-out :is(main#v-scan, main#v-admin){opacity:0;transition:opacity 110ms ea
 <body>
 <header class="top">
   <div class="top-in">
-    <h1 id="title"><span class="t1" data-tx="t1">Wexhainis</span><span class="t2" data-tx="t2">Getränke-Strichliste</span></h1>
+    <h1 id="title"><span class="t1" data-tx="t1">Wexhainer</span><span class="t2" data-tx="t2">Getränke-Strichliste</span></h1>
     <div class="top-side"><span style="display:flex;gap:6px;align-items:center"><button class="b sm back" id="helpBtn" aria-label="Hilfe und Infos">?</button><button class="b sm back" id="themeBtn" aria-label="Hell- oder Nachtmodus">Auto</button><span class="net" id="net">…</span></span><button class="b sm back" id="backBtn" hidden>Zurück zum Scannen</button></div>
   </div>
   <div class="acct-row"><button class="b sm back bell" id="bellBtn" hidden aria-haspopup="dialog" aria-label="Meldungen">🔔<em id="bellN"></em></button><button class="b sm back acct" id="acctBtn" hidden aria-expanded="false" aria-controls="acctPanel"></button></div>
@@ -4745,7 +4749,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.145.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.146.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5529,7 +5533,7 @@ $('aForgot').addEventListener('click', async () => {
   catch (err) { toast(err.code === 'auth/invalid-email' ? 'Die E-Mail-Adresse ist ungültig.' : 'Falls es ein Konto gibt, kommt gleich eine E-Mail zum Zurücksetzen.'); }
 });
 /* ---------- Texte der Startseite: der Super-Admin ändert sie direkt auf der Seite (config/texts) ---------- */
-const TX_DEF = { t1: 'Wexhainis', t2: 'Getränke-Strichliste', scan: '📷 Getränk scannen', scanStop: 'Scannen beenden', scanPhT: 'Getränk scannen', scanPh: 'Kamera starten und den Barcode waagerecht in die Mitte halten.',
+const TX_DEF = { t1: 'Wexhainer', t2: 'Getränke-Strichliste', scan: '📷 Getränk scannen', scanStop: 'Scannen beenden', scanPhT: 'Getränk scannen', scanPh: 'Kamera starten und den Barcode waagerecht in die Mitte halten.',
   drv: 'Ich fahre heute', drvOn: 'Fahrer ✓', listHead: 'Deine Getränke heute', reqQ: 'Etwas vergessen oder falsch gebucht?', reqBtn: 'Korrektur beantragen',
   tabBest: 'Bestenliste', tabAlbum: 'Sammelalbum', tabKonto: 'Mein Konto', tabKasse: 'Kasse', tabWrap: 'Rückblick', eggsHead: 'Easter Eggs heute' };
 const TX_DYN = ['drv', 'drvOn', 'listHead', 'reqQ', 'reqBtn']; // setzt der jeweilige Render-Code selbst
@@ -7514,7 +7518,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kOut') $('logoutBtn').click();
   if (a === 'kEgg') $('eggPrefBtn').click();
   if (a === 'kWsp') { try { wexEgg.test(); } catch (e) {} }
-  if (/^th(Auto|Light|Dark)$/.test(a)) { if (document.documentElement.dataset.forced === '1') toast('Der Nachtmodus ist zurzeit für alle eingeschaltet'); else { try { localStorage.setItem('strichliste_theme', a.slice(2).toLowerCase()); } catch (err) { } applyTheme(); renderThemeBtn(); renderExtra(); } }
+  if (/^th(Auto|Light|Dark)$/.test(a)) { if (document.documentElement.dataset.forced === '1') toast('Der Nachtmodus ist zurzeit für alle eingeschaltet'); else { try { localStorage.setItem('wex_theme', a.slice(2).toLowerCase()); } catch (err) { } applyTheme(); renderThemeBtn(); renderExtra(); } }
   if (a === 'bestDay') { bestPeriod = 'day'; bestTouched = true; renderExtra(); }
   if (a === 'bestTot') { bestPeriod = 'total'; bestTouched = true; renderExtra(); }
   if (a === 'bestCat') { bestCat = b.dataset.k || ''; renderExtra(); }
@@ -10336,11 +10340,13 @@ function renderThemeBtn() {
 $('themeBtn').addEventListener('click', () => {
   if (document.documentElement.dataset.forced === '1') { toast('Von ' + nightTxt() + ' ist der Nachtmodus für alle an'); return; }
   const order = ['auto', 'light', 'dark'], m = document.documentElement.dataset.mode || 'auto', next = order[(order.indexOf(m) + 1) % 3];
-  try { localStorage.setItem('strichliste_theme', next); } catch (e) {}
+  try { localStorage.setItem('wex_theme', next); } catch (e) {}
   applyTheme(); renderThemeBtn(); toast(next === 'auto' ? 'Automatisch: dunkel von ' + nightTxt() : next === 'light' ? 'Immer hell' : 'Nachtmodus an');
 });
 renderThemeBtn();
 setInterval(() => { applyTheme(); renderThemeBtn(); }, 60000);
+// Hell/Dunkel gilt für alle Wex-Apps (wex_theme): Änderung in einer anderen App/einem anderen Tab übernehmen
+addEventListener('storage', e => { if (e.key === 'wex_theme') { applyTheme(); renderThemeBtn(); } });
 function setThemeCfg(c) {
   const v = { from: c && c.from || '19:00', to: c && c.to || '07:00', force: !!(c && c.force) };
   try { localStorage.setItem('strichliste_themecfg', JSON.stringify(v)); } catch (e) {}
@@ -13719,7 +13725,7 @@ function themeFlip(btn) {
   try {
     const R = document.documentElement, nx = R.dataset.theme === 'dark' ? 'light' : 'dark';
     if (btn) { const b = btn.getBoundingClientRect(); thX = b.left + b.width / 2; thY = b.top + b.height / 2; }
-    try { localStorage.setItem('strichliste_theme', nx); } catch (e) {}
+    try { localStorage.setItem('wex_theme', nx); } catch (e) {}
     applyTheme(); try { if (typeof renderThemeBtn === 'function') renderThemeBtn(); } catch (e) {}
     const zs = document.querySelectorAll('svg.zw'); zs.forEach(z => wakeZw(z, 3600));
     setTimeout(() => { R.classList.toggle('batw', nx === 'dark'); if (nx === 'dark') { try { wexEgg.beam(); } catch (e) {} } if (nx === 'dark') zs.forEach(z => { try { z.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: .5 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' }); } catch (e) {} }); }, 900);
@@ -16101,6 +16107,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.146.0', d: '2026-12-22', i: [['m', 'Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam (auch in WexApps).'], ['m', 'Kopfzeile wie in den anderen Wex-Apps: gleiche Größe für Hilfe, Hell/Dunkel, Glocke und Konto. Standardtitel „Wexhainer“.']] },
   { v: '2.145.2', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Knopf heißt wie in allen Wex-Apps Auto, Hell, Dunkel (statt „Nacht“).']] },
   { v: '2.145.1', d: '2026-12-22', i: [['m', 'Mensch ärgere dich nicht: Kann der Browser kein 3D (WebGL aus, z. B. manche Chrome-Beta-Versionen), steht jetzt ein Hinweis über dem einfachen Brett.']] },
   { v: '2.145.0', d: '2026-12-22', i: [['a', 'Minigames ab 18: Alle Fragen und Aufgaben (Ich hab noch nie, Wer würde eher, Flaschendrehen, Zunft-Quiz, Kings Cup, Busfahrer) kann der Super-Admin jetzt direkt bearbeiten und auf Standard zurücksetzen – gilt sofort auf allen Handys.']] },
