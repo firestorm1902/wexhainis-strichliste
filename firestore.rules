@@ -1082,9 +1082,8 @@ service cloud.firestore {
         || (umzActive() && resource.data.uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'offT'])
             && request.resource.data.offer is bool)
-        // freigegebenen Platz übernehmen: der bisherige Inhaber ist damit abgemeldet (sein Merker wird im selben Schreibvorgang gelöscht)
+        // freigegebenen Platz übernehmen (auch bei geschlossener Anmeldung): der bisherige Inhaber ist damit abgemeldet (sein Merker wird im selben Schreibvorgang gelöscht)
         || (umzActive() && resource.data.offer == true && resource.data.uid != request.auth.uid
-            && umzOpen(resource.data.eid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT'])
             && umzSeatOk(request.resource.data, id)
             && request.resource.data.uid == request.auth.uid
@@ -1096,9 +1095,10 @@ service cloud.firestore {
             && getAfter(umzBusP(resource.data.eid, request.auth.uid)).data.n == resource.data.n
             && !existsAfter(umzSelfP(resource.data.eid, request.auth.uid))
             && !existsAfter(umzBusP(resource.data.eid, resource.data.uid)));
-      // eigenen Platz abgeben (Merker im selben Schreibvorgang löschen)
+      // eigenen Platz abgeben (Merker im selben Schreibvorgang löschen) – nur solange die Anmeldung offen ist.
+      // Geschlossen: Platz (und Kosten) bleiben beim Inhaber, bis ihn jemand über die Tauschbörse übernimmt.
       allow delete: if umzAdmin()
-        || (umzActive() && resource.data.uid == request.auth.uid && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
+        || (umzActive() && resource.data.uid == request.auth.uid && umzOpen(resource.data.eid) && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
     }
     match /umzBus/{id} {
       allow read: if isSuper() || umzActive();
@@ -1133,7 +1133,9 @@ service cloud.firestore {
         && id == request.resource.data.eid + '_' + request.auth.uid
         && umzOpen(request.resource.data.eid)
         && !existsAfter(umzBusP(request.resource.data.eid, request.auth.uid));
-      allow delete: if umzAdmin() || (umzActive() && resource.data.uid == request.auth.uid);
+      // abmelden nur bei offener Anmeldung; beim Übernehmen eines Busplatzes (auch geschlossen) wird „fahre selber“ ersetzt
+      allow delete: if umzAdmin() || (umzActive() && resource.data.uid == request.auth.uid
+        && (umzOpen(resource.data.eid) || existsAfter(umzBusP(resource.data.eid, request.auth.uid))));
     }
   }
 }
