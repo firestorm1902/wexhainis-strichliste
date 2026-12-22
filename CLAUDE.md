@@ -33,3 +33,5 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
 - Neue Version und Neuladen: immer `wexUpdate({ busy })` aus `wex-base.js` nutzen (gleiche Anzeige „Neue Version wird geladen …“ und gleiches Neuladen in allen Apps), keine eigene Update-Leiste. Der Service Worker braucht `skipWaiting` + `clients.claim`.
 
 - Übungen (Übungsmodus, Strichliste: `demo/guide.js`) bei jeder Änderung der Oberfläche mit anpassen: markierte Knöpfe (`hl`), Erfolgsprüfung (`ok`) und Texte müssen zur aktuellen Oberfläche passen. Danach den Testlauf `wexhainis-strichliste/tools/uebungen-test` für alle Übungen laufen lassen (jede muss mit ENDE enden). Bekommt eine andere App einen Übungsmodus, gilt dasselbe.
+
+- Neuzeichnen nach Aktionen: Haupt-Render-Funktionen laufen über `wexKeepUI(root, fn, ansicht)` aus WexBase (Aufgeklapptes bleibt offen, Scrollposition bleibt). Für Inhalt mit nur delegierten Klicks kann `wexPatch(el, html)` statt innerHTML genutzt werden (kein Flackern). Neue Apps und neue Ansichten genauso anbinden.
