@@ -11500,7 +11500,7 @@ document.addEventListener('click', e => {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
     if (text.toLowerCase().replace(/[^a-zäöüß]/g, '') === 'batman') { closeModal(); try { wexEgg.batman(); } catch (e) {} return; } // Easter Egg: keine Nachricht an den Posteingang
     if (/^(arbeitsstunden?|stundentracker|wexstunden)$/.test(text.toLowerCase().replace(/[^a-zäöüß]/g, ''))) { closeModal(); window.open('https://firestorm1902.github.io/wexhainis-stundentracker/', '_blank', 'noopener'); return; } // Stichwort: weiter zur Stunden-App, keine Nachricht
-    const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { closeModal(); gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
+    const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
@@ -16101,7 +16101,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
-  { v: '2.145.0', d: '2026-12-22', i: [['a', 'Minigames ab 18: Alle Fragen und Aufgaben (Ich hab noch nie, Wer würde eher, Flaschendrehen, Zunft-Quiz, Kings Cup, Busfahrer) kann der Super-Admin jetzt direkt bearbeiten und auf Standard zurücksetzen – gilt sofort auf allen Handys.'], ['b', 'Spiel per Stichwort öffnen: Das Nachrichtenfenster schließt sich jetzt.']] },
+  { v: '2.145.0', d: '2026-12-22', i: [['a', 'Minigames ab 18: Alle Fragen und Aufgaben (Ich hab noch nie, Wer würde eher, Flaschendrehen, Zunft-Quiz, Kings Cup, Busfahrer) kann der Super-Admin jetzt direkt bearbeiten und auf Standard zurücksetzen – gilt sofort auf allen Handys.']] },
   { v: '2.144.0', d: '2026-12-22', i: [['m', 'Einstellungen → Sichtbarkeit „ausgewählte Personen“: Ausgewählte stehen als Chips oben (✕ zum Entfernen), Hinzufügen über ein Suchfeld statt einer langen Liste mit Häkchen.']] },
   { v: '2.143.0', d: '2026-12-22', i: [['a', 'Zurücksetzen: Easter Eggs (Verläufe, Sammelalben) lassen sich jetzt allein zurücksetzen – Bestenlisten und Zähler bleiben.'], ['a', 'Admin → Einstellungen: Knopf „Zurücksetzen der Bestenliste rückgängig“, solange ein Zurücksetzen aktiv ist.'], ['a', 'Bestenliste zeigt einen Hinweis, wenn sie in dieser Saison zurückgesetzt wurde und ältere Buchungen nicht zählen.'], ['b', 'Bestenliste wieder mit allen Buchungen der Weihnachtsfeier (Zurücksetzen vom 19.12. aufgehoben).']] },
   { v: '2.142.0', d: '2026-12-22', i: [['b', 'Bestenliste blieb leer, wenn eine Saison kurz nacheinander gelöscht und neu angelegt wurde: Die Neuberechnungen laufen jetzt nacheinander statt gleichzeitig.'], ['b', 'Nach „Zähler neu berechnen“ wird die Bestenliste sofort frisch geladen.']] },
