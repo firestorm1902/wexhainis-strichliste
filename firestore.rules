@@ -1113,6 +1113,16 @@ service cloud.firestore {
         || (umzActive() && (!existsAfter(umzSeatP(resource.data.eid, resource.data.n))
             || getAfter(umzSeatP(resource.data.eid, resource.data.n)).data.uid != resource.data.uid));
     }
+    // appsseen/{uid}: WexApps (Start-App für alle Wex-Apps) – zuletzt online + genutzte Version (Admin-App „Versionen & Update erzwingen“)
+    match /appsseen/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['open', 'on', 'v'])
+        && request.resource.data.open == request.time
+        && request.resource.data.on is bool
+        && request.resource.data.v is string && request.resource.data.v.size() <= 20;
+      allow delete: if isSuper();
+    }
     // umzseen/{uid}: zuletzt online + genutzte App-Version (für „Versionen & Update erzwingen“ in der Admin-App)
     match /umzseen/{uid} {
       allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
