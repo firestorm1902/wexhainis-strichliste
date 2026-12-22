@@ -14,6 +14,9 @@
        geschrieben (dann greift 1.). Darf der Absender dort nicht mehr schreiben, bleibt der Eintrag mit fail stehen.
     4. Zugestellt-Haken (chatDlv): Bei Einzel- und Gruppenchats trägt jede Push eine signierte Kennung (dlv) mit.
        Der Service Worker meldet sie beim Empfang an chatDlv, das setzt chats/{cid}.dl.{uid}. Schlüssel: srv/chatdlv (nur Server).
+    5. Meldung (chatReportPush): neue chatReports → Push an Moderatoren (chatcfg/main.admins) und Super-Admin.
+    6. Link-Vorschau (chatLink): angemeldete Chat-Nutzer schicken eine Adresse, der Server holt Titel, Beschreibung, Bild
+       (nur öffentliche Adressen, keine internen Netze, max. 400 KB, 5 s).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -134,6 +137,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     if ((c.type === 'dm' || c.type === 'group') && !(c.members || []).includes(by)) return 'Nicht mehr Mitglied des Chats';
     if (c.type === 'chan' && !sup && c.grp !== 'all' && u.grp !== c.grp) return 'Nicht mehr in dieser Gruppe';
     if (c.type === 'ann' && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Nur Moderatoren schreiben in Ankündigungen';
+    if (c.type === 'dm') { const o = (c.members || []).find(x => x !== by), os = o ? await db.collection('chatState').doc(o).get() : null; if (os && os.exists && (os.data().block || {})[by]) return 'Zustellung nicht möglich'; }
     const name = cut((u && u.name) || 'Jemand', 40), text = String(x.text || '').slice(0, 4000);
     const ref = db.collection('chats').doc(cid).collection('msgs').doc(), b = db.batch();
     const m = { by, name, t: FieldValue.serverTimestamp(), kind: 'text', text };
@@ -169,6 +173,65 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       res.json({ ok: true });
     } catch (e) { console.error('chatDlv', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   });
-  ex._test = { note, recipients, pushTo, schedOne, sig };
+  // Meldung → Moderatoren
+  ex.chatReportPush = onDocumentCreated({ region: REGION, document: 'chatReports/{id}' }, async event => {
+    const x = event.data && event.data.data(); if (!x) return;
+    const cfg = await db.collection('chatcfg').doc('main').get();
+    const to = [...new Set([...((cfg.exists && cfg.data().admins) || []), ...SUPER_UIDS])].filter(u => u && u !== x.by);
+    const res = await pushTo(to, { title: '⚠️ Meldung in We(x) Chat', body: cut((x.name || 'Jemand') + ' meldet ' + (x.whoName || '') + ': ' + (x.text || ''), 180), go: '@adm', tag: 'chat-rep' });
+    if (res.fehler && res.fehler.length) console.warn('chatReportPush', JSON.stringify(res));
+  });
+
+  // Link-Vorschau
+  const dns = require('dns').promises, net = require('net');
+  const badIp = ip => {
+    if (net.isIPv6(ip)) { const l = ip.toLowerCase(); if (l === '::1' || l === '::' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80') || l.startsWith('::ffff:')) return l.startsWith('::ffff:') ? badIp(l.slice(7)) : true; return false; }
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  };
+  async function safeUrl(u) {
+    let x; try { x = new URL(u); } catch (e) { return null; }
+    if (!/^https?:$/.test(x.protocol) || x.username || x.password || (x.port && !['80', '443'].includes(x.port))) return null;
+    if (net.isIP(x.hostname)) { if (badIp(x.hostname)) return null; }
+    else { const ips = await dns.lookup(x.hostname, { all: true }).catch(() => []); if (!ips.length || ips.some(i => badIp(i.address))) return null; }
+    return x;
+  }
+  const ent = t => String(t || '').replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (m, k) => { k = k.toLowerCase(); if (k[0] === '#') { const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return n ? String.fromCodePoint(n) : ''; } return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }[k]; }).replace(/\s+/g, ' ').trim();
+  function meta(html, base) {
+    const head = html.slice(0, 200000), tags = head.match(/<meta\b[^>]*>/gi) || [], m = {};
+    tags.forEach(t => { const k = (t.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i) || [])[1], v = (t.match(/\bcontent\s*=\s*["']([^"']*)["']/i) || [])[1]; if (k && v != null && !(k.toLowerCase() in m)) m[k.toLowerCase()] = ent(v); });
+    const title = m['og:title'] || m['twitter:title'] || ent((head.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]);
+    let img = m['og:image'] || m['og:image:url'] || m['twitter:image'] || '';
+    try { img = img ? new URL(img, base).href : ''; } catch (e) { img = ''; }
+    if (!/^https:\/\//.test(img)) img = '';
+    return { t: cut(title, 200), d: cut(m['og:description'] || m['twitter:description'] || m.description || '', 300), i: img.slice(0, 900), s: cut(m['og:site_name'] || '', 60) };
+  }
+  ex.chatLink = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5, memory: '256MiB', timeoutSeconds: 20 }, async (req, res) => {
+    try {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+      const tok = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      let who; try { who = await require('firebase-admin/auth').getAuth().verifyIdToken(tok); } catch (e) { return res.status(401).json({ error: 'Nicht angemeldet' }); }
+      const us = await db.collection('users').doc(who.uid).get();
+      if (!SUPER_UIDS.includes(who.uid) && !okUser(us.exists ? us.data() : null)) return res.status(403).json({ error: 'Kein Zugang' });
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
+      let url = String(b.u || '').slice(0, 1000), r = null;
+      for (let hop = 0; hop < 4; hop++) {
+        const x = await safeUrl(url); if (!x) return res.status(400).json({ error: 'Adresse nicht erlaubt' });
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 5000);
+        try { r = await fetch(x.href, { redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WexChat-Linkvorschau/1.0)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'de,en;q=0.7' } }); } finally { clearTimeout(tm); }
+        if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), x.href).href; continue; }
+        url = x.href; break;
+      }
+      if (!r || !r.ok || !/text\/html|xhtml/i.test(r.headers.get('content-type') || '')) return res.json({});
+      const rd = r.body.getReader(), parts = []; let n = 0;
+      while (n < 400000) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; }
+      try { rd.cancel(); } catch (e) {}
+      const html = Buffer.concat(parts.map(p => Buffer.from(p))).toString('utf8');
+      const o = meta(html, url);
+      res.set('Cache-Control', 'private, max-age=3600');
+      res.json(o.t ? o : {});
+    } catch (e) { console.warn('chatLink', e && e.message); res.json({}); }
+  });
+  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl };
   return ex;
 };
