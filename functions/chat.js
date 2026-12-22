@@ -6,6 +6,7 @@
        - Einzel- und Gruppenchat: members
        - Kanal „Alle Mitglieder“ und „Ankündigungen“: alle für den Chat freigegebenen Mitglieder (users.chat) und der Super-Admin
        - Gruppenkanal g_{Gruppe}: freigegebene Mitglieder dieser Gruppe
+       Wer mit @Name erwähnt wird (men), bekommt die Push auch bei stummgeschaltetem Chat.
        Nicht an: stummgeschaltete Chats (chatState/{uid}.mute[cid]) und wer den Chat gerade offen hat (chatseen/{uid}.cur, in den letzten 2 Minuten).
     2. Nachricht bearbeitet (chatPushEdit) → die Benachrichtigung des Chats wird still mit dem neuen Text ersetzt,
        nur wenn es die letzte Nachricht des Chats ist und nur bei Empfängern, die den Chat noch nicht gelesen haben.
@@ -38,7 +39,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
   const sig = (k, u, c) => crypto.createHmac('sha256', k).update(u + '|' + c).digest('hex').slice(0, 32);
 
   // Empfänger eines Chats (ohne Absender, Stummgeschaltete und gerade Lesende)
-  async function recipients(c, cid, by) {
+  async function recipients(c, cid, by, men) {
     let list;
     if (c.type === 'dm' || c.type === 'group') list = (c.members || []).slice();
     else {
@@ -52,7 +53,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     const now = Date.now();
     return list.filter((u, i) => {
       const m = st[i].exists ? (st[i].data().mute || {}) : {};
-      if (m[cid] === true) return false;
+      if (m[cid] === true && !(men || []).includes(u)) return false; // @erwähnt: trotz Stummschaltung
       const sn = seen[i].exists ? seen[i].data() : null, open = sn && sn.open && sn.open.toMillis ? sn.open.toMillis() : 0;
       if (sn && sn.on === true && sn.cur === cid && now - open < 120000) return false;
       return true;
@@ -91,7 +92,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
 
   // Text der Benachrichtigung
   function note(c, m) {
-    const what = m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
+    const what = m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
     const name = cut(m.name || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
@@ -103,7 +104,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     const m = event.data && event.data.data(); if (!m || m.del) return;
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
-    const c = cs.data(), to = await recipients(c, cid, m.by);
+    const c = cs.data(), to = await recipients(c, cid, m.by, Array.isArray(m.men) ? m.men : []);
     const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid, dlv: c.type === 'dm' || c.type === 'group' }));
     if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
   });
