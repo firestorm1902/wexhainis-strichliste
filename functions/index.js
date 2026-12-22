@@ -45,6 +45,8 @@ const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
 Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks })); // bkLog erst weiter unten definiert, daher als Hülle
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
+// Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
+Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
 Object.assign(exports, require('./claude')({ db, REGION }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)

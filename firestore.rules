@@ -1076,6 +1076,15 @@ service cloud.firestore {
         && request.resource.data.tok is string && request.resource.data.tok.matches('^[0-9a-f]{40}$')
         && request.resource.data.t is number;
     }
+    // slWidget/{uid}: geheimer Schlüssel (tok) für das Homescreen-Widget des Super-Admins. Die Server-Funktion strichlisteWidget
+    // liest ihn (Admin-Rechte) und liefert damit nur die eigenen Getränke und den offenen Betrag aus.
+    match /slWidget/{uid} {
+      allow read, delete: if isSuper() && request.auth.uid == uid;
+      allow create, update: if isSuper() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tok', 't'])
+        && request.resource.data.tok is string && request.resource.data.tok.matches('^[0-9a-f]{40}$')
+        && request.resource.data.t is number;
+    }
     match /umzuege/{eid} {
       allow read: if isSuper() || umzActive();
       allow create, update: if umzAdmin() && umzEvOk(request.resource.data);
