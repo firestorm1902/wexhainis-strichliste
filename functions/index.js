@@ -133,12 +133,16 @@ async function lossWarn(appName, labels) {
 hooks.lossWarn = lossWarn;
 // Verlauf aller Push-Meldungen an Mitglieder (pushLog/{Kennung}, nur der Super-Admin liest in WexSuperAdmin, Löschen nach 14 Tagen):
 // wer hat wann was bekommen – Geräte gesendet / angekommen (v) / angezeigt (g), zurückgehaltene („Nicht stören“) und Personen ohne Gerät
-async function plogWrite(app, p, list, snaps, owner, tokens, held, exp) {
+async function plogWrite(app, p, list, snaps, owner, tokens, held, exp, skip) {
   if (!p.rid || p.kind === 'test' || p.noLog) return;
+  skip = skip || {};
+  // Doppelter Weg über WexStunden (pushSuper): Geräte, die die Meldung schon über die Strichliste bekamen, werden übersprungen.
+  // Hat niemand ein weiteres Gerät, ist der Eintrag nur ein Duplikat („nicht gesendet“) – dann keinen eigenen Verlaufseintrag schreiben.
+  if (p.skipLabels && list.every(u => !tokens.some(t => owner[t] === u) && !held.some(x => x.uid === u) && (skip[u] || 0) > 0)) return;
   try {
     const to = {}, e = {}, eu = {}, ls = list.slice(0, 400);
     ls.forEach((u, i) => { const sn = snaps[i], none = !sn || !sn.exists || !(sn.data().tokens || []).length;
-      to[u] = { n: tokens.filter(t => owner[t] === u).length, ok: exp.filter(x => x.u === u).length, h: held.filter(x => x.uid === u).length, x: none ? 1 : 0 }; });
+      to[u] = { n: tokens.filter(t => owner[t] === u).length, ok: exp.filter(x => x.u === u).length, h: held.filter(x => x.uid === u).length, x: none ? 1 : 0, sk: skip[u] || 0 }; });
     exp.forEach(x => { e[app + '_' + x.k] = x.n; eu[app + '_' + x.k] = x.u; });
     const base = p.resendRun ? { rs: FieldValue.arrayUnion(Date.now()) } : { s: +p.ts || Date.now(), app, kind: String(p.kind || ''), tg: String(p.tag || ''), t: String(p.title).slice(0, 120), b: String(p.body || '').slice(0, 200), go: String(p.go || ''), to };
     await db.collection('pushLog').doc(String(p.rid)).set(Object.assign(base, { e, eu }), { merge: true });
