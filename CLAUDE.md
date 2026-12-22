@@ -39,3 +39,6 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
 
 ## Push-Liste in der Admin-App pflegen
 Alle Push-Nachrichten der Wex-Apps stehen in WexSuperAdmin unter „Push-Liste“ (`PUSH_LIST` und `PUSH_STAND` in `wexhainis-admin/index.html`). Wird eine Push hinzugefügt, geändert (Titel, Anlass, Empfänger, Nachsenden) oder entfernt – egal in welcher App oder in `wexhainis-strichliste/functions/` –, im selben Zug die Liste anpassen, `PUSH_STAND` auf das heutige Datum setzen und die Admin-App wie üblich mit Version und Changelog veröffentlichen.
+
+## PC-Ansicht
+Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core/wex-core.css`). Das Hauptmenü mit `data-wexnav` wird zur Seitenleiste links, der Inhalt mit `data-wexmain` wird breiter (`--wexW`). Neue Ansichten und Apps sollen am PC brauchbar sein: Menü und Inhalt markieren und breite Inhalte (Tabellen, Planungen) mit `html.wexpc` gezielt nutzen. Stundentracker: Einsatzplanung als Planungsbrett mit Ziehen und Ablegen (`einsBoard`).

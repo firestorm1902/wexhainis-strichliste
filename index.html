@@ -1409,6 +1409,13 @@ html.wfx-g.nm #sbar::before{content:'';position:absolute;inset:0;z-index:-1;poin
 
 /* ---------- Weicher Menüwechsel (v2.121.0) ---------- */
 html.vt-out :is(main#v-scan, main#v-admin){opacity:0;transition:opacity 110ms ease-in}
+/* PC-Ansicht (html.wexpc aus core/wex-base.js) */
+html.wexpc{--wexW:900px}
+html.wexpc:has(#authSec:not([hidden])){--wexW:560px}
+html.wexpc #sbar button .ic svg{width:22px;height:22px}
+html.wexpc #sbar button.hasb::after{left:auto;right:12px;top:50%;margin-top:-5px}
+html.wexpc.nm body::after{height:24px}
+html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
 </style>
 </head>
 <body>
@@ -1436,7 +1443,7 @@ html.vt-out :is(main#v-scan, main#v-admin){opacity:0;transition:opacity 110ms ea
     </div>
   </div>
 </header>
-<div class="wrap">
+<div class="wrap" data-wexmain>
 
   <section id="authSec" hidden style="border-top:0;padding-top:0">
     <div class="mode" id="authTabs" style="display:inline-flex;margin-bottom:12px"><button data-a="login" class="on">Anmelden</button><button data-a="reg">Registrieren</button></div>
@@ -4755,7 +4762,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.146.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.147.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7452,7 +7459,7 @@ function sbarSync() {
   const H = document.documentElement;
   let bar = $('sbar');
   if (!bar) {
-    bar = document.createElement('nav'); bar.id = 'sbar'; bar.hidden = true; bar.setAttribute('aria-label', 'Hauptmenü');
+    bar = document.createElement('nav'); bar.id = 'sbar'; bar.hidden = true; bar.setAttribute('data-wexnav', ''); bar.setAttribute('aria-label', 'Hauptmenü');
     bar.innerHTML = Object.keys(SB_LBL).map(k => '<button type="button" data-s="' + k + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + SB_ICON[k] + '</svg></span><span>' + SB_LBL[k] + '</span></button>').join('');
     document.body.appendChild(bar);
     const ch = document.createElement('div'); ch.id = 'xchips'; ch.className = 'xchips'; ch.hidden = true; $('extra').insertAdjacentElement('beforebegin', ch);
@@ -16113,6 +16120,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.147.0', d: '2026-12-22', i: [['m', 'PC-Ansicht: ab 1100 px Breite Menü als Seitenleiste links und breiterer Inhalt.']] },
   { v: '2.146.1', d: '2026-12-22', i: [['m', 'Kopfzeile: gleiche Farben wie in den anderen Wex-Apps (Knöpfe dunkel mit hellem Rand, Kopfleiste im Dunkelmodus nicht mehr schwärzer).'], ['m', 'Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen.']] },
   { v: '2.146.0', d: '2026-12-22', i: [['m', 'Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam (auch in WexApps).'], ['m', 'Kopfzeile wie in den anderen Wex-Apps: gleiche Größe für Hilfe, Hell/Dunkel, Glocke und Konto. Standardtitel „Wexhainer“.']] },
   { v: '2.145.2', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Knopf heißt wie in allen Wex-Apps Auto, Hell, Dunkel (statt „Nacht“).']] },
