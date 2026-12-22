@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.140.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.141.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4826,7 +4826,7 @@ function fieldKey(el) {
 /* v2.137.1: DOM abgleichen statt ersetzen. Unveränderte Knoten bleiben stehen (keine neu startenden Animationen, kein Neuaufbau),
    geänderte bekommen neue Attribute/Texte. _src merkt sich das Quell-HTML, weil der Kern danach Emojis durch Symbole ersetzt. */
 function domPatch(a, b) { if (window.wexPatch) wexPatch(a, b); else a.replaceChildren(...b.childNodes); }
-let admSoftUntil = 0;
+let admSoftUntil = 0, admLastSig = '';
 function keepState(container, html) {
   const act = document.activeElement, inside = act && container.contains(act);
   const fk = inside ? fieldKey(act) : null;
@@ -10634,13 +10634,15 @@ function renderAdmin() {
   const navX = el.querySelector('.admnav-in') ? el.querySelector('.admnav-in').scrollLeft : 0;
   const y0 = window.scrollY; // Neu-Zeichnen darf die Seite nicht verschieben (z. B. beim Tippen im Abgleich)
   // v2.137.1: Bei +/− (Einladen/Rest zählen) nicht die ganze Seite neu bauen, nur Geändertes tauschen – sonst flackert der Bildschirm
-  const soft = Date.now() < admSoftUntil && el.firstElementChild;
+  // v2.141.0: Bleibt die Ansicht gleich (Reiter, Mehr, Mini-Leiste), immer nur abgleichen statt neu bauen – sonst flackert der Bildschirm bei jeder Aktion
+  const aSig = [admTab, admMore, admMini, RO, document.documentElement.classList.contains('nm')].join('|');
+  const soft = el.firstElementChild && !el.querySelector(':scope > .setup, :scope > .empty') && (aSig === admLastSig || Date.now() < admSoftUntil); admLastSig = aSig;
   const box = soft ? document.createElement('div') : el;
   if (soft) box.innerHTML = h; else keepState(el, h);
   if (RO) readOnly(box);
   adminNav(box, navX);
   if (tdOn()) { const n = document.createElement('div'); n.className = 'note tdnote'; n.innerHTML = '🍻 <b>TooDruck-Modus</b> bis ' + tdUntilTxt(S.td.until) + ': Ausgegraute Bereiche sind gesperrt.' + (S.isSuper ? ' <button class="b sm" data-tdoff>Freischalten</button>' : ''); box.prepend(n); }
-  if (soft) { domPatch(el, box); tdApply(); } else tdApplySoon();
+  if (soft) { domPatch(el, box); tdApply(); if (admQ && $('admQ')) admFindFill(); } else tdApplySoon();
   if (Math.abs(window.scrollY - y0) > 1) window.scrollTo({ top: y0, behavior: 'instant' });
 }
 /* ---------- Bedarfsprognose (Teil des Lagers) ---------- */
@@ -15315,7 +15317,7 @@ adminBody.addEventListener('click', async e => {
     if (from > to) { toast('Das Ende liegt vor dem Start'); return; }
     const L = (S.seasons && S.seasons.list || []).slice(), clash = L.find(x => from <= x.to && to >= x.from);
     if (clash) { toast('Überschneidet sich mit „' + clash.name + '“'); return; }
-    L.push({ id: 's' + Date.now().toString(36), name, from, to }); seasonsSave(L, 'legt Saison „' + name + '“ an (' + fmtDate(from) + ' bis ' + fmtDate(to) + ')'); toast('Saison angelegt'); seasonsApplied();
+    L.push({ id: 's' + Date.now().toString(36), name, from, to }); ['ssName', 'ssFrom', 'ssTo'].forEach(id => { if ($(id)) $(id).value = ''; }); seasonsSave(L, 'legt Saison „' + name + '“ an (' + fmtDate(from) + ' bis ' + fmtDate(to) + ')'); toast('Saison angelegt'); seasonsApplied();
   }
   else if (a === 'wkSave') {
     if (!S.isSuper) return;
@@ -15983,6 +15985,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.141.0', d: '2026-12-22', i: [['b', 'Admin-Bereich: Nach Aktionen (z. B. Saison anlegen) flackert der Bildschirm nicht mehr – es wird nur noch Geändertes aktualisiert statt der ganzen Seite.'], ['b', 'Saison anlegen: Die Felder werden danach geleert.']] },
   { v: '2.140.0', d: '2026-12-22', i: [['b', 'Überall in der App: Nach einer Aktion bleiben aufgeklappte Bereiche offen und du bleibst an derselben Stelle (nicht nur in der Kasse).']] },
   { v: '2.139.0', d: '2026-12-22', i: [['b', 'Kasse und Konto: Nach einer Aktion (z. B. Zahlung anfordern, Zahlung buchen, Rechnung) bleibt die geöffnete Person offen und du bleibst an derselben Stelle.']] },
   { v: '2.138.0', d: '2026-12-22', i: [['b', 'Übungen an die neue Oberfläche angepasst: Konto, Admin und Kasse über die untere Leiste, Admin-Bereiche über das Auswahlmenü, Konto → Kosten und Buchungen, Storno mit Grund.'], ['b', '„Zeig mir, wo ich tippen soll“ zeigt den Knopf wieder zuverlässig (auch nach dem Neuzeichnen der Seite und bei Simulations-Knöpfen in der Karte).'], ['m', 'Rückgängig-Übung markiert erst Wasser, dann das richtige Rückgängig; Lager- und Bus-Übungen führen Schritt für Schritt.']] },
