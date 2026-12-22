@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.151.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.152.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16168,6 +16168,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.152.0', d: '2026-12-22', i: [['s', 'Mülleimer beim Löschen jetzt überall: kommt auch dann, wenn die gelöschte Zeile nicht erkannt wird (gemeinsamer Kern).']] },
   { v: '2.151.0', d: '2026-12-22', i: [['s', 'Widget-Link gilt jetzt für alle Wex-Widgets: Getränke, Umzüge, Stunden, Verwaltung und Chat (Verwaltung und Chat nur als Zahlen).']] },
   { v: '2.150.0', d: '2026-12-22', i: [['s', 'Der offene Betrag erscheint in WexApps als roter Punkt bei der Strichliste.']] },
   { v: '2.149.0', d: '2026-12-22', i: [['s', 'Mein Konto → Widget-Link: persönlicher Link für das Homescreen-Widget (eigene Getränke, heute und offener Betrag). Erstellen, kopieren, erneuern, abschalten.']] },

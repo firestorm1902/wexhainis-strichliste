@@ -42,3 +42,9 @@ Alle Push-Nachrichten der Wex-Apps stehen in WexSuperAdmin unter „Push-Liste�
 
 ## PC-Ansicht
 Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core/wex-core.css`). Das Hauptmenü mit `data-wexnav` wird zur Seitenleiste links, der Inhalt mit `data-wexmain` wird breiter (`--wexW`). Neue Ansichten und Apps sollen am PC brauchbar sein: Menü und Inhalt markieren und breite Inhalte (Tabellen, Planungen) mit `html.wexpc` gezielt nutzen. Stundentracker: Einsatzplanung als Planungsbrett mit Ziehen und Ablegen (`einsBoard`).
+
+## Mülleimer beim Löschen (Pflicht in jeder Wex-App)
+- Jede Lösch- bzw. Entfernen-Aktion zeigt den Mülleimer: Das Gelöschte (Zeile, Karte, Chip, Nachricht) fliegt hinein. Gilt auch für Löschen ohne Rückfrage, aus Dialogen/Sheets heraus und für „weiches“ Löschen (Feld setzen statt Dokument löschen).
+- Umsetzung mit WexBase: `collapseRow(el)` (Zeile verschwindet), `binFly(el)` (Element bleibt stehen, z. B. „Nachricht gelöscht“) oder `binDrop(el)`. In der Rückfrage (`ask`) die richtige Zeile übergeben bzw. vorher setzen (`lastRow`, im Chat `binAt(el)`).
+- Sicherheitsnetz im Kern (`wexBinAuto`, über `wexHook`): nach einem Lösch-Knopf und `deleteDoc`/`writeBatch().delete` kommt der Mülleimer automatisch, wenn die App keinen gezeigt hat. Das ersetzt nicht den eigenen Aufruf – vor allem nicht bei Löschen per `updateDoc`/`setDoc`.
+- Neue Lösch-Funktionen immer im Browser prüfen: Mülleimer sichtbar?
