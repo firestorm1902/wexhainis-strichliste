@@ -4745,7 +4745,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.145.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.145.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13040,7 +13040,7 @@ const M3_RING = [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1],
 const M3_GOAL = [[[1, 5], [2, 5], [3, 5], [4, 5]], [[5, 1], [5, 2], [5, 3], [5, 4]], [[9, 5], [8, 5], [7, 5], [6, 5]], [[5, 9], [5, 8], [5, 7], [5, 6]]];
 const M3_HOME = [[0, 0], [9, 0], [9, 9], [0, 9]], M3_OFF = [[0, 0], [1, 0], [0, 1], [1, 1]];
 const M3_KINDS = ['wefzg', 'hexe', 'glauer', 'goischd', 'wache'];
-let M3_FAIL = false;
+let M3_FAIL = false, M3_ERR = '';
 const m3On = () => !!window.THREE && !M3_FAIL;
 function m3XZ(seat, r, i) {
   let c;
@@ -13122,7 +13122,7 @@ function m3Label(sp, txt, on, col) {
 }
 function m3Init() {
   const T = window.THREE, cv = document.createElement('canvas'); cv.id = 'mpGl'; cv.setAttribute('aria-label', 'Spielbrett in 3D'); cv.style.cssText = 'display:block;width:100%;height:auto;touch-action:pan-y';
-  let r; try { r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { M3_FAIL = true; return null; }
+  let r; try { r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { M3_FAIL = true; M3_ERR = String((e && e.message) || e || '').slice(0, 120); console.warn('3D aus', e); return null; }
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setSize(360, 400, false); r.setClearColor(0x000000, 0);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(38, 360 / 400, .1, 100);
   scene.add(new T.HemisphereLight(0xfff3d6, 0x3a2a5a, 1.0)); const dl = new T.DirectionalLight(0xffffff, .7); dl.position.set(4, 9, 6); scene.add(dl);
@@ -13254,7 +13254,7 @@ function menHTML(g) {
     if (mine) ctl = g.d == null ? '<button class="sbtn pri" data-mp="roll" style="flex:1;font-size:1.2rem;padding:14px">🎲 Würfeln' + ((g.tr || 3) < 3 ? ' (Versuch ' + (4 - gnum(g.tr)) + ' von 3)' : '') + '</button>' : '<b style="flex:1;text-align:center;font-size:1.3rem">Gewürfelt: ' + gnum(g.d) + '<br><small>Tippe eine Figur mit Ring</small></b>';
     else if (Date.now() - (g.tt || 0) > 45000) ctl = '<button class="sbtn" data-mp="skip" style="flex:1">Zug überspringen</button>';
   }
-  return '<div class="sh-box" style="text-align:center">Du spielst <b style="color:' + MEN_COL[seat] + '">' + MEN_CN[seat] + '</b><br>' + who + (ls ? '<br><small>' + ls + '</small>' : '') + '</div><div class="rc-wrap"' + (m3On() ? ' id="mpHost"' : '') + ' style="--rcx:340px;border-color:#141414">' + (m3On() ? '' : '<canvas id="mpCv" width="360" height="360" aria-label="Spielbrett"></canvas>') + '</div>' +
+  return '<div class="sh-box" style="text-align:center">Du spielst <b style="color:' + MEN_COL[seat] + '">' + MEN_CN[seat] + '</b><br>' + who + (ls ? '<br><small>' + ls + '</small>' : '') + (M3_FAIL ? '<br><small style="opacity:.75">3D-Brett in diesem Browser nicht verfügbar (WebGL aus) – einfache Ansicht.' + (S.isSuper && M3_ERR ? ' ' + esc(M3_ERR) : '') + '</small>' : '') + '</div><div class="rc-wrap"' + (m3On() ? ' id="mpHost"' : '') + ' style="--rcx:340px;border-color:#141414">' + (m3On() ? '' : '<canvas id="mpCv" width="360" height="360" aria-label="Spielbrett"></canvas>') + '</div>' +
     (ctl ? '<div class="sh-btns">' + ctl + '</div>' : '') + '<div class="sh-btns">' + (m3On() ? '<button class="sbtn" data-mp="cam" style="flex:1">⟲ Ansicht</button>' : '') + '<button class="sbtn" data-mp="leave" style="flex:1">' + (g.host === me ? 'Runde beenden' : 'Verlassen') + '</button></div>';
 }
 /* --- Flaschendrehen (bis 10 Spieler): wer dran ist, dreht; die Flasche zeigt auf einen Mitspieler, der bekommt eine Karte und dreht als Nächster --- */
@@ -16101,6 +16101,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.145.1', d: '2026-12-22', i: [['m', 'Mensch ärgere dich nicht: Kann der Browser kein 3D (WebGL aus, z. B. manche Chrome-Beta-Versionen), steht jetzt ein Hinweis über dem einfachen Brett.']] },
   { v: '2.145.0', d: '2026-12-22', i: [['a', 'Minigames ab 18: Alle Fragen und Aufgaben (Ich hab noch nie, Wer würde eher, Flaschendrehen, Zunft-Quiz, Kings Cup, Busfahrer) kann der Super-Admin jetzt direkt bearbeiten und auf Standard zurücksetzen – gilt sofort auf allen Handys.']] },
   { v: '2.144.0', d: '2026-12-22', i: [['m', 'Einstellungen → Sichtbarkeit „ausgewählte Personen“: Ausgewählte stehen als Chips oben (✕ zum Entfernen), Hinzufügen über ein Suchfeld statt einer langen Liste mit Häkchen.']] },
   { v: '2.143.0', d: '2026-12-22', i: [['a', 'Zurücksetzen: Easter Eggs (Verläufe, Sammelalben) lassen sich jetzt allein zurücksetzen – Bestenlisten und Zähler bleiben.'], ['a', 'Admin → Einstellungen: Knopf „Zurücksetzen der Bestenliste rückgängig“, solange ein Zurücksetzen aktiv ist.'], ['a', 'Bestenliste zeigt einen Hinweis, wenn sie in dieser Saison zurückgesetzt wurde und ältere Buchungen nicht zählen.'], ['b', 'Bestenliste wieder mit allen Buchungen der Weihnachtsfeier (Zurücksetzen vom 19.12. aufgehoben).']] },
