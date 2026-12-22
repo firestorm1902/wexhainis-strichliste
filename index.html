@@ -393,7 +393,7 @@ main,.wrap,section,.chkrow,.chklist{min-width:0}
 .ordrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .ordbtns{display:flex;gap:4px;flex:none}.ordbtns .b{min-width:40px}
 .ordname{flex:1;min-width:0}.ordname input{width:100%}
-.ordshow{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none}.ordshow input{width:22px;height:22px}.ordshow small{font-size:.65rem;color:var(--mu)}
+.ordshow{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none}.ordshow input{width:22px;height:22px}.ordshow small{font-size:.65rem;color:var(--mu)}.ordshow input.wsw{width:40px;height:24px;min-width:40px;margin:0}
 .ordrow.off .ordname{opacity:.45}
 #adminBody > section{scroll-margin-top:calc(var(--toph,140px) + 60px)}
 h2.allhid::after{content:' · für Admins ausgeblendet';font-size:.7rem;color:var(--mu);font-weight:500}
@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.148.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.148.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -14498,9 +14498,9 @@ function ordHTML() {
   const L = admSeen.slice();
   return '<h2>Bereiche anordnen</h2><p style="font-size:.85rem;color:var(--mu)">Reihenfolge und Häkchen „zeigen“ gelten nur für dich' + (S.isSuper ? '. Die Überschriften änderst du als Super-Admin für alle (leer = Standard).' : '.') + '</p>' +
     (S.isSuper ? '<p style="font-size:.85rem;color:var(--mu)">„Admins“ = für die Getränke-Admins sichtbar, „Vorstand“ = für den Vorstand sichtbar (immer nur lesend, Excel-Export geht). „Als Standard für alle“ speichert diese Reihenfolge für alle, die keine eigene haben.</p>' : '') +
-    '<div id="ordList">' + L.map((k, i) => '<div class="ordrow' + (admHidden.includes(k) ? ' off' : '') + '" data-k="' + esc(k) + '"><label class="ordshow" title="anzeigen"><input type="checkbox" data-ordshow' + (admHidden.includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' anzeigen"><small>' + (S.isSuper ? 'ich' : 'zeigen') + '</small></label>' +
-      (S.isSuper ? '<label class="ordshow" title="für alle Admins"><input type="checkbox" data-ordall' + (secAllHidden().includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' für alle Admins"><small>Admins</small></label>' +
-        '<label class="ordshow" title="für den Vorstand (nur lesen)"><input type="checkbox" data-ordbd' + ((BOARD_OPTIN.includes(k) ? boardSees(k) : !secBoardHidden().includes(k)) ? ' checked' : '') + ' aria-label="' + esc(k) + ' für den Vorstand"><small>Vorstand</small></label>' : '') + '<span class="ordbtns"><button type="button" class="b sm" data-ord="up" aria-label="nach oben"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">↑</button><button type="button" class="b sm" data-ord="down" aria-label="nach unten"' + (i < L.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">↓</button></span>' +
+    '<div id="ordList">' + L.map((k, i) => '<div class="ordrow' + (admHidden.includes(k) ? ' off' : '') + '" data-k="' + esc(k) + '"><label class="ordshow" title="anzeigen"><input type="checkbox" class="wsw" data-ordshow' + (admHidden.includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' anzeigen"><small>' + (S.isSuper ? 'ich' : 'zeigen') + '</small></label>' +
+      (S.isSuper ? '<label class="ordshow" title="für alle Admins"><input type="checkbox" class="wsw" data-ordall' + (secAllHidden().includes(k) ? '' : ' checked') + ' aria-label="' + esc(k) + ' für alle Admins"><small>Admins</small></label>' +
+        '<label class="ordshow" title="für den Vorstand (nur lesen)"><input type="checkbox" class="wsw" data-ordbd' + ((BOARD_OPTIN.includes(k) ? boardSees(k) : !secBoardHidden().includes(k)) ? ' checked' : '') + ' aria-label="' + esc(k) + ' für den Vorstand"><small>Vorstand</small></label>' : '') + '<span class="ordbtns"><button type="button" class="b sm" data-ord="up" aria-label="nach oben"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">↑</button><button type="button" class="b sm" data-ord="down" aria-label="nach unten"' + (i < L.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">↓</button></span>' +
       (S.isSuper ? '<label class="f ordname"><small>' + esc(k) + '</small><input data-ordt="' + esc(k) + '" maxlength="40" value="' + esc(secTitle(k)) + '" placeholder="' + esc(k) + '"></label>' : '<span class="ordname">' + esc(secTitle(k) || k) + '</span>') + '</div>').join('') + '</div>' +
     '<div class="row"><button class="b pri" id="ordSave">Speichern</button>' + (S.isSuper ? '<button class="b" id="ordDef">Speichern + als Standard für alle</button>' : '') + '<button class="b" id="ordReset">' + (secDefOrder().length ? 'Auf Standard zurücksetzen' : 'Alles zurücksetzen') + '</button></div>';
 }
@@ -16125,6 +16125,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.148.2', d: '2026-12-22', i: [['m', 'Bereiche anordnen: Freigabe für Admins und Vorstand (und „zeigen“) als Schieberegler.']] },
   { v: '2.148.1', d: '2026-12-22', i: [['m', 'In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps).']] },
   { v: '2.148.0', d: '2026-12-22', i: [['n', 'Intro (Maske mit Trommelschlag) jetzt auch beim Öffnen der App, wenn man schon angemeldet ist – einmal pro Start, nicht nach Updates und nicht in WexApps eingebettet.']] },
   { v: '2.147.1', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Wechsel aus einer anderen App ohne Animation (behebt Absturz in WexApps beim Umschalten).']] },
