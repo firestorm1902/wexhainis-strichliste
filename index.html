@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.142.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.143.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5048,6 +5048,7 @@ function startUserListeners() {
   }, err => console.warn('config', err));
   unsub.meta = F.onSnapshot(dref('meta', 'state'), snap => {
     S.metaState = snap.exists() ? snap.data() : {};
+    if (S.isSuper && S.metaState.recountFull && !rcAuto && navigator.onLine) { rcAuto = true; recomputeCounters(true).then(() => { S.board = null; S.boardLoading = false; loadBoard(); }).catch(e => console.warn('recount', e)).finally(() => { rcAuto = false; }); }
     const a = snap.exists() ? snap.data().active || null : null;
     if (a !== S.active || !unsub.activeDay) { S.active = a; listenActiveDay(); if (S.isAdmin) listenActiveScans(); }
     renderAll();
@@ -6133,7 +6134,9 @@ function nextSchnaps(n) { for (let k = Math.max(11, n + 1); k < 1e7; k++) if (is
 const fill = (t, v) => String(t).replace(/\{n\}/g, v.n == null ? '' : v.n).replace(/\{name\}/g, v.name || 'Jemand').replace(/\{gruppe\}/g, v.gruppe || 'Gruppe');
 // „Epoche“: nach dem Zurücksetzen der Statistiken dürfen alle Easter Eggs neu auslösen
 const epoch = () => (S.metaState && S.metaState.epoch) || 0;
-const eggKey = key => 'strichliste_egg_' + epoch() + '_' + key;
+// v2.143.0: Easter Eggs lassen sich unabhängig von der Bestenliste zurücksetzen (meta/state.eggEpoch)
+const eggEp = () => Math.max(epoch(), (S.metaState && S.metaState.eggEpoch) || 0);
+const eggKey = key => 'strichliste_egg_' + eggEp() + '_' + key;
 function eggUnlock(item) { (item.ks || []).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); }
 /* Rückgängig / Storno / genehmigte Korrektur: Easter Eggs, die genau diese Buchungen ausgelöst haben, wieder entfernen
    (eigener Verlauf und Gruppen-Meldung). Danach können sie erneut ausgelöst werden. Sammelalbum bleibt. */
@@ -6149,7 +6152,7 @@ async function eggsRevoke(uid, dayId, scanIds) {
   } catch (e) { console.warn('Easter Eggs entfernen', e); }
 }
 function eggOnce(key) {
-  const k = 'strichliste_egg_' + epoch() + '_' + key;
+  const k = 'strichliste_egg_' + eggEp() + '_' + key;
   try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, '1'); } catch (e) {}
   return true;
 }
@@ -6453,7 +6456,7 @@ async function eggsAfterBook(pid, scanId) {
     const e = { title: fill(tx.t, vals), sub: fill(tx.s, vals), group: true, uid, name: S.me, rid: r.id, cat };
     if (!(minor && ruleAlc(r))) showEgg(e);
     albumAdd([r.id]);
-    const lid = (epoch() + '_' + id + '_' + scanId).replace(/[^\w-]/g, '_');
+    const lid = (eggEp() + '_' + id + '_' + scanId).replace(/[^\w-]/g, '_');
     const doc = { id: lid, day: dayId, title: e.title, sub: e.sub, uid, name: S.me, t: Date.now(), alc: ruleAlc(r), rid: r.id };
     fire(F.setDoc(dref('live', lid), doc), 'Easter Egg senden');
     // Merker: welche Buchung diese Meldung ausgelöst hat (für Rückgängig/Storno)
@@ -6754,7 +6757,7 @@ async function diffOps(name, want) {
 // full = alle Buchungen neu lesen (Knopf „Zähler neu berechnen“, nach Import oder Zurücksetzen)
 // v2.142.0: Neuberechnungen nie gleichzeitig laufen lassen. Sonst kann z. B. „Saison löschen“ + „Saison anlegen“ kurz nacheinander
 // die Saison-Bestenliste löschen, während die zweite Berechnung sie noch für vorhanden hält – die Bestenliste bliebe leer.
-let rcChain = Promise.resolve();
+let rcChain = Promise.resolve(), rcAuto = false;
 function recomputeCounters(full) {
   const run = rcChain.then(() => recomputeCounters0(full));
   rcChain = run.catch(() => {});
@@ -6860,7 +6863,8 @@ setTimeout(dailyRecount, 45000);
    Der Super-Admin wählt, was gelöscht wird. Personen/Konten (gemeinsam mit den anderen Apps, Löschen nur in WexSuperAdmin),
    die Historie (laut Regeln unlöschbar) und persönliche Ansichten bleiben immer erhalten. */
 const RESET_PARTS = [
-  { k: 'stats', on: true, t: 'Statistiken & Easter-Egg-Zähler', d: 'Zähler, Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach können alle Easter Eggs neu ausgelöst werden', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'] },
+  { k: 'stats', on: true, t: 'Statistiken & Bestenlisten', d: 'Zähler und Bestenlisten – Buchungen bis jetzt zählen danach nicht mehr mit (rückgängig machbar unter Admin → Einstellungen). Setzt auch die Easter Eggs zurück.', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'], needs: ['eggrun'] },
+  { k: 'eggrun', t: 'Easter Eggs (Verläufe und Sammelalben)', d: 'nur die ausgelösten Easter Eggs, Gruppen-Meldungen und Sammelalben – danach können alle Easter Eggs neu ausgelöst werden. Bestenlisten und Zähler bleiben.', cols: ['live', 'ueggs', 'album'] },
   { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Buskosten, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum', 'buscosts'], needs: ['bus'] },
   { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
   { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen, Rechnungen und Belege', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen', 'belege'] },
@@ -6879,7 +6883,7 @@ const resetChosen = () => { const o = resetSel || {}; const k = new Set(RESET_PA
 function resetFormHTML() {
   const K = resetChosen(), forced = new Set(); RESET_PARTS.forEach(x => { if (K.has(x.k)) (x.needs || []).forEach(n => forced.add(n)); });
   return '<div class="full" style="font-size:.88rem"><b>Was soll gelöscht werden?</b> Alles angehakt = Werkszustand.</div>' +
-    RESET_PARTS.map(x => '<label class="chk full rsopt"><input type="checkbox" data-rs="' + x.k + '"' + (K.has(x.k) ? ' checked' : '') + (forced.has(x.k) ? ' disabled' : '') + '><span><b>' + esc(x.t) + '</b><br><small>' + esc(x.d) + (forced.has(x.k) ? ' – gehört zu „Buchungen und Tage“' : '') + '</small></span></label>').join('') +
+    RESET_PARTS.map(x => '<label class="chk full rsopt"><input type="checkbox" data-rs="' + x.k + '"' + (K.has(x.k) ? ' checked' : '') + (forced.has(x.k) ? ' disabled' : '') + '><span><b>' + esc(x.t) + '</b><br><small>' + esc(x.d) + (forced.has(x.k) ? ' – gehört zu „' + (x.k === 'eggrun' ? 'Statistiken & Bestenlisten' : 'Buchungen und Tage') + '“' : '') + '</small></span></label>').join('') +
     '<div class="row full" style="margin-top:0"><button class="b sm" data-act="rsAll">Alles anhaken (Werkszustand)</button><button class="b sm" data-act="rsNone">Nichts</button></div>' +
     '<div class="full" style="font-size:.8rem;color:var(--mu)">Bleibt immer: <b>Personen und Konten</b> (gelten auch für Stundentracker und WexSuperAdmin – löschen nur dort) und die persönlichen Ansichten der Admins.</div>' +
     '<div class="full" style="font-size:.8rem;color:var(--mu)">Vorher wird automatisch ein Backup gespeichert (Download-Ordner).</div>' +
@@ -6913,6 +6917,7 @@ async function resetWipe(K) {
   if (cfg.size) { prog.set('Lösche Einstellungen …', n, total); await commitInChunks([...cfg].map(id => ({ ref: dref('config', id), del: true }))); n += cfg.size; prog.set(null, n, total); }
   const upd = { dirty: F.deleteField(), recountFull: F.deleteField() };
   if (K.has('stats')) upd.epoch = Date.now();
+  if (K.has('eggrun')) upd.eggEpoch = Date.now();
   if (K.has('data')) upd.active = null;
   await F.setDoc(dref('meta', 'state'), upd, { merge: true });
   return n;
@@ -7659,7 +7664,7 @@ function renderBest() {
   const cats = LB_CATS.concat(bc.metric === 'na' ? [['na', 'Alkoholfrei']] : []), mk = cats.some(c => c[0] === bestCat) ? bestCat : bc.metric, mName = (cats.find(c => c[0] === mk) || [0, ''])[1];
   let h = '<div class="brow"><span class="bseg"><button type="button" class="' + (bestPeriod === 'day' ? 'on' : '') + '" data-xa="bestDay">Heute</button><button type="button" class="' + (bestPeriod === 'total' ? 'on' : '') + '" data-xa="bestTot">' + (bestSeason ? 'Saison' : 'Gesamt') + '</button></span><button type="button" class="bref" data-xa="bestRefresh" aria-label="Aktualisieren" title="Aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 10-2.3 5.7M20 5v5h-5"/></svg></button></div>';
   if (bestPeriod === 'total') {
-    h += '<div style="margin:-2px 0 8px;color:var(--mu);font-size:.85rem">Saison: <b>' + esc(season().label) + '</b></div>'; // nur die aktuell gültige Saison
+    h += '<div style="margin:-2px 0 8px;color:var(--mu);font-size:.85rem">Saison: <b>' + esc(season().label) + '</b>' + (epoch() > Date.parse(season().from + 'T00:00:00') ? '<br>Zurückgesetzt am ' + esc(new Date(epoch()).toLocaleDateString('de-DE')) + ' – Buchungen davor zählen hier nicht.' : '') + '</div>'; // nur die aktuell gültige Saison
   }
   const CI = { beer: 'M5 7h10v12H5zM15 10h3a2 2 0 010 6h-3M8 7V5M12 7V5', wasser: 'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z', spezi: 'M7 4h10l-1.5 16h-7zM8 9h8', wschorle: 'M8 3h8v6a4 4 0 01-8 0zM12 13v7M9 20h6', all: 'M17 5H7l6 7-6 7h10' };
   h += '<div class="bcats">' + cats.map(c => '<button type="button" class="bcat' + (c[0] === mk ? ' on' : '') + '" data-xa="bestCat" data-k="' + c[0] + '">' + (CI[c[0]] ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CI[c[0]] + '"/></svg>' : '') + esc(c[1]) + '</button>').join('') + '</div>';
@@ -10630,7 +10635,7 @@ function renderAdmin() {
   }
   if (!RO) h += '<section><h2>Daten</h2><div class="row" style="margin-top:0">' +
     ('Notification' in window && Notification.permission !== 'granted' ? '<button class="b sm" data-act="notifyPerm">Warnungen aufs Handy erlauben</button>' : '') +
-    (S.isSuper ? '<button class="b sm" data-act="eggsToggle">Easter Eggs für alle: ' + (eggsOn() ? 'an' : 'AUS') + '</button><button class="b sm" data-act="recount">Zähler neu berechnen</button>' : '') +
+    (S.isSuper ? '<button class="b sm" data-act="eggsToggle">Easter Eggs für alle: ' + (eggsOn() ? 'an' : 'AUS') + '</button><button class="b sm" data-act="recount">Zähler neu berechnen</button>' + (epoch() ? '<button class="b sm" data-act="epochUndo">Zurücksetzen der Bestenliste vom ' + esc(new Date(epoch()).toLocaleDateString('de-DE')) + ' rückgängig</button>' : '') : '') +
     (S.isSuper && S.dsumDenied ? '<div class="note bad" style="flex-basis:100%">Die Firebase-Regeln sind veraltet: Die tägliche Zählerprüfung ist ausgesetzt. Bitte <b>firestore.rules</b> neu in die Firebase-Konsole einfügen und veröffentlichen.</div>' : '') +
     '<button class="b sm" data-act="csvAll">Alle Tage als CSV</button><button class="b sm" data-act="backup">Backup speichern</button>' + (S.isSuper ? '<button class="b sm" data-act="srvBackup">Backup auf Server sichern</button>' : '') + '</div>' +
     backupBox() +
@@ -15132,6 +15137,18 @@ adminBody.addEventListener('click', async e => {
     renderAdmin();
   }
   else if (a === 'eggsToggle' && S.isSuper) { const on = !eggsOn(); fire(F.setDoc(dref('meta', 'state'), { eggs: on }, { merge: true }), 'Einstellung'); toast(on ? 'Easter Eggs für alle an' : 'Easter Eggs für alle aus'); logEv('egg', 'schaltet Easter Eggs für alle ' + (on ? 'an' : 'aus')); }
+  else if (a === 'epochUndo' && S.isSuper) {
+    const ep = epoch(); if (!ep) return;
+    if (!await ask('Das Zurücksetzen vom ' + new Date(ep).toLocaleString('de-DE') + ' rückgängig machen? Danach zählen alle Buchungen wieder für Bestenlisten und Zähler. Easter Eggs bleiben zurückgesetzt.', { title: 'Bestenliste wiederherstellen', ok: 'Wiederherstellen' })) return;
+    try {
+      b.disabled = true;
+      await F.setDoc(dref('meta', 'state'), { epoch: F.deleteField(), eggEpoch: Math.max(ep, (S.metaState || {}).eggEpoch || 0) }, { merge: true });
+      S.metaState = Object.assign({}, S.metaState, { epoch: 0, eggEpoch: Math.max(ep, (S.metaState || {}).eggEpoch || 0) }); delete S.metaState.epoch;
+      const n = await recomputeCounters(true); S.board = null; S.boardLoading = false; loadBoard();
+      logEv('system', 'macht das Zurücksetzen der Bestenliste rückgängig (' + n + ' Buchungen zählen wieder)'); toast('Bestenliste wiederhergestellt: ' + n + ' Buchungen');
+    } catch (err) { console.warn(err); toast('Wiederherstellen fehlgeschlagen – Internet nötig'); }
+    b.disabled = false; renderAdmin();
+  }
   else if (a === 'recount' && S.isSuper) {
     if (!await ask('Zähler für Easter Eggs (Gruppe und Personen) aus allen Buchungen neu berechnen? Nötig nach Stornos, Nachträgen oder einem Import.')) return;
     try { b.disabled = true; const n = await recomputeCounters(true); S.board = null; S.boardLoading = false; loadBoard(); toast('Zähler neu berechnet: ' + n + ' Buchungen'); logEv('system', 'berechnet die Zähler neu (' + n + ' Buchungen)'); } catch (err) { toast('Neu berechnen fehlgeschlagen – Internet nötig'); }
@@ -15994,6 +16011,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.143.0', d: '2026-12-22', i: [['a', 'Zurücksetzen: Easter Eggs (Verläufe, Sammelalben) lassen sich jetzt allein zurücksetzen – Bestenlisten und Zähler bleiben.'], ['a', 'Admin → Einstellungen: Knopf „Zurücksetzen der Bestenliste rückgängig“, solange ein Zurücksetzen aktiv ist.'], ['a', 'Bestenliste zeigt einen Hinweis, wenn sie in dieser Saison zurückgesetzt wurde und ältere Buchungen nicht zählen.'], ['b', 'Bestenliste wieder mit allen Buchungen der Weihnachtsfeier (Zurücksetzen vom 19.12. aufgehoben).']] },
   { v: '2.142.0', d: '2026-12-22', i: [['b', 'Bestenliste blieb leer, wenn eine Saison kurz nacheinander gelöscht und neu angelegt wurde: Die Neuberechnungen laufen jetzt nacheinander statt gleichzeitig.'], ['b', 'Nach „Zähler neu berechnen“ wird die Bestenliste sofort frisch geladen.']] },
   { v: '2.141.1', d: '2026-12-22', i: [['b', 'Fasnets-Rückblick und Teilen-Bild zeigen den eingestellten App-Titel (z. B. „Wexhainer“) statt fest „Wexhainis“.']] },
   { v: '2.141.0', d: '2026-12-22', i: [['b', 'Admin-Bereich: Nach Aktionen (z. B. Saison anlegen) flackert der Bildschirm nicht mehr – es wird nur noch Geändertes aktualisiert statt der ganzen Seite.'], ['b', 'Saison anlegen: Die Felder werden danach geleert.']] },

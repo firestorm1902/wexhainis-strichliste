@@ -198,8 +198,8 @@ service cloud.firestore {
     match /meta/{id} {
       allow read: if signedIn();
       allow write: if isSuper() || (adminCan('days') && (resource == null
-        ? !request.resource.data.keys().hasAny(['eggs', 'epoch'])
-        : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eggs', 'epoch'])));
+        ? !request.resource.data.keys().hasAny(['eggs', 'epoch', 'eggEpoch'])
+        : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eggs', 'epoch', 'eggEpoch'])));
     }
 
     match /admincheck/{id} { allow read: if isAdmin(); }
