@@ -1,4 +1,4 @@
-/* Daten für die persönlichen Homescreen-Widgets der Wex-Apps (WexGetränke ab 2.149.0, die übrigen ab 2.150.0)
+/* Daten für die persönlichen Homescreen-Widgets der Wex-Apps (WexGetränke ab 2.149.0, die übrigen ab 2.151.0)
    strichlisteWidget?t=<Schlüssel>&a=<App> liefert JSON. Ein Schlüssel gilt für alle Widgets:
      (ohne a)   eigene Getränke der Saison, heute und offener Betrag
      a=umzug    kommende Umzüge mit dem eigenen Anmeldestand
@@ -83,12 +83,12 @@ function stunden({ now, uid, rows, cfg, own, eins }) {
       return { id: e.id, title: cut(e.title, 80), date: e.date, place: cut(e.place, 80), mine: mine.slice(0, 4), open: !e.planPub && e.closed !== true && (+e.dl || 0) > now };
     }) };
 }
-// Ungelesen wie isUnread() in We(x) Chat; Stummgeschaltete zählen nicht mit. count(cid, ab) zählt die Nachrichten seit „gelesen bis“
+// Ungelesen wie isUnread() in We(x) Chat; Stummgeschaltete, geleerte und abgelaufene zählen nicht mit. count(cid, ab) zählt die Nachrichten seit „gelesen bis“
 async function chat({ now, uid, chats, state, count }) {
-  const ms = t => t && t.toMillis ? t.toMillis() : +t || 0, read = state.read || {}, mute = state.mute || {};
+  const ms = t => t && t.toMillis ? t.toMillis() : +t || 0, read = state.read || {}, mute = state.mute || {}, clr = state.clr || {}, from = id => Math.max(+read[id] || 0, +clr[id] || 0); // clr: für mich geleert
   const out = { dm: { chats: 0, msgs: 0, t: 0 }, group: { chats: 0, msgs: 0, t: 0 }, chan: { chats: 0, msgs: 0, t: 0 }, ann: { chats: 0, msgs: 0, t: 0 } };
-  const L = chats.filter(c => out[c.type] && c.last && c.last.by !== uid && ms(c.last.t) > (+read[c.id] || 0) && mute[c.id] !== true).slice(0, 60);
-  await Promise.all(L.map(async c => { const n = Math.max(1, await count(c.id, +read[c.id] || 0)), o = out[c.type]; o.chats++; o.msgs += n; o.t = Math.max(o.t, ms(c.last.t)); }));
+  const L = chats.filter(c => out[c.type] && c.last && c.last.by !== uid && c.last.text !== '' && ms(c.last.t) > from(c.id) && mute[c.id] !== true).slice(0, 60);
+  await Promise.all(L.map(async c => { const n = Math.max(1, await count(c.id, from(c.id))), o = out[c.type]; o.chats++; o.msgs += n; o.t = Math.max(o.t, ms(c.last.t)); }));
   return Object.assign({ v: 1, app: 'chat', at: now }, out);
 }
 

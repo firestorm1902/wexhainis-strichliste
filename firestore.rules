@@ -1260,6 +1260,17 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ty'])
           && request.resource.data.ty.diff(resource.data.get('ty', {})).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.ty[request.auth.uid] is int && request.resource.data.ty[request.auth.uid] <= request.time.toMillis() + 600000)
+        // Selbstlöschende Nachrichten (nur Einzelchat, beide müssen zustimmen): Vorschlag ephAsk { d, by, t }, Zustimmung der anderen Person setzt eph { d, since }
+        || (resource.data.type == 'dm' && chatOn() && request.auth.uid in resource.data.members && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk']) && 'ephAsk' in request.resource.data
+            && request.resource.data.ephAsk.keys().hasOnly(['d', 'by', 't']) && request.resource.data.ephAsk.by == request.auth.uid
+            && request.resource.data.ephAsk.d in [0, 86400000, 172800000, 604800000] && request.resource.data.ephAsk.t is int)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk']) && !('ephAsk' in request.resource.data))
+          || ('ephAsk' in resource.data && resource.data.ephAsk.by != request.auth.uid && !('ephAsk' in request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk', 'eph'])
+            && request.resource.data.eph.keys().hasOnly(['d', 'since']) && request.resource.data.eph.d == resource.data.ephAsk.d
+            && request.resource.data.eph.since is int && request.resource.data.eph.since <= request.time.toMillis() + 60000
+            && request.resource.data.eph.since >= request.time.toMillis() - 600000)))
         // Kanäle umbenennen: Super-Admin
         || (isSuper() && resource.data.type in ['chan', 'ann'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
       allow delete: if (resource.data.type == 'group' && chatOn() && request.auth.uid in resource.data.get('admins', [])) || isSuper();
@@ -1320,10 +1331,10 @@ service cloud.firestore {
     match /chatState/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if chatOn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['read', 'mute', 'pin', 'arch', 'block', 'hide'])
+        && request.resource.data.keys().hasOnly(['read', 'mute', 'pin', 'arch', 'block', 'hide', 'clr'])
         && request.resource.data.get('read', {}) is map && request.resource.data.get('mute', {}) is map
         && request.resource.data.get('pin', {}) is map && request.resource.data.get('arch', {}) is map
-        && request.resource.data.get('block', {}) is map && request.resource.data.get('block', {}).size() <= 200 && request.resource.data.get('hide', false) is bool;
+        && request.resource.data.get('clr', {}) is map && request.resource.data.get('block', {}) is map && request.resource.data.get('block', {}).size() <= 200 && request.resource.data.get('hide', false) is bool;
     }
     // Verzeichnis für den Chat (Mitglieder dürfen users/ nicht lesen): Name und Gruppe, schreibt jede Person selbst (wie im Profil) bzw. die Admin-App
     match /chatDir/{uid} {
