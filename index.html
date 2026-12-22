@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.141.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.142.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6752,7 +6752,15 @@ async function diffOps(name, want) {
   return ops;
 }
 // full = alle Buchungen neu lesen (Knopf „Zähler neu berechnen“, nach Import oder Zurücksetzen)
-async function recomputeCounters(full) {
+// v2.142.0: Neuberechnungen nie gleichzeitig laufen lassen. Sonst kann z. B. „Saison löschen“ + „Saison anlegen“ kurz nacheinander
+// die Saison-Bestenliste löschen, während die zweite Berechnung sie noch für vorhanden hält – die Bestenliste bliebe leer.
+let rcChain = Promise.resolve();
+function recomputeCounters(full) {
+  const run = rcChain.then(() => recomputeCounters0(full));
+  rcChain = run.catch(() => {});
+  return run;
+}
+async function recomputeCounters0(full) {
   const ep = epoch(), meta = S.metaState || {};
   let st = null, sums = {}, useDsum = true;
   const ops = [];
@@ -15126,7 +15134,7 @@ adminBody.addEventListener('click', async e => {
   else if (a === 'eggsToggle' && S.isSuper) { const on = !eggsOn(); fire(F.setDoc(dref('meta', 'state'), { eggs: on }, { merge: true }), 'Einstellung'); toast(on ? 'Easter Eggs für alle an' : 'Easter Eggs für alle aus'); logEv('egg', 'schaltet Easter Eggs für alle ' + (on ? 'an' : 'aus')); }
   else if (a === 'recount' && S.isSuper) {
     if (!await ask('Zähler für Easter Eggs (Gruppe und Personen) aus allen Buchungen neu berechnen? Nötig nach Stornos, Nachträgen oder einem Import.')) return;
-    try { b.disabled = true; const n = await recomputeCounters(true); toast('Zähler neu berechnet: ' + n + ' Buchungen'); logEv('system', 'berechnet die Zähler neu (' + n + ' Buchungen)'); } catch (err) { toast('Neu berechnen fehlgeschlagen – Internet nötig'); }
+    try { b.disabled = true; const n = await recomputeCounters(true); S.board = null; S.boardLoading = false; loadBoard(); toast('Zähler neu berechnet: ' + n + ' Buchungen'); logEv('system', 'berechnet die Zähler neu (' + n + ' Buchungen)'); } catch (err) { toast('Neu berechnen fehlgeschlagen – Internet nötig'); }
     b.disabled = false;
   }
   else if (a === 'goKasse') { if (!kasseSee()) return; extraTab = 'kasse'; setView('scan'); kasseLoad(); renderExtra(); setTimeout(() => { const e = $('extraSec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
@@ -15986,6 +15994,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.142.0', d: '2026-12-22', i: [['b', 'Bestenliste blieb leer, wenn eine Saison kurz nacheinander gelöscht und neu angelegt wurde: Die Neuberechnungen laufen jetzt nacheinander statt gleichzeitig.'], ['b', 'Nach „Zähler neu berechnen“ wird die Bestenliste sofort frisch geladen.']] },
   { v: '2.141.1', d: '2026-12-22', i: [['b', 'Fasnets-Rückblick und Teilen-Bild zeigen den eingestellten App-Titel (z. B. „Wexhainer“) statt fest „Wexhainis“.']] },
   { v: '2.141.0', d: '2026-12-22', i: [['b', 'Admin-Bereich: Nach Aktionen (z. B. Saison anlegen) flackert der Bildschirm nicht mehr – es wird nur noch Geändertes aktualisiert statt der ganzen Seite.'], ['b', 'Saison anlegen: Die Felder werden danach geleert.']] },
   { v: '2.140.0', d: '2026-12-22', i: [['b', 'Überall in der App: Nach einer Aktion bleiben aufgeklappte Bereiche offen und du bleibst an derselben Stelle (nicht nur in der Kasse).']] },
