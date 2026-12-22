@@ -29,6 +29,7 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
   - in der neuen App: `{app}seen/{uid}` mit `{ open: serverTimestamp, on, v: APP_VERSION }` schreiben und `config/{app}app.force` beobachten (bei Änderung neu laden);
   - in `firestore.rules`: eine Regel für `{app}seen`;
   - in der Admin-App: Einträge in `APPN`, `APPURL`, `APPS`, `S.seen`, `S.appCfg` und `S.liveVer`, ein Listener beim Laden und ein Zweig in `forceApp`.
+- Die Admin-App wird bei jeder neuen App vollständig erweitert, nicht nur bei den Versionen: Übersicht (Kennzahlen/Berechnungen der App), Online & Versionen (Zähler und Spalte), Mitglieder (Freigabe, Filter, Sammelaktionen), Rechte (Rollen der App), Mitglied-Detail, Links & Hilfe (App-Link und Repo) und – falls die App eigene Daten hat – Protokoll/Backups. Firestore-Regeln so ergänzen, dass der Super-Admin die Daten lesen darf.
 - Vorbild ist WexUmzug (`umzseen`, `config/umzapp`).
 - Neue Version und Neuladen: immer `wexUpdate({ busy })` aus `wex-base.js` nutzen (gleiche Anzeige „Neue Version wird geladen …“ und gleiches Neuladen in allen Apps), keine eigene Update-Leiste. Der Service Worker braucht `skipWaiting` + `clients.claim`.
 
