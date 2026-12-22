@@ -41,8 +41,9 @@ const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
+const hub = require('./hub')({ db }); // Push über WexApps für weitergeleitete Mitglieder
 const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
-Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks })); // bkLog erst weiter unten definiert, daher als Hülle
+Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks, hub })); // bkLog erst weiter unten definiert, daher als Hülle
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
@@ -51,7 +52,7 @@ Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a) => pushSuper(...a) }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
 let chatPushTo = async () => ({ gesendet: 0 });
-{ const ch = require('./chat')({ db, REGION, SUPER_UIDS }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
+{ const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
 { const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a) }); delete bk._test; Object.assign(exports, bk); }
 
@@ -94,7 +95,9 @@ async function pushSuper(uids, p) {
     if (hooks.stdPushTo) {
       const sn = await Promise.all([...new Set(uids)].filter(Boolean).map(u => db.collection('pushTokens').doc(u).get())), labs = [];
       sn.forEach(s => { if (s.exists) Object.entries(s.data().devs || {}).forEach(([k, d]) => { if (d && d.n && (!p.onlyKeys || p.onlyKeys.includes(k))) labs.push(d.n); }); });
-      st.std = await hooks.stdPushTo(uids, { ...p, go: '', skipLabels: labs, onlyKeys: p.onlyKeysStd });
+      // Über WexApps kam es schon an: nicht noch einmal als WexStunden-Meldung
+      const via = p.onlyKeys ? {} : await hub.docs(uids), rest = uids.filter(u => !via[u]);
+      if (rest.length) st.std = await hooks.stdPushTo(rest, { ...p, go: '', skipLabels: labs, onlyKeys: p.onlyKeysStd });
     }
   } catch (e) { console.warn('pushSuper', e); }
   return st;
@@ -163,7 +166,8 @@ hooks.plogWrite = plogWrite;
 async function pushTo(uids, p) {
   if (!p.rid && !p.noLog) p = Object.assign({}, p, { rid: newRid(), ts: Date.now(), plog: true });
   const list = [...new Set(uids)].filter(Boolean);
-  const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
+  const [snaps0, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('pushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
+  const { snaps, via } = p.noHub ? { snaps: snaps0, via: [] } : await hub.swap(snaps0, 'sl', p.onlyKeys); // weitergeleitete Mitglieder: nur WexApps
   // „Nicht stören“ (pro Handy): prefs/{uid}.pushDnd[Kürzel der Kennung] = Ende der Pause in ms
   const dnd = {}; prefs.forEach(p => { if (p.exists) dnd[p.id] = p.data().pushDnd || {}; });
   const now = Date.now(), owner = {}, tokens = [], held = [];
@@ -181,8 +185,8 @@ async function pushTo(uids, p) {
   if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
     st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
   if (!tokens.length) { await plogWrite('sl', p, list, snaps, owner, tokens, held, []); return st; }
-  const data = Object.assign({ title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
-  const exp = [], lostSuper = [], agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
+  const data = Object.assign({ a: 'sl', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
+  const exp = [], lostSuper = [], agg = {}, again = [], labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
     const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -202,14 +206,13 @@ async function pushTo(uids, p) {
         (st.alt = st.alt || []).push(dv && dv.n ? dv.n + ', angemeldet vor ' + Math.round((Date.now() - (+dv.t || Date.now())) / 60000) + ' Min' : 'ältere Anmeldung ohne Angaben');
       }
     });
-    await Promise.all(Object.keys(dead).map(async u => {
-      const ref = db.collection('pushTokens').doc(u), s = await ref.get();
-      if (s.exists) { const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); }); await ref.update(up); }
-    }));
+    await Promise.all(Object.keys(dead).map(u => hub.drop('pushTokens', u, dead[u])));
+    again.push(...hub.lost(via, snaps, dead));
   }
   await pushStatWrite('sl', agg);
   if (p.rid) { await plogWrite('sl', p, list, snaps, owner, tokens, held, exp); await rcptExpect('sl', p, exp); }
   if (lostSuper.length && !p.noLossWarn) await lossWarn('Strichliste', lostSuper);
+  if (again.length && !p.onlyKeys) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über die Strichliste
   return st;
 }
 
@@ -456,11 +459,14 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
 // Kontakt & Feedback aus den anderen Apps (WexBase → wexContact): info beginnt mit dem App-Namen, z. B. „WexUmzug v1.19.0“
 const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\w() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + x[1] + ')' : ''; };
+// Nachrichten und Antworten aus WexStunden verschicken beide Apps; wer über WexApps alles auf einem Weg bekommt, soll sie nur einmal sehen (dann nur die von WexStunden)
+const notHub = async (uids, is) => { if (!is) return uids; const via = await hub.docs(uids); return uids.filter(u => !via[u]); };
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
   const m = event.data && event.data.data(); if (!m) return;
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
   // Nachrichten aus WexStunden gehen schon über deren eigene Funktion an die WexStunden-Geräte
-  const st = await (/^WexStunden/.test(String(m.info || '')) ? pushTo : pushSuper)(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : '') + msgApp(m), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  const viaStd = /^WexStunden/.test(String(m.info || '')), to = await notHub(SUPER_UIDS.filter(u => u !== m.uid), viaStd);
+  const st = await (viaStd ? pushTo : pushSuper)(to, { title: t + (m.name ? ' von ' + m.name : '') + msgApp(m), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
   await event.data.ref.update(Object.assign({ 'pushSt.sl': pst(st) }, st.std ? { 'pushSt.std': pst(st.std) } : {})).catch(e => console.warn('pushSt', e));
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
@@ -468,7 +474,7 @@ exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}'
   const p = { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), tag: 'myreply:' + event.params.id };
   // Aus We(x) Chat geschrieben: zuerst dorthin (eigene Geräteliste); ist dort kein Gerät angemeldet, über die Strichliste
   if (/^We\(x\) Chat/.test(String(a.info || ''))) { const c = await chatPushTo([a.uid], { ...p, go: '@fb' }).catch(e => { console.warn('Antwort Chat', e); return {}; }); if (c.ok) return; }
-  const st = await pushTo([a.uid], { ...p, go: 'mymsg' });
+  const st = await pushTo(await notHub([a.uid], /^WexStunden/.test(String(a.info || ''))), { ...p, go: 'mymsg' });
   await event.data.after.ref.update({ 'replySt.sl': pst(st) }).catch(e => console.warn('replySt', e));
 });
 
@@ -505,13 +511,14 @@ async function flushHeld(ref, snap) {
   const end = ((pf.exists && pf.data().pushDnd) || {})[h.key] || 0;
   if (end > now) { if (end !== h.until) await ref.update({ until: end }); return; } // Pause wurde verlängert
   const items = (h.items || []).filter(i => i && now - i.t < 25 * 3600000).sort((a, b) => a.t - b.t);
-  const token = ((tk.exists && tk.data().tokens) || []).find(t => typeof t === 'string' && dKey(t) === h.key);
+  const token = await hub.token(tk, h.uid, h.key);
   await ref.delete(); // erst löschen, dann senden: lieber einmal zu wenig als doppelt
   if (!token || !items.length) return;
   const n = items.length, one = items[0];
   const data = n === 1
     ? { title: cut(one.title, 60), body: cut(one.body, 160), go: one.go || '', tag: 'dnd-end' }
     : { title: '🔔 ' + n + ' Meldungen während „Nicht stören“', body: cut(items.slice(-3).map(i => i.title).join(' · ') + (n > 3 ? ' …' : ''), 160), go: '', tag: 'dnd-end' };
+  data.a = 'sl';
   await getMessaging().send({ token, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } })
     .then(() => console.log('dnd-end nachgesendet', h.uid, n, 'Meldung(en)'))
     .catch(e => console.warn('dnd-end', e && e.code));
@@ -715,11 +722,11 @@ exports.serverBackup = onRequest({ ...bkOpt, cors: true, invoker: 'public' }, as
 });
 
 // 17. Push-Kennung im Hintergrund erneuern: Der Service Worker eines Handys (Periodic Background Sync) meldet nach verlorenem Push-Abo eine neue Kennung.
-//     Ausweis: Geräte-Kennung (d) + Geheimnis, dessen SHA-256 die App beim Anmelden in devs[…].h hinterlegt hat. Gilt für Strichliste (pushTokens) und WexStunden (stdPushTokens).
+//     Ausweis: Geräte-Kennung (d) + Geheimnis, dessen SHA-256 die App beim Anmelden in devs[…].h hinterlegt hat. Gilt für Strichliste (pushTokens), WexStunden (stdPushTokens) und WexApps (appsPushTokens).
 exports.pushRenew = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5 }, async (req, res) => {
   try {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
-    const b = req.body || {}, col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : '';
+    const b = req.body || {}, col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : b.app === 'hub' ? 'appsPushTokens' : '';
     const okS = s => typeof s === 'string' && s.length > 0 && s.length < 600;
     if (!col || !okS(b.u) || !okS(b.d) || !okS(b.s) || !okS(b.t) || !/^[\w:.\-]+$/.test(b.t) || b.u.includes('/')) return res.status(400).json({ error: 'Ungültig' });
     const ref = db.collection(col).doc(b.u), h = require('crypto').createHash('sha256').update(b.s).digest('hex');
@@ -732,7 +739,7 @@ exports.pushRenew = onRequest({ region: REGION, cors: true, invoker: 'public', m
       const nt = [b.t].concat(toks.filter(t => t !== b.t && !own.includes(dKey(t)))).slice(0, 8), ndevs = {};
       nt.forEach(t => { const k = dKey(t); if (devs[k] && !own.includes(k)) ndevs[k] = devs[k]; });
       ndevs[dKey(b.t)] = { n: base.n || 'unbekanntes Gerät', t: Date.now(), d: b.d, h, e: '-', ps: base.ps || 0, r: Date.now() };
-      tx.set(ref, { tokens: nt, t: Date.now(), devs: ndevs });
+      tx.set(ref, Object.assign({ tokens: nt, t: Date.now(), devs: ndevs }, x.off ? { off: x.off } : {}));
       return true;
     });
     if (!ok) return res.status(403).json({ error: 'Nicht erlaubt' });
@@ -745,12 +752,13 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
   try {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
     let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
-    const col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : '', okS = x => typeof x === 'string' && x.length > 0 && x.length < 600;
+    const col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : b.app === 'hub' ? 'appsPushTokens' : '', okS = x => typeof x === 'string' && x.length > 0 && x.length < 600;
     if (!col || !okS(b.u) || !okS(b.d) || !okS(b.s) || !/^[a-z0-9]{3,24}$/.test(String(b.rid)) || b.u.includes('/')) return res.status(400).json({ error: 'Ungültig' });
     const snap = await db.collection(col).doc(b.u).get(); if (!snap.exists) return res.status(403).json({ error: 'Nicht erlaubt' });
     const devs = snap.data().devs || {}, h = require('crypto').createHash('sha256').update(b.s).digest('hex');
     const k = Object.keys(devs).find(x => devs[x] && devs[x].d === b.d && devs[x].h === h);
     if (!k) return res.status(403).json({ error: 'Nicht erlaubt' });
+    if (b.app === 'hub') { if (b.a !== 'sl' && b.a !== 'std') return res.status(400).json({ error: 'Ungültig' }); b.app = b.a; } // über WexApps: zählt für die App, um die es geht
     if (b.rid === 'open') { // App wurde geöffnet: offene Nachsende-Meldungen dieser Person in dieser App sind damit erledigt
       const og = Math.min(+b.g || Date.now(), Date.now() + 60000), q = await db.collection('pushResend').where('uid', '==', b.u).get();
       await Promise.all(q.docs.filter(x => { const v = x.data(); return v.app === b.app && !v.done; }).map(x => x.ref.update({ done: true, why: 'geöffnet', opened: og })));

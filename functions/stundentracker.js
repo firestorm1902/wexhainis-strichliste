@@ -29,7 +29,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 
-module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, hub }) => {
   const opt = { region: REGION };
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -55,7 +55,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     const list = [...new Set(uids)].filter(Boolean);
     if (!list.length) return;
     if (!p.rid && !p.noLog && hooks.newRid) p = Object.assign({}, p, { rid: hooks.newRid(), ts: Date.now(), plog: true });
-    const [snaps, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('stdPushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
+    const [snaps0, prefs] = await Promise.all([Promise.all(list.map(u => db.collection('stdPushTokens').doc(u).get())), Promise.all(list.map(u => db.collection('prefs').doc(u).get()))]);
+    const { snaps, via } = p.noHub ? { snaps: snaps0, via: [] } : await hub.swap(snaps0, 'std', p.onlyKeys); // weitergeleitete Mitglieder: nur WexApps
     const dnd = {}; prefs.forEach(x => { if (x.exists) dnd[x.id] = x.data().stdPushDnd || {}; });
     const now = Date.now(), owner = {}, tokens = [], held = [], skip = {};
     snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => {
@@ -76,8 +77,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
       st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
     if (!tokens.length) { if (hooks.plogWrite) await hooks.plogWrite('std', p, list, snaps, owner, tokens, held, [], skip); return st; }
-    const data = Object.assign({ title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
-    const exp = [], lostSuper = [], agg = {}, labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
+    const data = Object.assign({ a: 'std', title: item.title, body: item.body, go: item.go, tag: String(p.tag || 'std') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
+    const exp = [], lostSuper = [], agg = {}, again = [], labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
       const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
@@ -96,15 +97,14 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
         (st.alt = st.alt || []).push(dv && dv.n ? dv.n + ', angemeldet vor ' + Math.round((Date.now() - (+dv.t || Date.now())) / 60000) + ' Min' : 'ältere Anmeldung ohne Angaben');
       }
       });
-      await Promise.all(Object.keys(dead).map(async u => {
-        const ref = db.collection('stdPushTokens').doc(u), s = await ref.get();
-        if (s.exists) { const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); }); await ref.update(up); }
-      }));
+      await Promise.all(Object.keys(dead).map(u => hub.drop('stdPushTokens', u, dead[u])));
+      again.push(...hub.lost(via, snaps, dead));
     }
     await pushStatWrite('std', agg);
     if (p.rid && hooks.plogWrite) await hooks.plogWrite('std', p, list, snaps, owner, tokens, held, exp, skip);
     if (p.rid && hooks.rcptExpect) await hooks.rcptExpect('std', p, exp);
     if (lostSuper.length && !p.noLossWarn && hooks.lossWarn) await hooks.lossWarn('WexStunden', lostSuper);
+    if (again.length && !p.onlyKeys) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über WexStunden
     return st;
   }
 
@@ -289,12 +289,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
     const end = ((pf.exists && pf.data().stdPushDnd) || {})[h.key] || 0;
     if (end > now) { if (end !== h.until) await ref.update({ until: end }); return; }
     const items = (h.items || []).filter(i => i && now - i.t < 25 * 3600000).sort((a, b) => a.t - b.t);
-    const token = ((tk.exists && tk.data().tokens) || []).find(t => typeof t === 'string' && dKey(t) === h.key);
+    const token = await hub.token(tk, h.uid, h.key);
     await ref.delete();
     if (!token || !items.length) return;
     const n = items.length, one = items[0];
     const data = n === 1 ? { title: cut(one.title, 60), body: cut(one.body, 160), go: one.go || '', tag: 'std-dnd-end' }
       : { title: '🔔 ' + n + ' Meldungen während „Nicht stören“', body: cut(items.slice(-3).map(i => i.title).join(' · ') + (n > 3 ? ' …' : ''), 160), go: '', tag: 'std-dnd-end' };
+    data.a = 'std';
     await getMessaging().send({ token, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }).catch(e => console.warn('std dnd-end', e && e.code));
   }
   ex.stdPushNachNichtStoeren = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {

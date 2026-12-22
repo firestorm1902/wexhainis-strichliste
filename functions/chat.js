@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
-module.exports = ({ db, REGION, SUPER_UIDS }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, hub }) => {
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
   const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
@@ -68,12 +68,13 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
 
   async function pushTo(uids, p) {
     if (!uids.length) return { an: 0, gesendet: 0, ok: 0 };
-    const snaps = await Promise.all(uids.map(u => db.collection('chatPushTokens').doc(u).get()));
+    const snaps0 = await Promise.all(uids.map(u => db.collection('chatPushTokens').doc(u).get()));
+    const { snaps, via } = p.noHub ? { snaps: snaps0, via: [] } : await hub.swap(snaps0, 'ch'), again = []; // weitergeleitete Mitglieder: nur WexApps
     const owner = {}, tokens = [];
     snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t]) { owner[t] = s.id; tokens.push(t); } }); });
     const st = { an: uids.length, gesendet: tokens.length, ok: 0, fehler: [] };
     if (!tokens.length) return st;
-    const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1';
+    const data = { a: 'ch', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1';
     const k = p.dlv ? await key() : '';
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
@@ -86,13 +87,10 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
         if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
       });
       // ungültige Kennungen (Gerät abgemeldet, App gelöscht) entfernen
-      await Promise.all(Object.keys(dead).map(async u => {
-        const ref = db.collection('chatPushTokens').doc(u), s = await ref.get();
-        if (!s.exists) return;
-        const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); });
-        await ref.update(up);
-      }));
+      await Promise.all(Object.keys(dead).map(u => hub.drop('chatPushTokens', u, dead[u])));
+      again.push(...hub.lost(via, snaps, dead));
     }
+    if (again.length) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über We(x) Chat
     return st;
   }
 

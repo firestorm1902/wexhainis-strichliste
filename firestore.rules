@@ -1412,6 +1412,20 @@ service cloud.firestore {
       allow update: if chatMod() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneBy', 'doneName', 'doneT']);
       allow delete: if isSuper();
     }
+    // Push über WexApps: Kennungen der Handys (Server: functions/hub.js); off = in WexApps ausgeschaltete Apps (nur Chat)
+    function hubTokOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['tokens', 't', 'devs', 'off']) && d.tokens is list && d.tokens.size() <= 8 && d.t is number
+        && d.get('devs', {}) is map && d.get('devs', {}).size() <= 8
+        && d.get('off', {}) is map && d.get('off', {}).keys().hasOnly(['ch']);
+    }
+    match /appsPushTokens/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow read, delete: if isSuper();
+      allow create, update: if (isSuper() || isActive()) && request.auth.uid == uid && hubTokOk();
+      // Super-Admin darf einzelne Geräte aus der Liste einer Person entfernen
+      allow update: if isSuper() && hubTokOk();
+    }
     // Push-Kennungen der Handys für We(x) Chat (Server: functions/chat.js)
     match /chatPushTokens/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
