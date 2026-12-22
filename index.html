@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.137.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.137.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4823,6 +4823,32 @@ function fieldKey(el) {
   if (el.tagName === 'DETAILS' && el.dataset.k) return 'det=' + el.dataset.k;
   return null;
 }
+/* v2.137.1: DOM abgleichen statt ersetzen. Unveränderte Knoten bleiben stehen (keine neu startenden Animationen, kein Neuaufbau),
+   geänderte bekommen neue Attribute/Texte. _src merkt sich das Quell-HTML, weil der Kern danach Emojis durch Symbole ersetzt. */
+function domPatch(a, b, depth) {
+  depth = depth || 0;
+  const A = [...a.childNodes], B = [...b.childNodes];
+  if (A.length !== B.length || depth > 10) { a.replaceChildren(...B); return; }
+  for (let i = 0; i < A.length; i++) {
+    const x = A[i], y = B[i];
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType !== 1 && x.nodeType !== 3)) { a.replaceChild(y, x); continue; }
+    if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    const src = y.outerHTML;
+    if (x._src === src || (x._src === undefined && x.outerHTML === src)) { x._src = src; continue; }
+    if (x.namespaceURI !== y.namespaceURI || x.nodeName === 'svg' || x.nodeName === 'CANVAS' || x.nodeName === 'IMG' && x.getAttribute('src') !== y.getAttribute('src')) { a.replaceChild(y, x); continue; }
+    [...x.attributes].forEach(t => { if (!y.hasAttribute(t.name) && !(t.name === 'open' && x.nodeName === 'DETAILS')) x.removeAttribute(t.name); });
+    [...y.attributes].forEach(t => { if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); });
+    x._src = src;
+    if (x.nodeName === 'INPUT' || x.nodeName === 'TEXTAREA') {
+      if (x.type === 'checkbox' || x.type === 'radio') x.checked = y.checked;
+      else if (x !== document.activeElement && x.value !== y.value) x.value = y.value;
+      if (x.nodeName === 'INPUT') continue;
+    }
+    domPatch(x, y, depth + 1);
+    if (x.nodeName === 'SELECT' && x !== document.activeElement) x.value = y.value;
+  }
+}
+let admSoftUntil = 0;
 function keepState(container, html) {
   const act = document.activeElement, inside = act && container.contains(act);
   const fk = inside ? fieldKey(act) : null;
@@ -10061,6 +10087,7 @@ $('adminBody').addEventListener('change', e => {
 $('adminBody').addEventListener('click', e => {
   const m = e.target.closest('[data-chkm]'); if (m) { chkMode = m.dataset.chkm; renderAdmin(); return; }
   const b = e.target.closest('[data-chk]'); if (!b || !S.isAdmin) return;
+  admSoftUntil = Date.now() + 4000; // auch die Antwort von Firestore gleich danach nur abgleichen
   const day = selDayObj(); if (!day) return;
   const key = chkMode, pid = b.dataset.chk, cur = (day[key] || {})[pid];
   let d = +b.dataset.d; if ((cur || 0) + d < 0) d = -(cur || 0);
@@ -10622,11 +10649,14 @@ function renderAdmin() {
     '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">Angemeldet als ' + esc(S.user.email) + ' (Abmelden über „Scannen“). „Backup importieren“ liest auch ältere Backups und Daten aus der Offline-Version.</div></section>';
   const navX = el.querySelector('.admnav-in') ? el.querySelector('.admnav-in').scrollLeft : 0;
   const y0 = window.scrollY; // Neu-Zeichnen darf die Seite nicht verschieben (z. B. beim Tippen im Abgleich)
-  keepState(el, h);
-  if (RO) readOnly(el);
-  adminNav(el, navX);
-  if (tdOn()) { const n = document.createElement('div'); n.className = 'note tdnote'; n.innerHTML = '🍻 <b>TooDruck-Modus</b> bis ' + tdUntilTxt(S.td.until) + ': Ausgegraute Bereiche sind gesperrt.' + (S.isSuper ? ' <button class="b sm" data-tdoff>Freischalten</button>' : ''); el.prepend(n); }
-  tdApplySoon();
+  // v2.137.1: Bei +/− (Einladen/Rest zählen) nicht die ganze Seite neu bauen, nur Geändertes tauschen – sonst flackert der Bildschirm
+  const soft = Date.now() < admSoftUntil && el.firstElementChild;
+  const box = soft ? document.createElement('div') : el;
+  if (soft) box.innerHTML = h; else keepState(el, h);
+  if (RO) readOnly(box);
+  adminNav(box, navX);
+  if (tdOn()) { const n = document.createElement('div'); n.className = 'note tdnote'; n.innerHTML = '🍻 <b>TooDruck-Modus</b> bis ' + tdUntilTxt(S.td.until) + ': Ausgegraute Bereiche sind gesperrt.' + (S.isSuper ? ' <button class="b sm" data-tdoff>Freischalten</button>' : ''); box.prepend(n); }
+  if (soft) { domPatch(el, box); tdApply(); } else tdApplySoon();
   if (Math.abs(window.scrollY - y0) > 1) window.scrollTo({ top: y0, behavior: 'instant' });
 }
 /* ---------- Bedarfsprognose (Teil des Lagers) ---------- */
@@ -15969,6 +15999,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.137.1', d: '2026-12-22', i: [['b', 'Admin → Einladen/Rest zählen: +/− lässt den Bildschirm nicht mehr flackern – es wird nur noch die geänderte Zeile aktualisiert statt der ganzen Seite.']] },
   { v: '2.137.0', d: '2026-12-19', i: [['m', 'Nach dem Neuladen erscheint „Neu geladen“ mit grünem Haken – in allen Wex-Apps gleich.']] },
   { v: '2.136.1', d: '2026-12-19', i: [['m', 'Haken überall im gleichen Grün wie in den anderen Wex-Apps (auch im Knopf nach dem Ladekreis).']] },
   { v: '2.136.0', d: '2026-12-19', i: [['m', 'Neue Version: einheitlich in allen Wex-Apps – kurze Meldung „Neue Version wird geladen …“, dann lädt die App von selbst neu, sobald du gerade nichts eingibst (statt gelber Leiste).']] },
