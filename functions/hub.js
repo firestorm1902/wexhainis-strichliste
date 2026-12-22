@@ -33,7 +33,7 @@ module.exports = ({ db }) => {
   }
   // ungültige Kennungen entfernen (aus der Liste der App und aus der von WexApps)
   async function drop(col, uid, list) {
-    await Promise.all([col, COL].map(async c => {
+    await Promise.all([...new Set([col, COL])].map(async c => {
       const ref = db.collection(c).doc(uid), s = await ref.get(); if (!s.exists) return;
       const toks = s.data().tokens || [], hit = toks.filter(t => list.includes(t)); if (!hit.length) return;
       const up = { tokens: toks.filter(t => !list.includes(t)) }; hit.forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); });

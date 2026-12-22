@@ -773,6 +773,28 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
   } catch (e) { console.error('pushReceipt', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
 });
 
+// 18. „Test-Nachricht senden“ in WexApps (Mein Konto): schickt eine Push nur an das Gerät, auf dem getippt wurde. „Nicht stören“ gilt nicht. Höchstens alle 10 Sekunden.
+exports.hubPushTest = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 3 }, async (req, res) => {
+  try {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+    const m = /^Bearer (.+)$/.exec(req.get('Authorization') || ''), tok = m ? await getAuth().verifyIdToken(m[1]).catch(() => null) : null;
+    if (!tok) return res.status(401).json({ error: 'Nicht angemeldet' });
+    const k = String((req.body || {}).k || ''), id = String((req.body || {}).id || '');
+    if (!/^[A-Za-z0-9_-]{8,16}$/.test(k) || !/^[a-z0-9]{4,24}$/.test(id)) return res.status(400).json({ error: 'Ungültig' });
+    const s = await db.collection('appsPushTokens').doc(tok.uid).get(), token = ((s.exists && s.data().tokens) || []).find(t => typeof t === 'string' && dKey(t) === k);
+    if (!token) return res.json({ ok: false, why: 'weg' });
+    const ref = db.collection('pushState').doc('hubtest_' + tok.uid);
+    const go = await db.runTransaction(async tx => { const x = await tx.get(ref); if (x.exists && Date.now() - (+x.data().t || 0) < 10000) return false; tx.set(ref, { t: Date.now() }); return true; });
+    if (!go) return res.json({ ok: false, why: 'warten' });
+    try { await getMessaging().send({ token, data: { a: 'wa', title: '🔔 Test-Nachricht', body: 'Push funktioniert auf diesem Gerät.', go: '', tag: 'test', test: id }, webpush: { headers: { Urgency: 'high', TTL: '300' } } }); }
+    catch (e) {
+      if (e && (e.code === 'messaging/registration-token-not-registered' || e.code === 'messaging/invalid-registration-token')) { await hub.drop('appsPushTokens', tok.uid, [token]); await ref.delete(); return res.json({ ok: false, why: 'weg' }); }
+      throw e;
+    }
+    res.json({ ok: true });
+  } catch (e) { console.error('hubPushTest', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
+});
+
 // 14. Backups ohne öffentlichen Link: Die Firebase Console legt beim Öffnen einer Datei einen Download-Token an
 //     (firebaseStorageDownloadTokens). Wer diesen Link kennt, kann die Datei ohne Anmeldung laden.
 //     Taucht in backups/ ein solcher Token auf, wird er sofort wieder entfernt. Download nur noch angemeldet (WexSuperAdmin).
