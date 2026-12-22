@@ -69,6 +69,7 @@ function themeSwap(cur, next, set) {
   try { red = matchMedia('(prefers-reduced-motion: reduce)').matches || (typeof fxMode === 'function' && fxMode() === 'aus'); } catch (e) {}
   if (!cur || cur === next || red || !document.body) { set(); return; }
   var x = thX == null ? innerWidth - 40 : thX, y = thY == null ? 40 : thY;
+  if (window.__thQuiet || document.hidden) { set(); return; }   // Wechsel aus einer anderen App bzw. Rahmen im Hintergrund: ohne Animation (mehrere gleichzeitige Übergänge brachten Chrome auf Android zum Absturz)
   if (document.startViewTransition && !(typeof fxMode === 'function' && fxMode() !== 'normal')) {
     try {
       var t = document.startViewTransition(set);
@@ -4762,7 +4763,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.147.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.147.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10359,7 +10360,7 @@ $('themeBtn').addEventListener('click', () => {
 renderThemeBtn();
 setInterval(() => { applyTheme(); renderThemeBtn(); }, 60000);
 // Hell/Dunkel gilt für alle Wex-Apps (wex_theme): Änderung in einer anderen App/einem anderen Tab übernehmen
-addEventListener('storage', e => { if (e.key === 'wex_theme') { applyTheme(); renderThemeBtn(); } });
+addEventListener('storage', e => { window.__thQuiet = true; try { if (e.key === 'wex_theme') { applyTheme(); renderThemeBtn(); } } finally { window.__thQuiet = false; } });
 function setThemeCfg(c) {
   const v = { from: c && c.from || '19:00', to: c && c.to || '07:00', force: !!(c && c.force) };
   try { localStorage.setItem('strichliste_themecfg', JSON.stringify(v)); } catch (e) {}
@@ -16120,6 +16121,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.147.1', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Wechsel aus einer anderen App ohne Animation (behebt Absturz in WexApps beim Umschalten).']] },
   { v: '2.147.0', d: '2026-12-22', i: [['m', 'PC-Ansicht: ab 1100 px Breite Menü als Seitenleiste links und breiterer Inhalt.']] },
   { v: '2.146.1', d: '2026-12-22', i: [['m', 'Kopfzeile: gleiche Farben wie in den anderen Wex-Apps (Knöpfe dunkel mit hellem Rand, Kopfleiste im Dunkelmodus nicht mehr schwärzer).'], ['m', 'Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen.']] },
   { v: '2.146.0', d: '2026-12-22', i: [['m', 'Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam (auch in WexApps).'], ['m', 'Kopfzeile wie in den anderen Wex-Apps: gleiche Größe für Hilfe, Hell/Dunkel, Glocke und Konto. Standardtitel „Wexhainer“.']] },
