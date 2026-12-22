@@ -631,6 +631,9 @@ html .egg[data-kind=album] .egg-btns .b.pri{background:#141414;color:var(--wy);b
 .rov{display:block;padding:6px 0;font-weight:600}
 .badge[data-xa]{cursor:pointer}
 .feat{margin-bottom:8px}.featlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;padding:6px 0}
+.fpick{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px;margin-top:6px}.fphd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.fphd small{color:var(--mu);white-space:nowrap}.fphd .lnk{white-space:nowrap}.fphd .lnk{margin-left:auto;background:none;border:0;color:var(--mu);text-decoration:underline;font:inherit;font-size:.82rem;cursor:pointer;padding:4px}
+.fpchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.fpchip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--wy);color:#141414;font-size:.88rem;font-weight:600}.fpchip button{border:0;background:none;color:inherit;font:inherit;width:28px;height:28px;border-radius:50%;cursor:pointer}.fpchip button:hover{background:rgba(0,0,0,.12)}
+.fpq{width:100%}.fpres{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fpres:empty{display:none}.fpmore{color:var(--mu);align-self:center}
 /* Buchungsmeldung mit Countdown */
 .last{position:relative;overflow:hidden}
 .last-r{display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -4742,7 +4745,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.143.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.144.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11134,8 +11137,7 @@ function settingsSection() {
     FEATURES.map(([f, label]) => {
       const fc = (S.features || {})[f] || {}, m = fc.mode || 'none', uids = fc.uids || [];
       return '<div class="feat"><label class="f">' + label + '<select data-feat="' + f + '">' + opt(FEAT_MODES, m) + '</select></label>' +
-        (m === 'list' ? '<details class="pc" data-k="feat' + f + '"><summary><b>Personen auswählen</b><small>' + uids.length + ' ausgewählt</small></summary><div class="featlist">' +
-          people.map(x => '<label class="chk"><input type="checkbox" data-featu="' + f + '|' + x.uid + '"' + (uids.includes(x.uid) ? ' checked' : '') + '> ' + esc(x.name) + '</label>').join('') + '</div></details>' : '') + '</div>';
+        (m === 'list' ? featPickHTML(f, uids, people) : '') + '</div>';
     }).join('');
   gBest += '<div class="grid2">' +
     '<label class="f full">Personen-Wertung nach (vorausgewählt)<select data-bst="metric">' + opt(BEST_METRIC, b.metric) + '</select></label>' +
@@ -14270,6 +14272,39 @@ const KEEP_EMPTY = ['Getränke', 'Personen', 'Gruppen', 'Buchungen dieses Tages'
 let persQ = '';
 const persHit = (name, email) => !persQ || ((name || '') + ' ' + (email || '')).toLowerCase().includes(persQ);
 let admTab = null; try { admTab = localStorage.getItem('strichliste_admtab'); } catch (e) {}
+/* v2.144.0: Personen für eine Funktion auswählen – Ausgewählte als Chips, Hinzufügen über die Suche (statt langer Liste mit Häkchen) */
+const featQ = {};
+function featPeople() { return Object.keys(S.users).filter(k => !goneSL(S.users[k]) && !S.users[k].pending).map(k => ({ uid: k, name: S.users[k].name || '' })).sort((x, y) => x.name.localeCompare(y.name, 'de')); }
+function featResHTML(f, uids, people) {
+  const q = (featQ[f] || '').trim().toLowerCase(); if (!q) return '';
+  const L = people.filter(x => !uids.includes(x.uid) && x.name.toLowerCase().includes(q));
+  return L.length ? L.slice(0, 8).map(x => '<button type="button" class="b sm fpadd" data-fpa="' + f + '|' + x.uid + '">＋ ' + esc(x.name) + '</button>').join('') + (L.length > 8 ? '<small class="fpmore">… ' + (L.length - 8) + ' weitere – genauer suchen</small>' : '')
+    : '<small class="fpmore">Niemand gefunden' + (people.some(x => uids.includes(x.uid) && x.name.toLowerCase().includes(q)) ? ' (schon ausgewählt)' : '') + '.</small>';
+}
+function featPickHTML(f, uids, people) {
+  const by = {}; people.forEach(x => { by[x.uid] = x.name; });
+  const sel = uids.filter(u => by[u] != null).sort((a, b) => by[a].localeCompare(by[b], 'de'));
+  return '<div class="fpick" data-fp="' + f + '"><div class="fphd"><b>Ausgewählt</b><small>' + sel.length + ' von ' + people.length + '</small>' + (sel.length ? '<button type="button" class="lnk" data-fpclr="' + f + '">alle entfernen</button>' : '') + '</div>' +
+    '<div class="fpchips">' + (sel.map(u => '<span class="fpchip">' + esc(by[u]) + '<button type="button" data-fpx="' + f + '|' + u + '" aria-label="' + esc(by[u]) + ' entfernen">✕</button></span>').join('') || '<small style="color:var(--mu)">Noch niemand – unten suchen und hinzufügen.</small>') + '</div>' +
+    '<input type="search" class="fpq" id="fpq_' + f + '" data-fpq="' + f + '" placeholder="Person suchen und hinzufügen …" autocomplete="off" value="' + esc(featQ[f] || '') + '">' +
+    '<div class="fpres" id="fpres_' + f + '">' + featResHTML(f, sel, people) + '</div></div>';
+}
+function featSet(f, uids, msg) {
+  const F_ = JSON.parse(JSON.stringify(S.features || {}));
+  F_[f] = Object.assign({ mode: 'list' }, F_[f], { uids }); S.features = F_;
+  fire(F.setDoc(dref('config', 'features'), Object.assign({ t: Date.now() }, F_)), 'Sichtbarkeit speichern'); if (msg) logEv('system', msg); renderAll(); renderExtra();
+}
+document.addEventListener('input', e => {
+  const t = e.target.closest && e.target.closest('[data-fpq]'); if (!t) return;
+  const f = t.dataset.fpq; featQ[f] = t.value; const r = $('fpres_' + f); if (r) r.innerHTML = featResHTML(f, ((S.features || {})[f] || {}).uids || [], featPeople());
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-fpa],[data-fpx],[data-fpclr]'); if (!a || !S.isSuper) return;
+  const key = a.dataset.fpa || a.dataset.fpx || a.dataset.fpclr, [f, uid] = key.split('|'), cur = ((S.features || {})[f] || {}).uids || [], nm = uid ? uname(uid) : '';
+  if (a.dataset.fpa) { featQ[f] = ''; featSet(f, cur.concat(uid), 'Sichtbarkeit ' + f + ': ' + nm + ' hinzugefügt'); setTimeout(() => { const i = $('fpq_' + f); if (i) { i.value = ''; i.focus(); } }, 0); }
+  else if (a.dataset.fpx) featSet(f, cur.filter(x => x !== uid), 'Sichtbarkeit ' + f + ': ' + nm + ' entfernt');
+  else featSet(f, [], 'Sichtbarkeit ' + f + ': alle Personen entfernt');
+});
 function setAdmTab(t) { admTab = t; try { localStorage.setItem('strichliste_admtab', t); } catch (e) {} }
 let admTabAuto = true; // beim ersten Öffnen: Aufgaben, wenn etwas offen ist
 const ADM_DEFAULT_CLOSED = ['Rechte-Übersicht', 'Einkaufsliste', 'Getränke', 'Personen', 'Alle Tage', 'Buchungen dieses Tages', 'Nach Person', 'Excel-Auswertung', 'Daten', 'Historie', 'Easter Eggs verwalten', 'Gruppen'];
@@ -15874,7 +15909,7 @@ const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord
   '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-ibf]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
   '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]', '[data-wzdef]', '[data-wztodo]',
   ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
-const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-set]';
+const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-fpa],[data-fpx],[data-fpclr],[data-fpq],[data-set]';
 const tdLocks = () => { const l = S.features && S.features.tdLock; return Array.isArray(l) ? l : TD_DEFAULT; };
 const tdOn = () => !!(S.td && S.td.until > Date.now() && (S.isAdmin || S.isSuper));
 function tdNext6() { const d = new Date(); const t = new Date(d); t.setHours(6, 0, 0, 0); if (t <= d) t.setDate(t.getDate() + 1); return t.getTime(); }
@@ -16011,6 +16046,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.144.0', d: '2026-12-22', i: [['m', 'Einstellungen → Sichtbarkeit „ausgewählte Personen“: Ausgewählte stehen als Chips oben (✕ zum Entfernen), Hinzufügen über ein Suchfeld statt einer langen Liste mit Häkchen.']] },
   { v: '2.143.0', d: '2026-12-22', i: [['a', 'Zurücksetzen: Easter Eggs (Verläufe, Sammelalben) lassen sich jetzt allein zurücksetzen – Bestenlisten und Zähler bleiben.'], ['a', 'Admin → Einstellungen: Knopf „Zurücksetzen der Bestenliste rückgängig“, solange ein Zurücksetzen aktiv ist.'], ['a', 'Bestenliste zeigt einen Hinweis, wenn sie in dieser Saison zurückgesetzt wurde und ältere Buchungen nicht zählen.'], ['b', 'Bestenliste wieder mit allen Buchungen der Weihnachtsfeier (Zurücksetzen vom 19.12. aufgehoben).']] },
   { v: '2.142.0', d: '2026-12-22', i: [['b', 'Bestenliste blieb leer, wenn eine Saison kurz nacheinander gelöscht und neu angelegt wurde: Die Neuberechnungen laufen jetzt nacheinander statt gleichzeitig.'], ['b', 'Nach „Zähler neu berechnen“ wird die Bestenliste sofort frisch geladen.']] },
   { v: '2.141.1', d: '2026-12-22', i: [['b', 'Fasnets-Rückblick und Teilen-Bild zeigen den eingestellten App-Titel (z. B. „Wexhainer“) statt fest „Wexhainis“.']] },
