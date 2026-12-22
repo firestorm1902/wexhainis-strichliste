@@ -36,7 +36,7 @@ function vevent(e, state, stamp) {
     const end = t.nextDay ? nextDay(e.date) : e.date;
     L.push('DTSTART;TZID=Europe/Berlin:' + ymd(e.date) + 'T' + pad(t.s[0]) + pad(t.s[1]) + '00', 'DTEND;TZID=Europe/Berlin:' + ymd(end) + 'T' + pad(t.e[0] % 24) + pad(t.e[1]) + '00');
   } else L.push('DTSTART;VALUE=DATE:' + ymd(e.date), 'DTEND;VALUE=DATE:' + ymd(nextDay(e.date)));
-  L.push('SUMMARY:' + esc(e.title + (state ? ' (' + state + ')' : '')));
+  L.push('SUMMARY:' + esc('🐝 ' + e.title + (state ? ' (' + state + ')' : '')));
   if (e.place) L.push('LOCATION:' + esc(e.place));
   const d = [e.kind && 'Art: ' + e.kind, e.time && 'Zeit: ' + e.time, e.bus ? 'Bus' + (e.dep ? ': ' + e.dep : '') : 'Kein Bus', state && 'Ich: ' + state, e.closed && 'Anmeldung geschlossen', e.note, 'WexUmzug: ' + APP_URL].filter(Boolean);
   L.push('DESCRIPTION:' + esc(d.join('\n')), 'URL:' + APP_URL);
@@ -66,8 +66,8 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
     selfs.docs.forEach(d => { const x = d.data(); if (!st[x.eid]) st[x.eid] = 'fahre selber'; });
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const list = ev.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && (!mine || st[e.id])).sort((a, b) => a.date.localeCompare(b.date));
-    const name = mine ? 'Meine Umzüge (Wexhainer)' : 'Wexhainer Umzüge';
-    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wexhainer//WexUmzug//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc(name), 'X-WR-TIMEZONE:Europe/Berlin',
+    const name = mine ? 'WexUmzüge (meine)' : 'WexUmzüge';
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wexhainer//WexUmzug//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc(name), 'NAME:' + esc(name), 'X-WR-CALDESC:' + esc('Umzüge der Wexhainer aus WexUmzug'), 'X-WR-TIMEZONE:Europe/Berlin',
       'REFRESH-INTERVAL;VALUE=DURATION:PT3H', 'X-PUBLISHED-TTL:PT3H', ...VTZ];
     list.forEach(e => L.push(...vevent(e, st[e.id] || '', stamp)));
     L.push('END:VCALENDAR');
