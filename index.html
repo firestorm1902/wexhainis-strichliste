@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.155.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.156.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5840,7 +5840,7 @@ const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked |
 function renderAcct() {
   renderBell(); renderTally();
   const b = $('acctBtn'); if (!b) return;
-  const on = !!(S.user && S.authReady); b.hidden = !on; if (!on) { $('acctPanel').hidden = true; return; }
+  const on = !!(S.user && S.authReady); b.hidden = !on || wexOneAcct(); if (!on) { $('acctPanel').hidden = true; return; }
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user.email || '').split('@')[0];
   b.innerHTML = avatarHTML(S.user.uid, nm, 36) + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(nm + ' · ' + acctRole()) + '</span> ▾'; b.setAttribute('aria-label', 'Konto: ' + nm + ', ' + acctRole() + ' – Profilbild, Passwort, Abmelden');
   $('meName').textContent = nm; $('acctRoleT').textContent = acctRole(); $('txBtn').hidden = !S.isSuper; if (!S.isSuper && txEdit) txMode(false); $('acctMail').textContent = S.user.email || '';
@@ -5848,6 +5848,7 @@ function renderAcct() {
   if (S.user && !$('meAv').innerHTML) $('meAv').innerHTML = avatarHTML(S.user.uid, nm, 52, true);
 }
 function acctPanel(open, full) {
+  if (open !== false && wexAcctGo()) return;   // in WexApps: Konto auf der Startseite
   const p = $('acctPanel'); open = open == null ? p.hidden : open;
   if (open) p.classList.toggle('mini', !full);
   p.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
@@ -7384,7 +7385,7 @@ const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old';
 /* Hinweis beim ersten Öffnen mit neuem Design (einmal je Handy und App) */
 let ndTry = false;
 function ndNotice() {
-  if (ndTry || window.__DEMO || !S.user || !S.authReady) return; ndTry = true;
+  if (ndTry || window.__DEMO || wexOneAcct() || !S.user || !S.authReady) return; ndTry = true;
   try { if (localStorage.getItem('wex_nd_sl')) return; localStorage.setItem('wex_nd_sl', '1'); } catch (e) { return; }
   if (!menuNew()) return;
   setTimeout(() => { if (!$('modal').hidden) return; openModal('<h2>Neues Design</h2><ul><li><b>Untere Leiste</b> mit Reitern statt der Leiste oben.</li><li><b>Konto</b> als eigener Reiter: Profil, Passwort, Benachrichtigungen, Darstellung.</li><li><b>Karten</b> statt breiter Tabellen, neue Kasse, Statusetiketten mit Punkt.</li><li><b>Einhandmodus</b>: wichtige Knöpfe schweben unten rechts oder links.</li></ul><p>Zurückstellen: <b>Konto → Darstellung → „Neues Menü unten“</b> ausschalten. Gilt auch für WexStunden und die Verwaltung.</p><div class="row"><button type="button" class="b pri grow" data-nd="ok">Verstanden</button><button type="button" class="b grow" data-nd="old">Altes Menü zurück</button></div>'); }, 1200);
@@ -7450,6 +7451,14 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'
 })();
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderExtra(); }
 function setMenu(n) { try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nm', n); renderExtra(); }
+// Einstellungen, die in WexApps oder einer anderen App geändert wurden, sofort übernehmen
+addEventListener('storage', e => {
+  if (e.key === 'wex_menu') setMenu(e.newValue !== 'old'); else if (e.key === 'wex_hand') setHand(e.newValue || ''); else if (e.key === 'wex_fx') fxApply();
+  else if (e.key === VM_KEYS.simple || e.key === VM_KEYS.a11y) { vmApply(); stickyCheck(); renderScan(); renderExtra(); }
+});
+addEventListener('wexav', e => { const d = e.detail || {}; if (!S.user || d.uid !== S.user.uid) return; setAvatarCache(d.uid, d.v); renderMe(); avatarsChanged(); });
+window.wexOutWarn = () => S.user && S.pending ? S.pending + ' Buchungen in der Strichliste sind noch nicht gesendet und gehen beim Abmelden verloren.' : '';
+window.wexOut = () => pushUnregister();
 const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Strichliste, WexStunden und Verwaltung.</div>';
 const SB_ICON = {
   home: "<path d='M5 5v14M9.5 5v14M14 5v14M18.5 5v14M3 16L21 8'/>",
@@ -7482,6 +7491,8 @@ function sbarSync() {
       if (want && extraTab !== want) sbFire(want); else if (s === 'konto') renderExtra();
     });
   }
+  { const one = wexOneAcct(), set = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };   // in WexApps heißt der Reiter „Mehr“
+    set(bar.querySelector('[data-s=konto] > span:last-child'), one ? 'Mehr' : SB_LBL.konto); if (one) set($('extraTabs').querySelector('[data-x=konto]'), 'Mehr'); }
   const adm = !$('v-admin').hidden, on = menuNew() && (!$('extraSec').hidden || adm);
   bar.hidden = !on; H.classList.toggle('xt', !!extraTab && !adm);
   if (SB_DISC.includes(extraTab)) sbLastDisc = extraTab;
@@ -7849,6 +7860,7 @@ function privacyHTML() {
   if (me) {
     h += '<h3 class="sub3">Konto löschen</h3>' + (me.delreq
       ? '<div class="note">Du hast am ' + new Date(me.delreq).toLocaleDateString('de-DE') + ' die Löschung beantragt. ' + esc(contactName()) + ' kümmert sich darum.</div>'
+      : wexOneAcct() ? '<p>Die Löschung beantragst du in WexApps auf der Startseite unter „Mein Konto“.</p><div class="row"><button class="b sm" data-wexacct="del">Mein Konto öffnen</button></div>'
       : '<p>Mit dem Knopf beantragst du die Löschung deines Kontos und deiner Buchungen. Offene Beträge müssen vorher abgerechnet sein.</p><div class="row"><button class="b dng sm" id="delReqBtn">Löschung meines Kontos beantragen</button></div>') +
       (dsConfirmed(me) ? '<p style="font-size:.8rem;color:var(--mu);margin-top:8px">Von dir bestätigt am ' + new Date(me.dsgvo).toLocaleDateString('de-DE') + '.</p>'
         : '<div class="dsok"><button class="b pri" id="dsOkBtn">Gelesen und einverstanden</button></div>');
@@ -8040,7 +8052,7 @@ const KI = {
 };
 const kIc = k => '<span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[k] + '</svg></span>';
 const kRow = (a, ic, t, d, tag) => '<button type="button" class="kr go" data-xa="' + a + '">' + kIc(ic) + '<span class="kt"><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span>' + (tag || '') + '</button>';
-const kBack = t => '<button type="button" class="kback" data-xa="kHub"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI.back + '</svg>Mein Konto</button><h2 style="margin:0 0 12px">' + t + '</h2>';
+const kBack = t => '<button type="button" class="kback" data-xa="kHub"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI.back + '</svg>' + (wexOneAcct() ? 'Mehr' : 'Mein Konto') + '</button><h2 style="margin:0 0 12px">' + t + '</h2>';
 const kSw = (attr, t, d, on) => '<label class="ksw"><span class="kt"><b>' + t + '</b><small>' + d + '</small></span><input type="checkbox" class="swi" ' + attr + (on ? ' checked' : '') + '></label>';
 /* ---------- Mitgliedsnummer: im Profil eintragen, Erinnerung bis sie da ist ---------- */
 const mnrOf = () => { const n = S.meDoc && S.meDoc.mnr; return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -8072,7 +8084,7 @@ $('modalBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.tar
   let asked = false, n = 0; const t0 = Date.now();
   const iv = setInterval(() => {
     if (asked || ++n > 400) { clearInterval(iv); return; }
-    if (window.__DEMO || !S.user || !S.authReady || !S.meDoc || !S.me || S.meDoc.deleted || S.meDoc.pending || S.meDoc.mnr || Date.now() - t0 < 5000) return;
+    if (window.__DEMO || wexOneAcct() || !S.user || !S.authReady || !S.meDoc || !S.me || S.meDoc.deleted || S.meDoc.pending || S.meDoc.mnr || Date.now() - t0 < 5000) return;
     if (!$('modal').hidden || $('v-scan').hidden) return;
     asked = true; clearInterval(iv); mnrDialog(true);
   }, 1500);
@@ -8082,6 +8094,10 @@ function kontoHub() {
   if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck();
   const c = pushChk, st = !c || c.busy ? '' : c.ok === true ? '<span class="kst ok">aktiv</span>' : c.ok === false ? '<span class="kst bad">aus</span>' : '';
   const grp = typeof gname === 'function' ? gname(myGroup()) : '';
+  if (wexOneAcct()) return bcKontoHTML() + wexAcctCard() +   // in WexApps: nur, was zur Strichliste gehört
+    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Strichliste', st)) + '</div>' +
+    '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') + kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
+    kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
@@ -8134,6 +8150,7 @@ function kontoWidget() {
     '<div style="font-size:.78rem;color:var(--mu);margin-top:8px">Wer den Link kennt, sieht ohne Anmeldung deine Getränke und den offenen Betrag, deine Umzüge und Stunden, die Anzahl offener Aufgaben und ungelesener Nachrichten. Gib ihn nicht weiter. Buchen oder ändern kann man damit nichts.</div>');
 }
 function renderKonto() {
+  if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
   if (kontoSub === 'look') return kontoLook();
   if (kontoSub === 'widget' && S.isSuper) return kontoWidget();
@@ -16173,6 +16190,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.156.0', d: '2026-12-22', i: [['m', 'In WexApps gibt es nur noch eine Kontoverwaltung auf der Startseite. Hier heißt der Reiter dort „Mehr“ und enthält nur noch, was zur Strichliste gehört.']] },
   { v: '2.155.0', d: '2026-12-22', i: [['a', 'Wer zu WexApps weitergeleitet wird und dort die Benachrichtigungen erlaubt hat, bekommt sie nur noch über WexApps, nicht mehr zusätzlich über die Strichliste.']] },
   { v: '2.154.0', d: '2026-12-22', i: [['a', 'Tritt ein Fehler auf, erscheint oben „Melden“: Die Meldung geht mit automatischem Screenshot an den Admin. Auch von Hand über Kontakt & Feedback → Fehler → „Mit Screenshot melden“.']] },
   { v: '2.153.0', d: '2026-12-22', i: [['a', 'Weiterleitung zu WexApps: Wen der Super-Admin dafür einstellt, der landet beim Öffnen automatisch in WexApps – dort ist diese App gleich offen.']] },
