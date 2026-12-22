@@ -50,7 +50,10 @@ Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
 Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a) => pushSuper(...a) }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
-{ const ch = require('./chat')({ db, REGION, SUPER_UIDS }); delete ch._test; Object.assign(exports, ch); }
+let chatPushTo = async () => ({ gesendet: 0 });
+{ const ch = require('./chat')({ db, REGION, SUPER_UIDS }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
+// Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
+{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a) }); delete bk._test; Object.assign(exports, bk); }
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();
@@ -451,17 +454,22 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 });
 
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
+// Kontakt & Feedback aus den anderen Apps (WexBase → wexContact): info beginnt mit dem App-Namen, z. B. „WexUmzug v1.19.0“
+const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\w() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + x[1] + ')' : ''; };
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
   const m = event.data && event.data.data(); if (!m) return;
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
   // Nachrichten aus WexStunden gehen schon über deren eigene Funktion an die WexStunden-Geräte
-  const st = await (/^WexStunden/.test(String(m.info || '')) ? pushTo : pushSuper)(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : ''), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  const st = await (/^WexStunden/.test(String(m.info || '')) ? pushTo : pushSuper)(SUPER_UIDS.filter(u => u !== m.uid), { title: t + (m.name ? ' von ' + m.name : '') + msgApp(m), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
   await event.data.ref.update(Object.assign({ 'pushSt.sl': pst(st) }, st.std ? { 'pushSt.std': pst(st.std) } : {})).catch(e => console.warn('pushSt', e));
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !a.replyAt || a.replyAt === b.replyAt) return;
-  const st = await pushTo([a.uid], { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), go: 'mymsg', tag: 'myreply:' + event.params.id });
-  await event.after.ref.update({ 'replySt.sl': pst(st) }).catch(e => console.warn('replySt', e));
+  const p = { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), tag: 'myreply:' + event.params.id };
+  // Aus We(x) Chat geschrieben: zuerst dorthin (eigene Geräteliste); ist dort kein Gerät angemeldet, über die Strichliste
+  if (/^We\(x\) Chat/.test(String(a.info || ''))) { const c = await chatPushTo([a.uid], { ...p, go: '@fb' }).catch(e => { console.warn('Antwort Chat', e); return {}; }); if (c.ok) return; }
+  const st = await pushTo([a.uid], { ...p, go: 'mymsg' });
+  await event.data.after.ref.update({ 'replySt.sl': pst(st) }).catch(e => console.warn('replySt', e));
 });
 
 // 9. Getränk ausgebucht (gebucht ≥ eingeladen + Reserve) → Getränke-Admins und Super-Admin

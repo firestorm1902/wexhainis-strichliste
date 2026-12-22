@@ -150,7 +150,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {} }
   ex.stdPushSuperAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
     const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || !fromStd(a) || !a.replyAt || a.replyAt === b.replyAt) return;
     const st = await pushTo([a.uid], { title: 'Antwort von ' + cut(a.replyBy || 'der Verwaltung', 40), body: cut(a.reply, 140), go: 'fb', tag: 'std-reply:' + event.params.id });
-    await event.after.ref.update({ 'replySt.std': pst(st) }).catch(e => console.warn('replySt', e));
+    await event.data.after.ref.update({ 'replySt.std': pst(st) }).catch(e => console.warn('replySt', e));
   });
   // 5. Erinnerungen und Einteilungen
   ex.stdPushErinnerung = onDocumentCreated({ ...opt, document: 'stdrem/{id}' }, async event => {

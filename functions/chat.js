@@ -18,7 +18,7 @@
     6. Link-Vorschau (chatLink): angemeldete Chat-Nutzer schicken eine Adresse, der Server holt Titel, Beschreibung, Bild
        (nur öffentliche Adressen, keine internen Netze, max. 400 KB, 5 s).
     7. Verwaltung (chatAdm, keine Push): Gruppe zu Einsatz/Umzug anlegen (Moderatoren), Gruppenliste und Speicherzeit setzen,
-       Chat für alle leeren (Gruppen-Admin/Moderator). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
+       Chat für alle leeren (Gruppen-Admin/Moderator), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
        (chats.keep für Gruppen/Kanäle, chats.eph für selbstlöschende Einzelchats).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
@@ -108,6 +108,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
   const ex = {};
   ex.chatPush = onDocumentCreated({ region: REGION, document: 'chats/{cid}/msgs/{mid}' }, async event => {
     const m = event.data && event.data.data(); if (!m || m.del) return;
+    if (m.t && m.t.toMillis && m.t.toMillis() < Date.now() - 15 * 60000) return;   // aus einem Backup eingespielt: keine Push
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
     const c = cs.data(), to = await recipients(c, cid, m.by, Array.isArray(m.men) ? m.men : []);
@@ -258,6 +259,24 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     if (c.pin && gone.has(c.pin.mid)) up.pin = FieldValue.delete();
     if (Object.keys(up).length) await ref.update(up);
   }
+  const kindOf = id => id.startsWith('d_') ? 'dm' : id.startsWith('grp_') ? 'group' : 'chan';
+  // listDocuments liefert auch Chats, deren Dokument schon weg ist, die aber noch Nachrichten haben (früher gelöschte Gruppen)
+  async function wipeList(kinds) {
+    const refs = await db.collection('chats').listDocuments(), have = new Set((await db.collection('chats').select().get()).docs.map(d => d.id));
+    return refs.map(r => ({ id: r.id, ref: r, k: kindOf(r.id), ex: have.has(r.id) })).filter(x => kinds.includes(x.k));
+  }
+  async function wipe(kinds, mode, who) {
+    const L = await wipeList(kinds), r = { chats: 0, msgs: 0, bad: 0 };
+    const one = async x => {
+      const now = Date.now(), del = !x.ex || (mode === 'delete' && x.k !== 'chan');   // Vereinskanäle bleiben bestehen (werden nur geleert)
+      for (;;) { const g = await delChatMsgs(x.id, now + 1000, 0); r.msgs += g.size; if (g.size < 12000) break; }
+      if (del) { await db.recursiveDelete(x.ref); const s = await db.collection('chatSched').where('cid', '==', x.id).get(); await Promise.all(s.docs.map(d => d.ref.delete())); }
+      else await x.ref.update({ last: { t: FieldValue.serverTimestamp(), by: who.by, name: who.name, text: '', kind: 'clr', mid: '' }, pin: FieldValue.delete(), clrAll: now });
+      if (x.ex) r.chats++;
+    };
+    for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(x => one(x).catch(e => { console.error('wipe', x.id, e); r.bad++; })));
+    return r;
+  }
   // Speicherzeit (chats.keep, ms) und selbstlöschende Einzelchats (chats.eph = { d, since }): alle 10 Minuten aufräumen
   ex.chatPurge = onSchedule({ region: REGION, schedule: 'every 10 minutes', timeZone: 'Europe/Berlin' }, async () => {
     const now = Date.now();
@@ -282,7 +301,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     return null;
   }
   const chatUsers = async uids => { const ok = []; for (let i = 0; i < uids.length; i += 30) { const s = await db.collection('users').where(require('firebase-admin/firestore').FieldPath.documentId(), 'in', uids.slice(i, i + 30)).get(); s.docs.forEach(d => { if (okUser(d.data()) || SUPER_UIDS.includes(d.id)) ok.push(d.id); }); } return ok; };
-  ex.chatAdm = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5, memory: '256MiB', timeoutSeconds: 120 }, async (req, res) => {
+  ex.chatAdm = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5, memory: '512MiB', timeoutSeconds: 540 }, async (req, res) => {
     try {
       if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
       const tok = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -326,6 +345,16 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
         const gs = await db.collection('chats').where('type', '==', 'group').get();
         return res.json({ groups: gs.docs.map(d => ({ id: d.id, name: d.data().name || '', n: (d.data().members || []).length, keep: d.data().keep || 0, src: !!d.data().src })).sort((x, y) => x.name.localeCompare(y.name, 'de')) });
       }
+      // Alle Chats leeren oder löschen (nur Super-Admin; Inhalte sieht er dabei nicht, nur die Anzahl)
+      if (op === 'wipeInfo' || op === 'wipe') {
+        if (!sup) return res.status(403).json({ error: 'Nur für den Super-Admin' });
+        if (op === 'wipeInfo') { const L = await wipeList(['dm', 'group', 'chan']), n = { dm: 0, group: 0, chan: 0 }; L.forEach(x => { if (x.ex) n[x.k]++; }); return res.json({ n }); }
+        const kinds = (Array.isArray(b.kinds) ? b.kinds : []).filter(k => ['dm', 'group', 'chan'].includes(k));
+        if (!kinds.length || !['clear', 'delete'].includes(b.mode) || b.confirm !== 'LÖSCHEN') return res.status(400).json({ error: 'Ungültig' });
+        const r = await wipe(kinds, b.mode, { by: me, name: cut((u && u.name) || 'Super-Admin', 40) });
+        console.log('Chats ' + b.mode, kinds.join(','), JSON.stringify(r), me);
+        return r.bad ? res.status(500).json({ error: r.bad + ' Chats konnten nicht verarbeitet werden – bitte noch einmal starten' }) : res.json(Object.assign({ ok: true }, r));
+      }
       const cid = String(b.cid || '').slice(0, 80), ref = cid ? db.collection('chats').doc(cid) : null, cs = ref ? await ref.get() : null, c = cs && cs.exists ? cs.data() : null;
       if (op === 'keep') {
         if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
@@ -345,6 +374,6 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       res.status(400).json({ error: 'Unbekannt' });
     } catch (e) { console.error('chatAdm', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   });
-  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl, termPeople, delChatMsgs };
+  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl, termPeople, delChatMsgs, wipeList, wipe };
   return ex;
 };
