@@ -7,7 +7,7 @@
 const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
 
 const OWNER = 'firestorm1902';
-const REPOS = ['wexhainis-strichliste', 'wexhainis-stundentracker', 'wexhainis-umzug', 'wexhainis-apps', 'wexhainis-admin'];
+const REPOS = ['wexhainis-strichliste', 'wexhainis-stundentracker', 'wexhainis-umzug', 'wexhainis-chat', 'wexhainis-apps', 'wexhainis-admin'];
 const quote = t => String(t || '').replace(/\r/g, '').split('\n').map(l => '> ' + l.replace(/@/g, '@\u200b')).join('\n');   // @ entschärft: Mitgliedertext löst nichts aus
 
 function issueBody(m, c) {
