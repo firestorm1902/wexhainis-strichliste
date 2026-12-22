@@ -483,14 +483,30 @@ service cloud.firestore {
       allow read: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (signedIn() && hasProfile()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'kind', 'text', 'info', 't', 'read', 'status'])
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'kind', 'text', 'info', 't', 'read', 'status', 'err', 'shot'])
         && request.resource.data.name == profile().get('name', '')
         && request.resource.data.email == request.auth.token.email.lower()
         && request.resource.data.kind in ['msg', 'bug', 'idea']
+        && (!('err' in request.resource.data) || (request.resource.data.err is string && request.resource.data.err.size() <= 2000))
+        && (!('shot' in request.resource.data) || request.resource.data.shot == true)
         && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
         && request.resource.data.info is string && request.resource.data.info.size() <= 600
         && request.resource.data.read == false && request.resource.data.status == 'open');
       allow update, delete: if isSuper();
+    }
+
+    // msgShots/{id}: Screenshot zur Fehlermeldung msgs/{id} (gleiche ID, im selben Schreibvorgang). Lesen nur der Super-Admin.
+    match /msgShots/{id} {
+      allow read, delete: if isSuper();
+      allow create: if signedIn() && (isSuper() || hasProfile())
+        && request.resource.data.keys().hasOnly(['uid', 'img', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.t is int
+        && request.resource.data.img is string && request.resource.data.img.size() <= 720000
+        && request.resource.data.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && !exists(/databases/$(database)/documents/msgs/$(id))
+        && getAfter(/databases/$(database)/documents/msgs/$(id)).data.uid == request.auth.uid;
+      allow update: if false;
     }
 
     // srv/{id}: Schlüssel nur für Server-Funktionen (z. B. srv/gh = GitHub-Schlüssel für „Fehler an Claude geben“).

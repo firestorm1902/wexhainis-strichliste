@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.153.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.154.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4967,6 +4967,7 @@ async function initFirebase() {
   if (window.wexHook) wexHook(F, db);   // WexBase: Ladekreis/Haken bei Speichern & Co.
   let introTried = false;
   F.onAuthStateChanged(auth, async u => {
+    if (!window.__DEMO) if (window.wexShot && window.wexContact) { ERR_UI = ERR_UI || wexContact({ app: 'Strichliste', ver: APP_VERSION, F, db, silent: true, user: () => S.user, name: () => myName() }); setTimeout(ERR_UI.sync, 800); }   // Fehler mit Screenshot melden (WexBase)
     if (u && !u.isAnonymous && !introTried) { introTried = true; try { if (window.wexIntro && wexIntro.auto) wexIntro.auto({ name: () => S.me, ready: () => S.meLoaded, load: () => F.getDoc(F.doc(db, 'config', 'intro')).then(x => x.exists() ? x.data() : null), quiet: () => typeof dndOn === 'function' && dndOn() }); } catch (e) {} }   // Intro beim Öffnen der App
     if (u && u.isAnonymous) {
       // Gast: kein Mitglied – nur für die eingeladene Runde angemeldet
@@ -11478,6 +11479,7 @@ const MSG_KINDS = [['msg', 'Nachricht'], ['bug', 'Fehler melden'], ['idea', 'Fee
 const MSG_LABEL = { msg: 'Nachricht', bug: 'Fehler', idea: 'Feedback' };
 const msgSeen = () => { try { return +localStorage.getItem('strichliste_msgseen') || 0; } catch (e) { return 0; } };
 const myName = () => (S.meDoc && S.meDoc.name) || S.me || (!S.user && GU && GU.name) || '';
+let ERR_UI = null;   // Fehler melden mit Screenshot: wexContact({ silent: true })
 function deviceInfo() {
   const ua = navigator.userAgent || '';
   const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS ' + ((ua.match(/OS (\d+[_\d]*)/) || [])[1] || '').replace(/_/g, '.') : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : (navigator.platform || '');
@@ -11493,6 +11495,7 @@ function msgForm(kind) {
     '<div class="mode" id="msgKind" style="display:flex;margin:8px 0">' + MSG_KINDS.map(([k, l]) => '<button data-mk="' + k + '" class="' + (k === kind ? 'on' : '') + '" style="flex:1;padding:9px 4px">' + l + '</button>').join('') + '</div>' +
     '<label class="f full"><span id="msgHint">' + msgHint(kind) + '</span><textarea id="msgText" rows="6" maxlength="1000" class="ta"></textarea></label>' +
     '<label class="chk" id="msgInfoWrap"' + (kind === 'bug' ? '' : ' hidden') + ' style="margin-top:6px"><input type="checkbox" id="msgInfo" checked> Geräte-Infos mitsenden (App-Version, Handy, Browser)</label>' +
+    '<button type="button" class="linkbtn" id="msgShot" data-msg="shot" style="margin-top:8px"' + (kind === 'bug' && ERR_UI ? '' : ' hidden') + '>📷 Mit Screenshot melden</button>' +
     '<div class="row"><button class="b pri" data-msg="send" style="flex:1">Senden</button></div>' +
     (mine ? '<div style="margin-top:8px"><button class="linkbtn" data-msg="mine">Meine Nachrichten (' + mine + ')</button></div>' : ''));
   setTimeout(() => { const t = $('msgText'); if (t) t.focus(); }, 50);
@@ -11550,11 +11553,12 @@ function msgMine() {
 }
 document.addEventListener('click', e => {
   const k = e.target.closest('[data-mk]');
-  if (k) { document.querySelectorAll('#msgKind [data-mk]').forEach(b => b.classList.toggle('on', b === k)); $('msgHint').textContent = msgHint(k.dataset.mk); $('msgInfoWrap').hidden = k.dataset.mk !== 'bug'; return; }
+  if (k) { document.querySelectorAll('#msgKind [data-mk]').forEach(b => b.classList.toggle('on', b === k)); $('msgHint').textContent = msgHint(k.dataset.mk); $('msgInfoWrap').hidden = k.dataset.mk !== 'bug'; $('msgShot').hidden = k.dataset.mk !== 'bug' || !ERR_UI; return; }
   const b = e.target.closest('[data-msg]'); if (!b) return;
   const a = b.dataset.msg;
   if (a === 'new' || a === 'bug' || a === 'idea') msgForm(a === 'new' ? 'msg' : a);
   if (a === 'mine') msgMine();
+  if (a === 'shot' && ERR_UI) { const t = $('msgText').value; closeModal(); setTimeout(() => ERR_UI.report(t), 900); return; }   // Fenster erst ganz schließen (Ausblenden abwarten), damit die Seite dahinter aufs Bild kommt
   if (a === 'send') {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
     if (text.toLowerCase().replace(/[^a-zäöüß]/g, '') === 'batman') { closeModal(); try { wexEgg.batman(); } catch (e) {} return; } // Easter Egg: keine Nachricht an den Posteingang
@@ -16169,6 +16173,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.154.0', d: '2026-12-22', i: [['a', 'Tritt ein Fehler auf, erscheint oben „Melden“: Die Meldung geht mit automatischem Screenshot an den Admin. Auch von Hand über Kontakt & Feedback → Fehler → „Mit Screenshot melden“.']] },
   { v: '2.153.0', d: '2026-12-22', i: [['a', 'Weiterleitung zu WexApps: Wen der Super-Admin dafür einstellt, der landet beim Öffnen automatisch in WexApps – dort ist diese App gleich offen.']] },
   { v: '2.152.1', d: '2026-12-22', i: [['s', 'iPhone in WexApps: unten kein doppelter Abstand mehr für den Home-Balken (gemeinsamer Kern).']] },
   { v: '2.152.0', d: '2026-12-22', i: [['s', 'Mülleimer beim Löschen jetzt überall: kommt auch dann, wenn die gelöschte Zeile nicht erkannt wird (gemeinsamer Kern).']] },
