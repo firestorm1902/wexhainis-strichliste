@@ -31,3 +31,5 @@ Diese Funktionen nicht wieder in die App kopieren oder neu deklarieren (doppelte
   - in der Admin-App: Einträge in `APPN`, `APPURL`, `APPS`, `S.seen`, `S.appCfg` und `S.liveVer`, ein Listener beim Laden und ein Zweig in `forceApp`.
 - Vorbild ist WexUmzug (`umzseen`, `config/umzapp`).
 - Neue Version und Neuladen: immer `wexUpdate({ busy })` aus `wex-base.js` nutzen (gleiche Anzeige „Neue Version wird geladen …“ und gleiches Neuladen in allen Apps), keine eigene Update-Leiste. Der Service Worker braucht `skipWaiting` + `clients.claim`.
+
+- Übungen (Übungsmodus, Strichliste: `demo/guide.js`) bei jeder Änderung der Oberfläche mit anpassen: markierte Knöpfe (`hl`), Erfolgsprüfung (`ok`) und Texte müssen zur aktuellen Oberfläche passen. Danach den Testlauf `wexhainis-strichliste/tools/uebungen-test` für alle Übungen laufen lassen (jede muss mit ENDE enden). Bekommt eine andere App einen Übungsmodus, gilt dasselbe.

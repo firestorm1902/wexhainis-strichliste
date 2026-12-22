@@ -4742,7 +4742,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.137.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.138.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -15999,6 +15999,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.138.0', d: '2026-12-22', i: [['b', 'Übungen an die neue Oberfläche angepasst: Konto, Admin und Kasse über die untere Leiste, Admin-Bereiche über das Auswahlmenü, Konto → Kosten und Buchungen, Storno mit Grund.'], ['b', '„Zeig mir, wo ich tippen soll“ zeigt den Knopf wieder zuverlässig (auch nach dem Neuzeichnen der Seite und bei Simulations-Knöpfen in der Karte).'], ['m', 'Rückgängig-Übung markiert erst Wasser, dann das richtige Rückgängig; Lager- und Bus-Übungen führen Schritt für Schritt.']] },
   { v: '2.137.1', d: '2026-12-22', i: [['b', 'Admin → Einladen/Rest zählen: +/− lässt den Bildschirm nicht mehr flackern – es wird nur noch die geänderte Zeile aktualisiert statt der ganzen Seite.']] },
   { v: '2.137.0', d: '2026-12-19', i: [['m', 'Nach dem Neuladen erscheint „Neu geladen“ mit grünem Haken – in allen Wex-Apps gleich.']] },
   { v: '2.136.1', d: '2026-12-19', i: [['m', 'Haken überall im gleichen Grün wie in den anderen Wex-Apps (auch im Knopf nach dem Ladekreis).']] },
