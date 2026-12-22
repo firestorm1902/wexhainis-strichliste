@@ -4763,7 +4763,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.147.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.148.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4963,7 +4963,9 @@ async function initFirebase() {
   }
   auth = F.getAuth(app);
   if (window.wexHook) wexHook(F, db);   // WexBase: Ladekreis/Haken bei Speichern & Co.
+  let introTried = false;
   F.onAuthStateChanged(auth, async u => {
+    if (u && !u.isAnonymous && !introTried) { introTried = true; try { if (window.wexIntro && wexIntro.auto) wexIntro.auto({ name: () => S.me, ready: () => S.meLoaded, load: () => F.getDoc(F.doc(db, 'config', 'intro')).then(x => x.exists() ? x.data() : null), quiet: () => typeof dndOn === 'function' && dndOn() }); } catch (e) {} }   // Intro beim Öffnen der App
     if (u && u.isAnonymous) {
       // Gast: kein Mitglied – nur für die eingeladene Runde angemeldet
       if (!GP && !(GU && GU.started)) { F.signOut(auth).catch(() => {}); return; }
@@ -16121,6 +16123,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.148.0', d: '2026-12-22', i: [['n', 'Intro (Maske mit Trommelschlag) jetzt auch beim Öffnen der App, wenn man schon angemeldet ist – einmal pro Start, nicht nach Updates und nicht in WexApps eingebettet.']] },
   { v: '2.147.1', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Wechsel aus einer anderen App ohne Animation (behebt Absturz in WexApps beim Umschalten).']] },
   { v: '2.147.0', d: '2026-12-22', i: [['m', 'PC-Ansicht: ab 1100 px Breite Menü als Seitenleiste links und breiterer Inhalt.']] },
   { v: '2.146.1', d: '2026-12-22', i: [['m', 'Kopfzeile: gleiche Farben wie in den anderen Wex-Apps (Knöpfe dunkel mit hellem Rand, Kopfleiste im Dunkelmodus nicht mehr schwärzer).'], ['m', 'Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen.']] },
