@@ -16,11 +16,14 @@ const OWNER = 'firestorm1902';
 const REPOS = ['wexhainis-strichliste', 'wexhainis-stundentracker', 'wexhainis-umzug', 'wexhainis-chat', 'wexhainis-apps', 'wexhainis-admin'];
 const quote = t => String(t || '').replace(/\r/g, '').split('\n').map(l => '> ' + l.replace(/@/g, '@\u200b')).join('\n');   // @ entschärft: Mitgliedertext löst nichts aus
 
+// So stellt Claude Rückfragen, damit die Admin-App jede einzeln beantworten lassen kann (clQs in wexhainis-admin/index.html)
+const ASKFMT = 'Rückfragen immer ganz ans Ende unter die Überschrift `### Fragen`, als nummerierte Liste mit genau einer Frage pro Punkt, kurz und ohne Fachwörter (der Super-Admin beantwortet sie am Handy). Gibt es feste Antwortmöglichkeiten, darunter eingerückt je eine Zeile `- Möglichkeit`.';
 function issueBody(m, c) {
   const when = new Date(m.t || Date.now()).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
   return [
     '@claude Bitte untersuche diese Fehlermeldung aus der App und schlage eine Korrektur als Pull Request vor.',
     'Halte dich an CLAUDE.md (Version + Changelog, Übungen, Regeln). Nicht direkt auf main pushen. Wenn sich der Fehler nicht eindeutig finden lässt: im Issue nachfragen statt raten.',
+    ASKFMT,
     '',
     c.note ? '**Hinweis des Super-Admins:**\n' + String(c.note).slice(0, 1500) + '\n' : null,
     '**Gemeldet:** ' + when,
@@ -54,7 +57,7 @@ function parseAnswer(body, repo) {
   const pull = t.match(new RegExp(esc + 'pull/\\d+')), cmp = t.match(new RegExp(esc + 'compare/[\\w./-]+'));
   const text = t.replace(/^\s*\*\*Claude (finished|encountered)[^\n]*\n+/i, '').replace(/^-{3,}\s*\n/, '')
     .replace(/!\[[^\]]*\]\([^)]*\)|<img[^>]*>/g, '').replace(/\[Create (a )?PR[^\]]*\]\(\S*\)/gi, '').replace(/\[([^\]]+)\]\((https?:[^)\s]*)\)/g, '$1').trim();
-  return { done, bad, pr: pull ? pull[0] : cmp ? cmp[0] + '?quick_pull=1' : '', text: text.slice(0, 5000) };
+  return { done, bad, pr: pull ? pull[0] : cmp ? cmp[0] + '?quick_pull=1' : '', text: text.slice(0, 12000) };
 }
 // Nächster Stand aus Kommentaren und Issue; null = nichts Neues
 function nextState(c, comments, issueState, now) {
@@ -103,8 +106,8 @@ module.exports = ({ db, REGION, SUPER_UIDS = [], push = async () => {} }) => ({
         const s = await db.collection('srv').doc('gh').get(), tok = s.exists && s.data().tok; if (!tok) throw new Error('Kein GitHub-Schlüssel hinterlegt.');
         const p = c.repo + '/issues/' + c.n;
         if (c.st === 'close') { await gh(tok, 'PATCH', p, { state: 'closed' }); return ref.update({ 'claude.st': 'closed', 'claude.err': null }); }
-        const txt = String(c.ask || '').trim().slice(0, 3000); if (!txt) throw new Error('Antwort ist leer.');
-        const r = await gh(tok, 'POST', p + '/comments', { body: '@claude ' + txt + '\n\n_Antwort des Super-Admins aus WexSuperAdmin. Halte dich weiter an CLAUDE.md, nicht direkt auf main pushen._' });
+        const txt = String(c.ask || '').trim().slice(0, 8000); if (!txt) throw new Error('Antwort ist leer.');
+        const r = await gh(tok, 'POST', p + '/comments', { body: '@claude ' + txt + '\n\n_Antwort des Super-Admins aus WexSuperAdmin. Halte dich weiter an CLAUDE.md, nicht direkt auf main pushen. ' + ASKFMT + '_' });
         return ref.update({ 'claude.st': 'issue', 'claude.askT': Date.parse(r.created_at) || Date.now(), 'claude.err': null });
       } catch (e) { return ref.update({ 'claude.st': back, 'claude.err': String(e.message || e).slice(0, 300) }).catch(() => {}); }
     }
