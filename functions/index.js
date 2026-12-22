@@ -43,6 +43,8 @@ const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
 const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
 Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks })); // bkLog erst weiter unten definiert, daher als Hülle
+// WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
+Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();

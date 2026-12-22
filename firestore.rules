@@ -1060,6 +1060,15 @@ service cloud.firestore {
       allow read: if isSuper() || umzActive();
       allow write: if isSuper();
     }
+    // umzCal/{uid}: geheimer Schlüssel (tok) für das persönliche Kalender-Abo. Die Server-Funktion umzKalender liest ihn
+    // (Admin-Rechte) und liefert damit die Termine als Kalenderdatei aus. Nur die Person selbst sieht und ändert ihren Schlüssel.
+    match /umzCal/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && (isSuper() || umzActive())
+        && request.resource.data.keys().hasOnly(['tok', 't'])
+        && request.resource.data.tok is string && request.resource.data.tok.matches('^[0-9a-f]{40}$')
+        && request.resource.data.t is number;
+    }
     match /umzuege/{eid} {
       allow read: if isSuper() || umzActive();
       allow create, update: if umzAdmin() && umzEvOk(request.resource.data);

@@ -227,6 +227,8 @@ header.top .net{font-size:.78rem;padding:4px 10px}
 [data-theme=dark] .top{background-color:#141414}
 [data-theme=dark] .top::after{background:repeating-linear-gradient(-45deg,#141414 0 9px,var(--wy) 9px 18px)}
 html[data-theme=dark].wfx-g body header.top::before{background:rgb(20 20 20 / .84)}
+/* In WexApps eingebettet: kein Abstand für die Statusleiste (die Leiste von WexApps liegt schon darüber; Android meldet ihn dem Rahmen teils trotzdem → leerer Streifen über der Kopfzeile) */
+html.wex-emb .top{padding-top:0!important}
 </style>
 <style>
 /* ---- Wexhainer Narrenzunft: Wespe in Schwarz und Gelb ---- */
@@ -4763,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.148.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.148.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16123,6 +16125,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.148.1', d: '2026-12-22', i: [['m', 'In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps).']] },
   { v: '2.148.0', d: '2026-12-22', i: [['n', 'Intro (Maske mit Trommelschlag) jetzt auch beim Öffnen der App, wenn man schon angemeldet ist – einmal pro Start, nicht nach Updates und nicht in WexApps eingebettet.']] },
   { v: '2.147.1', d: '2026-12-22', i: [['m', 'Hell/Dunkel-Wechsel aus einer anderen App ohne Animation (behebt Absturz in WexApps beim Umschalten).']] },
   { v: '2.147.0', d: '2026-12-22', i: [['m', 'PC-Ansicht: ab 1100 px Breite Menü als Seitenleiste links und breiterer Inhalt.']] },
