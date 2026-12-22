@@ -1,0 +1,91 @@
+/* Push-Nachrichten für We(x) Chat (Repo wexhainis-chat).
+   Eingebunden in index.js mit: Object.assign(exports, require('./chat')({ db, REGION, SUPER_UIDS }));
+   Die Handys tragen ihre Kennung in chatPushTokens/{Nutzer-ID} ein (eigener Service Worker, eigene Kennungen).
+   Auslöser:
+    1. Neue Nachricht in chats/{cid}/msgs → alle Mitglieder des Chats außer dem Absender
+       - Einzel- und Gruppenchat: members
+       - Kanal „Alle Mitglieder“ und „Ankündigungen“: alle für den Chat freigegebenen Mitglieder (users.chat) und der Super-Admin
+       - Gruppenkanal g_{Gruppe}: freigegebene Mitglieder dieser Gruppe
+       Nicht an: stummgeschaltete Chats (chatState/{uid}.mute[cid]) und wer den Chat gerade offen hat (chatseen/{uid}.cur, in den letzten 2 Minuten).
+   Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+const { FieldValue } = require('firebase-admin/firestore');
+
+module.exports = ({ db, REGION, SUPER_UIDS }) => {
+  const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
+  const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
+  const fmtDur = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+  // Empfänger eines Chats (ohne Absender, Stummgeschaltete und gerade Lesende)
+  async function recipients(c, cid, by) {
+    let list;
+    if (c.type === 'dm' || c.type === 'group') list = (c.members || []).slice();
+    else {
+      const s = await db.collection('users').where('chat', '==', true).get();
+      list = s.docs.filter(d => okUser(d.data()) && (c.type === 'ann' || c.grp === 'all' || d.data().grp === c.grp)).map(d => d.id);
+      if (c.type === 'ann' || c.grp === 'all') list.push(...SUPER_UIDS);
+    }
+    list = [...new Set(list)].filter(u => u && u !== by);
+    if (!list.length) return [];
+    const [st, seen] = await Promise.all([Promise.all(list.map(u => db.collection('chatState').doc(u).get())), Promise.all(list.map(u => db.collection('chatseen').doc(u).get()))]);
+    const now = Date.now();
+    return list.filter((u, i) => {
+      const m = st[i].exists ? (st[i].data().mute || {}) : {};
+      if (m[cid] === true) return false;
+      const sn = seen[i].exists ? seen[i].data() : null, open = sn && sn.open && sn.open.toMillis ? sn.open.toMillis() : 0;
+      if (sn && sn.on === true && sn.cur === cid && now - open < 120000) return false;
+      return true;
+    });
+  }
+
+  async function pushTo(uids, p) {
+    if (!uids.length) return { an: 0, gesendet: 0, ok: 0 };
+    const snaps = await Promise.all(uids.map(u => db.collection('chatPushTokens').doc(u).get()));
+    const owner = {}, tokens = [];
+    snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t]) { owner[t] = s.id; tokens.push(t); } }); });
+    const st = { an: uids.length, gesendet: tokens.length, ok: 0, fehler: [] };
+    if (!tokens.length) return st;
+    const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') };
+    for (let i = 0; i < tokens.length; i += 500) {
+      const chunk = tokens.slice(i, i + 500);
+      const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
+      st.ok += res.successCount;
+      const dead = {};
+      res.responses.forEach((r, k) => {
+        const c = r.error && r.error.code; if (!c) return; st.fehler.push(c);
+        if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
+      });
+      // ungültige Kennungen (Gerät abgemeldet, App gelöscht) entfernen
+      await Promise.all(Object.keys(dead).map(async u => {
+        const ref = db.collection('chatPushTokens').doc(u), s = await ref.get();
+        if (!s.exists) return;
+        const up = { tokens: (s.data().tokens || []).filter(t => !dead[u].includes(t)) }; dead[u].forEach(t => { up['devs.' + dKey(t)] = FieldValue.delete(); });
+        await ref.update(up);
+      }));
+    }
+    return st;
+  }
+
+  // Text der Benachrichtigung
+  function note(c, m) {
+    const what = m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
+    const name = cut(m.name || 'Jemand', 40);
+    if (c.type === 'dm') return { title: name, body: what };
+    const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
+    return { title: cname, body: name + ': ' + what };
+  }
+
+  const ex = {};
+  ex.chatPush = onDocumentCreated({ region: REGION, document: 'chats/{cid}/msgs/{mid}' }, async event => {
+    const m = event.data && event.data.data(); if (!m || m.del) return;
+    const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
+    if (!cs.exists) return;
+    const c = cs.data(), to = await recipients(c, cid, m.by);
+    const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid }));
+    if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
+  });
+  ex._test = { note, recipients, pushTo };
+  return ex;
+};

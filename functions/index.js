@@ -47,6 +47,8 @@ Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkL
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
 Object.assign(exports, require('./claude')({ db, REGION }));
+// We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
+{ const ch = require('./chat')({ db, REGION, SUPER_UIDS }); delete ch._test; Object.assign(exports, ch); }
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();
