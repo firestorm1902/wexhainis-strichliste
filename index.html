@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.149.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.150.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7604,7 +7604,7 @@ async function loadMine() {
     const need = [...new Set(list.map(x => x.day).concat(bc.map(x => x.day)))].filter(id => !S.dayInfo[id]);
     try { const got = groupBy(await byIds('days', need), '_id'); need.forEach(id => { S.dayInfo[id] = got[id] ? Object.assign({ id }, got[id][0]) : { id, date: '', place: '' }; }); }
     catch (e) { need.forEach(id => { S.dayInfo[id] = { id, date: '', place: '' }; }); }
-    S.myAll = list.sort((a, b) => a.t - b.t); S.myAllT = Date.now();
+    S.myAll = list.sort((a, b) => a.t - b.t); S.myAllT = Date.now(); setTimeout(dotShare, 0);
   } catch (err) { toast('Dafür wird Internet benötigt'); }
   S.mineLoading = false; renderExtra();
 }
@@ -7905,7 +7905,7 @@ function myPaysLoad() {
   S.myPaysFor = S.user.uid; stop('myPays');
   unsub.myPays = F.onSnapshot(F.query(col('pays'), F.where('uid', '==', S.user.uid)), snap => {
     const all = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
-    S.myPays = all.filter(p => !p.storno); S.myPaysStorno = all.filter(p => p.storno); // stornierte zählen nicht mit, bleiben aber sichtbar
+    S.myPays = all.filter(p => !p.storno); setTimeout(dotShare, 0); S.myPaysStorno = all.filter(p => p.storno); // stornierte zählen nicht mit, bleiben aber sichtbar
     if (extraTab === 'konto') renderExtra();
   }, err => { console.warn('myPays', err); S.myPays = []; });
 }
@@ -14352,13 +14352,22 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (go === 'mymsg') { const b = document.querySelector('[data-msg=mine]'); if (b) b.click(); }
 });
 function updateBadge() {
-  renderBell();
+  renderBell(); dotShare();
   if (!('setAppBadge' in navigator)) return;
   const n = S.user ? badgeCount() : 0;
   if (n === lastBadge) return; lastBadge = n;
   try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) {}
 }
 setInterval(updateBadge, 30000);
+// Offenen Betrag für den roten Punkt in WexApps ablegen (gleiche Herkunft; nur wenn Striche und Zahlungen geladen sind)
+function dotShare() {
+  try {
+    if (!S.user) return;
+    const o = S.myAll && Array.isArray(S.myPays) ? myOpen() : null; if (!o) return;
+    const v = JSON.stringify({ u: S.user.uid, open: Math.max(0, o.open) });
+    if (localStorage.getItem('wexdot_sl') !== v) localStorage.setItem('wexdot_sl', v);
+  } catch (e) {}
+}
 
 // Bereiche im Admin: Überschrift antippen klappt ein/aus, Navigation springt hin
 const ADM_KEY = 'strichliste_adm_open';
@@ -16159,6 +16168,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.150.0', d: '2026-12-22', i: [['s', 'Der offene Betrag erscheint in WexApps als roter Punkt bei der Strichliste.']] },
   { v: '2.149.0', d: '2026-12-22', i: [['s', 'Mein Konto → Widget-Link: persönlicher Link für das Homescreen-Widget (eigene Getränke, heute und offener Betrag). Erstellen, kopieren, erneuern, abschalten.']] },
   { v: '2.148.2', d: '2026-12-22', i: [['m', 'Bereiche anordnen: Freigabe für Admins und Vorstand (und „zeigen“) als Schieberegler.']] },
   { v: '2.148.1', d: '2026-12-22', i: [['m', 'In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps).']] },

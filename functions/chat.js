@@ -17,6 +17,9 @@
     5. Meldung (chatReportPush): neue chatReports → Push an Moderatoren (chatcfg/main.admins) und Super-Admin.
     6. Link-Vorschau (chatLink): angemeldete Chat-Nutzer schicken eine Adresse, der Server holt Titel, Beschreibung, Bild
        (nur öffentliche Adressen, keine internen Netze, max. 400 KB, 5 s).
+    7. Verwaltung (chatAdm, keine Push): Gruppe zu Einsatz/Umzug anlegen (Moderatoren), Gruppenliste und Speicherzeit setzen,
+       Chat für alle leeren (Gruppen-Admin/Moderator). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
+       (chats.keep für Gruppen/Kanäle, chats.eph für selbstlöschende Einzelchats).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -232,6 +235,116 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       res.json(o.t ? o : {});
     } catch (e) { console.warn('chatLink', e && e.message); res.json({}); }
   });
-  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl };
+  /* ---------- Verwaltung (chatAdm): Gruppe zu einem Termin, Gruppenliste und Speicherzeit für Moderatoren, Chat für alle leeren ---------- */
+  const KEEPS = [0, 86400000, 172800000, 604800000, 2592000000, 7776000000, 31536000000];
+  async function delChatMsgs(cid, before, since) {
+    // löscht Nachrichten (t < before, ab since) samt Medien; gibt die gelöschten IDs zurück
+    const gone = new Set(); const ts = x => require('firebase-admin/firestore').Timestamp.fromMillis(x);
+    for (let round = 0; round < 40; round++) {
+      let q = db.collection('chats').doc(cid).collection('msgs').where('t', '<', ts(before));
+      if (since) q = q.where('t', '>=', ts(since));
+      const s = await q.orderBy('t').limit(300).get(); if (s.empty) break;
+      const b = db.batch();
+      s.docs.forEach(d => { const m = d.data(); if (m.media) b.delete(db.collection('chatMedia').doc(String(m.media))); b.delete(d.ref); gone.add(d.id); });
+      await b.commit(); if (s.size < 300) break;
+    }
+    return gone;
+  }
+  async function afterDel(cid, gone, note) {
+    if (!gone.size) return;
+    const ref = db.collection('chats').doc(cid), c = (await ref.get()).data(); if (!c) return;
+    const up = {};
+    if (c.last && (gone.has(c.last.mid) || !c.last.mid)) up.last = Object.assign({}, c.last, { text: '', kind: note, mid: '' });
+    if (c.pin && gone.has(c.pin.mid)) up.pin = FieldValue.delete();
+    if (Object.keys(up).length) await ref.update(up);
+  }
+  // Speicherzeit (chats.keep, ms) und selbstlöschende Einzelchats (chats.eph = { d, since }): alle 10 Minuten aufräumen
+  ex.chatPurge = onSchedule({ region: REGION, schedule: 'every 10 minutes', timeZone: 'Europe/Berlin' }, async () => {
+    const now = Date.now();
+    const [k, e] = await Promise.all([db.collection('chats').where('keep', '>', 0).get(), db.collection('chats').where('eph.d', '>', 0).get()]);
+    for (const d of k.docs) { try { await afterDel(d.id, await delChatMsgs(d.id, now - d.data().keep), 'exp'); } catch (er) { console.warn('chatPurge', d.id, er); } }
+    for (const d of e.docs) { const x = d.data().eph || {}; try { await afterDel(d.id, await delChatMsgs(d.id, now - x.d, x.since || 0), 'exp'); } catch (er) { console.warn('chatPurge', d.id, er); } }
+  });
+  async function termPeople(k, id) {
+    // Angemeldete eines Einsatzes (Schichtplan veröffentlicht: die Eingeteilten) bzw. eines Umzugs (Busplatz oder Selbstanreise)
+    if (k === 'eins') {
+      const e = await db.collection('einsaetze').doc(id).get(); if (!e.exists) return null;
+      const x = e.data(); let L;
+      if (x.planPub && x.plan) L = [].concat(...Object.values(x.plan).map(v => Array.isArray(v) ? v : []));
+      else L = (await db.collection('einsatzMeld').where('eid', '==', id).get()).docs.map(d => d.data()).filter(m => m.s && Object.keys(m.s).length).map(m => m.uid);
+      return { title: x.title || 'Einsatz', date: x.date || '', uids: [...new Set(L)] };
+    }
+    if (k === 'umz') {
+      const e = await db.collection('umzuege').doc(id).get(); if (!e.exists) return null;
+      const [b, s] = await Promise.all([db.collection('umzBus').where('eid', '==', id).get(), db.collection('umzSelf').where('eid', '==', id).get()]);
+      return { title: e.data().title || 'Umzug', date: e.data().date || '', uids: [...new Set(b.docs.concat(s.docs).map(d => d.data().uid))] };
+    }
+    return null;
+  }
+  const chatUsers = async uids => { const ok = []; for (let i = 0; i < uids.length; i += 30) { const s = await db.collection('users').where(require('firebase-admin/firestore').FieldPath.documentId(), 'in', uids.slice(i, i + 30)).get(); s.docs.forEach(d => { if (okUser(d.data()) || SUPER_UIDS.includes(d.id)) ok.push(d.id); }); } return ok; };
+  ex.chatAdm = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5, memory: '256MiB', timeoutSeconds: 120 }, async (req, res) => {
+    try {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+      const tok = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      let who; try { who = await require('firebase-admin/auth').getAuth().verifyIdToken(tok); } catch (e) { return res.status(401).json({ error: 'Nicht angemeldet' }); }
+      const me = who.uid, sup = SUPER_UIDS.includes(me);
+      const [us, cfg] = await Promise.all([db.collection('users').doc(me).get(), db.collection('chatcfg').doc('main').get()]);
+      const u = us.exists ? us.data() : null;
+      if (!sup && !okUser(u)) return res.status(403).json({ error: 'Kein Zugang' });
+      const mod = sup || ((cfg.exists && cfg.data().admins) || []).includes(me);
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
+      const op = String(b.op || '');
+      const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+      if (op === 'terms') {
+        if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
+        const [es, us2, gs] = await Promise.all([db.collection('einsaetze').where('date', '>=', today).get(), db.collection('umzuege').where('date', '>=', today).get(), db.collection('chats').where('type', '==', 'group').get()]);
+        const have = {}; gs.docs.forEach(d => { const s = d.data().src; if (s) have[s.k + ':' + s.id] = d.id; });
+        const L = es.docs.map(d => ({ k: 'eins', id: d.id, title: d.data().title || 'Einsatz', date: d.data().date || '' })).concat(us2.docs.map(d => ({ k: 'umz', id: d.id, title: d.data().title || 'Umzug', date: d.data().date || '' })))
+          .sort((x, y) => x.date.localeCompare(y.date)).slice(0, 60);
+        for (const x of L) { const p = await termPeople(x.k, x.id); x.n = p ? (await chatUsers(p.uids)).length : 0; x.cid = have[x.k + ':' + x.id] || ''; }
+        return res.json({ terms: L });
+      }
+      if (op === 'termGroup') {
+        if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
+        const k = String(b.k || ''), id = String(b.id || '').slice(0, 80), p = await termPeople(k, id);
+        if (!p) return res.status(404).json({ error: 'Termin nicht gefunden' });
+        const ok = await chatUsers(p.uids);
+        const g = (await db.collection('chats').where('type', '==', 'group').where('src.id', '==', id).get()).docs.find(d => d.data().src.k === k);
+        if (g) { // vorhandene Gruppe: neue Angemeldete hinzufügen
+          const add = ok.filter(x => !(g.data().members || []).includes(x));
+          if (add.length) await g.ref.update({ members: FieldValue.arrayUnion(...add) });
+          return res.json({ cid: g.id, added: add.length, n: (g.data().members || []).length + add.length });
+        }
+        const name = cut(String(b.name || '') || p.title, 40) || 'Termin';
+        const cid = 'grp_' + crypto.randomBytes(8).toString('hex');
+        const members = [...new Set([me].concat(ok))];
+        await db.collection('chats').doc(cid).set({ type: 'group', name, members, admins: [me], t: Date.now(), by: me, src: { k, id, date: p.date } });
+        return res.json({ cid, added: members.length - 1, n: members.length });
+      }
+      if (op === 'groups') {
+        if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
+        const gs = await db.collection('chats').where('type', '==', 'group').get();
+        return res.json({ groups: gs.docs.map(d => ({ id: d.id, name: d.data().name || '', n: (d.data().members || []).length, keep: d.data().keep || 0, src: !!d.data().src })).sort((x, y) => x.name.localeCompare(y.name, 'de')) });
+      }
+      const cid = String(b.cid || '').slice(0, 80), ref = cid ? db.collection('chats').doc(cid) : null, cs = ref ? await ref.get() : null, c = cs && cs.exists ? cs.data() : null;
+      if (op === 'keep') {
+        if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
+        const v = +b.keep; if (!c || !['group', 'chan', 'ann'].includes(c.type) || !KEEPS.includes(v)) return res.status(400).json({ error: 'Ungültig' });
+        await ref.update({ keep: v ? v : FieldValue.delete(), keepBy: me, keepT: Date.now() });
+        return res.json({ ok: true });
+      }
+      if (op === 'clear') {
+        // für alle leeren: Gruppe (Gruppen-Admin oder Moderator), Kanal/Ankündigungen (Moderator)
+        if (!c) return res.status(404).json({ error: 'Chat nicht gefunden' });
+        const can = c.type === 'group' ? (mod || (c.admins || []).includes(me)) : ['chan', 'ann'].includes(c.type) ? mod : false;
+        if (!can) return res.status(403).json({ error: 'Nicht erlaubt' });
+        const now = Date.now(), gone = await delChatMsgs(cid, now + 1000, 0);
+        await ref.update({ last: { t: FieldValue.serverTimestamp(), by: me, name: cut((u && u.name) || 'Moderator', 40), text: '', kind: 'clr', mid: '' }, pin: FieldValue.delete(), clrAll: now });
+        return res.json({ ok: true, n: gone.size });
+      }
+      res.status(400).json({ error: 'Unbekannt' });
+    } catch (e) { console.error('chatAdm', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
+  });
+  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl, termPeople, delChatMsgs };
   return ex;
 };
