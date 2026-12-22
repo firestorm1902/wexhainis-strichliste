@@ -1220,6 +1220,13 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'admins'])
           && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
           && request.resource.data.admins == resource.data.get('admins', []).removeAll([request.auth.uid]))
+        // Haken: eigenen Eintrag „zugestellt“ (dl) bzw. „gelesen“ (rd) setzen – nur Einzel- und Gruppenchats
+        || (resource.data.type in ['dm', 'group'] && chatOn() && request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rd', 'dl'])
+          && request.resource.data.get('rd', {}).diff(resource.data.get('rd', {})).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.get('dl', {}).diff(resource.data.get('dl', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.get('rd', {})) || (request.resource.data.rd[request.auth.uid] is int && request.resource.data.rd[request.auth.uid] <= request.time.toMillis() + 600000))
+          && (!(request.auth.uid in request.resource.data.get('dl', {})) || (request.resource.data.dl[request.auth.uid] is int && request.resource.data.dl[request.auth.uid] <= request.time.toMillis() + 600000)))
         // Kanäle umbenennen: Super-Admin
         || (isSuper() && resource.data.type in ['chan', 'ann'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
       allow delete: if (resource.data.type == 'group' && chatOn() && request.auth.uid in resource.data.get('admins', [])) || isSuper();

@@ -11,9 +11,13 @@
        nur wenn es die letzte Nachricht des Chats ist und nur bei Empfängern, die den Chat noch nicht gelesen haben.
     3. Später senden (chatSchedSend, jede Minute): fällige chatSched-Einträge werden als Nachricht des Absenders
        geschrieben (dann greift 1.). Darf der Absender dort nicht mehr schreiben, bleibt der Eintrag mit fail stehen.
+    4. Zugestellt-Haken (chatDlv): Bei Einzel- und Gruppenchats trägt jede Push eine signierte Kennung (dlv) mit.
+       Der Service Worker meldet sie beim Empfang an chatDlv, das setzt chats/{cid}.dl.{uid}. Schlüssel: srv/chatdlv (nur Server).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onRequest } = require('firebase-functions/v2/https');
+const crypto = require('crypto');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
@@ -22,6 +26,16 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
   const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
   const fmtDur = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+  // Schlüssel für die Zugestellt-Kennung (einmal erzeugt, nur für den Server lesbar)
+  let dlvKey = null;
+  async function key() {
+    if (dlvKey) return dlvKey;
+    const ref = db.collection('srv').doc('chatdlv');
+    dlvKey = await db.runTransaction(async tr => { const g = await tr.get(ref); if (g.exists && g.data().k) return g.data().k; const k = crypto.randomBytes(32).toString('hex'); tr.set(ref, { k, t: Date.now() }); return k; });
+    return dlvKey;
+  }
+  const sig = (k, u, c) => crypto.createHmac('sha256', k).update(u + '|' + c).digest('hex').slice(0, 32);
 
   // Empfänger eines Chats (ohne Absender, Stummgeschaltete und gerade Lesende)
   async function recipients(c, cid, by) {
@@ -53,9 +67,11 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     const st = { an: uids.length, gesendet: tokens.length, ok: 0, fehler: [] };
     if (!tokens.length) return st;
     const data = { title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1';
+    const k = p.dlv ? await key() : '';
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
-      const res = await getMessaging().sendEachForMulticast({ tokens: chunk, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
+      const msgs = chunk.map(tk => ({ token: tk, data: k ? Object.assign({ dlv: owner[tk] + '.' + sig(k, owner[tk], data.go) }, data) : data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }));
+      const res = await getMessaging().sendEach(msgs);
       st.ok += res.successCount;
       const dead = {};
       res.responses.forEach((r, k) => {
@@ -88,7 +104,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
     const c = cs.data(), to = await recipients(c, cid, m.by);
-    const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid }));
+    const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid, dlv: c.type === 'dm' || c.type === 'group' }));
     if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
   });
   // Bearbeitet: Benachrichtigung still ersetzen (nur Ungelesene, nur letzte Nachricht)
@@ -137,6 +153,21 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
       if (why) await d.ref.update({ fail: why, at0: x.at, at: 9e15, busy: FieldValue.delete() }); else await d.ref.delete();
     }
   });
-  ex._test = { note, recipients, pushTo, schedOne };
+  // Zugestellt-Meldung vom Service Worker
+  ex.chatDlv = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5, memory: '256MiB' }, async (req, res) => {
+    try {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
+      const d = String(b.d || ''), c = String(b.c || ''), i = d.lastIndexOf('.');
+      if (i < 1 || !/^[A-Za-z0-9_-]{1,80}$/.test(c)) return res.status(400).json({ error: 'Ungültig' });
+      const u = d.slice(0, i), s = d.slice(i + 1), k = await key(), want = sig(k, u, c);
+      if (s.length !== want.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(want))) return res.status(403).json({ error: 'Nicht erlaubt' });
+      const ref = db.collection('chats').doc(c), g = await ref.get();
+      if (!g.exists || !['dm', 'group'].includes(g.data().type) || !(g.data().members || []).includes(u)) return res.status(404).json({ error: 'Nicht gefunden' });
+      await ref.update({ ['dl.' + u]: Date.now() });
+      res.json({ ok: true });
+    } catch (e) { console.error('chatDlv', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
+  });
+  ex._test = { note, recipients, pushTo, schedOne, sig };
   return ex;
 };
