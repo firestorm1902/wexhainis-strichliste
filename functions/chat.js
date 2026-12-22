@@ -315,7 +315,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => {
           if (add.length) await g.ref.update({ members: FieldValue.arrayUnion(...add) });
           return res.json({ cid: g.id, added: add.length, n: (g.data().members || []).length + add.length });
         }
-        const name = cut(String(b.name || '') || p.title, 40) || 'Termin';
+        const name = cut(String(b.name || '') || p.title, 80) || 'Termin';
         const cid = 'grp_' + crypto.randomBytes(8).toString('hex');
         const members = [...new Set([me].concat(ok))];
         await db.collection('chats').doc(cid).set({ type: 'group', name, members, admins: [me], t: Date.now(), by: me, src: { k, id, date: p.date } });
