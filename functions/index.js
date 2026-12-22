@@ -48,7 +48,7 @@ Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
 Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
-Object.assign(exports, require('./claude')({ db, REGION }));
+Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a) => pushSuper(...a) }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
 { const ch = require('./chat')({ db, REGION, SUPER_UIDS }); delete ch._test; Object.assign(exports, ch); }
 
