@@ -984,7 +984,7 @@ html.a11y .toast{font-size:1.05rem;padding:14px 20px}
 @keyframes nsplose{to{filter:grayscale(1);opacity:.4;transform:rotate(-6deg) scale(.9)}}
 @keyframes nsppop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
 @keyframes nspbounce{to{transform:translateY(-10px) rotate(8deg)}}
-.gclist{margin:6px 0 8px;padding-left:22px;font-size:.88rem}.gclist li{margin:3px 0}details.gc{border-bottom:1px solid rgba(128,128,128,.3);padding:6px 0}details.gc summary{cursor:pointer}
+.gted{width:100%;font:inherit;font-size:.88rem;line-height:1.45;padding:8px 10px;border-radius:10px;resize:vertical}.gclist{margin:6px 0 8px;padding-left:22px;font-size:.88rem}.gclist li{margin:3px 0}details.gc{border-bottom:1px solid rgba(128,128,128,.3);padding:6px 0}details.gc summary{cursor:pointer}
 .dr:has(>.dr-mid){position:relative;width:min(100%,330px,38vh);aspect-ratio:1;margin:6px auto}
 .dr-c{position:absolute;width:4.8%;height:9.4%;border-radius:2px;background:repeating-linear-gradient(45deg,#8e24aa 0 2px,#5e1b73 2px 4px);border:1px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.4);box-sizing:border-box;transition:opacity .4s}
 .dr-c.used{opacity:.14;background:#888}.dr-c.king{opacity:1;background:linear-gradient(135deg,#ffd54f,#ff8f00);border-color:#fff3c4}
@@ -4745,7 +4745,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.144.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.145.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5026,6 +5026,7 @@ function startUserListeners() {
   bcListen();
   stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgDemo'); unsub.cfgDemo = F.onSnapshot(dref('config', 'demo'), snap => { pubCachePut('demo', snap.exists() ? snap.data() : null); S.demoCfg = snap.exists() ? snap.data() : null; demoApply(); if (S.isSuper) renderAdmin(); }, err => console.warn('demo', err));
+  stop('cfgGT'); unsub.cfgGT = F.onSnapshot(dref('config', 'gametexts'), snap => { S.gameTexts = snap.exists() ? snap.data() : {}; applyGameTexts(S.gameTexts); if (MN) miniRender(); }, err => console.warn('gametexts', err));
   stop('cfgGames'); unsub.cfgGames = F.onSnapshot(dref('config', 'games'), snap => { S.gamesOff = snap.exists() ? (snap.data().off || []) : []; if (MN) miniRender(); }, err => console.warn('games', err));
   stop('cfgGuests'); unsub.cfgGuests = F.onSnapshot(dref('config', 'guests'), snap => { S.guestCfg = snap.exists() ? snap.data() : {}; if (MP && MP.g && MP.g.st === 'lobby') mpRender(); if (MN) miniRender(); }, err => console.warn('guests', err));
   stop('cfgPack'); unsub.cfgPack = F.onSnapshot(dref('config', 'packlist'), snap => { S.packlist = snap.exists() ? snap.data() : {}; renderAdmin(); }, err => console.warn('packlist', err));
@@ -6616,13 +6617,17 @@ $('adminBody').addEventListener('change', e => {
 const gcOpen = {};
 function gamesOverview() {
   if (!S.isSuper) return '';
-  const lst = a => '<ol class="gclist">' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>', B = BOT_CARDS;
-  const kr = Object.keys(KINGS_R).map(Number).sort((a, b) => a - b).map(r => (CARD_N[r] || r) + ': ' + KINGS_R[r][0] + ' – ' + KINGS_R[r][1]);
-  const bus = BUS_Q.map((q, i) => (i + 1) + '. ' + q[0] + ' (' + q[1].map(o => o[1]).join(' / ') + ')');
-  const quiz = B.q.map(x => { const p = x.split('||'); return p[0] + ' → ' + p[1]; });
-  const G = [['nie', '🙋 Ich hab noch nie', NIE_TXT.map(x => 'Ich hab noch nie ' + x)], ['eher', '🗳️ Wer würde eher', EHER_TXT], ['w', '❓ Flaschendrehen: Wahrheit', B.w], ['p', '🎭 Flaschendrehen: Pflicht', B.p], ['f', '🎪 Flaschendrehen: Fasnets-Aufgabe', B.f], ['q', '🐝 Flaschendrehen: Zunft-Quiz (Frage → Lösung)', quiz], ['kings', '👑 Kings Cup: Regel je Karte', kr], ['bus', '🚌 Busfahrer: Fragen', bus]];
-  const total = G.reduce((a, g) => a + g[2].length, 0);
-  return '<h3 style="margin:16px 0 4px">📋 Alle Fragen und Aufgaben (' + total + ')</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nur für dich als Super-Admin sichtbar. Alles, was in den ü18-Spielen vorkommen kann. Nur zum Ansehen; Änderungen kommen mit App-Updates.</div>' + G.map(g => '<details class="gc" data-gc="' + g[0] + '"' + (gcOpen[g[0]] ? ' open' : '') + '><summary><b>' + g[1] + '</b> (' + g[2].length + ')</summary>' + lst(g[2]) + '</details>').join('');
+  const G = GT_CATS.map(([k, t]) => [k, t, gtLines(k)]);
+  const total = G.reduce((a, g) => a + g[2].length, 0), O = S.gameTexts || {};
+  return '<h3 style="margin:16px 0 4px">📋 Alle Fragen und Aufgaben (' + total + ')</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nur für dich als Super-Admin. Alles, was in den ü18-Spielen vorkommen kann – hier bearbeiten: eine Zeile pro Eintrag. Änderungen gelten sofort auf allen Handys (laufende Runden nach dem nächsten Mischen).</div>' +
+    G.map(([k, t, L]) => {
+      const own = O[k] != null, d = gtDraft[k] != null ? gtDraft[k] : L.join('\n');
+      const hint = { nie: 'Ohne „Ich hab noch nie“ am Anfang – das ergänzt das Spiel.', q: 'Format: Frage → Lösung', kings: 'Eine Zeile pro Karte, Format: Name – Regel. Die Karten (Ass, 2 … König) stehen fest, nur der Text ist änderbar.', bus: 'Nur der Fragetext. Die Antwortknöpfe (z. B. Rot/Schwarz) gehören zur Spielregel und bleiben.' }[k];
+      return '<details class="gc" data-gc="' + k + '"' + (gcOpen[k] ? ' open' : '') + '><summary><b>' + t + '</b> (' + L.length + ')' + (own ? ' <small style="color:var(--wy)">· bearbeitet</small>' : '') + '</summary>' +
+        (hint ? '<div style="font-size:.8rem;color:var(--mu);margin:6px 0 4px">' + esc(hint) + '</div>' : '') +
+        '<textarea class="gted" data-gtk="' + k + '" rows="' + Math.min(14, Math.max(4, L.length + 1)) + '" spellcheck="true">' + esc(d) + '</textarea>' +
+        '<div class="row" style="margin:6px 0 10px"><button type="button" class="b sm pri" data-gts="' + k + '">Speichern</button>' + (gtDraft[k] != null ? '<button type="button" class="b sm" data-gtx="' + k + '">Verwerfen</button>' : '') + (own ? '<button type="button" class="b sm" data-gtd="' + k + '">Standard wiederherstellen</button>' : '') + '</div></details>';
+    }).join('');
 }
 function rulesEditor() {
   const rulesAll = allRules(), rules = erCatFilter ? rulesAll.filter(r => erCatFilter === 'none' ? !ruleCats(r).length : ruleCats(r).includes(erCatFilter)) : rulesAll;
@@ -6876,7 +6881,7 @@ const RESET_PARTS = [
   { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
   { k: 'msgs', t: 'Korrekturanträge, Posteingang, Nachrichten', d: 'alle Anträge, der Posteingang und alle Nachrichten an Mitglieder mit Lesebestätigungen', cols: ['reqs', 'msgs', 'bcmsg', 'bcread'], cfg: ['broadcast'] },
   { k: 'eggs', t: 'Eigene Easter Eggs und Fasnets-Titel', d: 'selbst angelegte Easter Eggs, Kategorien, Titel und Bestenlisten-Einstellungen (zurück auf Standard)', cfg: ['eggs', 'eggcats', 'titles', 'best'] },
-  { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung, Links zu anderen Apps', cfg: ['texts', 'sections', 'contact', 'privacy', 'theme', 'undo', 'features', 'party', 'backup', 'applinks'] },
+  { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung, Links zu anderen Apps', cfg: ['texts', 'sections', 'contact', 'privacy', 'theme', 'undo', 'features', 'party', 'backup', 'applinks', 'gametexts'] },
   { k: 'groups', t: 'Gruppen', d: 'alle Gruppen (die Personen bleiben, nur ohne Gruppe)', cfg: ['groups'] },
   { k: 'av', t: 'Profilbilder', d: 'alle Profilbilder', cols: ['avatars'] },
   { k: 'log', t: 'Historie', d: 'das ganze Protokoll aller Änderungen – danach steht nur noch ein Eintrag, dass zurückgesetzt wurde', cols: ['log'] }
@@ -11495,7 +11500,7 @@ document.addEventListener('click', e => {
     const kind = (document.querySelector('#msgKind .on') || {}).dataset.mk || 'msg', text = $('msgText').value.trim().slice(0, 1000);
     if (text.toLowerCase().replace(/[^a-zäöüß]/g, '') === 'batman') { closeModal(); try { wexEgg.batman(); } catch (e) {} return; } // Easter Egg: keine Nachricht an den Posteingang
     if (/^(arbeitsstunden?|stundentracker|wexstunden)$/.test(text.toLowerCase().replace(/[^a-zäöüß]/g, ''))) { closeModal(); window.open('https://firestorm1902.github.io/wexhainis-stundentracker/', '_blank', 'noopener'); return; } // Stichwort: weiter zur Stunden-App, keine Nachricht
-    const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
+    const gk = gameKeyword(text); if (!isPending() && gk && !(isMinor() && (gk === 'hub18' || (MPG[gk] && MPG[gk].adult)))) { closeModal(); gameOpen(gk); return; } // Easter Egg: keine Nachricht an den Posteingang
     if (text.length < 3) { toast('Bitte etwas schreiben'); return; }
     const m = { uid: S.user.uid, name: myName(), email: (S.user.email || '').toLowerCase(), kind, text, info: kind === 'bug' && $('msgInfo').checked ? deviceInfo() : '', t: Date.now(), read: false, status: 'open' };
     fire(F.setDoc(dref('msgs', newId('msgs')), m), 'Nachricht senden');
@@ -13410,6 +13415,55 @@ function partySkip() {
   F.updateDoc(dref('mpgames', g.id), upd).catch(e => console.warn(e));
 }
 const BUS_Q = [['Rot oder Schwarz?', [['r', '🟥 Rot'], ['s', '⬛ Schwarz']]], ['Höher oder tiefer als die erste Karte?', [['h', '⬆️ Höher'], ['t', '⬇️ Tiefer']]], ['Innerhalb oder außerhalb der beiden Karten?', [['i', '🎯 Innerhalb'], ['o', '↔️ Außerhalb']]], ['Welche Farbe hat die nächste Karte?', [['0', '♠ Pik'], ['1', '♥ Herz'], ['2', '♦ Karo'], ['3', '♣ Kreuz']]]];
+/* v2.145.0: Spielinhalte (ü18) durch den Super-Admin bearbeitbar – config/gametexts überschreibt die mitgelieferten Texte.
+   Die Listen werden an Ort und Stelle ersetzt, damit alle Spiele (auch Mehrspieler über Indizes) dieselben Texte nutzen. */
+const GT_CATS = [['nie', '🙋 Ich hab noch nie'], ['eher', '🗳️ Wer würde eher'], ['w', '❓ Flaschendrehen: Wahrheit'], ['p', '🎭 Flaschendrehen: Pflicht'], ['f', '🎪 Flaschendrehen: Fasnets-Aufgabe'], ['q', '🐝 Flaschendrehen: Zunft-Quiz (Frage → Lösung)'], ['kings', '👑 Kings Cup: Regel je Karte'], ['bus', '🚌 Busfahrer: Fragen']];
+const GT_DEF = { nie: NIE_TXT.slice(), eher: EHER_TXT.slice(), w: BOT_CARDS.w.slice(), p: BOT_CARDS.p.slice(), f: BOT_CARDS.f.slice(), q: BOT_CARDS.q.slice(), kings: JSON.parse(JSON.stringify(KINGS_R)), bus: BUS_Q.map(q => q[0]) };
+const gtDraft = {};
+const gtArr = k => k === 'nie' ? NIE_TXT : k === 'eher' ? EHER_TXT : BOT_CARDS[k];
+const kingRanks = () => Object.keys(GT_DEF.kings).map(Number).sort((a, b) => a - b);
+function gtLines(k) {
+  if (k === 'kings') return kingRanks().map(r => KINGS_R[r][0] + ' – ' + KINGS_R[r][1]);
+  if (k === 'bus') return BUS_Q.map(q => q[0]);
+  if (k === 'q') return BOT_CARDS.q.map(x => x.split('||').join(' → '));
+  return gtArr(k).slice();
+}
+function applyGameTexts(o) {
+  o = o || {};
+  ['nie', 'eher', 'w', 'p', 'f', 'q'].forEach(k => { const v = Array.isArray(o[k]) && o[k].length ? o[k] : GT_DEF[k], a = gtArr(k); a.splice(0, a.length, ...v); });
+  kingRanks().forEach(r => { const v = o.kings && o.kings[r]; KINGS_R[r] = Array.isArray(v) && v[0] ? [v[0], v[1] || ''] : GT_DEF.kings[r].slice(); });
+  BUS_Q.forEach((q, i) => { const v = o.bus && o.bus[i]; q[0] = v ? v : GT_DEF.bus[i]; });
+}
+// Zeilen aus dem Editor in gespeicherte Form bringen; Fehlertext oder { v }
+function gtParse(k, txt) {
+  const L = String(txt || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (k === 'kings') {
+    const R = kingRanks(); if (L.length !== R.length) return 'Bitte genau ' + R.length + ' Zeilen – eine pro Karte (Ass bis König).';
+    const v = {}; for (let i = 0; i < R.length; i++) { const m = L[i].split(/\s+[–-]\s+/); if (m.length < 2 || !m[0]) return 'Zeile ' + (i + 1) + ': Format „Name – Regel“.'; v[R[i]] = [m[0].slice(0, 40), m.slice(1).join(' – ').slice(0, 300)]; }
+    return { v };
+  }
+  if (k === 'bus') { if (L.length !== BUS_Q.length) return 'Bitte genau ' + BUS_Q.length + ' Zeilen – eine pro Frage.'; return { v: L.map(x => x.slice(0, 120)) }; }
+  if (!L.length) return 'Mindestens ein Eintrag nötig.';
+  if (L.length > 300) return 'Höchstens 300 Einträge.';
+  if (k === 'q') { const v = []; for (let i = 0; i < L.length; i++) { const m = L[i].split(/\s*(?:→|->|\|\|)\s*/); if (m.length < 2 || !m[0] || !m[1]) return 'Zeile ' + (i + 1) + ': Format „Frage → Lösung“.'; v.push(m[0].slice(0, 200) + '||' + m.slice(1).join(' ').slice(0, 200)); } return { v }; }
+  return { v: L.map(x => x.slice(0, 240)) };
+}
+let miniForce = false;
+function gtSave(k, val, msg) {
+  const o = Object.assign({}, S.gameTexts || {}); if (val === undefined) delete o[k]; else o[k] = val;
+  S.gameTexts = o; applyGameTexts(o); delete gtDraft[k];
+  fire(F.setDoc(dref('config', 'gametexts'), Object.assign({}, o, { t: Date.now() })), 'Spielinhalte speichern'); logEv('system', msg); if (MN) { miniForce = true; try { miniRender(); } finally { miniForce = false; } }
+}
+document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-gtk]'); if (t) gtDraft[t.dataset.gtk] = t.value; });
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-gts],[data-gtd],[data-gtx]'); if (!b || !S.isSuper) return;
+  const k = b.dataset.gts || b.dataset.gtd || b.dataset.gtx, name = (GT_CATS.find(x => x[0] === k) || [, k])[1];
+  if (b.dataset.gtx) { delete gtDraft[k]; if (MN) miniRender(); return; }
+  if (b.dataset.gtd) { if (!await ask('„' + name + '“ auf die mitgelieferten Texte zurücksetzen? Deine Änderungen gehen verloren.', { ok: 'Zurücksetzen', danger: true })) return; gtSave(k, undefined, 'setzt Spielinhalte „' + name + '“ auf Standard zurück'); toast('Standard wiederhergestellt'); return; }
+  const ta = document.querySelector('[data-gtk="' + k + '"]'), r = gtParse(k, ta ? ta.value : gtDraft[k]);
+  if (typeof r === 'string') { toast(r); return; }
+  gtSave(k, r.v, 'bearbeitet Spielinhalte „' + name + '“'); toast('Gespeichert – gilt sofort auf allen Handys');
+});
 function busEval(d, a, cards, c) {
   const r = cardR(c), s = cardS(c);
   if (d === 0) return (a === 'r') === (s === 1 || s === 2);
@@ -13552,7 +13606,8 @@ async function miniReset(k) {
   } catch (e) { console.warn(e); toast('Zurücksetzen fehlgeschlagen'); }
 }
 function miniRender() {
-  const el = $('mini'); if (!el || el.hidden || !MN) return; const now = Date.now();
+  const el = $('mini'); if (!el || el.hidden || !MN) return;
+  const ae = document.activeElement; if (ae && ae.matches && ae.matches('#mini .gted') && !miniForce) return; // beim Bearbeiten der Spielinhalte nicht neu zeichnen (Fokus/Cursor bleiben) const now = Date.now();
   const off = S.gamesOff || [], LIST = MN.adult ? MINI18 : MINI;
   const cards = LIST.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
     let st;
@@ -16046,6 +16101,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.145.0', d: '2026-12-22', i: [['a', 'Minigames ab 18: Alle Fragen und Aufgaben (Ich hab noch nie, Wer würde eher, Flaschendrehen, Zunft-Quiz, Kings Cup, Busfahrer) kann der Super-Admin jetzt direkt bearbeiten und auf Standard zurücksetzen – gilt sofort auf allen Handys.'], ['b', 'Spiel per Stichwort öffnen: Das Nachrichtenfenster schließt sich jetzt.']] },
   { v: '2.144.0', d: '2026-12-22', i: [['m', 'Einstellungen → Sichtbarkeit „ausgewählte Personen“: Ausgewählte stehen als Chips oben (✕ zum Entfernen), Hinzufügen über ein Suchfeld statt einer langen Liste mit Häkchen.']] },
   { v: '2.143.0', d: '2026-12-22', i: [['a', 'Zurücksetzen: Easter Eggs (Verläufe, Sammelalben) lassen sich jetzt allein zurücksetzen – Bestenlisten und Zähler bleiben.'], ['a', 'Admin → Einstellungen: Knopf „Zurücksetzen der Bestenliste rückgängig“, solange ein Zurücksetzen aktiv ist.'], ['a', 'Bestenliste zeigt einen Hinweis, wenn sie in dieser Saison zurückgesetzt wurde und ältere Buchungen nicht zählen.'], ['b', 'Bestenliste wieder mit allen Buchungen der Weihnachtsfeier (Zurücksetzen vom 19.12. aufgehoben).']] },
   { v: '2.142.0', d: '2026-12-22', i: [['b', 'Bestenliste blieb leer, wenn eine Saison kurz nacheinander gelöscht und neu angelegt wurde: Die Neuberechnungen laufen jetzt nacheinander statt gleichzeitig.'], ['b', 'Nach „Zähler neu berechnen“ wird die Bestenliste sofort frisch geladen.']] },
