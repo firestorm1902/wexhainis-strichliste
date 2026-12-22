@@ -55,3 +55,7 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 - Neue Sammlungen vorhandener Apps ebenfalls dort ergänzen (`cols` und `KNOWN`; bei Strichliste/Stundentracker in deren `BACKUP_COLS`).
 - **Nie sichern:** Geräte-Kennungen, Schlüssel und private Nachrichten. Einzel- und Gruppenchats darf auch der Super-Admin nicht lesen, Backups sind für ihn aber lesbar – darum enthält das Chat-Backup keine privaten Nachrichten.
 - **Einspielen darf keine Push auslösen:** Funktionen auf „Dokument angelegt“ müssen alte Einträge überspringen (Vorbild: `chatPush`).
+
+## Weiterleitung zu WexApps (jede Mitglieder-App, auch neue)
+- `users/{uid}.apps` = Freigabe für WexApps (zählt erst, wenn `config/appsapp.gate` an ist), `users/{uid}.appsGo` = wird aus den anderen Apps weitergeleitet. Beides setzt nur der Super-Admin (Admin-App → Zugriffe).
+- Neue App: im Kern (`wex-base.js`, Tabelle `APP` bei `wexHubGo`) mit ihrem Kürzel aus WexApps eintragen und `if (wexHubGo(userDoc)) return;` aufrufen, sobald das Profil geladen ist. Links mit anderen Parametern als `go`, `e`, `scan` werden nicht weitergeleitet – neue harmlose Zielparameter dort ergänzen.
