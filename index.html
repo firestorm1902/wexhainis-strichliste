@@ -4765,7 +4765,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.149.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.150.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8083,7 +8083,7 @@ function kontoHub() {
   return bcKontoHTML() +
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
-    '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + (S.isSuper && !window.__DEMO ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: deine Getränke auf dem Homescreen') : '') + '</div>' +
+    '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + (S.isSuper && !window.__DEMO ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') : '') + '</div>' +
     '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
 function kontoLook() {
@@ -8113,8 +8113,8 @@ async function wdgAct(a) {
   if (!S.isSuper || !wdg) return;
   if (a === 'wdgRetry') { wdg = null; renderExtra(); return wdgLoad(); }
   if (a === 'wdgCopy') return wdg.tok ? wdgCopy() : undefined;
-  if (a === 'wdgOff' && !(await ask('Widget-Link abschalten? Das Widget bekommt dann keine Daten mehr.', { title: 'Widget-Link', ok: 'Abschalten', danger: true }))) return;
-  if (a === 'wdgNew' && wdg.tok && !(await ask('Neuen Link erstellen? Der alte gilt dann nicht mehr und muss im Widget ersetzt werden.', { title: 'Widget-Link', ok: 'Erneuern' }))) return;
+  if (a === 'wdgOff' && !(await ask('Widget-Link abschalten? Alle Wex-Widgets bekommen dann keine Daten mehr.', { title: 'Widget-Link', ok: 'Abschalten', danger: true }))) return;
+  if (a === 'wdgNew' && wdg.tok && !(await ask('Neuen Link erstellen? Der alte gilt dann nicht mehr und muss in jedem Wex-Widget ersetzt werden.', { title: 'Widget-Link', ok: 'Erneuern' }))) return;
   if (a !== 'wdgOff' && a !== 'wdgNew') return;
   const tok = a === 'wdgOff' ? '' : Array.from(crypto.getRandomValues(new Uint8Array(20))).map(b => b.toString(16).padStart(2, '0')).join('');
   try {
@@ -8127,9 +8127,9 @@ function kontoWidget() {
   const box = h => kBack('Widget-Link') + '<div class="kg" style="padding:12px 14px">' + h + '</div>';
   if (!wdg) return box('<div class="empty">Wird geladen …</div>');
   if (wdg.err) return box('<p style="margin:0 0 10px">Der Link konnte nicht geladen werden.</p><button type="button" class="b" data-xa="wdgRetry">Noch einmal</button>');
-  return box('<p style="margin:0 0 10px">' + (wdg.tok ? 'Dein Link ist aktiv. Kopiere ihn und füge ihn im Widget ein.' : 'Noch kein Link. Damit zeigt das Widget deine Getränke der Saison, die von heute und den offenen Betrag.') + '</p>' +
+  return box('<p style="margin:0 0 10px">' + (wdg.tok ? 'Dein Link ist aktiv. Kopiere ihn und füge ihn in jedem Wex-Widget ein.' : 'Noch kein Link. Ein Link reicht für alle Wex-Widgets: Getränke, Umzüge, Stunden, Verwaltung und Chat.') + '</p>' +
     '<div class="row">' + (wdg.tok ? '<button type="button" class="b pri" data-xa="wdgCopy">Link kopieren</button><button type="button" class="b" data-xa="wdgNew">Erneuern</button><button type="button" class="b dng" data-xa="wdgOff">Abschalten</button>' : '<button type="button" class="b pri" data-xa="wdgNew">Link erstellen</button>') + '</div>' +
-    '<div style="font-size:.78rem;color:var(--mu);margin-top:8px">Wer den Link kennt, sieht diese Werte ohne Anmeldung. Gib ihn nicht weiter. Buchen oder ändern kann man damit nichts.</div>');
+    '<div style="font-size:.78rem;color:var(--mu);margin-top:8px">Wer den Link kennt, sieht ohne Anmeldung deine Getränke und den offenen Betrag, deine Umzüge und Stunden, die Anzahl offener Aufgaben und ungelesener Nachrichten. Gib ihn nicht weiter. Buchen oder ändern kann man damit nichts.</div>');
 }
 function renderKonto() {
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
@@ -16159,6 +16159,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.150.0', d: '2026-12-22', i: [['s', 'Widget-Link gilt jetzt für alle Wex-Widgets: Getränke, Umzüge, Stunden, Verwaltung und Chat (Verwaltung und Chat nur als Zahlen).']] },
   { v: '2.149.0', d: '2026-12-22', i: [['s', 'Mein Konto → Widget-Link: persönlicher Link für das Homescreen-Widget (eigene Getränke, heute und offener Betrag). Erstellen, kopieren, erneuern, abschalten.']] },
   { v: '2.148.2', d: '2026-12-22', i: [['m', 'Bereiche anordnen: Freigabe für Admins und Vorstand (und „zeigen“) als Schieberegler.']] },
   { v: '2.148.1', d: '2026-12-22', i: [['m', 'In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps).']] },
