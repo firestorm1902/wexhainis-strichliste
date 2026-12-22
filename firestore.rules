@@ -493,6 +493,13 @@ service cloud.firestore {
       allow update, delete: if isSuper();
     }
 
+    // srv/{id}: Schlüssel nur für Server-Funktionen (z. B. srv/gh = GitHub-Schlüssel für „Fehler an Claude geben“).
+    // Der Super-Admin kann ihn setzen oder löschen, aber niemand kann ihn aus der App lesen.
+    match /srv/{id} {
+      allow create, update, delete: if isSuper();
+      allow read: if false;
+    }
+
     match /reqs/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSuper() || (slActive()
