@@ -37,7 +37,7 @@ const OLD = {
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays payreq payask rechnungen belege buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
-  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatDir chatcfg chatseen chatSched chatPres chatReports chatPushTokens appsPushTokens umzSelf umzNo msgShots pubnames ' +
+  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo msgShots pubnames ' +
   'tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 
@@ -60,7 +60,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
       for (const d of s.docs.filter(d => d.data().type !== 'group' && !d.data().keep)) {
         put('chats/' + d.id + '/msgs', (await d.ref.collection('msgs').get()).docs, m => m.del || m.media || !m.text ? null : m);
       }
-      o.skipped.push('Einzelchats und Nachrichten aus Gruppen (privat)', 'Fotos und Sprachnachrichten', 'Nachrichten aus Kanälen mit Speicherzeit');
+      o.skipped.push('Einzelchats und Nachrichten aus Gruppen (privat)', 'Fotos und Sprachnachrichten', 'Snaps und Storys', 'Nachrichten aus Kanälen mit Speicherzeit');
     }
     const n = Object.entries(o.data).reduce((a, [k, x]) => a + (k === 'config' ? 0 : Object.keys(x).length), 0);
     return { json: JSON.stringify(o), n };

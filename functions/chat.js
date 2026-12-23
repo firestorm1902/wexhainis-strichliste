@@ -20,6 +20,8 @@
     7. Verwaltung (chatAdm, keine Push): Gruppe zu Einsatz/Umzug anlegen (Moderatoren), Gruppenliste und Speicherzeit setzen,
        Chat für alle leeren (Gruppen-Admin/Moderator), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
        (chats.keep für Gruppen/Kanäle, chatcfg/main.dmKeep zentral für alle Einzelchats, chats.eph für selbstlöschende Einzelchats).
+    8. Zusatzfunktionen (chatcfg/main: fSnap, fStory, fEdit, fFire, schaltet der Super-Admin): Flammen zählt chatPush mit (chats/{cid}.fl, ohne eigene Push),
+       chatPurge löscht nicht geöffnete Snaps nach 7 Tagen und Storys nach 24 Stunden (Feld exp).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('./still');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -98,11 +100,32 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
 
   // Text der Benachrichtigung
   async function note(c, m) {
-    const what = m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
+    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
     const name = cut(await names.pub(m.by, m.name) || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
     return { title: cname, body: name + ': ' + what };
+  }
+
+  /* Flammen: Tage in Folge, an denen sich beide im Einzelchat geschrieben haben (deutsche Zeit).
+     fl = { d: { uid: letzter Tag }, n: Tage, l: letzter Tag, an dem beide geschrieben haben }. Höchstens ein Schreibvorgang je Person und Tag. */
+  let cfgC = null, cfgT = 0;
+  const cfgGet = async () => { if (!cfgC || Date.now() - cfgT > 300000) { const s = await db.collection('chatcfg').doc('main').get(); cfgC = s.exists ? s.data() : {}; cfgT = Date.now(); } return cfgC; };
+  const dayOf = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const dayBack = d => new Date(Date.parse(d + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
+  function flNext(fl, by, other, day) {
+    const f = { d: Object.assign({}, (fl && fl.d) || {}), n: (fl && +fl.n) || 0, l: (fl && fl.l) || '' };
+    if (f.d[by] && f.d[by] >= day) return null;
+    f.d[by] = day;
+    if (f.d[other] === day && f.l !== day) { f.n = f.l === dayBack(day) ? f.n + 1 : 1; f.l = day; }
+    return f;
+  }
+  async function flame(cid, c, m) {
+    if (c.type !== 'dm' || (await cfgGet()).fFire !== true) return;
+    const day = dayOf(m.t && m.t.toMillis ? m.t.toMillis() : Date.now()), other = (c.members || []).find(x => x !== m.by);
+    if (!other || !flNext(c.fl, m.by, other, day)) return;
+    const ref = db.collection('chats').doc(cid);
+    await db.runTransaction(async tr => { const g = await tr.get(ref); if (!g.exists) return; const f = flNext(g.data().fl, m.by, other, day); if (f) tr.update(ref, { fl: f }); });
   }
 
   const ex = {};
@@ -111,7 +134,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     if (m.t && m.t.toMillis && m.t.toMillis() < Date.now() - 15 * 60000) return;   // aus einem Backup eingespielt: keine Push
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
-    const c = cs.data(), to = await recipients(c, cid, m.by, Array.isArray(m.men) ? m.men : []);
+    const c = cs.data(); await flame(cid, c, m).catch(e => console.warn('Flammen', cid, e));
+    const to = await recipients(c, cid, m.by, Array.isArray(m.men) ? m.men : []);
     const res = await pushTo(to, Object.assign(await note(c, m), { go: cid, tag: 'chat-' + cid, dlv: c.type === 'dm' || c.type === 'group' }));
     if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
   });
@@ -285,6 +309,15 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(async d => { try { const g = await delChatMsgs(d.id, Date.now() - v); n += g.size; await afterDel(d.id, g, 'exp'); } catch (er) { bad++; console.warn('purgeDm', d.id, er); } }));
     return { n, bad };
   }
+  // Abgelaufen (Feld exp, ms): nicht geöffnete Snaps (chatMedia) und Storys samt Foto und Ansichten
+  async function purgeExp(now) {
+    let n = 0;
+    for (const col of ['chatMedia', 'chatStory', 'chatStoryMedia', 'chatStoryViews']) for (let i = 0; i < 40; i++) {
+      const s = await db.collection(col).where('exp', '<', now).select().limit(300).get(); if (s.empty) break;
+      const b = db.batch(); s.docs.forEach(d => b.delete(d.ref)); await b.commit(); n += s.size; if (s.size < 300) break;
+    }
+    return n;
+  }
   // Speicherzeit (chats.keep, ms) und selbstlöschende Einzelchats (chats.eph = { d, since }): alle 10 Minuten aufräumen
   ex.chatPurge = onSchedule({ region: REGION, schedule: 'every 10 minutes', timeZone: 'Europe/Berlin' }, async () => {
     const now = Date.now();
@@ -295,6 +328,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
       await afterDel(d.id, await delChatMsgs(d.id, x.to ? Math.min(now - x.d, x.to) : now - x.d, x.since || 0), 'exp');
       if (x.to && now - x.d > x.to) await d.ref.update({ eph: FieldValue.delete() });
     } catch (er) { console.warn('chatPurge', d.id, er); } }
+    try { await purgeExp(now); } catch (er) { console.warn('chatPurge exp', er); }
     // private Chats nur einmal je Stunde (spart Lesevorgänge, die App blendet Abgelaufenes sofort aus)
     if (new Date(now).getMinutes() < 10) { const c = await db.collection('chatcfg').doc('main').get(), v = c.exists ? +c.data().dmKeep || 0 : 0; if (v > 0) await purgeDm(v); }
   });
@@ -399,6 +433,6 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
       res.status(400).json({ error: 'Unbekannt' });
     } catch (e) { console.error('chatAdm', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   });
-  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl, termPeople, delChatMsgs, wipeList, wipe };
+  ex._test = { note, recipients, pushTo, schedOne, sig, meta, safeUrl, termPeople, delChatMsgs, wipeList, wipe, flNext, flame, purgeExp };
   return ex;
 };

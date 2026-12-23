@@ -65,8 +65,9 @@ const RESET = {
     { k: 'grp', t: 'Gruppen ganz löschen', d: 'Auch die Gruppen zu Terminen.', chat: ['group', 'delete'], needs: ['grpc'], nobk: 1 },
     { k: 'chan', t: 'Kanäle leeren', d: 'Vereinskanäle und Ankündigungen. Die Kanäle selbst bleiben.', chat: ['chan', 'clear'] },
     { k: 'sched', t: 'Geplante Nachrichten', d: 'Noch nicht gesendete Nachrichten aller Mitglieder.', cols: ['chatSched'], nobk: 1 },
+    { k: 'story', t: 'Storys', d: 'Alle laufenden Storys samt Fotos und Ansichten.', cols: ['chatStory', 'chatStoryMedia', 'chatStoryViews'], nobk: 1 },
     { k: 'rep', t: 'Meldungen an die Moderatoren', d: 'offene und erledigte', cols: ['chatReports'], nobk: 1, old: { chatReports: 't' } },
-    { k: 'cfg', t: 'Moderatoren und Schutz', d: 'Moderatoren, Speicherzeit für private Chats, Speichersperre und Wasserzeichen', empty: ['chatcfg/main'] }
+    { k: 'cfg', t: 'Moderatoren und Schutz', d: 'Moderatoren, Speicherzeit für private Chats, Speichersperre, Wasserzeichen und Zusatzfunktionen (Snaps, Storys, Fotos bearbeiten, Flammen)', empty: ['chatcfg/main'] }
   ], sets: [
     { t: 'Älter als ein Jahr', d: 'Nachrichten samt Fotos und Sprachnachrichten in allen Chats und alte Meldungen.', parts: ['dmc', 'grpc', 'chan', 'rep'], before: 'y1' },
     { t: 'Alle Nachrichten', d: 'Alle Chats leer, auch geplante Nachrichten. Chats, Gruppen und Moderatoren bleiben.', parts: ['dmc', 'grpc', 'chan', 'sched'] }
