@@ -325,7 +325,7 @@ In der Rechte-Übersicht oben unter **„🔧 Berechtigungen pro Rolle einstelle
 
 - **Optimistisch buchen:** Eine Buchung erscheint sofort; Firestore speichert im Hintergrund. Lehnt der Server ab (Grenze, Jugendschutz, Sperre), zeigt die App „… wurde NICHT gebucht“ und nimmt Zähler, Buchungssperre und Easter Eggs zurück. Alle anderen Änderungen laufen ebenfalls sofort lokal und werden bei Ablehnung von Firestore selbst zurückgesetzt (mit Fehlermeldung).
 - **Bilder:** App-Icons (PNG) sind verlustarm auf 256 Farben verkleinert (zusammen ca. 330 statt 690 kB), `icons/icon.svg` enthält das Bild als WebP, für die kleinen Symbole in der App gibt es `icons/icon-96.webp` und `icons/icon-192.webp` (per `srcset`). Neue Profilbilder und App-Link-Bilder werden als WebP gespeichert, wo das Handy es kann (sonst wie bisher JPEG/PNG). Profilbilder haben feste Breite/Höhe, damit nichts springt. Manifest- und Apple-Icons bleiben PNG (iPhone verlangt PNG).
-- **Seitenweise laden:** Der Lagerverlauf lädt 40 Einträge und mit „Ältere laden“ die nächsten 40 (Cursor `startAfter`). Posteingang (150), Korrekturanträge (80), Rückfragen (150) und Tage (150) sind schon begrenzt; die Historie lädt nur einen Tag.
+- **Seitenweise laden:** Der Lagerverlauf lädt 40 Einträge und mit „Ältere laden“ die nächsten 40 (Cursor `startAfter`). Korrekturanträge (80), Rückfragen (150) und Tage (150) sind schon begrenzt; die Historie lädt nur einen Tag.
 - **Nicht möglich bzw. nicht nötig:** Firestore liefert im Browser immer ganze Dokumente (kein „nur diese Felder“); große Daten wie Profilbilder liegen deshalb schon in eigenen Dokumenten (`avatars`) statt bei den Personen. Suchfelder filtern nur im Handy und schicken keine Anfragen – kein Debounce nötig. Kompression (gzip), Cache-Header (10 Minuten) und CDN (Fastly) übernimmt GitHub Pages automatisch und lässt sich dort nicht einstellen; das dauerhafte Zwischenspeichern erledigt der Service Worker (`sw.js`, Cache pro Version).
 
 ## Freischaltung neuer Konten
@@ -351,7 +351,7 @@ In der Rechte-Übersicht oben unter **„🔧 Berechtigungen pro Rolle einstelle
 
 - **Mitglieder** schreiben über **„Kontakt & Feedback“** (unten auf jeder Seite), über die Hilfe (**?**) oder über „Nachricht an …“ (z. B. beim Warten auf Freischaltung). Drei Arten: *Nachricht*, *Fehler melden* (auf Wunsch mit Geräte-Infos: App-Version, Handy, Browser, Bildschirm, online/offline) und *Feedback / Idee*.
 - **Name und E-Mail** des Absenders kommen automatisch aus dem Konto – die Firebase-Regeln lassen keinen anderen Namen zu. Auch wartende oder gesperrte Konten können schreiben.
-- **Super-Admin:** ganz oben im Admin **Posteingang (ungelesen)** mit Filtern *Offen / Fehler / Feedback / Alle*. Aufklappen markiert als gelesen; **Antworten** (erscheint beim Mitglied in der App, mit Hinweis), **Erledigt**, **Ungelesen**, **Löschen**, „Alle erledigten löschen“. Neue Nachrichten melden sich mit einem Hinweis.
+- **Super-Admin:** liest und beantwortet alle Nachrichten nur in **WexSuperAdmin → Nachrichten → Posteingang** (`msgs` aus allen Apps, dazu `stdmsgs` an Stunden-Admins). In der Strichliste (Admin → Aufgaben) und im Stundentracker (Verwaltung → Nachrichten) stehen nur die Zahl der ungelesenen Nachrichten und ein Knopf dorthin.
 - Mitglieder sehen unter „Meine Nachrichten“ ihre Nachrichten und Antworten; im Fußbereich steht „1 neu“, wenn eine Antwort da ist.
 - WhatsApp als Kontaktweg ist entfallen; die Telefonnummer (falls eingetragen) bleibt als „Anrufen“.
 

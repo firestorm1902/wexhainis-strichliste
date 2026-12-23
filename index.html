@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.159.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.160.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -13495,62 +13495,25 @@ function listenMyMsgs() {
   }, err => console.warn('msgs', err));
 }
 const unreadReplies = () => (S.myMsgs || []).filter(m => m.replyAt && m.replyAt > msgSeen()).length;
-// Super-Admin: Posteingang
-let inboxFilter = 'open';
+// Super-Admin: Der Posteingang liegt nur in WexSuperAdmin; hier nur die Zahl der ungelesenen Nachrichten und der Weg dorthin
 function listenInbox() {
   stop('inbox'); S.inbox = [];
   let known = null;
-  unsub.inbox = F.onSnapshot(F.query(col('msgs'), F.orderBy('t', 'desc'), F.limit(150)), snap => {
+  unsub.inbox = F.onSnapshot(F.query(col('msgs'), F.where('read', '==', false)), snap => {
     S.inbox = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-    const ids = S.inbox.filter(m => !m.read).map(m => m.id);
-    if (known && ids.some(id => !known.includes(id))) {
+    const nw = known ? S.inbox.filter(m => !known.includes(m.id)) : [];
+    if (nw.length) {
       noteToast('Neue Nachricht im Posteingang'); buzz(120);
-      const nw = S.inbox.filter(m => !m.read && !known.includes(m.id));
-      notifyBg(nw.length > 1 ? nw.length + ' neue Nachrichten' : (nw[0] && nw[0].kind === 'bug' ? 'Fehlermeldung' : nw[0] && nw[0].kind === 'idea' ? 'Feedback' : 'Neue Nachricht') + (nw[0] ? ' von ' + nw[0].name : ''), nw.map(m => String(m.text || '')).join('\n').slice(0, 200), 'msg-new', 'admin');
+      notifyBg(nw.length > 1 ? nw.length + ' neue Nachrichten' : (nw[0].kind === 'bug' ? 'Fehlermeldung' : nw[0].kind === 'idea' ? 'Feedback' : 'Neue Nachricht') + ' von ' + nw[0].name, nw.map(m => String(m.text || '')).join('\n').slice(0, 200), 'msg-new', 'admin');
     }
-    known = ids; renderAdmin(); updateBadge();
+    known = S.inbox.map(m => m.id); renderAdmin(); updateBadge();
   }, err => console.warn('inbox', err));
 }
 function inboxSection() {
-  const L = S.inbox || []; if (!L.length) return '<section><h2>Posteingang (0)</h2><div class="empty">Noch keine Nachrichten. Mitglieder schreiben dir über „Kontakt & Feedback“ (unten auf jeder Seite und in der Hilfe).</div></section>';
-  const unread = L.filter(m => !m.read).length;
-  const F_ = { open: m => m.status !== 'done', bug: m => m.kind === 'bug', idea: m => m.kind === 'idea', all: () => true };
-  const show = L.filter(F_[inboxFilter] || F_.open);
-  const cnt = f => L.filter(F_[f]).length;
-  return '<section><h2>Posteingang' + (unread ? ' (' + unread + ')' : '') + '</h2>' +
-    '<div class="mode" style="display:flex;margin-bottom:8px">' + [['open', 'Offen'], ['bug', 'Fehler'], ['idea', 'Feedback'], ['all', 'Alle']].map(([f, l]) => '<button data-ibf="' + f + '" class="' + (inboxFilter === f ? 'on' : '') + '" style="flex:1;padding:8px 2px">' + l + ' (' + cnt(f) + ')</button>').join('') + '</div>' +
-    (show.length ? show.map(m => '<details class="pc msg' + (m.read ? '' : ' unread') + '" data-k="m' + m.id + '" data-mid="' + m.id + '"><summary><span style="display:flex;align-items:center;min-width:0">' + avatarHTML(m.uid, m.name, 32) +
-      '<span style="min-width:0"><b>' + esc(m.name || '') + '</b> <span class="tag ' + (m.kind === 'bug' ? 'bug' : 'cls') + '">' + MSG_LABEL[m.kind] + '</span><br><small class="snip">' + esc(m.text.slice(0, 70)) + (m.text.length > 70 ? ' …' : '') + '</small></span></span>' +
-      '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><small>' + new Date(m.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</small>' + (m.status === 'done' ? '<span class="tag act">erledigt</span>' : m.reply ? '<span class="tag cls">beantwortet</span>' : '') + '</span></summary>' +
-      '<div class="msgbody"><p>' + esc(m.text).replace(/\n/g, '<br>') + '</p>' + (m.email ? '<small>' + esc(m.email) + '</small>' : '') + (m.info ? '<div class="minfo">' + esc(m.info) + '</div>' : '') +
-      (m.reply ? '<div class="reply"><b>Deine Antwort</b> <small>' + new Date(m.replyAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</small><p>' + esc(m.reply).replace(/\n/g, '<br>') + '</p></div>' : '') +
-      '<label class="f full">' + (m.reply ? 'Antwort ändern' : 'Antworten (erscheint beim Mitglied in der App)') + '<textarea id="rp_' + m.id + '" rows="3" maxlength="1000" class="ta"></textarea></label>' +
-      '<div class="row"><button class="b sm pri" data-ib="reply" data-id="' + m.id + '">Antwort senden</button>' + (m.status === 'done' ? '<button class="b sm" data-ib="reopen" data-id="' + m.id + '">Wieder öffnen</button>' : '<button class="b sm" data-ib="done" data-id="' + m.id + '">Erledigt</button>') +
-      (m.read ? '<button class="b sm" data-ib="unread" data-id="' + m.id + '">Ungelesen</button>' : '') + '<button class="b sm dng" data-ib="del" data-id="' + m.id + '">Löschen</button></div></div></details>').join('') : '<div class="empty">Nichts in dieser Ansicht.</div>') +
-    (L.some(m => m.status === 'done') ? '<div class="row"><button class="b sm dng" data-ib="delDone">Alle erledigten löschen</button></div>' : '') + '</section>';
+  const n = (S.inbox || []).length;
+  return '<section><h2>Posteingang (' + n + ')</h2><div style="font-size:.88rem;color:var(--mu);margin-bottom:10px">' + (n ? n + (n === 1 ? ' neue Nachricht' : ' neue Nachrichten') + ' aus allen Wex-Apps.' : 'Keine neuen Nachrichten.') + ' Lesen und beantworten in WexSuperAdmin.</div>' +
+    '<div class="row"><button type="button" class="b' + (n ? ' pri' : '') + '" data-wexadm="inbox">Posteingang öffnen</button></div></section>';
 }
-$('adminBody').addEventListener('click', async e => {
-  if (!S.isSuper) return;
-  const f = e.target.closest('[data-ibf]'); if (f) { inboxFilter = f.dataset.ibf; renderAdmin(); return; }
-  const sm = e.target.closest('details[data-mid] > summary');
-  if (sm) { const id = sm.parentElement.dataset.mid, m = (S.inbox || []).find(x => x.id === id); if (m && !m.read) fire(F.updateDoc(dref('msgs', id), { read: true }), 'Gelesen'); return; }
-  const b = e.target.closest('[data-ib]'); if (!b) return;
-  const a = b.dataset.ib, id = b.dataset.id, m = (S.inbox || []).find(x => x.id === id);
-  if (a === 'reply' && m) {
-    const t = ($('rp_' + id).value || '').trim().slice(0, 1000); if (!t) { toast('Bitte eine Antwort schreiben'); return; }
-    fire(F.updateDoc(dref('msgs', id), { reply: t, replyAt: Date.now(), replyBy: S.me || contactName(), read: true }), 'Antworten'); toast('Antwort gesendet an ' + m.name); logEv('person', 'antwortet ' + m.name + ' im Posteingang');
-  }
-  if (a === 'done' && m) fire(F.updateDoc(dref('msgs', id), { status: 'done', read: true }), 'Erledigt'), toast('Als erledigt markiert');
-  if (a === 'reopen' && m) fire(F.updateDoc(dref('msgs', id), { status: 'open' }), 'Öffnen'), toast('Wieder geöffnet');
-  if (a === 'unread' && m) fire(F.updateDoc(dref('msgs', id), { read: false }), 'Ungelesen'), toast('Als ungelesen markiert');
-  if (a === 'del' && m && await ask('Nachricht von ' + m.name + ' löschen?')) fire(F.deleteDoc(dref('msgs', id)), 'Löschen');
-  if (a === 'delDone') {
-    const L = (S.inbox || []).filter(x => x.status === 'done');
-    if (!L.length || !await ask(L.length + ' erledigte Nachrichten löschen?')) return;
-    if (!await superGuard(L.length + ' erledigte Nachrichten löschen')) return;
-    const bt = F.writeBatch(db); L.forEach(x => bt.delete(dref('msgs', x.id))); fire(bt.commit(), 'Löschen'); toast(L.length + ' gelöscht');
-  }
-});
 
 /* ---------- Einheitliche Abfragen statt Browser-Fenster (confirm/prompt) ---------- */
 let dlgResolve = null, dlgDateVal = '', dlgVals = {};
@@ -14151,6 +14114,7 @@ function pushGo(go) {
   const [k, sec, id] = go.split(':');
   if (k !== 'admin') { const m = { konto: 'konto', kasse: 'kasse', myreq: 'req', mymsg: 'msg', myask: 'ask' }[k]; if (m) memGoto(m); return; }
   if (!S.isAdmin && !S.isBoard) return noAdminGo();
+  if (sec === 'inbox' && S.isSuper && window.wexAdm) return wexAdm('inbox' + (id ? ':' + id : ''));
   const T = { req: 'Korrekturanträge', reg: 'Neue Anmeldungen', inbox: 'Posteingang', user: 'Personen', ask: 'Abgleich' }[sec];
   if (!T) return setView('admin');
   if (sec !== 'ask') return admGoto(T);
@@ -15725,7 +15689,7 @@ const TD_DEFAULT = ['people', 'reset', 'days', 'drinks', 'settings'];
    Exporte (Excel, CSV, Backup herunterladen) und das Freischalten mit Passwort (Super-Admin). */
 const TD_ALL = { k: 'all', t: 'Admin-Bereich', d: 'Alles, was im Admin-Bereich etwas speichert oder ändert – nur noch ansehen' };
 const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord]', '[data-admmini]', '[data-admmore]', '[data-admq]', '#admQ', '#admQRes *',
-  '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-ibf]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
+  '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
   '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]', '[data-wzdef]', '[data-wztodo]',
   ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
 const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-fpa],[data-fpx],[data-fpclr],[data-fpq],[data-set]';
@@ -15865,6 +15829,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.160.0', d: '2026-12-23', i: [['s', 'Der Posteingang ist nur noch in WexSuperAdmin. Unter Aufgaben steht die Zahl der neuen Nachrichten mit einem Knopf dorthin.']] },
   { v: '2.159.1', d: '2026-12-23', i: [['s', 'Einstellungen → Vorsicht: Der Knopf zum Zurücksetzen führt direkt an die richtige Stelle in WexSuperAdmin.']] },
   { v: '2.159.0', d: '2026-12-23', i: [['s', 'Zurücksetzen / Werkszustand ist umgezogen: Es geht jetzt zentral für alle Apps in WexSuperAdmin unter Mehr → Backups → Zurücksetzen. Einen einzelnen Tag setzt du weiter hier zurück.']] },
   { v: '2.158.0', d: '2026-12-23', i: [['m', 'Datenschutz: ein Hinweis für alle Wex-Apps. Du siehst nur die Apps, für die du freigeschaltet bist. In WexApps steht er auf der Startseite, zusammen mit Kontakt & Feedback.'], ['a', 'Kontakt, Datenschutz, Gruppen und Links zu anderen Apps pflegt der Super-Admin jetzt in WexSuperAdmin.']] },
