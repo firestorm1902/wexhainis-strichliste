@@ -1495,5 +1495,26 @@ service cloud.firestore {
       allow delete: if umzAdmin() || (umzActive() && resource.data.uid == request.auth.uid
         && (umzOpen(resource.data.eid) || existsAfter(umzBusP(resource.data.eid, request.auth.uid))));
     }
+
+    // ---- Tonfang (eigene App, Repo firestorm1902/tonfang): Soundboards per Link teilen ----
+    // Verschlüsselte Teilstücke, Dokument-ID = zufällige Kennung (22 Zeichen) + "_" + Nummer. Der Schlüssel steht nur im Link, nie in Firebase.
+    // Lesen: nur einzeln mit bekannter Kennung (keine Liste) und nur bis zum Ablauf (Feld bis, höchstens 30 Tage).
+    // Anlegen: angemeldetes Konto oder anonyme Anmeldung; Ändern nie; Löschen nur, wer es angelegt hat, und der Super-Admin.
+    // Diese Regel berührt keine Daten der anderen Apps.
+    function tfShareOk(d, id) {
+      return d.keys().hasOnly(['uid', 'n', 'bis', 'd']) && d.keys().hasAll(['uid', 'n', 'bis', 'd'])
+        && id.matches('^[A-Za-z0-9_-]{22}_([0-9]|1[01])$')
+        && d.uid == request.auth.uid
+        && d.n is int && d.n >= 1 && d.n <= 12
+        && d.bis is timestamp && d.bis > request.time && d.bis <= request.time + duration.value(31, 'd')
+        && d.d is bytes && d.d.size() >= 1 && d.d.size() <= 900000;
+    }
+    match /tfShare/{id} {
+      allow get: if resource == null || resource.data.bis > request.time;
+      allow list: if false;
+      allow create: if request.auth != null && tfShareOk(request.resource.data, id);
+      allow update: if false;
+      allow delete: if isSuper() || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
   }
 }
