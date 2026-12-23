@@ -1,6 +1,8 @@
 # Claude bearbeitet Issues und Kommentare, die „@claude“ enthalten (z. B. Fehlermeldungen, die der Super-Admin
-# in WexSuperAdmin per „An Claude geben“ weiterleitet). Ergebnis: ein Branch mit Korrekturvorschlag / Pull Request –
-# nichts geht ohne Freigabe (Merge) live.
+# in WexSuperAdmin per „An Claude geben“ weiterleitet). Ergebnis: ein Branch mit Korrektur –
+# nichts geht ohne Freigabe live (WexSuperAdmin → „Live stellen“, macht der Server: functions/claude.js in wexhainis-strichliste).
+# Claude hat hier absichtlich nur Rechte auf dieses eine Repo; die anderen Wex-Repos liegen nur zum Lesen in /tmp/wex-repos.
+# Kommentare fremder GitHub-Konten bekommt Claude nicht zu lesen (die Repos sind öffentlich).
 # Einmalig nötig: Claude-GitHub-App installieren und im Repo das Geheimnis ANTHROPIC_API_KEY
 # (oder CLAUDE_CODE_OAUTH_TOKEN aus `claude setup-token`) anlegen. Ohne Geheimnis läuft hier nichts.
 # Auslösen dürfen nur Personen mit Schreibrecht am Repo (prüft die Action selbst).
@@ -34,7 +36,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 1
+      - name: Andere Wex-Repos zum Lesen holen
+        run: |
+          mkdir -p /tmp/wex-repos && cd /tmp/wex-repos
+          for r in strichliste stundentracker umzug chat apps admin; do
+            [ "wexhainis-$r" = "${GITHUB_REPOSITORY#*/}" ] || git clone -q --depth 1 "https://github.com/${GITHUB_REPOSITORY_OWNER}/wexhainis-$r.git" || echo "wexhainis-$r nicht geladen"
+          done
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          include_comments_by_actor: 'firestorm1902,claude[bot]'
+          claude_args: '--add-dir /tmp/wex-repos'
