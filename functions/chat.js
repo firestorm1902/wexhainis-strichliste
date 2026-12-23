@@ -100,7 +100,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
 
   // Text der Benachrichtigung
   async function note(c, m) {
-    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
+    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'video' ? '🎬 ' + (m.text ? cut(m.text, 100) : 'Video') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
     const name = cut(await names.pub(m.by, m.name) || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);

@@ -1216,14 +1216,18 @@ service cloud.firestore {
       return o != '' && !chatUnblockable(request.auth.uid) && exists(/databases/$(database)/documents/chatState/$(o))
         && request.auth.uid in get(/databases/$(database)/documents/chatState/$(o)).data.get('block', {});
     }
-    // Zusatzfunktionen, einzeln schaltbar vom Super-Admin: fSnap, fStory, fEdit, fFire (chatcfg/main, aus = Feld fehlt)
+    // Zusatzfunktionen, einzeln schaltbar vom Super-Admin: fSnap, fStory, fEdit, fFire, fVideo, fFace (chatcfg/main, aus = Feld fehlt)
     function chatFeat(k) { return exists(chatCfgP()) && get(chatCfgP()).data.get(k, false) == true; }
+    // Kurzes Video (höchstens 10 Sekunden) als Bytes-Feld mit Typ in mt; ein Dokument fasst 1 MB
+    function chatVidOk(d) { return d.data is bytes && d.data.size() > 0 && d.data.size() <= 1020000 && d.get('mt', '') in ['video/mp4', 'video/webm'] && chatFeat('fVideo'); }
     function chatMsgOk(d) {
-      return d.keys().hasOnly(['by', 'name', 't', 'kind', 'text', 'media', 'thumb', 'dur', 'reply', 'lat', 'lng', 'acc', 'until', 'lu', 'opts', 'multi', 'men', 'fwd', 'lp', 'sec'])
+      return d.keys().hasOnly(['by', 'name', 't', 'kind', 'text', 'media', 'thumb', 'dur', 'reply', 'lat', 'lng', 'acc', 'until', 'lu', 'opts', 'multi', 'men', 'fwd', 'lp', 'sec', 'vid'])
         && d.by == request.auth.uid && d.name == profile().get('name', '') && d.t == request.time
-        && d.kind in ['text', 'img', 'voice', 'loc', 'poll', 'snap']
+        && d.kind in ['text', 'img', 'voice', 'loc', 'poll', 'snap', 'video']
         // Snap: Foto zum einmaligen Ansehen, ohne Vorschau und Text (sec = Anzeigedauer, 0 = bis zum Schließen)
         && (d.kind == 'snap' ? (d.sec in [0, 3, 5, 10] && d.text == '' && !('thumb' in d) && !('fwd' in d) && chatFeat('fSnap')) : !('sec' in d))
+        && (d.kind != 'video' || ('media' in d && chatFeat('fVideo')))
+        && (!('vid' in d) || (d.vid == true && d.kind == 'snap' && chatFeat('fVideo')))
         && (d.kind != 'poll' || (d.opts is list && d.opts.size() >= 2 && d.opts.size() <= 12 && d.multi is bool && d.text.size() >= 1 && d.text.size() <= 300))
         && (d.kind == 'poll' || !('opts' in d || 'multi' in d))
         && (!('men' in d) || (d.men is list && d.men.size() <= 50))
@@ -1320,7 +1324,7 @@ service cloud.firestore {
             && (!(request.auth.uid in request.resource.data.get('re', {})) || (request.resource.data.re[request.auth.uid] is string && request.resource.data.re[request.auth.uid].size() <= 16)))
           // Bearbeiten: eigene Text-/Fotonachricht, höchstens 15 Minuten nach dem Senden
           || (resource.data.by == request.auth.uid && chatCanWrite(cid) && resource.data.get('del', false) != true
-            && resource.data.kind in ['text', 'img'] && request.time < resource.data.t + duration.value(15, 'm')
+            && resource.data.kind in ['text', 'img', 'video'] && request.time < resource.data.t + duration.value(15, 'm')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'ed'])
             && request.resource.data.text is string && request.resource.data.text.size() <= 4000
             && (resource.data.kind != 'text' || request.resource.data.text.size() >= 1)
@@ -1351,7 +1355,7 @@ service cloud.firestore {
                 && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc < 100000)))
           // Für alle löschen: eigene Nachricht oder Moderator
           || ((resource.data.by == request.auth.uid || chatMod())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men', 'fwd', 'lp', 'sec', 'op'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men', 'fwd', 'lp', 'sec', 'op', 'vid'])
             && request.resource.data.del == true && request.resource.data.text == ''
             && !('media' in request.resource.data) && !('thumb' in request.resource.data) && !('lat' in request.resource.data)));
         allow delete: if false;
@@ -1366,14 +1370,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['to'])
         && request.resource.data.to == resource.data.to.removeAll([request.auth.uid]);
       allow create: if id.matches('^[a-z0-9]{8,24}$') && chatCanWrite(request.resource.data.cid)
-        && (request.resource.data.keys().hasOnly(['cid', 'by', 'data', 't'])
-          || (request.resource.data.keys().hasOnly(['cid', 'by', 'data', 't', 'to', 'exp']) && chatFeat('fSnap')
+        && (request.resource.data.keys().hasOnly(['cid', 'by', 'data', 't', 'mt'])
+          || (request.resource.data.keys().hasOnly(['cid', 'by', 'data', 't', 'mt', 'to', 'exp']) && chatFeat('fSnap')
             && request.resource.data.to is list && request.resource.data.to.size() >= 1 && !(request.auth.uid in request.resource.data.to)
             && chatDoc(request.resource.data.cid).type in ['dm', 'group'] && chatDoc(request.resource.data.cid).members.hasAll(request.resource.data.to)
             && request.resource.data.exp is int && request.resource.data.exp <= request.time.toMillis() + 7 * 86400000 + 600000))
         && request.resource.data.by == request.auth.uid && request.resource.data.t is number
-        && request.resource.data.data is string && request.resource.data.data.size() < 960000
-        && request.resource.data.data.matches('^data:(image/jpeg|audio/[a-z0-9.+-]+)(;[a-z0-9=.+-]+)*;base64,.*');
+        && (chatVidOk(request.resource.data) || (!('mt' in request.resource.data) && request.resource.data.data is string && request.resource.data.data.size() < 960000
+          && request.resource.data.data.matches('^data:(image/jpeg|audio/[a-z0-9.+-]+)(;[a-z0-9=.+-]+)*;base64,.*')));
       allow delete: if signedIn() && (resource.data.by == request.auth.uid || chatMod() || resource.data.get('to', []) == [request.auth.uid]);
     }
     // Storys: Foto für 24 Stunden. vis = wer sie sieht: ['all'], ['g_{Gruppe}'] oder einzelne Mitglieder samt Absender (dann auch nicht der Super-Admin).
@@ -1391,7 +1395,8 @@ service cloud.firestore {
     match /chatStory/{id} {
       allow read: if chatOn() && (resource.data.by == request.auth.uid || storySees(resource.data.vis));
       allow create: if id.matches('^[a-z0-9]{8,24}$') && chatOn() && chatFeat('fStory') && storyBase(request.resource.data)
-        && request.resource.data.keys().hasOnly(['by', 'name', 't', 'exp', 'vis', 'thumb', 'text'])
+        && request.resource.data.keys().hasOnly(['by', 'name', 't', 'exp', 'vis', 'thumb', 'text', 'vid'])
+        && (!('vid' in request.resource.data) || (request.resource.data.vid == true && chatFeat('fVideo')))
         && request.resource.data.name == profile().get('name', '') && request.resource.data.t == request.time
         && request.resource.data.thumb is string && request.resource.data.thumb.size() < 8000 && request.resource.data.thumb.matches('^data:image/jpeg;base64,.*')
         && request.resource.data.text is string && request.resource.data.text.size() <= 200;
@@ -1401,9 +1406,9 @@ service cloud.firestore {
       allow read: if chatOn() && resource.data.exp > request.time.toMillis()
         && (resource.data.by == request.auth.uid || (storySees(resource.data.vis) && !storyBlocked(resource.data.by)));
       allow create: if id.matches('^[a-z0-9]{8,24}$') && chatOn() && chatFeat('fStory') && storyBase(request.resource.data)
-        && request.resource.data.keys().hasOnly(['by', 'exp', 'vis', 'data'])
-        && request.resource.data.data is string && request.resource.data.data.size() < 960000
-        && request.resource.data.data.matches('^data:image/jpeg;base64,.*');
+        && request.resource.data.keys().hasOnly(['by', 'exp', 'vis', 'data', 'mt'])
+        && (chatVidOk(request.resource.data) || (!('mt' in request.resource.data) && request.resource.data.data is string && request.resource.data.data.size() < 960000
+          && request.resource.data.data.matches('^data:image/jpeg;base64,.*')));
       allow delete: if signedIn() && (resource.data.by == request.auth.uid || chatMod());
     }
     match /chatStoryViews/{id} {
