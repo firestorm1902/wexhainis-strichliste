@@ -235,7 +235,11 @@ service cloud.firestore {
         || (adminCan('people') && resource.data.get('pending', false) == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'deleted', 'blocked']))
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'dsapps', 'delreq', 'eggoff', 'mnr', 'nl'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'dsapps', 'delreq', 'eggoff', 'mnr', 'nl', 'nick'])
+            // nick = Spitzname: nur wenn der Super-Admin die Funktion eingeschaltet hat (config/names.nick); entfernen geht immer
+            && (!('nick' in request.resource.data.diff(resource.data).affectedKeys()) || !('nick' in request.resource.data)
+                || (request.resource.data.nick is string && request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 40
+                  && get(/databases/$(database)/documents/config/names).data.get('nick', false) == true))
             // nl = nicht in der Mitgliederliste zeigen (WexBase wexPeople)
             && (!('nl' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.nl is bool)
             // Datenschutzhinweis je App bestätigt: dsapps.{App-Kürzel} = Zeitpunkt (WexBase wexPriv)

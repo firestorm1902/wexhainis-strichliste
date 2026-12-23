@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.162.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.163.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5836,7 +5836,9 @@ $('modalBody').addEventListener('click', e => {
 // Absender einer Nachricht: Name und Rolle (ältere Nachrichten ohne Rolle kamen immer vom Super-Admin)
 // „Nur Vorname“ (WexSuperAdmin): Mitglieder sehen bei manchen nur den Vornamen; Verwaltung, Kasse und Rechnungen zeigen den vollen Namen.
 // Nur für die Anzeige benutzen, gespeichert wird immer der volle Name (die Regeln prüfen ihn).
+if (!window.wexNkH) Object.assign(window, { wexNkOn: () => false, wexNk: () => '', wexNkH: (u, n) => esc(n), wexNkT: (u, n) => n, wexNkRow: () => '' });   // älterer Kern im Zwischenspeicher
 const pubN = (u, n) => (window.wexNm ? wexNm(u, n) : n) || '';
+const pubH = (u, n) => window.wexNkH ? wexNkH(u, n) : esc(n);   // Spitzname groß, Name darunter
 const pubIn = (t, u, n) => { const k = pubN(u, n); return n && k !== n ? String(t || '').split(n).join(k) : t; };   // Name mitten in einem Text
 let nmFor = '';
 function nmSync() {   // Namen erst laden, wenn das Konto freigeschaltet ist (vorher sperren die Regeln)
@@ -7477,6 +7479,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'menuTgl') setMenu(!menuNew());
   if (/^push/.test(a)) pushAct(a);
   if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
+  if (a === 'kNick') return wexNick();
   if (a === 'kMnr') mnrDialog(false);
   if (a === 'kWidget') { kontoSub = 'widget'; wdg = null; renderExtra(); window.scrollTo(0, 0); wdgLoad(); }
   if (/^wdg/.test(a)) wdgAct(a);
@@ -7653,7 +7656,7 @@ function renderBest() {
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
   h += '<h2 style="font-size:1.05rem">' + esc(mk === bc.metric ? bc.title : mName) + '</h2>';
-  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, pubN(x.uid, x.n), 34) + '<span><b data-wexp="' + esc(x.uid) + '" data-wexpn="' + esc(pubN(x.uid, x.n)) + '">' + esc(pubN(x.uid, x.n)) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
+  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, pubN(x.uid, x.n), 34) + '<span><b data-wexp="' + esc(x.uid) + '" data-wexpn="' + esc(pubN(x.uid, x.n)) + '">' + pubH(x.uid, pubN(x.uid, x.n)) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
   const myI = P_.findIndex(x => x.uid === me), mine = { uid: me, n: S.me || (S.meDoc && S.meDoc.name) || 'Du', g: (S.meDoc && S.meDoc.grp) || '', [mk]: 0 };
   if (!P_.length) h += '<div class="empty">' + (mk === bc.metric ? 'Noch niemand. Das erste Wasser bringt dich auf Platz 1!' : 'Noch niemand in dieser Wertung.') + '</div>';
   else {
@@ -7961,7 +7964,7 @@ function kontoHub() {
     kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
-    '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
+    '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + (wexNkOn() ? kRow('kNick', 'user', 'Spitzname', esc(wexNk(uid)) || 'noch keiner') : '') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
     '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + (S.isSuper && !window.__DEMO ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') : '') + '</div>' +
     '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
@@ -11595,7 +11598,7 @@ function shipLobbyHTML() {
   const now = Date.now(), L = SH.lobby.filter(p => p.uid !== SH.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
   return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p>' +
     '<h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + esc(pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + pubH(p.uid, pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand das Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">Klassisch 10×10 mit 5 Schiffen. Wer trifft, darf nochmal schießen.</p>';
 }
@@ -11753,7 +11756,7 @@ function duelHead(g) {
 function duelLobbyHTML() {
   const now = Date.now(), L = DU.lobby.filter(p => p.uid !== DU.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
   return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p><h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + esc(pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + pubH(p.uid, pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand dasselbe Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">' + DUEL[DU.gm].rule + '</p>';
 }
@@ -11932,7 +11935,7 @@ function raceOver(score) {
 function raceBoard() {
   const box = $('rcBoard'); if (!box || !RC) return;
   const B = RC.board.slice().sort((x, y) => y.best - x.best);
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + esc(pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + pubH(x.uid, pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
 }
 /* ---------- Arcade-Einzelspiele: Wespen fangen, Bierkrug stapeln, Konfetti-Schlange, Flappy-Wespe
    Bestenliste in gamescores (Dokument „<spiel>_<uid>“, beste Punktzahl pro Person und Spiel) ---------- */
@@ -12460,7 +12463,7 @@ function arcOver() {
 function arcBoard() {
   const box = $('acBoard'); if (!box || !ARC) return;
   const B = ARC.board.slice().sort((x, y) => y.best - x.best), u = AG[ARC.g].unit;
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + esc(pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + pubH(x.uid, pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
 }
 /* ---------- Mehrspieler: Narren-Stein-Papier (bis 10) und Mensch ärgere dich nicht (2–4)
    Eine Runde = Dokument mpgames/{id}: p = Mitspieler, st = lobby|play|done. Nur der Eröffner wertet bei Stein-Papier aus; beim Brettspiel schreibt der, der dran ist. ---------- */
@@ -13192,7 +13195,7 @@ function mpRender0() {
   else if (!g) {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
-      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, pubN(x.host, x.hN), (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(pubN(x.host, x.hN) || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
+      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, pubN(x.host, x.hN), (x.p[x.host] || {}).g) + '<span style="flex:1">' + pubH(x.host, pubN(x.host, x.hN) || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : g.gm === 'nie' || g.gm === 'eher' ? nieHTML(g) : g.gm === 'kings' ? kingsHTML(g) : g.gm === 'bus' ? busHTML(g) : menHTML(g));
   if (g && g.st === 'lobby' && g.host === MP.uid && !MP.guest) body += inviteBox(g);
   if (g && UG_FL[g.gm]) body = ugWrap(g.gm, body);
@@ -15841,6 +15844,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.163.0', d: '2026-12-23', i: [['m', 'Neu: Spitznamen. Wenn der Verein sie einschaltet, trägst du deinen in der Mitgliederliste (Personen-Knopf oben) oder im Konto ein. Er steht groß da, dein Name klein darunter.']] },
   { v: '2.162.0', d: '2026-12-23', i: [['m', 'Neu: Mitgliederliste (Personen-Knopf oben). Mitglieder mit Bild suchen und ansehen, auf Wunsch gleich eine Nachricht schreiben. Ob du dort stehst, stellst du ganz unten im Fenster ein.']] },
   { v: '2.161.0', d: '2026-12-23', i: [['m', 'Manche Mitglieder werden auf Wunsch nur mit Vornamen angezeigt, z. B. in Bestenliste, Easter Eggs und Minigames. Verwaltung und Kasse sehen weiter den vollen Namen.'], ['b', 'Minigames: Die Übersicht zeigt wieder, wer gerade auf Mitspieler wartet.']] },
   { v: '2.160.0', d: '2026-12-23', i: [['s', 'Der Posteingang ist nur noch in WexSuperAdmin. Unter Aufgaben steht die Zahl der neuen Nachrichten mit einem Knopf dorthin.']] },
