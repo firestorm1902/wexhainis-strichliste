@@ -1445,6 +1445,20 @@ service cloud.firestore {
         && request.resource.data.t is number
         && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
     }
+    // umzNo/{eid}_{uid}: aktiv abgesagt („Ich kann nicht“). Geht auch bei geschlossener Anmeldung, aber nur, wenn man nicht (mehr) angemeldet ist
+    match /umzNo/{id} {
+      allow read: if isSuper() || umzActive();
+      allow create: if umzActive()
+        && request.resource.data.keys().hasOnly(['eid', 'uid', 'name', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == profile().get('name', '')
+        && request.resource.data.eid is string && request.resource.data.t is number
+        && id == request.resource.data.eid + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/umzuege/$(request.resource.data.eid))
+        && !existsAfter(umzBusP(request.resource.data.eid, request.auth.uid))
+        && !existsAfter(umzSelfP(request.resource.data.eid, request.auth.uid));
+      allow delete: if umzAdmin() || (umzActive() && resource.data.uid == request.auth.uid);
+    }
     match /umzSelf/{id} {
       allow read: if isSuper() || umzActive();
       allow create: if umzActive()

@@ -15,7 +15,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { Timestamp } = require('firebase-admin/firestore');
 
 const APPS = {
-  umzug: { n: 'WexUmzug', pre: 'wexumzug', unit: 'Einträge', cols: ['umzuege', 'umzBus', 'umzSeat', 'umzSelf', 'umzcfg'], cfg: /^umz/ },
+  umzug: { n: 'WexUmzug', pre: 'wexumzug', unit: 'Einträge', cols: ['umzuege', 'umzBus', 'umzSeat', 'umzSelf', 'umzNo', 'umzcfg'], cfg: /^umz/ },
   chat: { n: 'We(x) Chat', pre: 'wexchat', unit: 'Einträge', cols: ['chatcfg'], cfg: /^chat/, chats: true },
   apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], cfg: /^(apps|applinks|intro)/ },
   rest: { n: 'Weitere', pre: 'wexweitere', unit: 'Einträge', cols: null }
@@ -24,7 +24,7 @@ const APPS = {
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays payreq payask rechnungen belege buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
-  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatDir chatcfg chatseen chatSched chatPres chatReports chatPushTokens appsPushTokens umzSelf msgShots').split(' '));
+  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatDir chatcfg chatseen chatSched chatPres chatReports chatPushTokens appsPushTokens umzSelf umzNo msgShots').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 
 const out = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(out) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, out(x)]))) : v;
