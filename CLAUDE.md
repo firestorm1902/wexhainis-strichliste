@@ -12,6 +12,7 @@ Strichliste, Stundentracker und WexSuperAdmin nutzen dasselbe Firebase-Projekt (
 ## Server-Funktionen veröffentlichen
 
 Jeder Push auf main, der `functions/` oder `firebase.json` ändert, veröffentlicht die Funktionen automatisch (GitHub Actions, `.github/workflows/deploy-functions.yml`, Anmeldung per Workload Identity über das Dienstkonto `github-deploy@wexhainis-getraenkestrichliste.iam.gserviceaccount.com`, nur aus diesem Repo). Kein `firebase deploy` von Hand nötig; Status im Actions-Tab.
+Veröffentlicht werden nur geänderte Funktionen (`tools/geaendert.js` vergleicht mit dem letzten erfolgreichen Lauf; von Hand gestartet: alle). Firestore-Auslöser immer aus `./still` holen, nicht aus `firebase-functions/v2/firestore`: Beim Einspielen eines Backups bleiben sie sonst nicht still.
 
 ## Gemeinsame Bausteine (WexCore)
 

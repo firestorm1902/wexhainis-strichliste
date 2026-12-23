@@ -20,7 +20,7 @@
    Ab v2.48.1 (nur Server): Was in der Pause nicht zugestellt wurde, merkt sich der Server in pushHeld/{Nutzer-ID}_{Handy-Kürzel}
    und schickt am Ende der Pause eine Sammel-Push (11./12. unten). Ohne Änderung an der App.
    Die Handys tragen ihre Kennung selbst in pushTokens/{Nutzer-ID} ein (App ab v2.40.0). */
-const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('./still');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
@@ -54,7 +54,8 @@ Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a
 let chatPushTo = async () => ({ gesendet: 0 });
 { const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
-{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a) }); delete bk._test; Object.assign(exports, bk); }
+{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
+  saveOld: { sl: (...a) => saveBackup('vorher-', ...a), std: (...a) => hooks.stdSaveBackup('wexstunden-vorher-', ...a) } }); delete bk._test; Object.assign(exports, bk); }
 
 async function kasseUids() {
   const s = await db.collection('users').where('role', '==', 'kasse').get();

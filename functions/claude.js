@@ -9,7 +9,7 @@
      close  Super-Admin schließt         → Issue zu, closed (auch wenn es auf GitHub geschlossen wurde)
    Bei fix/wait/fail: Antworttext in .ans, Nachricht wieder ungelesen, Push an den Super-Admin.
    Ins Issue kommen nur Meldungstext, Geräteinfo und der Hinweis des Super-Admins – kein Name, keine E-Mail des Mitglieds. */
-const { onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
+const { onDocumentUpdated, onDocumentDeleted } = require('./still');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 
 const OWNER = 'firestorm1902';

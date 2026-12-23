@@ -21,7 +21,7 @@
        Chat für alle leeren (Gruppen-Admin/Moderator), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
        (chats.keep für Gruppen/Kanäle, chats.eph für selbstlöschende Einzelchats).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
-const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentUpdated } = require('./still');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onRequest } = require('firebase-functions/v2/https');
 const crypto = require('crypto');

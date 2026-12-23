@@ -15,6 +15,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 jobs:
@@ -23,6 +24,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -32,4 +35,26 @@ jobs:
           service_account: github-deploy@wexhainis-getraenkestrichliste.iam.gserviceaccount.com
       - run: npm install --no-audit --no-fund
         working-directory: functions
-      - run: npx --yes firebase-tools@15 deploy --only functions --project wexhainis-getraenkestrichliste --non-interactive
+      # Nur geänderte Funktionen bauen (jede Funktion kostet Bau-Minuten). Verglichen wird mit dem letzten erfolgreichen Lauf.
+      # Im Zweifel (von Hand gestartet, neue Pakete, Funktion entfernt, Fehler beim Vergleich) wird alles veröffentlicht.
+      - name: Geänderte Funktionen ermitteln
+        id: was
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          only=functions
+          if [ "${{ github.event_name }}" = push ]; then
+            base=$(gh run list --workflow deploy-functions.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha' || true)
+            mkdir -p "$RUNNER_TEMP/alt" "$RUNNER_TEMP/acorn"
+            (cd "$RUNNER_TEMP/acorn" && npm init -y >/dev/null && npm install --no-audit --no-fund acorn@8.15.0)
+            export NODE_PATH="$RUNNER_TEMP/acorn/node_modules"
+            if [ -n "$base" ] && git diff --quiet "$base" HEAD -- firebase.json && git archive "$base" functions | tar x -C "$RUNNER_TEMP/alt" \
+              && diff <(node tools/geaendert.js --namen functions) <(node -e "console.log(Object.keys(require('./functions')).sort().join('\n'))") \
+              && liste=$(node tools/geaendert.js "$RUNNER_TEMP/alt/functions" functions); then
+              if [ "$liste" != ALLE ]; then only="$liste"; fi
+            fi
+          fi
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+          echo "Veröffentlicht wird: ${only:-nichts (keine Funktion geändert)}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.was.outputs.only != ''
+        run: npx --yes firebase-tools@15 deploy --only "${{ steps.was.outputs.only }}" --project wexhainis-getraenkestrichliste --non-interactive

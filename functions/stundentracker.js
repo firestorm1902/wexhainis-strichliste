@@ -21,7 +21,7 @@
    13. Per Knopf in der App (nur Super-Admin): stdServerBackup (wexstunden-manuell-…, die letzten 30 bleiben)
    14. Backup überfällig (config/stdbackup: every Tage, t = letztes Backup) → Super-Admin, täglich 9:05 Uhr
    Jedes Server-Backup meldet sich per Push beim Super-Admin. Download-Links (Tokens) entfernt die Strichliste (backupToken…). */
-const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('./still');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
@@ -249,6 +249,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
       throw e;
     }
   }
+  hooks.stdSaveBackup = saveBackup;   // Sicherung vor dem Einspielen (backup.js)
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
   const bkOpt = { region: REGION, memory: '512MiB', timeoutSeconds: 300 };
   // 11. jede Nacht (eine halbe Stunde nach dem Backup der Strichliste)

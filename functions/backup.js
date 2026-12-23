@@ -4,6 +4,9 @@
      2. wexServerBackup (nur Super-Admin, aus WexSuperAdmin): { op: 'save', app } sofort sichern ({präfix}-manuell-…),
         { op: 'restore', file, mode } Datei einspielen: 'missing' = nur Fehlendes ergänzen, 'all' = Gesichertes auf den alten Stand
         setzen. Neueres wird nie gelöscht. Vorher wird der jetzige Stand gesichert ({präfix}-vorher-…).
+   Strichliste und WexStunden sichern sich selbst (index.js, stundentracker.js), ihre Dateien lassen sich hier aber auch einspielen (OLD).
+   Personen bleiben dabei immer, wie sie sind: Sie gelten für alle Apps (geht nur einzeln in der App selbst).
+   Während des Einspielens sind die Auslöser der betroffenen Sammlungen still (still.js), sonst gingen alte Meldungen als Push raus.
    Neue App: in APPS eintragen. Vergisst man das, landen ihre Sammlungen automatisch in „Weitere“ (rest): Alles, was hier
    nirgends bekannt ist (KNOWN), wird dort mitgesichert.
    We(x) Chat: Einzel- und Gruppenchats darf niemand außer den Mitgliedern lesen, auch der Super-Admin nicht. Backups sind für
@@ -20,6 +23,14 @@ const APPS = {
   apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], cfg: /^(apps|applinks|intro)/ },
   rest: { n: 'Weitere', pre: 'wexweitere', unit: 'Einträge', cols: null }
 };
+// Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
+const OLD = {
+  sl: { n: 'Strichliste', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
+    cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'payreq', 'payask', 'rechnungen', 'belege', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
+    cfg: id => !/^(std|umz|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
+  std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
+    cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
+};
 // Alle bekannten Sammlungen: in einem anderen Backup enthalten oder bewusst nicht gesichert (Kennungen, Schlüssel, Zwischenstände, Spiele)
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
@@ -32,7 +43,7 @@ const inn = v => v && typeof v === 'object' ? (Array.isArray(v) ? v.map(inn) : t
 const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
 
-module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, bucket = () => getStorage().bucket() }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = require('./still').CACHE + 1500, bucket = () => getStorage().bucket() }) => {
   async function build(app, by) {
     const A = APPS[app], o = { v: 1, kind: 'wex-' + app, app: 'server', exported: new Date().toISOString(), by, data: {}, skipped: [] };
     const put = (p, docs, f) => { o.data[p] = {}; docs.forEach(d => { const x = f ? f(d.data()) : d.data(); if (x) o.data[p][d.id] = out(x); }); };
@@ -79,7 +90,46 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, bucket = () => getStora
       : { title: '✅ Wex-Apps-Backup gesichert', body: ok.join(' · ') + ' Einträge', go: 'admin:backup', tag: 'wexbackup-ok' }).catch(e => console.warn('backup push', e));
     return { ok, bad };
   }
+  // Auslöser stillhalten, solange fn schreibt
+  async function still(cols, fn) {
+    const ref = db.collection('srv').doc('restore'); await ref.set({ until: Date.now() + 10 * 60000, cols });
+    await new Promise(r => setTimeout(r, wait));
+    try { return await fn(); } finally { await ref.set({ until: Date.now() + 60000, cols }).catch(e => console.warn('Ruhe', e)); }
+  }
+  async function write(p, docs, mode) {   // docs: { id: Daten }; liefert [ergänzt, zurückgesetzt]
+    const ids = Object.keys(docs); let neu = 0, upd = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200), refs = part.map(id => db.collection(p).doc(id)), have = await db.getAll(...refs), b = db.batch(); let w = 0;
+      have.forEach((s, k) => {
+        if (s.exists && mode !== 'all') return;
+        b.set(refs[k], inn(docs[part[k]]), p === 'chats' ? { merge: true } : {}); w++; if (s.exists) upd++; else neu++;
+      });
+      if (w) await b.commit();
+    }
+    return [neu, upd];
+  }
+  async function restoreOld(k, file, mode, uid) {
+    const A = OLD[k], [buf] = await bucket().file(file).download(), o = JSON.parse(buf.toString('utf8'));
+    if (!A.ok(o) || !o.data) throw Object.assign(new Error('Keine gültige Backup-Datei (sehr alte Dateien bitte in der App einspielen)'), { user: 1 });
+    await saveOld[k](new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-'), 'vor dem Einspielen (Server)', 30, uid);
+    const cols = A.cols.filter(c => o.data[c] && Object.keys(o.data[c]).length); let neu = 0, upd = 0;
+    await still(cols, async () => {
+      for (const c of cols) {
+        const docs = c === 'config' ? Object.fromEntries(Object.entries(o.data[c]).filter(([id]) => A.cfg(id))) : o.data[c];
+        const [n, u] = await write(c, docs, A.add.includes(c) ? 'missing' : mode); neu += n; upd += u;
+      }
+      if (k === 'sl' && neu + upd) {   // Zähler und Bestenliste rechnet die Strichliste beim nächsten Öffnen neu
+        const ref = db.collection('meta').doc('state'), m = (await ref.get()).data() || {}, st = { recountFull: true };
+        if (o.active && !m.active) st.active = String(o.active);
+        if (mode === 'all' && o.meta && o.meta.eggs != null) st.eggs = inn(o.meta.eggs);
+        await ref.set(st, { merge: true });
+      }
+    });
+    await bkLog('♻️ Backup ' + A.n + ' eingespielt: ' + file.slice(8) + ' · ' + neu + ' ergänzt' + (mode === 'all' ? ' · ' + upd + ' zurückgesetzt' : ''), uid);
+    return { neu, upd };
+  }
   async function restore(file, mode, uid) {
+    const k = Object.keys(OLD).find(x => OLD[x].re.test(file)); if (k) return restoreOld(k, file, mode, uid);
     const m = /^backups\/(wex[a-z]+)-(backup|manuell|vorher)-[0-9-]+\.json$/.exec(file), app = m && Object.keys(APPS).find(k => APPS[k].pre === m[1]);
     if (!app) throw Object.assign(new Error('Diese Datei lässt sich hier nicht einspielen'), { user: 1 });
     const A = APPS[app], [buf] = await bucket().file(file).download(), o = JSON.parse(buf.toString('utf8'));
@@ -89,15 +139,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, bucket = () => getStora
     let neu = 0, upd = 0;
     // Kanäle/Gruppen vor ihren Nachrichten (kürzerer Pfad zuerst)
     for (const p of Object.keys(o.data).filter(okCol).sort((a, b) => a.split('/').length - b.split('/').length)) {
-      const ids = Object.keys(o.data[p]).filter(id => p !== 'config' || A.cfg.test(id));
-      for (let i = 0; i < ids.length; i += 200) {
-        const part = ids.slice(i, i + 200), refs = part.map(id => db.collection(p).doc(id)), have = await db.getAll(...refs), b = db.batch(); let w = 0;
-        have.forEach((s, k) => {
-          if (s.exists && mode !== 'all') return;
-          b.set(refs[k], inn(o.data[p][part[k]]), p === 'chats' ? { merge: true } : {}); w++; if (s.exists) upd++; else neu++;
-        });
-        if (w) await b.commit();
-      }
+      const [n, u] = await write(p, Object.fromEntries(Object.entries(o.data[p]).filter(([id]) => p !== 'config' || A.cfg.test(id))), mode); neu += n; upd += u;
     }
     await bkLog('♻️ Backup ' + A.n + ' eingespielt: ' + file.slice(8) + ' · ' + neu + ' ergänzt' + (mode === 'all' ? ' · ' + upd + ' zurückgesetzt' : ''), uid);
     return { neu, upd };
