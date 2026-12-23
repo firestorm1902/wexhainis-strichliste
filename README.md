@@ -169,7 +169,7 @@ Der Admin-Bereich ist in Reiter aufgeteilt: **📥 Aufgaben** (oben der gewählt
 - **Abgleich verständlich:** Über der Tabelle steht, was gezählt wird: die **vollen Flaschen, die noch da sind**. Die Spalte dafür heißt **„Noch voll da“** (in Auswertungen und Exporten weiter „Übrig“). Ungezählte Felder sind gelb und zeigen „zählen“. Bei Abweichungen steht dabei, was sie bedeuten („fehlt 40 – weder gebucht noch da“). Der Knopf **„Rest ist leer (alles weg) = 0“** setzt leere Felder auf 0. Ist dann überall 0 gezählt, obwohl Flaschen fehlen, fragt die App vorher nach (auch beim Abschließen und im Tagesmodus).
 - **Tagesabschluss im Abgleich:** Unter der Abgleich-Tabelle steht ein Kasten mit dem, was noch fehlt („Übrig“ nicht eingetragen), dem noch nicht gebuchten **Lager** (Mitgenommenes abbuchen, Übriges zurückbuchen) mit dem Knopf **„📦 Lager jetzt buchen“** und **„🏁 Tag abschließen“**. Gebucht wird erst nach einer Bestätigung. Beim **Freigeben** fragt die App, ob das Mitgenommene gleich aus dem Lager abgebucht werden soll („Später“ geht auch); beim **Abschließen**, ob das Lager gleich mitgebucht werden soll. Berücksichtigt werden nur Getränke mit geführtem Lagerbestand.
 - **Mehr …:** Selten Gebrauchtes (Partymodus, Fasnets-Titel, Easter Eggs verwalten) ist im Reiter „Einstellungen“ unter „Mehr …“ eingeklappt. Die Suche findet es trotzdem.
-- **Vorsicht-Block:** „Backup importieren“, „Diesen Tag löschen“ und „Zurücksetzen / Werkszustand …“ stehen nur für den Super-Admin ganz unten unter „Daten“ in einem rot umrandeten Block.
+- **Vorsicht-Block:** „Backup importieren“, „Diesen Tag zurücksetzen“ und „Diesen Tag löschen“ stehen nur für den Super-Admin ganz unten unter „Daten“ in einem rot umrandeten Block.
 - **Vorstand:** „Zu wenig gebucht“ und „Alle Tage“ sieht der Vorstand standardmäßig nicht. Der Super-Admin kann sie über „⇅ Anordnen“ mit dem Häkchen „Vorstand“ freigeben (nur lesen).
 
 ### Bereiche anordnen und umbenennen
@@ -219,7 +219,7 @@ Jedes Mitglied kann unter **Konto (Name oben rechts) → 👓 Ansicht** zwei Ans
 - **Erinnerung:** Der Super-Admin stellt unter Daten ein, nach wie vielen Tagen ohne Backup erinnert wird (Standard 30, 0 = nie). Dann steht oben im Admin-Bereich „Zeit für ein Backup“ mit „Jetzt sichern“, und Admins bekommen einmal am Tag einen Hinweis.
 - Die Datei enthält persönliche Daten – sicher aufbewahren (nicht in die WhatsApp-Gruppe).
 
-- **Automatisches Backup vor dem Löschen (Super-Admin):** Bevor der Super-Admin etwas Größeres löscht – einen Tag mit Buchungen, eine Person (auf Wunsch mit Buchungen), einen Personeneintrag endgültig, alle erledigten Anträge oder Nachrichten, oder „Zurücksetzen / Werkszustand“ –, kommen nacheinander: **Passwort erneut eingeben**, ein **automatisches Backup** (JSON-Datei im Download-Ordner, Name mit Datum und Uhrzeit; immer mit Profilbildern, egal wie das Häkchen „Profilbilder mitsichern“ steht) und eine **letzte Bestätigung**, die den Dateinamen nennt. Schlägt das Backup fehl, fragt die App, ob trotzdem ohne Backup weitergemacht werden soll. Getränke-Admins sind davon nicht betroffen.
+- **Automatisches Backup vor dem Löschen (Super-Admin):** Bevor der Super-Admin etwas Größeres löscht – einen Tag mit Buchungen, eine Person (auf Wunsch mit Buchungen), einen Personeneintrag endgültig, alle erledigten Anträge oder Nachrichten –, kommen nacheinander: **Passwort erneut eingeben**, ein **automatisches Backup** (JSON-Datei im Download-Ordner, Name mit Datum und Uhrzeit; immer mit Profilbildern, egal wie das Häkchen „Profilbilder mitsichern“ steht) und eine **letzte Bestätigung**, die den Dateinamen nennt. Schlägt das Backup fehl, fragt die App, ob trotzdem ohne Backup weitergemacht werden soll. Getränke-Admins sind davon nicht betroffen.
 
 ## Bedienung
 
@@ -400,26 +400,9 @@ Unter Admin → **Historie** steht jede Änderung: Mitglieder (Registrierung, Na
 
 Unter Admin → **Buchung nachtragen** die Person wählen: Darunter stehen ihre Buchungen des Tages, pro Getränk mit „−1 stornieren“ und aufklappbar einzeln. Nachtragen und Stornieren passen die Easter-Egg-Zähler automatisch an.
 
-## Zurücksetzen bis zum Werkszustand (Super-Admin)
+## Zurücksetzen (Super-Admin)
 
-Admin → ⚙️ Einstellungen → Daten → roter Block → **Zurücksetzen / Werkszustand …**. Dort hakst du an, was gelöscht wird („Alles anhaken“ = Werkszustand):
-
-| Auswahl | Was gelöscht wird |
-|---|---|
-| Statistiken & Easter-Egg-Zähler (vorausgewählt) | Zähler (Gruppe und Personen), Bestenlisten, Sammelalben, Easter-Egg-Verläufe – danach lösen alle Easter Eggs neu aus |
-| Buchungen und Tage | alle Tage, Buchungen, Fahrer-Markierungen, Rückgängig-Protokoll, Rückfragen; Bus-Check-ins werden dabei immer mitgelöscht |
-| Bus-Check-ins | alle Check-ins mit Standorten und Codes |
-| Getränke | alle Getränke (Preise, Barcodes, Bestand), Packliste – setzt automatisch auch den Lagerbestand zurück |
-| Lagerbestand | Bestand aller Getränke auf 0 (Getränke, Preise und Mindestbestand bleiben) |
-| Lagerverlauf | alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht) |
-| Korrekturanträge und Posteingang | alle Anträge und Nachrichten |
-| Eigene Easter Eggs und Fasnets-Titel | selbst angelegte Easter Eggs, Kategorien, Titel, Bestenlisten-Einstellungen |
-| Einstellungen auf Standard | Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung |
-| Gruppen | alle Gruppen (Personen bleiben, nur ohne Gruppe) |
-| Profilbilder | alle Profilbilder |
-| Historie | das ganze Protokoll; danach steht nur noch ein Eintrag, wer wann was zurückgesetzt hat (braucht die Regeln ab v101) |
-
-Danach: Passwort eingeben → automatisches Backup (Download-Ordner) → letzte Bestätigung mit der Liste. Während gelöscht wird, zeigt ein Fortschrittsbalken den Stand (erst wird gezählt, dann gelöscht); am Ende steht, wie viele Einträge aus welchen Bereichen gelöscht wurden. Dasselbe beim Löschen eines Tages. **Immer erhalten bleiben** die Personen und Konten (sie gelten auch für Stundentracker und WexSuperAdmin; löschen nur in WexSuperAdmin) und die persönlichen Ansichten der Admins.
+Teile der Strichliste oder alles setzt du in **WexSuperAdmin** zurück: Mehr → Backups → Zurücksetzen (gilt so für alle Wex-Apps). Der Server legt vorher immer ein Backup an. Einen einzelnen Tag setzt du weiter hier zurück: Admin → Einstellungen → Daten → roter Block → **Diesen Tag zurücksetzen**.
 
 ## Rollen
 
@@ -436,7 +419,7 @@ Rollen vergibt der Super-Admin unter Admin → Personen → Rolle.
 | Partymodus starten und beenden | | | ✓ | ✓ |
 | Einstellungen: Kontakt, wer sieht was, Bestenliste-Regeln | | | | ✓ |
 | Easter Eggs verwalten und an/aus, Zähler neu berechnen, Gruppen anlegen | | | | ✓ |
-| Neu registrierte Mitglieder, Historie, Zurücksetzen / Werkszustand | | | | ✓ |
+| Neu registrierte Mitglieder, Historie, Tag zurücksetzen | | | | ✓ |
 | Tag löschen, Backup importieren | | | | ✓ |
 | Rollen vergeben, Konten sperren, entfernen, Passwort-Mail | | | | ✓ |
 

@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.158.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.159.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6882,69 +6882,6 @@ async function dailyRecount() {
 }
 setTimeout(dailyRecount, 45000);
 
-
-/* ---------- Zurücksetzen bis zum Werkszustand (nur Super-Admin) ----------
-   Der Super-Admin wählt, was gelöscht wird. Personen/Konten (gemeinsam mit den anderen Apps, Löschen nur in WexSuperAdmin),
-   die Historie (laut Regeln unlöschbar) und persönliche Ansichten bleiben immer erhalten. */
-const RESET_PARTS = [
-  { k: 'stats', on: true, t: 'Statistiken & Bestenlisten', d: 'Zähler und Bestenlisten – Buchungen bis jetzt zählen danach nicht mehr mit (rückgängig machbar unter Admin → Einstellungen). Setzt auch die Easter Eggs zurück.', cols: ['gstats', 'ustats', 'live', 'ueggs', 'gboard', 'album', 'dsum'], needs: ['eggrun'] },
-  { k: 'eggrun', t: 'Easter Eggs (Verläufe und Sammelalben)', d: 'nur die ausgelösten Easter Eggs, Gruppen-Meldungen und Sammelalben – danach können alle Easter Eggs neu ausgelöst werden. Bestenlisten und Zähler bleiben.', cols: ['live', 'ueggs', 'album'] },
-  { k: 'data', t: 'Buchungen und Tage', d: 'alle Tage, Buchungen, Buskosten, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum', 'buscosts'], needs: ['bus'] },
-  { k: 'bus', t: 'Bus-Check-ins', d: 'alle Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
-  { k: 'kasse', t: 'Kasse: Zahlungen, Anträge, Aufforderungen, Rechnungen und Belege', d: 'alle gebuchten Zahlungen und alle Anträge auf Begleichung – danach ist wieder alles offen (Rechnungsangaben bleiben)', cols: ['pays', 'payreq', 'payask', 'rechnungen', 'belege'] },
-  { k: 'prod', t: 'Getränke', d: 'alle Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
-  { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0 setzen – Getränke, Preise und Mindestbestand bleiben', fn: 'stock' },
-  { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
-  { k: 'msgs', t: 'Korrekturanträge, Posteingang, Nachrichten', d: 'alle Anträge, der Posteingang und alle Nachrichten an Mitglieder mit Lesebestätigungen', cols: ['reqs', 'msgs', 'bcmsg', 'bcread'], cfg: ['broadcast'] },
-  { k: 'eggs', t: 'Eigene Easter Eggs und Fasnets-Titel', d: 'selbst angelegte Easter Eggs, Kategorien, Titel und Bestenlisten-Einstellungen (zurück auf Standard)', cfg: ['eggs', 'eggcats', 'titles', 'best'] },
-  { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung (Kontakt, Datenschutz, Gruppen und App-Links gelten für alle Apps und bleiben)', cfg: ['texts', 'sections', 'theme', 'undo', 'features', 'party', 'backup', 'gametexts'] },
-  { k: 'av', t: 'Profilbilder', d: 'alle Profilbilder', cols: ['avatars'] },
-  { k: 'log', t: 'Historie', d: 'das ganze Protokoll aller Änderungen – danach steht nur noch ein Eintrag, dass zurückgesetzt wurde', cols: ['log'] }
-];
-let resetSel = null;
-const resetChosen = () => { const o = resetSel || {}; const k = new Set(RESET_PARTS.filter(x => o[x.k] != null ? o[x.k] : x.on).map(x => x.k)); RESET_PARTS.forEach(x => { if (k.has(x.k)) (x.needs || []).forEach(n => k.add(n)); }); return k; };
-function resetFormHTML() {
-  const K = resetChosen(), forced = new Set(); RESET_PARTS.forEach(x => { if (K.has(x.k)) (x.needs || []).forEach(n => forced.add(n)); });
-  return '<div class="full" style="font-size:.88rem"><b>Was soll gelöscht werden?</b> Alles angehakt = Werkszustand.</div>' +
-    RESET_PARTS.map(x => '<label class="chk full rsopt"><input type="checkbox" data-rs="' + x.k + '"' + (K.has(x.k) ? ' checked' : '') + (forced.has(x.k) ? ' disabled' : '') + '><span><b>' + esc(x.t) + '</b><br><small>' + esc(x.d) + (forced.has(x.k) ? ' – gehört zu „' + (x.k === 'eggrun' ? 'Statistiken & Bestenlisten' : 'Buchungen und Tage') + '“' : '') + '</small></span></label>').join('') +
-    '<div class="row full" style="margin-top:0"><button class="b sm" data-act="rsAll">Alles anhaken (Werkszustand)</button><button class="b sm" data-act="rsNone">Nichts</button></div>' +
-    '<div class="full" style="font-size:.8rem;color:var(--mu)">Bleibt immer: <b>Personen und Konten</b> (gelten auch für Stundentracker und WexSuperAdmin – löschen nur dort) und die persönlichen Ansichten der Admins.</div>' +
-    '<div class="full" style="font-size:.8rem;color:var(--mu)">Vorher wird automatisch ein Backup gespeichert (Download-Ordner).</div>' +
-    '<label class="f full">Zur Bestätigung dein Passwort<input id="rsPw" type="password" autocomplete="current-password"></label>' +
-    '<div class="full row" style="margin-top:0"><button class="b dng" data-act="resetGo">Endgültig löschen</button><button class="b" data-act="resetToggle">Abbrechen</button></div>';
-}
-document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-rs]'); if (!c) return; resetSel = resetSel || {}; resetSel[c.dataset.rs] = c.checked; const bx = $('rsBox'); if (bx) bx.innerHTML = resetFormHTML(); });
-async function resetWipe(K) {
-  const cols = new Set(), cfg = new Set(); let n = 0;
-  RESET_PARTS.forEach(x => { if (K.has(x.k)) { (x.cols || []).forEach(c => cols.add(c)); (x.cfg || []).forEach(c => cfg.add(c)); } });
-  // erst zählen (für den Fortschrittsbalken), dann löschen
-  const order = [...cols].sort((x, y) => (y === 'log') - (x === 'log')), found = {};
-  prog.set('Zähle, was gelöscht wird …', 0, 0);
-  for (const c of order) { try { found[c] = (await F.getDocs(col(c))).docs; } catch (err) { found[c] = err; } }
-  // Lagerbestand auf 0 (nur Getränke mit geführtem Bestand; entfällt, wenn die Getränke ohnehin gelöscht werden)
-  let stockDocs = [];
-  if (K.has('stock') && !K.has('prod')) { try { stockDocs = (await F.getDocs(col('products'))).docs.filter(d => typeof d.data().stock === 'number' && d.data().stock !== 0); } catch (err) { console.warn('stock', err); } }
-  const total = order.reduce((a, c) => a + (Array.isArray(found[c]) ? found[c].length : 0), 0) + cfg.size + stockDocs.length;
-  const label = c => (BACKUP_COLS.find(x => x[0] === c) || [c, ({ gstats: 'Zähler', gboard: 'Bestenliste', live: 'Gruppen-Meldungen', dsum: 'Tagesprüfung', dused: 'Buchungsgrenze', busgeo: 'Standorte', busloc: 'Standorte', buscode: 'Bus-Codes', bcread: 'Lesebestätigungen' })[c] || c])[1];
-  prog.set('Lösche …', 0, total);
-  // Historie zuerst: fehlen die neuen Regeln, bricht es ab, bevor etwas anderes gelöscht ist
-  for (const c of order) {
-    try {
-      if (!Array.isArray(found[c])) throw found[c];
-      const docs = found[c], base = n; prog.set('Lösche ' + label(c) + ' …', n, total);
-      await commitInChunks(docs.map(d => ({ ref: d.ref, del: true })), k => prog.set(null, base + k, total)); n += docs.length;
-    }
-    catch (err) { console.warn(c, err); if (err && err.code === 'permission-denied' && c === 'log') throw new Error('Historie: keine Berechtigung – sind die neuen Firebase-Regeln (v101) veröffentlicht?'); if (!(err && err.code === 'permission-denied' && ['busloc', 'buscode'].includes(c))) throw err; }
-  }
-  if (stockDocs.length) { const base = n; prog.set('Setze Lagerbestand auf 0 …', n, total); await commitInChunks(stockDocs.map(d => ({ ref: d.ref, upd: { stock: 0 } })), k => prog.set(null, base + k, total)); n += stockDocs.length; }
-  if (cfg.size) { prog.set('Lösche Einstellungen …', n, total); await commitInChunks([...cfg].map(id => ({ ref: dref('config', id), del: true }))); n += cfg.size; prog.set(null, n, total); }
-  const upd = { dirty: F.deleteField(), recountFull: F.deleteField() };
-  if (K.has('stats')) upd.epoch = Date.now();
-  if (K.has('eggrun')) upd.eggEpoch = Date.now();
-  if (K.has('data')) upd.active = null;
-  await F.setDoc(dref('meta', 'state'), upd, { merge: true });
-  return n;
-}
 
 /* ---------- Bestandswarnung für Admins ---------- */
 function lowLevel(r) {
@@ -10244,7 +10181,7 @@ $('sheetBody').addEventListener('click', e => {
    Admin
    ========================================================= */
 let xlFrom = '', xlTo = '';
-let showNewDay = false, showNewProd = false, overview = null, nbSel = '', showReset = false, logDate = todayISO(), logWithScans = false;
+let showNewDay = false, showNewProd = false, overview = null, nbSel = '', logDate = todayISO(), logWithScans = false;
 let newDraft = { name: '', codes: '', price: '', packs: 'Kasten 20; Kasten 24' };
 
 function setView(v) {
@@ -10640,8 +10577,7 @@ function renderAdmin() {
     backupBox() +
     (S.isSuper ? '<div class="danger"><b>⚠️ Vorsicht – kann nicht rückgängig gemacht werden</b><div class="row" style="margin-top:6px"><button class="b sm" data-act="restore">Backup importieren</button>' +
       (day ? '<button class="b sm dng" data-act="resetDay">Diesen Tag zurücksetzen</button><button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
-      '<button class="b sm dng" data-act="resetToggle">Zurücksetzen / Werkszustand …</button></div>' : '') +
-    (S.isSuper && showReset ? '<div class="grid2" id="rsBox" style="margin-top:10px;border:2px solid var(--pen);border-radius:12px;padding:12px;background:var(--white)">' + resetFormHTML() + '</div>' : '') +
+      '</div><div style="font-size:.82rem;margin-top:6px">Die ganze Strichliste oder Teile davon zurücksetzen: in WexSuperAdmin unter Mehr → Backups → Zurücksetzen.</div>' : '') +
     (S.isSuper ? '</div>' : '') +
     '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">Angemeldet als ' + esc(S.user.email) + ' (Abmelden über „Scannen“). „Backup importieren“ liest auch ältere Backups und Daten aus der Offline-Version.</div></section>';
   const navX = el.querySelector('.admnav-in') ? el.querySelector('.admnav-in').scrollLeft : 0;
@@ -10939,7 +10875,7 @@ const RIGHTS = [
     ['Easter Eggs für alle an/aus, Zähler neu berechnen', '-', '-', '-', 'w', ''],
     ['Partymodus starten und beenden', '-', '-', 'opt', 'w', 'Admins nur, wenn erlaubt'],
     ['Backup speichern', '-', '-', 'w', 'w', 'vollständig nur beim Super-Admin'],
-    ['Backup importieren, Zurücksetzen / Werkszustand', '-', '-', '-', 'w', ''],
+    ['Backup importieren, Tag zurücksetzen', '-', '-', '-', 'w', ''],
     ['Bereiche für sich anordnen und ausblenden', '-', 'own', 'own', 'own', ''],
     ['Standard-Reihenfolge, Überschriften, Bereiche für Admins/Vorstand ausblenden', '-', '-', '-', 'w', ''],
     ['TooDruck-Modus für sich einschalten', '-', '-', 'own', 'own', 'Admin-Bereich dann nur zum Ansehen'],
@@ -13769,18 +13705,14 @@ addEventListener('keydown', e => {
 })();
 const ask = async (msg, o) => { const row = lastRow, r = await dlgShow(Object.assign({ msg }, o || {})); if (r === true && o && o.danger && /storn/i.test(o.ok || '')) stampRow(row); else if (r === true && ((o && o.danger && /löschen|entfernen/i.test(o.ok || '')) || (!(o && o.ok) && /(löschen|entfernen)\s*\?\s*$/i.test(msg)))) collapseRow(row); return r; };
 const askText = (msg, def, o) => dlgShow(Object.assign({ msg, def, input: true, ok: 'OK' }, o || {}));
-/* Super-Admin löscht etwas Großes: erst Passwort, dann automatisches Backup (JSON-Datei), dann letzte Bestätigung.
-   pw: schon geprüftes Passwort überspringt die Abfrage (z. B. „Zurücksetzen“ mit eigenem Passwortfeld). */
-async function superGuard(what, opt) {
-  opt = opt || {};
+/* Super-Admin löscht etwas Großes: erst Passwort, dann automatisches Backup (JSON-Datei), dann letzte Bestätigung. */
+async function superGuard(what) {
   if (!S.isSuper) return true;
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return false; }
-  if (!opt.pwDone) {
-    const pw = await askText('Zur Sicherheit bitte dein Passwort eingeben.', '', { title: '🔒 ' + what, ok: 'Weiter', pw: true, ph: 'Passwort' });
-    if (!pw) return false;
-    try { await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, pw)); }
-    catch (err) { toast(err && err.code === 'auth/too-many-requests' ? 'Zu viele Versuche – bitte später nochmal' : 'Passwort falsch'); return false; }
-  }
+  const pw = await askText('Zur Sicherheit bitte dein Passwort eingeben.', '', { title: '🔒 ' + what, ok: 'Weiter', pw: true, ph: 'Passwort' });
+  if (!pw) return false;
+  try { await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, pw)); }
+  catch (err) { toast(err && err.code === 'auth/too-many-requests' ? 'Zu viele Versuche – bitte später nochmal' : 'Passwort falsch'); return false; }
   let file = '';
   try { file = await makeBackup('vor: ' + what, { av: true }); } // vor dem Löschen immer mit Profilbildern
   catch (err) {
@@ -15431,29 +15363,6 @@ adminBody.addEventListener('click', async e => {
   else if (a === 'bcSend' && S.isSuper) bcSend();
   else if (a === 'bcPreview' && id) bcShow(id);
   else if (a === 'bcStop' && S.isSuper && id) { const b = S.bcMsgs[id]; if (b && await ask('Nachricht an ' + bcToTxt(b) + ' zurückziehen? Wer sie noch nicht gelesen hat, bekommt sie dann nicht mehr.', { ok: 'Zurückziehen', danger: true })) { fire(F.deleteDoc(dref('bcmsg', id)), 'Nachricht zurückziehen'); (S.bcRead || []).filter(x => x.bc === id).forEach(x => F.deleteDoc(dref('bcread', id + '_' + x.uid)).catch(() => {})); logEv('system', 'zieht die Nachricht an ' + bcToTxt(b) + ' zurück'); delete S.bcMsgs[id]; renderAdmin(); } }
-  else if (a === 'resetToggle') { showReset = !showReset; resetSel = null; renderAdmin(); }
-  else if (a === 'rsAll' || a === 'rsNone') { resetSel = {}; RESET_PARTS.forEach(x => { resetSel[x.k] = a === 'rsAll'; }); $('rsBox').innerHTML = resetFormHTML(); }
-  else if (a === 'resetGo') {
-    const pw = $('rsPw').value, K = resetChosen();
-    const names = RESET_PARTS.filter(x => K.has(x.k)).map(x => x.t), all = names.length === RESET_PARTS.length;
-    if (!names.length) { toast('Bitte auswählen, was gelöscht werden soll'); return; }
-    if (!pw) { toast('Bitte dein Passwort eingeben'); return; }
-    if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
-    b.disabled = true;
-    try { await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, pw)); }
-    catch (err) { b.disabled = false; toast('Passwort falsch'); return; }
-    if (!await superGuard((all ? 'Werkszustand herstellen' : 'Zurücksetzen') + ' – gelöscht wird: ' + names.join(', '), { pwDone: true })) { b.disabled = false; return; }
-    prog.open(all ? 'Werkszustand wird hergestellt' : 'Zurücksetzen');
-    try {
-      const what = (all ? 'setzt die Strichliste auf Werkszustand zurück: ' : 'setzt zurück: ') + names.join(', ');
-      if (!K.has('log')) logEv('system', what);
-      const n = await resetWipe(K);
-      if (K.has('log')) logEv('system', what + ' (' + n + ' Einträge gelöscht, Backup vorher gespeichert)'); // einziger Eintrag danach
-      showReset = false; resetSel = null;
-      prog.done(n.toLocaleString('de-DE') + ' Einträge gelöscht: ' + names.join(', ') + '. Das Backup von vorher liegt im Download-Ordner.');
-    } catch (err) { prog.done('Zurücksetzen fehlgeschlagen: ' + (err.code || err.message) + '. Was bis dahin gelöscht war, bleibt gelöscht – das Backup von vorher liegt im Download-Ordner.', false); }
-    b.disabled = false; renderAdmin();
-  }
 });
 /* ---------- Vollständiges Backup ----------
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
@@ -15803,7 +15712,7 @@ function permLockedEl(el) {
 const TD_CATS = [
   { k: 'people', t: 'Personen', d: 'Rollen, Sperren, Freischalten, Namen, Jugendschutz, Gruppe, Konto entfernen, Passwort-Link, Profilbild löschen',
     sel: '[data-role],[data-u],[data-minor],[data-grp],[data-act=approve],[data-act=reject],[data-act=block],[data-act=unblock],[data-act=removeUser],[data-act=restoreUser],[data-act=purgeUser],[data-act=resetPw],[data-act=delAv]' },
-  { k: 'reset', t: 'Zurücksetzen und Backup importieren', d: 'Werkszustand / Zurücksetzen (alles daran), Backup importieren', sel: '[data-act=resetToggle],[data-act=resetGo],[data-act=restore],[data-rs],[data-act=rsAll],[data-act=rsNone]' },
+  { k: 'reset', t: 'Backup importieren', d: 'Backup importieren', sel: '[data-act=restore]' },
   { k: 'days', t: 'Tage', d: 'Tag löschen, abschließen, wieder öffnen, Datum und Ort ändern', sel: '[data-act=delDay],[data-act=close],[data-act=reopen],[data-day]' },
   { k: 'drinks', t: 'Getränke und Preise', d: 'Getränke anlegen, ändern (Name, Preis, Barcodes, Grenze …) und löschen', sel: '[data-p],[data-u18],[data-act=toggleOff],[data-act=newScan],[data-act=addProd],[data-act=delProd],[data-act=toggleNewProd]' },
   { k: 'bookings', t: 'Buchungen', d: 'Buchungen stornieren und nachtragen, Fehlendes nachbuchen', sel: '[data-act=storno],[data-act=addBooking],[data-act=missFix],[data-act=undoAllLoad],[data-act=undoAllPer]' },
@@ -15956,6 +15865,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.159.0', d: '2026-12-23', i: [['s', 'Zurücksetzen / Werkszustand ist umgezogen: Es geht jetzt zentral für alle Apps in WexSuperAdmin unter Mehr → Backups → Zurücksetzen. Einen einzelnen Tag setzt du weiter hier zurück.']] },
   { v: '2.158.0', d: '2026-12-23', i: [['m', 'Datenschutz: ein Hinweis für alle Wex-Apps. Du siehst nur die Apps, für die du freigeschaltet bist. In WexApps steht er auf der Startseite, zusammen mit Kontakt & Feedback.'], ['a', 'Kontakt, Datenschutz, Gruppen und Links zu anderen Apps pflegt der Super-Admin jetzt in WexSuperAdmin.']] },
   { v: '2.157.0', d: '2026-12-23', i: [['m', 'Tippst du auf eine Push-Nachricht, öffnet sich jetzt direkt der passende Bereich: Rückfrage, deine Anträge, Antworten, Kasse, für Admins auch Korrekturanträge, neue Anmeldungen und der Abgleich des Tages.']] },
   { v: '2.156.0', d: '2026-12-22', i: [['m', 'In WexApps gibt es nur noch eine Kontoverwaltung auf der Startseite. Hier heißt der Reiter dort „Mehr“ und enthält nur noch, was zur Strichliste gehört.']] },

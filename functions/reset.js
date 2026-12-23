@@ -12,7 +12,7 @@ const { FieldValue } = require('firebase-admin/firestore');
 const FRESH = 600, WORD = 'LÖSCHEN';
 
 const RESET = {
-  // Gleiche Teile wie RESET_PARTS in der Strichliste (Posteingang und Profilbilder gelten für alle Apps → apps)
+  // Posteingang und Profilbilder gelten für alle Apps → apps
   sl: { n: 'Strichliste', parts: [
     { k: 'stats', t: 'Statistiken & Bestenlisten', d: 'Zähler und Bestenlisten. Buchungen bis jetzt zählen danach nicht mehr mit. Setzt auch die Easter Eggs zurück.', cols: ['gstats', 'ustats', 'gboard', 'dsum'], needs: ['eggrun'] },
     { k: 'eggrun', t: 'Easter Eggs (Verläufe und Sammelalben)', d: 'Danach können alle Easter Eggs neu ausgelöst werden. Bestenlisten und Zähler bleiben.', cols: ['live', 'ueggs', 'album'] },
@@ -119,7 +119,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, save, saveOld, still, stamp }
           const r = await chat().wipe(k, mode, { by: uid, name: String(((await db.collection('users').doc(uid).get()).data() || {}).name || 'Super-Admin').slice(0, 40) }); n += r.msgs + (mode === 'delete' ? r.chats : 0);
           if (r.bad) throw uErr(r.bad + ' Chats konnten nicht verarbeitet werden, bitte noch einmal starten');
         }
-        if (app === 'sl') {   // wie resetWipe in der Strichliste
+        if (app === 'sl') {   // Zählbeginn und aktiver Tag
           const m = { dirty: FieldValue.delete(), recountFull: FieldValue.delete() };
           if (K.has('stats')) m.epoch = Date.now(); if (K.has('eggrun')) m.eggEpoch = Date.now(); if (K.has('data')) m.active = null;
           await db.collection('meta').doc('state').set(m, { merge: true });
