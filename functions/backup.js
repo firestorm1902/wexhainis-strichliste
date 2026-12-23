@@ -4,6 +4,7 @@
      2. wexServerBackup (nur Super-Admin, aus WexSuperAdmin): { op: 'save', app } sofort sichern ({präfix}-manuell-…),
         { op: 'restore', file, mode } Datei einspielen: 'missing' = nur Fehlendes ergänzen, 'all' = Gesichertes auf den alten Stand
         setzen. Neueres wird nie gelöscht. Vorher wird der jetzige Stand gesichert ({präfix}-vorher-…).
+        { op: 'resetInfo' | 'reset' | 'resetState' } je App zurücksetzen (reset.js).
    Strichliste und WexStunden sichern sich selbst (index.js, stundentracker.js), ihre Dateien lassen sich hier aber auch einspielen (OLD).
    Personen bleiben dabei immer, wie sie sind: Sie gelten für alle Apps (geht nur einzeln in der App selbst).
    Während des Einspielens sind die Auslöser der betroffenen Sammlungen still (still.js), sonst gingen alte Meldungen als Push raus.
@@ -15,12 +16,12 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onRequest } = require('firebase-functions/v2/https');
 const { getStorage } = require('firebase-admin/storage');
-const { Timestamp } = require('firebase-admin/firestore');
+const { Timestamp, FieldValue } = require('firebase-admin/firestore');
 
 const APPS = {
   umzug: { n: 'WexUmzug', pre: 'wexumzug', unit: 'Einträge', cols: ['umzuege', 'umzBus', 'umzSeat', 'umzSelf', 'umzNo', 'umzcfg'], cfg: /^umz/ },
   chat: { n: 'We(x) Chat', pre: 'wexchat', unit: 'Einträge', cols: ['chatcfg'], cfg: /^chat/, chats: true },
-  apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], cfg: /^(apps|applinks|intro)/ },
+  apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], extra: ['avatars', 'msgs'], cfg: /^(apps|applinks|intro)/ },
   rest: { n: 'Weitere', pre: 'wexweitere', unit: 'Einträge', cols: null }
 };
 // Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
@@ -44,12 +45,12 @@ const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + '
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
 
 module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = require('./still').CACHE + 1500, bucket = () => getStorage().bucket() }) => {
-  async function build(app, by) {
+  async function build(app, by, extra = []) {   // extra: nur beim Zurücksetzen (reset.js), z. B. Profilbilder
     const A = APPS[app], o = { v: 1, kind: 'wex-' + app, app: 'server', exported: new Date().toISOString(), by, data: {}, skipped: [] };
     const put = (p, docs, f) => { o.data[p] = {}; docs.forEach(d => { const x = f ? f(d.data()) : d.data(); if (x) o.data[p][d.id] = out(x); }); };
     let cols = A.cols;
     if (!cols) cols = (await db.listCollections()).map(c => c.id).filter(c => !KNOWN.has(c) && !SECRET.test(c));
-    for (const c of cols) put(c, (await db.collection(c).get()).docs);
+    for (const c of cols.concat(extra)) put(c, (await db.collection(c).get()).docs);
     if (A.cfg) { const s = await db.collection('config').get(); put('config', s.docs.filter(d => A.cfg.test(d.id))); }
     if (A.chats) {
       const s = await db.collection('chats').where('type', 'in', ['chan', 'ann', 'group']).get();
@@ -62,10 +63,10 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
     const n = Object.entries(o.data).reduce((a, [k, x]) => a + (k === 'config' ? 0 : Object.keys(x).length), 0);
     return { json: JSON.stringify(o), n };
   }
-  async function save(app, art, name, by, uid) {
+  async function save(app, art, name, by, uid, extra) {
     const A = APPS[app], pre = A.pre + '-' + art + '-';
     try {
-      const { json, n } = await build(app, by);
+      const { json, n } = await build(app, by, extra);
       if (app === 'rest' && !n) return null;   // keine unbekannten Sammlungen: keine leere Datei
       const b = bucket(), file = 'backups/' + pre + name + '.json';
       await b.file(file).save(json, { contentType: 'application/json' });
@@ -121,6 +122,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
       if (k === 'sl' && neu + upd) {   // Zähler und Bestenliste rechnet die Strichliste beim nächsten Öffnen neu
         const ref = db.collection('meta').doc('state'), m = (await ref.get()).data() || {}, st = { recountFull: true };
         if (o.active && !m.active) st.active = String(o.active);
+        if (mode === 'all' && o.meta) st.epoch = o.meta.epoch ? inn(o.meta.epoch) : FieldValue.delete();   // Bestenliste zählt wieder ab damals
         if (mode === 'all' && o.meta && o.meta.eggs != null) st.eggs = inn(o.meta.eggs);
         await ref.set(st, { merge: true });
       }
@@ -134,16 +136,19 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
     if (!app) throw Object.assign(new Error('Diese Datei lässt sich hier nicht einspielen'), { user: 1 });
     const A = APPS[app], [buf] = await bucket().file(file).download(), o = JSON.parse(buf.toString('utf8'));
     if (o.kind !== 'wex-' + app || !o.data) throw Object.assign(new Error('Keine gültige Backup-Datei'), { user: 1 });
-    const okCol = p => p === 'config' ? !!A.cfg : A.cols ? A.cols.includes(p) || (A.chats && (p === 'chats' || /^chats\/[A-Za-z0-9_-]+\/msgs$/.test(p))) : !p.includes('/') && !KNOWN.has(p) && !SECRET.test(p);
+    const okCol = p => p === 'config' ? !!A.cfg : A.cols ? A.cols.includes(p) || (A.extra || []).includes(p) || (A.chats && (p === 'chats' || /^chats\/[A-Za-z0-9_-]+\/msgs$/.test(p))) : !p.includes('/') && !KNOWN.has(p) && !SECRET.test(p);
     await save(app, 'vorher', stamp(), 'vor dem Einspielen (Server)', uid);
-    let neu = 0, upd = 0;
+    let neu = 0, upd = 0; const paths = Object.keys(o.data).filter(okCol).sort((a, b) => a.split('/').length - b.split('/').length);
     // Kanäle/Gruppen vor ihren Nachrichten (kürzerer Pfad zuerst)
-    for (const p of Object.keys(o.data).filter(okCol).sort((a, b) => a.split('/').length - b.split('/').length)) {
+    const go = async () => { for (const p of paths) {
       const [n, u] = await write(p, Object.fromEntries(Object.entries(o.data[p]).filter(([id]) => p !== 'config' || A.cfg.test(id))), mode); neu += n; upd += u;
-    }
+    } };
+    // Posteingang (nur nach einem Zurücksetzen in der Datei) hat Auslöser: solange still
+    if (paths.includes('msgs')) await still(['msgs'], go); else await go();
     await bkLog('♻️ Backup ' + A.n + ' eingespielt: ' + file.slice(8) + ' · ' + neu + ' ergänzt' + (mode === 'all' ? ' · ' + upd + ' zurückgesetzt' : ''), uid);
     return { neu, upd };
   }
+  const rs = require('./reset')({ db, REGION, SUPER_UIDS, bkLog, save, saveOld, still, stamp });
   const opt = { region: REGION, memory: '512MiB', timeoutSeconds: 540 };
   return {
     wexAutoBackup: onSchedule({ ...opt, schedule: 'every day 03:45', timeZone: 'Europe/Berlin' }, async () => { await saveAll(new Date().toISOString().slice(0, 10)); }),
@@ -156,9 +161,10 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
         const b = req.body && typeof req.body === 'object' ? req.body : {};
         if (b.op === 'save' && Object.prototype.hasOwnProperty.call(APPS, b.app)) { const r = await save(b.app, 'manuell', stamp(), 'manuell (Server)', tok.uid); return res.json({ ok: true, file: r ? r.file : '', n: r ? r.n : 0 }); }
         if (b.op === 'restore') return res.json(Object.assign({ ok: true }, await restore(String(b.file || ''), b.mode === 'all' ? 'all' : 'missing', tok.uid)));
+        if (['resetInfo', 'resetState', 'reset'].includes(b.op)) return res.json(Object.assign({ ok: true }, await rs.handle(b, tok)));
         res.status(400).json({ error: 'Unbekannt' });
-      } catch (e) { console.error('wexServerBackup', e); res.status(e && e.user ? 400 : 500).json({ error: e && e.user ? e.message : 'Backup fehlgeschlagen' }); }
+      } catch (e) { console.error('wexServerBackup', e); res.status(e && e.user ? 400 : 500).json({ error: e && e.user ? e.message : /^reset/.test((req.body || {}).op) ? 'Zurücksetzen fehlgeschlagen' : 'Backup fehlgeschlagen' }); }
     }),
-    _test: { build, save, saveAll, restore, KNOWN }
+    _test: { build, save, saveAll, restore, KNOWN, reset: rs }
   };
 };
