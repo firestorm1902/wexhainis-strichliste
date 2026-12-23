@@ -83,3 +83,8 @@ Ist eine App in WexApps eingebettet (`wexOneAcct()` aus wex-base.js), gibt es Pr
 Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Apps.
 - Pflicht bei jeder neuen App und Funktion: Ändert sie die Kosten (Lese-/Schreibvorgänge, Server-Funktionen, Zeitpläne, Dateien, Downloads, bezahlte Dienste), im selben Zug die Schätzung in `wexhainis-admin/index.html` anpassen, `KO_STAND` (Datum, was) setzen und dem Nutzer die Wirkung in Euro nennen – auch wenn es 0 € sind.
 - Neue App: `KO_APPS` und `KO_DEF.apps`. Server-Funktionen: `KO_FN`, `KO_JOBS`, `KO_RUNS`, `KO_SRVR`; Abgleich mit `node tools/kosten.js` (Strichliste). Kostet etwas nur bei eingeschaltetem Schalter, den Schalter mitrechnen (Beispiel `koDmR`). Neuer bezahlter Dienst: eigene Zeile in `koCalc`, Preis nur nach Prüfung auf der Preisseite.
+
+## Offline-Standard (gilt für alle Apps, auch neue)
+- Service Worker löscht beim Aktivieren **nur eigene** alte Caches (Namens-Präfix der App), nie alles: alle Apps teilen sich den Speicher von `firestorm1902.github.io`. Vorab gesichert werden App-Seite, WexCore (`WEXCORE`) und Firebase; offline zuerst aus dem eigenen Cache lesen.
+- Netzanzeige mit `wexNetT(online)` aus dem Kern, neu zeichnen bei `online`, `offline` und `wexpend` (zählt wartende Einträge, auch nach Neustart). Neue Hintergrund-Schreibvorgänge („gelesen“, „zuletzt da“) in `pendOk` im Kern ausnehmen.
+- Schreibvorgänge an Knöpfen über `wexSend(fn, late)` abwarten, damit ohne Netz nichts hängt. Transaktionen gehen offline nicht: vorher eine klare Meldung zeigen.

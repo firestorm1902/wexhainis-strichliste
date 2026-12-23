@@ -1,12 +1,15 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.164.0';
+const VERSION = 'strichliste-v2.165.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
   './index.html',
   './index_min.js',
   './manifest.webmanifest',
+  '/wexhainis-stundentracker/core/wex-core.css',
+  '/wexhainis-stundentracker/core/wex-base.js',
+  '/wexhainis-stundentracker/core/wex-core.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/badge-96.png',
@@ -55,8 +58,9 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
+    // nur eigene alte Stände löschen – die anderen Wexhainer Apps liegen im selben Speicher
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'wex-diag').map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('strichliste-') && k !== VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -89,7 +93,7 @@ self.addEventListener('fetch', event => {
 
   // Gemeinsame Bausteine (WexCore aus dem Stundentracker-Ordner): erst Netz, damit sie zur App passen; offline aus dem Cache
   if (sameOrigin && url.pathname.indexOf('/wexhainis-stundentracker/core/') === 0) {
-    event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => caches.match(req)));
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => caches.open(VERSION).then(c => c.match(req)).then(r => r || caches.match(req))));
     return;
   }
   // Skripte: aus dem Cache, im Hintergrund aktualisieren
