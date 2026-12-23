@@ -52,7 +52,7 @@ Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a) => pushSuper(...a) }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
 let chatPushTo = async () => ({ gesendet: 0 });
-{ const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
+{ const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
 { const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a) }); delete bk._test; Object.assign(exports, bk); }
 
@@ -434,7 +434,12 @@ exports.pushTestStrichliste = onDocumentCreated({ ...opt, document: 'log/{id}' }
   let res;
   try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (Strichliste)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'test:' + event.params.id }); }
   catch (e) { res = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
-  await event.data.ref.set({ res: { sl: res || {} } }, { merge: true });
+  // We(x) Chat nur, wenn die Person dafür freigeschaltet ist (off: nicht freigeschaltet)
+  let ch = { off: true };
+  try { const u = await db.collection('users').doc(String(l.to)).get();
+    if (SUPER_UIDS.includes(String(l.to)) || (u.exists && u.data().chat === true)) ch = await chatPushTo([String(l.to)], { title: '🔔 Test-Push (We(x) Chat)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'chat-test:' + event.params.id }); }
+  catch (e) { ch = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
+  await event.data.ref.set({ res: { sl: res || {}, ch: ch || {} } }, { merge: true });
 });
 
 // 5. Neuer Korrekturantrag → Getränke-Admins und Super-Admin
@@ -529,15 +534,19 @@ async function flushHeld(ref, snap) {
 }
 // Pause ist von selbst abgelaufen (kein Schreibvorgang) → alle paar Minuten nachsehen
 // Nachsenden: Test-Pushes (mit Kennung), die ein Gerät nach 4 / 14 / 30 Minuten noch nicht quittiert hat, gehen an genau dieses Gerät noch einmal
-// (gleiche Kennung und gleiches Tag: eine schon angezeigte Meldung wird nur ersetzt, nicht doppelt). Höchstens 3 Wiederholungen, nur Strichliste-Geräte des Super-Admins.
+// (gleiche Kennung und gleiches Tag: eine schon angezeigte Meldung wird nur ersetzt, nicht doppelt). Höchstens 3 Wiederholungen, nur Geräte des Super-Admins (alle Apps mit Push).
+const SIM_ORG = o => ['std', 'both', 'ch', 'um', 'ap'].includes(o) ? o : 'sl'; // Herkunft der simulierten Mitglieder-Nachricht
 async function nachsendenRun(rid, r, manuell) {
-  const keys = Object.keys(r.e || {}).filter(k => k.startsWith('sl_') && !(r.g || {})[k]).map(k => k.slice(3));
-  if (!keys.length || !r.p) return 0;
+  const by = {}; Object.keys(r.e || {}).filter(k => !(r.g || {})[k]).forEach(k => { const a = k.split('_')[0]; if (TP_APP[a]) (by[a] = by[a] || []).push(k.slice(a.length + 1)); });
+  if (!Object.keys(by).length || !r.p) return 0;
   const ref = db.collection('config').doc('pushtest'), now = Date.now();
   const up = { ['rc.' + rid + '.rl']: FieldValue.arrayUnion(manuell ? now + 0.5 : now) }; if (!manuell) up['rc.' + rid + '.rs'] = FieldValue.increment(1);
   await ref.update(up); // rl: Zeitpunkte des Nachsendens (Anzeige im Admin; ,5 = von Hand)
-  await pushTo(SUPER_UIDS, { title: r.p.t, body: r.p.b, go: r.p.g, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: keys });
-  return keys.length;
+  let n = 0;
+  for (const a of Object.keys(by)) { n += by[a].length;
+    const go = r.kind === 'sim' ? (a === 'std' ? 'adm:msg' : 'admin:inbox') : r.p.g;
+    await tpSend(a, SUPER_UIDS, { title: r.p.t, body: r.p.b, go, tag: r.p.tg, rid, ts: r.s, kind: r.kind, noDnd: true, noLossWarn: true, onlyKeys: by[a] }); }
+  return n;
 }
 exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Europe/Berlin' }, async () => {
   const d = (await db.collection('config').doc('pushtest').get()).data() || {}, now = Date.now();
@@ -550,7 +559,7 @@ exports.pushNachsenden = onSchedule({ region: REGION, schedule: 'every 5 minutes
       if (sl.at <= now) {
         // Serie: noch weitere Nachrichten offen → nächster Termin alle `every` Minuten (höchstens 100 Stück)
         const left = Math.min(+sl.left || 0, 99), every = Math.max(1, Math.min(+sl.every || 5, 60));
-        await db.collection('config').doc('pushtest').update({ simlater: left > 0 ? { at: Math.max(+sl.at + every * 60000, now + 60000), origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), every, left: left - 1 } : FieldValue.delete(), sim: { t: now, origin: (['std', 'both'].includes(sl.origin) ? sl.origin : 'sl'), name: 'Test-Mitglied' } });
+        await db.collection('config').doc('pushtest').update({ simlater: left > 0 ? { at: Math.max(+sl.at + every * 60000, now + 60000), origin: SIM_ORG(sl.origin), every, left: left - 1 } : FieldValue.delete(), sim: { t: now, origin: SIM_ORG(sl.origin), name: 'Test-Mitglied' } });
       }
     } catch (e) { console.warn('simlater', e); }
   }
@@ -756,13 +765,13 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
   try {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });
     let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
-    const col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : b.app === 'hub' ? 'appsPushTokens' : '', okS = x => typeof x === 'string' && x.length > 0 && x.length < 600;
+    const col = b.app === 'std' ? 'stdPushTokens' : b.app === 'sl' ? 'pushTokens' : b.app === 'hub' ? 'appsPushTokens' : b.app === 'ch' ? 'chatPushTokens' : '', okS = x => typeof x === 'string' && x.length > 0 && x.length < 600;
     if (!col || !okS(b.u) || !okS(b.d) || !okS(b.s) || !/^[a-z0-9]{3,24}$/.test(String(b.rid)) || b.u.includes('/')) return res.status(400).json({ error: 'Ungültig' });
     const snap = await db.collection(col).doc(b.u).get(); if (!snap.exists) return res.status(403).json({ error: 'Nicht erlaubt' });
     const devs = snap.data().devs || {}, h = require('crypto').createHash('sha256').update(b.s).digest('hex');
     const k = Object.keys(devs).find(x => devs[x] && devs[x].d === b.d && devs[x].h === h);
     if (!k) return res.status(403).json({ error: 'Nicht erlaubt' });
-    if (b.app === 'hub') { if (b.a !== 'sl' && b.a !== 'std') return res.status(400).json({ error: 'Ungültig' }); b.app = b.a; } // über WexApps: zählt für die App, um die es geht
+    if (b.app === 'hub') { if (!['sl', 'std', 'ch', 'hub'].includes(b.a)) return res.status(400).json({ error: 'Ungültig' }); b.app = b.a; } // über WexApps: zählt für die App, um die es geht
     if (b.rid === 'open') { // App wurde geöffnet: offene Nachsende-Meldungen dieser Person in dieser App sind damit erledigt
       const og = Math.min(+b.g || Date.now(), Date.now() + 60000), q = await db.collection('pushResend').where('uid', '==', b.u).get();
       await Promise.all(q.docs.filter(x => { const v = x.data(); return v.app === b.app && !v.done; }).map(x => x.ref.update({ done: true, why: 'geöffnet', opened: og })));
@@ -814,18 +823,37 @@ exports.backupTokenEntfernen = onObjectMetadataUpdated(stOpt, ev => stripToken(e
 exports.backupTokenNeu = onObjectFinalized(stOpt, ev => stripToken(ev.data).catch(e => console.warn('token', ev.data && ev.data.name, e)));
 
 // 15. Test-Push an den Super-Admin (WexSuperAdmin → Online → Test-Push). Einstellungen in config/pushtest:
-//     { on, times: ['08:00', …], days: [1..7] (1 = Montag), apps: ['sl', 'std'], now: ms (Knopf „Jetzt senden“) }
+//     { on, times: ['08:00', …], days: [1..7] (1 = Montag), apps: ['sl', 'std', 'ch', 'hub'], now: ms (Knopf „Jetzt senden“) }
 //     Geplant: alle 15 Minuten prüfen, ob eine Uhrzeit fällig ist (Fenster 20 Min., jeder Termin nur einmal, Stand in pushState/testpush).
 //     „Nicht stören“ gilt nicht. Ergebnis im Server-Protokoll („test push …“) und im Protokoll (log, Typ system).
-const TP_APP = { sl: 'WexGetränke', std: 'WexStunden' };
+//     WexUmzug und die Admin-App haben keine eigenen Push-Geräte: ihre Meldungen laufen über Strichliste/WexApps.
+const TP_APP = { sl: 'WexGetränke', std: 'WexStunden', ch: 'We(x) Chat', hub: 'WexApps' };
+const TP_GO = { sl: 'admin', std: 'adm:cfg', ch: '@adm', hub: '' };
+const tpSend = (a, uids, p) => a === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo(uids, p) : null) : a === 'ch' ? chatPushTo(uids, p) : a === 'hub' ? hubPushTo(uids, p) : pushTo(uids, p);
+// Direkt an die in WexApps angemeldeten Geräte (appsPushTokens), unabhängig von der Weiterleitung – nur für Tests
+async function hubPushTo(uids, p) {
+  const st = { an: uids.length, gesendet: 0, ok: 0, fehler: [] }, exp = [];
+  for (const u of uids) {
+    const s = await db.collection('appsPushTokens').doc(u).get(), d = s.exists ? s.data() : {}, dead = [];
+    const toks = (d.tokens || []).filter(t => typeof t === 'string' && (!p.onlyKeys || p.onlyKeys.includes(dKey(t)))); if (!toks.length) continue;
+    const data = Object.assign({ a: 'hub', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
+    const res = await getMessaging().sendEachForMulticast({ tokens: toks, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
+    st.gesendet += toks.length; st.ok += res.successCount;
+    res.responses.forEach((r, k) => { const c = r.error && r.error.code; if (!c) { exp.push({ k: dKey(toks[k]), n: ((d.devs || {})[dKey(toks[k])] || {}).n || 'unbekanntes Gerät' }); return; }
+      st.fehler.push(c); if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') dead.push(toks[k]); });
+    if (dead.length) await hub.drop('appsPushTokens', u, dead);
+  }
+  if (p.rid) await rcptExpect('hub', p, exp);
+  return st;
+}
 // Geräte-Auswahl für Tests (config/pushtest.devs = ['sl_<Kürzel>', 'std_<Kürzel>', …]); leer = alle Geräte. Ergebnis: Kürzel-Liste je App oder undefined
-const devSel = (cfg, app) => { const l = Array.isArray(cfg && cfg.devs) ? cfg.devs.filter(x => typeof x === 'string') : []; return l.length ? l.filter(x => x.startsWith(app + '_')).map(x => x.slice(app.length + 1)) : undefined; };
+// WexApps-Geräte (hub_…) gelten für jede App, weil deren Pushes bei Weiterleitung dort ankommen (own: nur die eigenen Geräte der App)
+const devSel = (cfg, app, own) => { const l = Array.isArray(cfg && cfg.devs) ? cfg.devs.filter(x => typeof x === 'string') : []; return l.length ? l.filter(x => x.startsWith(app + '_') || (!own && x.startsWith('hub_'))).map(x => x.slice(x.indexOf('_') + 1)) : undefined; };
 async function sendTestPush(cfg, why) {
   const apps = (Array.isArray(cfg.apps) && cfg.apps.length ? cfg.apps : ['sl']).filter(a => TP_APP[a]), res = [];
   for (const a of apps) {
-    const fn = a === 'std' ? hooks.stdPushTo : pushTo;
     let st = null;
-    try { st = fn ? await fn(SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: a === 'std' ? 'adm:cfg' : 'admin', tag: 'testpush-' + a, noDnd: true, rid: newRid(), ts: Date.now(), kind: 'test', onlyKeys: devSel(cfg, a) }) : null; }
+    try { st = await tpSend(a, SUPER_UIDS, { title: '🔔 Test-Push', body: TP_APP[a] + ' · ' + why, go: TP_GO[a], tag: 'testpush-' + a, noDnd: true, rid: newRid(), ts: Date.now(), kind: 'test', onlyKeys: devSel(cfg, a) }); }
     catch (e) { st = { fehler: [String(e && e.code || e)] }; }
     console.log('test push', TP_APP[a], JSON.stringify(st || {}));
     res.push(TP_APP[a] + ': ' + (st && st.gesendet ? (st.ok || 0) + ' von ' + st.gesendet + ' Gerät(en) zugestellt' : 'kein Gerät angemeldet') + (st && st.fehler && st.fehler.length ? ' (' + st.fehler.length + ' veraltete Kennung(en) entfernt' + (st.alt && st.alt.length ? ': ' + st.alt.join('; ') : '') + ')' : ''));
@@ -853,20 +881,20 @@ exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *',
   await ref.set({ sent: sent.concat(todo.map(t => date + ' ' + t)).slice(-50) });
   await sendTestPush(c, 'geplant ' + todo.join(', ') + ' Uhr');
 });
-// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an jedes Gerät des Super-Admins (Strichliste und WexStunden).
+// Messung: solange config/pushtest.probe.on gilt, geht alle 5 Minuten ein Push an jedes Gerät des Super-Admins (Strichliste, WexStunden, We(x) Chat und WexApps).
 // Jedes Abo wird einzeln ausgewertet (probe.dev.<app>_<Kürzel> = { a App, n Gerät, t0 angemeldet, first, ok letzte Zustellung, cnt Anzahl, lost, why,
 // rg/rs letzte Empfangsquittung: angezeigt um / gesendet um }). Ein verlorenes Abo bleibt mit seinem Zeitpunkt in der Liste stehen.
 exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZone: 'Europe/Berlin' }, async () => {
   const ref = db.collection('config').doc('pushtest'), s = await ref.get(); if (!s.exists) return;
   const pr = s.data().probe; if (!pr || !pr.on) return;
   if (Date.now() > (pr.until || 0)) { await ref.update({ 'probe.on': false }).catch(() => {}); return; }
-  const dv = pr.dev || {}, up = {}, now = Date.now(), items = [], cols = [['sl', 'pushTokens'], ['std', 'stdPushTokens']];
+  const dv = pr.dev || {}, up = {}, now = Date.now(), items = [], cols = [['sl', 'pushTokens'], ['std', 'stdPushTokens'], ['ch', 'chatPushTokens'], ['hub', 'appsPushTokens']];
   const snaps = await Promise.all(cols.map(c => Promise.all(SUPER_UIDS.map(u => db.collection(c[1]).doc(u).get()))));
   cols.forEach(([a, col], ci) => snaps[ci].forEach(sn => { if (!sn.exists) return; const d = sn.data(), devs = d.devs || {};
     (d.tokens || []).forEach(tok => { const dk = dKey(tok), v = devs[dk] || {}; items.push({ a, col, uid: sn.id, tok, dk, k: a + '_' + dk, n: v.n || 'unbekanntes Gerät', t0: +v.t || 0 }); }); }));
   // war in der Messung, steht aber nicht mehr in der Liste (anderer Push hat die ungültige Kennung schon entfernt)
   Object.keys(dv).forEach(k => { if (!dv[k].lost && !items.some(i => i.k === k)) { up['probe.dev.' + k + '.lost'] = now; up['probe.dev.' + k + '.why'] = 'Kennung wurde vom Server entfernt'; } });
-  const lostBy = { sl: [], std: [] };
+  const lostBy = { sl: [], std: [], ch: [], hub: [] };
   if (items.length) {
     const hh = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
     const data = { title: '🔬 Messung', body: 'Push-Messung ' + hh + ' Uhr', go: 'admin', tag: 'probe', rid: 'probe', ts: String(now) };
@@ -874,7 +902,7 @@ exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZo
     for (let a = 0; a < items.length; a += 500) {
       const chunk = items.slice(a, a + 500);
       let res = null;
-      try { res = await getMessaging().sendEachForMulticast({ tokens: chunk.map(x => x.tok), data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }); }
+      try { res = await getMessaging().sendEach(chunk.map(x => ({ token: x.tok, data: Object.assign({ a: x.a }, data, x.a === 'ch' || x.a === 'hub' ? { go: TP_GO[x.a] } : {}), webpush: { headers: { Urgency: 'high', TTL: '86400' } } }))); }
       catch (e) { console.warn('probe send', e); continue; }
       res.responses.forEach((r, q) => {
         const it = chunk[q], c = r.error && r.error.code, p = 'probe.dev.' + it.k + '.';
@@ -894,6 +922,8 @@ exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZo
   if (Object.keys(up).length) await ref.update(up).catch(e => console.warn('probe log', e));
   if (lostBy.sl.length) await lossWarn('Strichliste', lostBy.sl);
   if (lostBy.std.length) await lossWarn('WexStunden', lostBy.std);
+  if (lostBy.ch.length) await lossWarn('We(x) Chat', lostBy.ch);
+  if (lostBy.hub.length) await lossWarn('WexApps', lostBy.hub);
 });
 // Simulierte Mitglieder-Nachricht (Knopf in WexSuperAdmin): geht denselben Weg wie eine echte Nachricht aus der Strichliste (pushSuper)
 // bzw. aus WexStunden, ohne einen Eintrag im Posteingang anzulegen. Ergebnis in config/pushtest.simres, Empfang unter rc.<rid>.
@@ -902,15 +932,16 @@ exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/
   if (!sm || !sm.t || sm.t === (b.sim || {}).t || Date.now() - sm.t > 5 * 60000) return;
   const rid = newRid(), ts = Date.now(), name = cut(sm.name || 'Test-Mitglied', 40);
   const kenn = rid.slice(-4).toUpperCase() + ' · ' + new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' });   // eindeutige Kennung, damit mehrere Test-Nachrichten unterscheidbar sind
-  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin:inbox', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
+  const org = SIM_ORG(sm.origin), src = { ch: ' (We(x) Chat)', um: ' (WexUmzug)', ap: ' (WexApps)' }[org] || '';   // Kontakt & Feedback aus diesen Apps geht denselben Weg wie aus der Strichliste, nur mit App-Name
+  const p = { title: 'Neue Nachricht von ' + name + src, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin:inbox', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
   let sl = null, sd = null;
-  const kSl = devSel(a, 'sl'), kStd = devSel(a, 'std');   // Geräte-Auswahl aus der Verwaltung
+  const kSl = devSel(a, 'sl'), kStd = devSel(a, 'std'), kOwn = devSel(a, 'std', true);   // Geräte-Auswahl aus der Verwaltung
   try {
     if (sm.origin === 'std') sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid, onlyKeys: kStd }));
     else if (sm.origin === 'both') { sl = await pushTo(SUPER_UIDS, Object.assign({}, p, { onlyKeys: kSl })); sd = await hooks.stdPushTo(SUPER_UIDS, Object.assign({}, p, { go: 'adm:msg', tag: 'std-msg-sim:' + rid, onlyKeys: kStd })); }   // beide Apps, jedes Gerät in jeder App (ohne Zusammenfassen gleicher Handys)
-    else { sl = await pushSuper(SUPER_UIDS, Object.assign({}, p, { onlyKeys: kSl, onlyKeysStd: kStd })); sd = sl && sl.std || null; }
+    else { sl = await pushSuper(SUPER_UIDS, Object.assign({}, p, { onlyKeys: kSl, onlyKeysStd: kOwn })); sd = sl && sl.std || null; }
   } catch (e) { console.warn('sim', e); }
-  await event.data.after.ref.update({ simres: { t: ts, rid, origin: sm.origin === 'std' ? 'std' : sm.origin === 'both' ? 'both' : 'sl', sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
+  await event.data.after.ref.update({ simres: { t: ts, rid, origin: org, sl: sl ? pst(sl) : null, std: sd ? pst(sd) : null } }).catch(e => console.warn('simres', e));
 });
 exports.pushTestJetzt = onDocumentWritten({ region: REGION, document: 'config/pushtest' }, async event => {
   const b = (event.data.before && event.data.before.data()) || {}, a = (event.data.after && event.data.after.data()) || {};

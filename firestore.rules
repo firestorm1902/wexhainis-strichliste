@@ -1196,11 +1196,13 @@ service cloud.firestore {
         && l.t == request.time && l.by == request.auth.uid
         && l.text is string && l.text.size() <= 140 && l.name is string && l.name.size() <= 40;
     }
+    // Super-Admin und Moderatoren kann man nicht blockieren
+    function chatUnblockable(u) { return u in superUids() || (exists(chatCfgP()) && u in get(chatCfgP()).data.get('admins', [])); }
     // Einzelchat: Hat mich die andere Person blockiert (chatState/{andere}.block.{ich})?
     function chatBlocked(cid) {
       let d = chatDoc(cid);
       let o = d.get('type', '') == 'dm' ? (d.members[0] == request.auth.uid ? d.members[1] : d.members[0]) : '';
-      return o != '' && exists(/databases/$(database)/documents/chatState/$(o))
+      return o != '' && !chatUnblockable(request.auth.uid) && exists(/databases/$(database)/documents/chatState/$(o))
         && request.auth.uid in get(/databases/$(database)/documents/chatState/$(o)).data.get('block', {});
     }
     function chatMsgOk(d) {
@@ -1358,6 +1360,7 @@ service cloud.firestore {
       allow read: if chatOn() && (resource.data.to == request.auth.uid || resource.data.by == request.auth.uid);
       allow create, update: if chatOn() && request.resource.data.keys().hasOnly(['by', 'to', 'at'])
         && request.resource.data.by == request.auth.uid && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && !chatUnblockable(request.resource.data.to)
         && id == request.auth.uid + '_' + request.resource.data.to && request.resource.data.at == request.time;
       allow delete: if signedIn() && id.matches(request.auth.uid + '_.+');
     }
@@ -1444,10 +1447,12 @@ service cloud.firestore {
         && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
         && request.resource.data.t is number
         && (!('devs' in request.resource.data) || (request.resource.data.devs is map && request.resource.data.devs.size() <= 8));
+      // Super-Admin darf einzelne Geräte aus der Liste einer Person entfernen
+      allow update: if isSuper() && request.resource.data.keys().hasOnly(['tokens', 't', 'devs']) && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8;
     }
-    // umzNo/{eid}_{uid}: aktiv abgesagt („Ich kann nicht“). Geht auch bei geschlossener Anmeldung, aber nur, wenn man nicht (mehr) angemeldet ist
+    // umzNo/{eid}_{uid}: aktiv abgesagt („Ich kann nicht“). Lesen dürfen nur Umzug-Admins und die Person selbst. Geht auch bei geschlossener Anmeldung, aber nur, wenn man nicht (mehr) angemeldet ist
     match /umzNo/{id} {
-      allow read: if isSuper() || umzActive();
+      allow read: if (umzActive() && resource.data.uid == request.auth.uid) || umzAdmin();
       allow create: if umzActive()
         && request.resource.data.keys().hasOnly(['eid', 'uid', 'name', 't'])
         && request.resource.data.uid == request.auth.uid

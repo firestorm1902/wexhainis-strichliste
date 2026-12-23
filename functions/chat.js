@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
-module.exports = ({ db, REGION, SUPER_UIDS, hub }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
   const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
@@ -69,12 +69,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub }) => {
   async function pushTo(uids, p) {
     if (!uids.length) return { an: 0, gesendet: 0, ok: 0 };
     const snaps0 = await Promise.all(uids.map(u => db.collection('chatPushTokens').doc(u).get()));
-    const { snaps, via } = p.noHub ? { snaps: snaps0, via: [] } : await hub.swap(snaps0, 'ch'), again = []; // weitergeleitete Mitglieder: nur WexApps
+    const { snaps, via } = p.noHub ? { snaps: snaps0, via: [] } : await hub.swap(snaps0, 'ch', p.onlyKeys), again = []; // weitergeleitete Mitglieder: nur WexApps
     const owner = {}, tokens = [];
-    snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t]) { owner[t] = s.id; tokens.push(t); } }); });
+    snaps.forEach(s => { if (!s.exists) return; (s.data().tokens || []).forEach(t => { if (typeof t === 'string' && !owner[t] && (!p.onlyKeys || p.onlyKeys.includes(dKey(t)))) { owner[t] = s.id; tokens.push(t); } }); });
     const st = { an: uids.length, gesendet: tokens.length, ok: 0, fehler: [] };
     if (!tokens.length) return st;
-    const data = { a: 'ch', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1';
+    const data = { a: 'ch', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'chat') }; if (p.silent) data.silent = '1'; if (p.rid) { data.rid = String(p.rid); data.ts = String(p.ts || Date.now()); }   // rid: Test-Push mit Empfangsquittung
+    const exp = [], labOf = (u, t) => { const s = snaps.find(x => x.id === u), d = s && s.exists ? (s.data().devs || {})[dKey(t)] : null; return (d && d.n) || 'unbekanntes Gerät'; };
     const k = p.dlv ? await key() : '';
     for (let i = 0; i < tokens.length; i += 500) {
       const chunk = tokens.slice(i, i + 500);
@@ -83,14 +84,15 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub }) => {
       st.ok += res.successCount;
       const dead = {};
       res.responses.forEach((r, k) => {
-        const c = r.error && r.error.code; if (!c) return; st.fehler.push(c);
+        const c = r.error && r.error.code; if (!c) { if (p.rid) exp.push({ k: dKey(chunk[k]), n: labOf(owner[chunk[k]], chunk[k]) }); return; } st.fehler.push(c);
         if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') (dead[owner[chunk[k]]] = dead[owner[chunk[k]]] || []).push(chunk[k]);
       });
       // ungültige Kennungen (Gerät abgemeldet, App gelöscht) entfernen
       await Promise.all(Object.keys(dead).map(u => hub.drop('chatPushTokens', u, dead[u])));
       again.push(...hub.lost(via, snaps, dead));
     }
-    if (again.length) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über We(x) Chat
+    if (p.rid && hooks.rcptExpect) await hooks.rcptExpect('ch', p, exp);
+    if (again.length && !p.onlyKeys) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über We(x) Chat
     return st;
   }
 
@@ -139,7 +141,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub }) => {
     if ((c.type === 'dm' || c.type === 'group') && !(c.members || []).includes(by)) return 'Nicht mehr Mitglied des Chats';
     if (c.type === 'chan' && !sup && c.grp !== 'all' && u.grp !== c.grp) return 'Nicht mehr in dieser Gruppe';
     if (c.type === 'ann' && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Nur Moderatoren schreiben in Ankündigungen';
-    if (c.type === 'dm') { const o = (c.members || []).find(x => x !== by), os = o ? await db.collection('chatState').doc(o).get() : null; if (os && os.exists && (os.data().block || {})[by]) return 'Zustellung nicht möglich'; }
+    if (c.type === 'dm') { const o = (c.members || []).find(x => x !== by), os = o ? await db.collection('chatState').doc(o).get() : null; if (os && os.exists && (os.data().block || {})[by] && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Zustellung nicht möglich'; }
     const name = cut((u && u.name) || 'Jemand', 40), text = String(x.text || '').slice(0, 4000);
     const ref = db.collection('chats').doc(cid).collection('msgs').doc(), b = db.batch();
     const m = { by, name, t: FieldValue.serverTimestamp(), kind: 'text', text };
