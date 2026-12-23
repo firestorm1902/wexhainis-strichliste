@@ -1501,7 +1501,6 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
     </section>
     <div class="note" id="msg" hidden></div>
     <div id="installNote" class="note install" hidden></div>
-    <div id="dsNote" class="note" hidden></div>
     <div id="busBox" hidden></div>
     <div id="askBox" hidden></div>
     <div id="last" hidden></div>
@@ -4765,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.157.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.158.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5045,10 +5044,9 @@ function startUserListeners() {
   unsub.cfgContact = F.onSnapshot(dref('config', 'contact'), snap => { pubCachePut('contact', snap.exists() ? snap.data() : null); S.contact = snap.exists() ? snap.data() : null; renderAll(); }, err => console.warn('contact', err));
   stop('cfgParty'); unsub.cfgParty = F.onSnapshot(dref('config', 'party'), snap => { S.party = snap.exists() ? snap.data() : null; renderParty(); if (S.isAdmin) renderAdmin(); }, err => console.warn('party', err));
   stop('cfgCats'); unsub.cfgCats = F.onSnapshot(dref('config', 'eggcats'), snap => { S.eggCats = snap.exists() ? (snap.data().c || {}) : {}; renderAdmin(); if (extraTab === 'album') renderExtra(); }, err => console.warn('eggcats', err));
-  stop('cfgPriv'); unsub.cfgPriv = F.onSnapshot(dref('config', 'privacy'), snap => { pubCachePut('privacy', snap.exists() ? snap.data() : null); S.privacy = snap.exists() ? snap.data() : null; renderDs(); renderAdmin(); }, err => console.warn('privacy', err));
   stop('cfgTexts'); unsub.cfgTexts = F.onSnapshot(dref('config', 'texts'), snap => (pubCachePut('texts', snap.exists() ? snap.data() : null), setTexts(snap.exists() ? (snap.data().t || {}) : {}, snap.exists() ? (snap.data().g || []) : [])), err => console.warn('texts', err));
   bcListen();
-  stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; if (!alDraft || !alDirty) alDraft = null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
+  stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgDemo'); unsub.cfgDemo = F.onSnapshot(dref('config', 'demo'), snap => { pubCachePut('demo', snap.exists() ? snap.data() : null); S.demoCfg = snap.exists() ? snap.data() : null; demoApply(); if (S.isSuper) renderAdmin(); }, err => console.warn('demo', err));
   stop('cfgGT'); unsub.cfgGT = F.onSnapshot(dref('config', 'gametexts'), snap => { S.gameTexts = snap.exists() ? snap.data() : {}; applyGameTexts(S.gameTexts); if (MN) miniRender(); }, err => console.warn('gametexts', err));
   stop('cfgGames'); unsub.cfgGames = F.onSnapshot(dref('config', 'games'), snap => { S.gamesOff = snap.exists() ? (snap.data().off || []) : []; if (MN) miniRender(); }, err => console.warn('games', err));
@@ -5512,7 +5510,7 @@ $('aBtn').addEventListener('click', async () => {
 let publicLoaded = 0;
 /* v2.15.0: Zwischenspeicher für die öffentlichen Einstellungen (Anmeldeseite) – wie ein Cache mit Ablaufzeit:
    gespeicherten Stand sofort zeigen, erst nach 6 Stunden neu vom Server lesen. Wer angemeldet ist, hält ihn über die Listener aktuell. */
-const PUB_KEY = 'strichliste_pubcfg', PUB_TTL = 6 * 3600e3, PUB_IDS = ['groups', 'contact', 'privacy', 'texts', 'applinks', 'demo'];
+const PUB_KEY = 'strichliste_pubcfg', PUB_TTL = 6 * 3600e3, PUB_IDS = ['groups', 'contact', 'texts', 'applinks', 'demo'];
 function pubCacheGet() { try { return JSON.parse(localStorage.getItem(PUB_KEY) || 'null'); } catch (e) { return null; } }
 function pubCachePut(id, data) { try { const c = pubCacheGet() || { t: 0, d: {} }; c.d[id] = data || null; localStorage.setItem(PUB_KEY, JSON.stringify(c)); } catch (e) {} }
 function pubApply(d) {
@@ -5520,7 +5518,7 @@ function pubApply(d) {
   if (d.texts) setTexts(d.texts.t || {}, d.texts.g || []);
   if (d.groups && Array.isArray(d.groups.list)) S.groups = d.groups.list;
   if (d.contact) S.contact = d.contact;
-  if (d.privacy) S.privacy = d.privacy;
+  
   if (d.demo !== undefined) { S.demoCfg = d.demo; demoApply(); }
   fillGrpSelect();
 }
@@ -5545,7 +5543,7 @@ function fillGrpSelect() {
   const sel = $('aGrp'), cur = sel.value;
   sel.innerHTML = '<option value="">keine / weiß ich nicht</option>' + groupsAll().map(g => '<option value="' + esc(g.id) + '"' + (cur === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
 }
-$('aDsOpen').addEventListener('click', e => { e.preventDefault(); loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); });
+$('aDsOpen').addEventListener('click', e => { e.preventDefault(); dsOpen(); });
 $('aForgot').addEventListener('click', async () => {
   const mail = $('aMail').value.trim();
   if (!mail) { toast('Bitte zuerst die E-Mail-Adresse eintragen'); $('aMail').focus(); return; }
@@ -6694,13 +6692,6 @@ function rulesEditor() {
   h += '<div class="row"><button class="b pri" data-act="erAdd">Neues Easter Egg</button><button class="b sm" data-act="erReset">Standard-Easter-Eggs zurückholen</button></div></section>';
   return h;
 }
-function groupsEditor() {
-  const L = groupsAll();
-  return '<section><h2>Gruppen (Narrenfiguren)</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Zuordnung der Personen unter „Personen“. Für Bestenliste und Gruppen-Easter-Eggs.</div>' +
-    L.map(g => '<div class="rw"><input data-gr="' + esc(g.id) + '" value="' + esc(g.name) + '" aria-label="Gruppenname" style="flex:1;padding:6px 8px"><small>' + Object.values(S.users).filter(u => u.grp === g.id && !goneSL(u)).length + ' Pers.</small><button class="b sm dng" data-act="grDel" data-id="' + esc(g.id) + '">Löschen</button></div>').join('') +
-    '<div class="row"><input id="grNew" placeholder="Neue Gruppe" style="flex:1"><button class="b sm" data-act="grAdd">Hinzufügen</button></div></section>';
-}
-function saveGroups(list) { S.groups = list; fire(F.setDoc(dref('config', 'groups'), { list, t: Date.now() }), 'Gruppen speichern'); renderAll(); }
 function saveRules(rules, removed) {
   S.eggRules = rules;
   if (removed) S.eggRemoved = removed;
@@ -6906,8 +6897,7 @@ const RESET_PARTS = [
   { k: 'stockmv', t: 'Lagerverlauf', d: 'alle Lagerbewegungen (Eingang, Entnahme, Inventur, pro Tag ab-/zurückgebucht)', cols: ['stockmv'] },
   { k: 'msgs', t: 'Korrekturanträge, Posteingang, Nachrichten', d: 'alle Anträge, der Posteingang und alle Nachrichten an Mitglieder mit Lesebestätigungen', cols: ['reqs', 'msgs', 'bcmsg', 'bcread'], cfg: ['broadcast'] },
   { k: 'eggs', t: 'Eigene Easter Eggs und Fasnets-Titel', d: 'selbst angelegte Easter Eggs, Kategorien, Titel und Bestenlisten-Einstellungen (zurück auf Standard)', cfg: ['eggs', 'eggcats', 'titles', 'best'] },
-  { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Kontakt, Datenschutz, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung, Links zu anderen Apps', cfg: ['texts', 'sections', 'contact', 'privacy', 'theme', 'undo', 'features', 'party', 'backup', 'applinks', 'gametexts'] },
-  { k: 'groups', t: 'Gruppen', d: 'alle Gruppen (die Personen bleiben, nur ohne Gruppe)', cfg: ['groups'] },
+  { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte/Überschriften, Farben, Rückgängig, Funktionen, Partymodus, Backup-Erinnerung (Kontakt, Datenschutz, Gruppen und App-Links gelten für alle Apps und bleiben)', cfg: ['texts', 'sections', 'theme', 'undo', 'features', 'party', 'backup', 'gametexts'] },
   { k: 'av', t: 'Profilbilder', d: 'alle Profilbilder', cols: ['avatars'] },
   { k: 'log', t: 'Historie', d: 'das ganze Protokoll aller Änderungen – danach steht nur noch ein Eintrag, dass zurückgesetzt wurde', cols: ['log'] }
 ];
@@ -7546,7 +7536,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kPw') { kontoSub = 'pw'; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kPwSave') { $('pwOld').value = $('pwOld2').value; $('pwNew').value = $('pwNew2a').value; $('pwNew2').value = $('pwNew2b').value; $('pwSave').click(); }
   if (a === 'kProfile') { acctPanel(true, true); window.scrollTo(0, 0); }
-  if (a === 'kPriv') { loadPublicCfg().then(() => { if (!$('modal').hidden) openModal(privacyHTML()); }); openModal(privacyHTML()); }
+  if (a === 'kPriv') { dsOpen(); }
   if (a === 'kHelp') $('helpBtn').click();
   if (a === 'kOut') $('logoutBtn').click();
   if (a === 'kEgg') $('eggPrefBtn').click();
@@ -7822,87 +7812,11 @@ $('helpBtn').addEventListener('click', () => {
 });
 
 /* ---------- Datenschutz ---------- */
-const PRIV_DEFAULT = { org: '1. Wexhainer Narrenzunft', keep: 'Buchungen bewahren wir auf, bis die Getränke der jeweiligen Saison abgerechnet und von der Kassenprüfung geprüft sind. Danach werden sie gelöscht. Dein Konto bleibt bestehen, bis du die Löschung beantragst oder nicht mehr Mitglied bist.', extra: '' };
-const privCfg = () => Object.assign({}, PRIV_DEFAULT, S.privacy || {});
-function featState() {
-  const L = FEATURES.filter(([f]) => f !== 'eggs').map(([f, label]) => { const m = ((S.features || {})[f] || {}).mode || 'none'; return label + ': ' + (m === 'all' ? 'für alle Mitglieder sichtbar' : m === 'list' ? 'nur für ausgewählte Personen' : m === 'admins' ? 'nur für Admins und Vorstand' : 'ausgeschaltet'); });
-  const e = ((S.features || {}).eggs || {}).mode || 'none';
-  L.push('Gemeinsame Hinweise (z. B. „Max hat das 10. Getränk der Gruppe gebucht“): ' + (e === 'none' ? 'ausgeschaltet' : 'eingeschaltet'));
-  return L;
-}
-function privacyHTML() {
-  const pc = privCfg(), c = S.contact || {}, me = S.user && S.meDoc;
-  const li = a => '<ul>' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-  let h = '<h2>Datenschutz</h2><p style="color:var(--mu);font-size:.86rem">Kurz und verständlich: was die Getränke-Strichliste über dich speichert und wer es sieht.</p>' +
-    '<h3 class="sub3">Wer ist verantwortlich?</h3><p>' + esc(pc.org) + (c.name ? '. Ansprechpartner: <b>' + esc(c.name) + '</b>' : '') + (c.tel ? ', Tel. ' + esc(c.tel) : '') + '.</p>' + contactHTML() +
-    '<h3 class="sub3">Was wird gespeichert?</h3>' + li([
-      '<b>Konto:</b> Vor- und Nachname, E-Mail-Adresse, Mitgliedsnummer, Datum der Registrierung, deine Gruppe (Narrenfigur). Dein Passwort sehen wir nicht – es liegt nur verschlüsselt bei Google Firebase.',
-      '<b>Jede Buchung:</b> welches Getränk, wann und an welchem Tag.',
-      '<b>Jugendschutz:</b> ob du unter 18 bist – nur wenn ein Admin das einträgt, damit für dich kein Alkohol gebucht werden kann.',
-      '<b>Freiwillig:</b> Profilbild und „Ich fahre heute“ (nur für den einen Tag).',
-      '<b>Bus-Check-in:</b> dass und wann du im Bus eingecheckt hast. Tippst du „Ich bin im Bus“, wird einmal dein Standort ermittelt und mit dem des Bus-Leiters verglichen (der teilt seinen Standort, solange der Check-in läuft). Die Standorte sehen nur Admins; sie werden gelöscht, wenn der Check-in beendet wird.',
-      '<b>Protokoll:</b> Änderungen an Konten, Buchungen und Einstellungen (wer, was, wann) – zur Nachvollziehbarkeit.',
-      '<b>Auf deinem Handy:</b> Anmeldung und Zwischenspeicher, damit die App offline funktioniert. Keine Werbe- oder Analyse-Cookies.']) +
-    '<h3 class="sub3">Wofür?</h3>' + li(['Abrechnung deiner Getränke', 'Abgleich, ob alles Mitgenommene gebucht wurde', 'Jugendschutz und die Fahrer-Erinnerung', 'Organisation der Ausflüge']) +
-    '<p>Rechtsgrundlage ist deine Mitgliedschaft im Verein und die Abrechnung der Getränke; für freiwillige Angaben (Profilbild, Fahrer-Modus) deine Einwilligung, die du jederzeit zurücknehmen kannst.</p>' +
-    '<h3 class="sub3">Wer sieht was?</h3>' + li([
-      '<b>Du:</b> alles über dich, unter „Mein Konto“ auch als Excel.',
-      '<b>Andere Mitglieder:</b> nichts von deinen Buchungen. Je nach Einstellung des Vereins höchstens Name, Profilbild und Gruppe bei gemeinsamen Hinweisen oder in einer Bestenliste.',
-      ]) +
-    '<h3 class="sub3">Wo liegen die Daten?</h3>' + li([
-      '<b>Google Firebase</b> (Datenbank und Anmeldung).',
-      '<b>GitHub Pages</b> stellt die App bereit; dabei wird wie bei jeder Webseite deine IP-Adresse verarbeitet.',
-      '<b>Google Fonts</b> liefert die Schriftarten; dabei wird deine IP-Adresse an Google übertragen.',
-      'Die Anbieter sitzen teils in den USA, daher können Daten dorthin übertragen werden.']) +
-    '<h3 class="sub3">Wie lange?</h3><p>' + esc(pc.keep) + '</p>' +
-    '<h3 class="sub3">Deine Rechte</h3><p>Du kannst Auskunft, Berichtigung und Löschung deiner Daten verlangen und freiwilligen Angaben widersprechen. Wende dich dazu an ' + esc(contactName(1)) + '. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>' +
-    (pc.extra ? '<p>' + esc(pc.extra).replace(/\n/g, '<br>') + '</p>' : '');
-  if (me) {
-    h += '<h3 class="sub3">Konto löschen</h3>' + (me.delreq
-      ? '<div class="note">Du hast am ' + new Date(me.delreq).toLocaleDateString('de-DE') + ' die Löschung beantragt. ' + esc(contactName()) + ' kümmert sich darum.</div>'
-      : wexOneAcct() ? '<p>Die Löschung beantragst du in WexApps auf der Startseite unter „Mein Konto“.</p><div class="row"><button class="b sm" data-wexacct="del">Mein Konto öffnen</button></div>'
-      : '<p>Mit dem Knopf beantragst du die Löschung deines Kontos und deiner Buchungen. Offene Beträge müssen vorher abgerechnet sein.</p><div class="row"><button class="b dng sm" id="delReqBtn">Löschung meines Kontos beantragen</button></div>') +
-      (dsConfirmed(me) ? '<p style="font-size:.8rem;color:var(--mu);margin-top:8px">Von dir bestätigt am ' + new Date(me.dsgvo).toLocaleDateString('de-DE') + '.</p>'
-        : '<div class="dsok"><button class="b pri" id="dsOkBtn">Gelesen und einverstanden</button></div>');
-  }
-  return h;
-}
-$('modalBody').addEventListener('click', async e => {
-  if (e.target.id === 'dsOkBtn') { confirmDs(); closeModal(); return; }
-  if (e.target.id === 'delReqBtn') {
-    if (!S.user || !await ask('Löschung deines Kontos und deiner Buchungen beantragen?')) return;
-    fire(F.updateDoc(dref('users', S.user.uid), { delreq: Date.now() }), 'Löschung beantragen');
-    logEv('person', 'beantragt die Löschung des eigenen Kontos');
-    S.meDoc = Object.assign({}, S.meDoc, { delreq: Date.now() }); toast('Löschung beantragt'); openModal(privacyHTML());
-  }
-});
-// Bestätigt? Gilt nur, wenn nach der aktuellen Fassung bestätigt wurde
-const privVer = () => (S.privacy && S.privacy.ver) || 0;
-const dsConfirmed = u => !!(u && u.dsgvo && u.dsgvo >= privVer());
-function confirmDs() {
-  const now = Date.now();
-  fire(F.updateDoc(dref('users', S.user.uid), { dsgvo: now }), 'Datenschutz bestätigen');
-  S.meDoc = Object.assign({}, S.meDoc, { dsgvo: now }); logEv('person', 'bestätigt den Datenschutzhinweis'); renderDs(); toast('Danke!');
-}
-let dsRemindShown = 0;
-// Datenschutzhinweis bestätigen (Hinweis; nach einer Erinnerung des Super-Admins als Fenster)
-function renderDs() {
-  const el = $('dsNote'); if (!el) return;
-  const show = !!(S.user && S.meDoc && S.me && !dsConfirmed(S.meDoc) && !S.meDoc.deleted && !S.meDoc.pending && !$('v-scan').hidden);
-  el.hidden = !show; if (!show) return;
-  const rem = S.meDoc.dsremind || 0;
-  if (rem > (S.meDoc.dsgvo || 0) && rem !== dsRemindShown && $('modal').hidden && !eggShowing) {
-    dsRemindShown = rem;
-    openModal('<div class="note" style="margin-bottom:10px"><b>Erinnerung von ' + esc((S.contact && S.contact.name) || 'dem Vorstand') + ':</b> Bitte lies den Datenschutzhinweis und bestätige ihn unten.</div>' + privacyHTML());
-  }
-  el.innerHTML = '<b>Datenschutz:</b> ' + (S.meDoc.dsgvo ? 'Der Hinweis wurde aktualisiert. Bitte lies ihn und bestätige erneut.' : 'Bitte lies kurz, was die App speichert und wer was sieht.') + '<div class="row" style="margin-top:6px"><button class="b sm" data-ds="read">Lesen</button><button class="b sm pri" data-ds="ok">Gelesen und einverstanden</button></div>';
-}
-$('dsNote').addEventListener('click', e => {
-  const b = e.target.closest('[data-ds]'); if (!b) return;
-  if (b.dataset.ds === 'read') openModal(privacyHTML());
-  if (b.dataset.ds === 'ok') confirmDs();
-});
-
+// Text, Bestätigung je App, eigene Daten und Löschantrag: gemeinsam für alle Wex-Apps (WexBase wexPrivacy). Verwaltung: WexSuperAdmin → Datenschutz
+let PV = null;
+function dsInit() { if (!PV && db && F && window.wexPrivacy) PV = wexPrivacy({ app: 'sl', F, db, user: () => S.user, me: () => S.meDoc, isSuper: () => S.isSuper, busy: () => !!eggShowing || !$('modal').hidden, log: t => logEv('person', t) }); return PV; }
+function dsOpen() { if (wexAcctGo('ds')) return; if (dsInit()) PV.open(); else toast('Noch keine Verbindung. Bitte gleich noch einmal versuchen.'); }
+function renderDs() { if (S.user ? S.meDoc && S.authReady : PV) dsInit() && PV.sync(); }
 // Buskosten der Person als Posten (wie ein Getränk mit eigenem Preis), im Zeitraum nach dem Datum des Tages
 function myBusItems(period) {
   const se = season(), B = (S.myBusC || []).map(x => ({ _bus: +x.amt || 0, p: '__bus', day: x.day, t: x.t, uid: x.uid }));
@@ -10541,7 +10455,7 @@ function renderAdmin() {
     const dr = Object.keys(S.users).filter(k => S.users[k].delreq && !goneSL(S.users[k]));
     if (dr.length) h += '<section><h2>Löschanträge (' + dr.length + ')</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Diese Personen möchten ihr Konto löschen lassen. Gelöscht werden Konten nur in <b>WexSuperAdmin</b> – vorher hier offene Beträge abrechnen.</div>' +
       dr.map(k => '<div class="rw"><span style="display:flex;align-items:center">' + avatarHTML(k, S.users[k].name, 30) + '</span><span>' + esc(S.users[k].name || '') + '<br><small>beantragt am ' + new Date(S.users[k].delreq).toLocaleDateString('de-DE') + '</small></span><small>in WexSuperAdmin löschen</small></div>').join('') + '</section>';
-    h += newRegsSection() + dsSection() + rightsSection();
+    h += newRegsSection() + rightsSection();
   }
   const pend = Object.keys(S.users).filter(k => S.users[k].pending === true && !goneSL(S.users[k]) && k !== S.user.uid);
   if (S.isSuper) h += inboxSection();
@@ -10705,7 +10619,7 @@ function renderAdmin() {
       '</section>';
   }
   if (permAny()) h = '<div class="note">🔒 Der Super-Admin hat für Getränke-Admins eingeschränkt: ' + esc(PERM_AREAS.filter(a => !adminCanA(a.k)).map(a => a.t + (permLevel('admin', a.k) === 'hide' ? ' (ausgeblendet)' : ' (nur ansehen)')).join(', ')) + '.</div>' + h;
-  if (S.isSuper) h += bcSection() + appLinksSection() + settingsSection() + seasonsEditor() + weeklyEditor() + groupsEditor() + titlesEditor() + rulesEditor().replace('</h2>', '</h2>' + soundPreviewHTML()) + historySection();
+  if (S.isSuper) h += bcSection() + settingsSection() + seasonsEditor() + weeklyEditor() + titlesEditor() + rulesEditor().replace('</h2>', '</h2>' + soundPreviewHTML()) + historySection();
   else if (S.isAdmin && partyAllowed()) h += '<section><h2>Partymodus</h2>' + partyAdmin() + '</section>';
   if (S.days.length) {
     const first = S.days.reduce((m, d) => d.date < m ? d.date : m, S.days[0].date), lastD = S.days.reduce((m, d) => d.date > m ? d.date : m, S.days[0].date);
@@ -10968,8 +10882,6 @@ function readOnly(el) {
     x.replaceWith(sp);
   });
 }
-// Super-Admin: wer hat den Datenschutzhinweis bestätigt?
-let dsFilter = 'open';
 /* ---------- Rechte-Übersicht (nur Super-Admin) ----------
    Was Mitglieder, Vorstand, Getränke-Admins und Super-Admin sehen und ändern dürfen – nach den Firestore-Regeln und der App.
    Dazu die aktuellen Einstellungen (ausgeblendete Bereiche, Freigaben, Partymodus). Stand: v2.13.0. */
@@ -11007,7 +10919,7 @@ const RIGHTS = [
     ['Für die Strichliste sperren, entfernen, wiederherstellen; Passwort-Mail', '-', '-', '-', 'w', 'Sperre für alle Apps nur in WexSuperAdmin'],
     ['Profilbild anderer entfernen', 'own', '-', 'w', 'w', 'Mitglieder: eigenes Bild setzen und löschen', 'people'],
     ['Online-Status und „zuletzt aktiv“ sehen', '-', '-', 'r', 'r', ''],
-    ['Neu registriert, Löschanträge, Datenschutz-Bestätigungen (und erinnern)', '-', '-', '-', 'w', ''],
+    ['Neu registriert, Löschanträge', '-', '-', '-', 'w', ''],
     ['Datenauskunft (ZIP mit allen Daten einer Person)', '-', '-', '-', 'w', ''],
     ['TooDruck-Modus anderer sehen und beenden', '-', '-', '-', 'w', 'mit zweimaliger Passworteingabe']]],
   ['Auswertung', [
@@ -11023,7 +10935,7 @@ const RIGHTS = [
     ['Kontakt & Feedback senden', 'own', 'own', 'own', 'own', ''],
     ['Posteingang lesen und beantworten', '-', '-', '-', 'w', '']]],
   ['Einstellungen und System', [
-    ['Einstellungen, Easter-Egg-Regeln, Gruppen, Fasnets-Titel, Texte, Datenschutztext, Links zu Apps', '-', '-', '-', 'w', ''],
+    ['Einstellungen, Easter-Egg-Regeln, Fasnets-Titel, Texte (Kontakt, Datenschutz, Gruppen, App-Links: in WexSuperAdmin)', '-', '-', '-', 'w', ''],
     ['Easter Eggs für alle an/aus, Zähler neu berechnen', '-', '-', '-', 'w', ''],
     ['Partymodus starten und beenden', '-', '-', 'opt', 'w', 'Admins nur, wenn erlaubt'],
     ['Backup speichern', '-', '-', 'w', 'w', 'vollständig nur beim Super-Admin'],
@@ -11088,53 +11000,6 @@ function rightsSection() {
   h += '<div style="font-size:.8rem;color:var(--mu);margin-top:8px">Gesperrte Personen (Strichliste oder alle Apps) und noch nicht freigeschaltete dürfen nichts buchen. Im TooDruck-Modus ist der Admin-Bereich für die Person nur zum Ansehen (Sperre in der App). Stundentracker-Rechte (Stunden-Admin) stehen in der Stundentracker-App.</div></section>';
   return h;
 }
-function dsSection() {
-  const L = Object.keys(S.users).map(uid => Object.assign({ uid }, S.users[uid])).filter(u => !goneSL(u) && !u.pending).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
-  if (!L.length) return '';
-  const ok = L.filter(dsConfirmed), open = L.filter(u => !dsConfirmed(u)), show = dsFilter === 'open' ? open : L;
-  const d = t => new Date(t).toLocaleDateString('de-DE');
-  const st = u => dsConfirmed(u) ? '<span class="tag act">bestätigt ' + d(u.dsgvo) + '</span>' : '<span class="tag" style="color:var(--amb)">offen</span>' + (u.dsremind ? '<br><small>erinnert ' + d(u.dsremind) + '</small>' : '');
-  return '<section><h2>Datenschutz-Bestätigungen (' + ok.length + ' von ' + L.length + ')</h2>' +
-    '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Wer den Datenschutzhinweis gelesen und bestätigt hat. „Erinnern“ zeigt den Hinweis beim nächsten Öffnen der App als Fenster mit Bestätigen-Knopf.' + (privVer() ? ' Aktuelle Fassung vom ' + d(privVer()) + '.' : '') + '</div>' +
-    '<div class="bar" style="height:8px;margin-bottom:8px"><i style="width:' + Math.round(ok.length / L.length * 100) + '%;background:var(--pet)"></i></div>' +
-    '<div class="mode" style="display:inline-flex;margin-bottom:6px"><button data-dsf="open" class="' + (dsFilter === 'open' ? 'on' : '') + '">Offen (' + open.length + ')</button><button data-dsf="all" class="' + (dsFilter === 'all' ? 'on' : '') + '">Alle (' + L.length + ')</button></div>' +
-    (show.length ? show.map(u => '<div class="rw"><span style="display:flex;align-items:center">' + avatarHTML(u.uid, u.name, 30) + '</span><span>' + esc(u.name || '') + '<br><small>' + esc(u.email || '') + '</small></span><span style="text-align:right">' + st(u) + '</span>' +
-      (!dsConfirmed(u) && u.uid !== S.user.uid ? '<button class="b sm" data-dsr="' + u.uid + '">Erinnern</button>' : '<span></span>') + '</div>').join('') : '<div class="empty">Alle haben bestätigt. 👍</div>') +
-    (open.length ? '<div class="row"><button class="b sm pri" data-dsr="*">Alle Offenen in der App erinnern</button>' +
-      (open.some(u => u.email) ? '<button class="b sm" data-dsmail="1">E-Mail an alle Offenen</button>' : '') + '<button class="b sm" data-dsshare="1">Text für WhatsApp-Gruppe</button></div>' : '') +
-    '<div class="row"><button class="b sm dng" data-dsver="1">Neue Fassung: alle erneut bestätigen lassen</button></div></section>';
-}
-const dsReminderText = () => 'Hallo! Bitte öffnet kurz die Wexhainis Getränke-Strichliste, lest den Datenschutzhinweis (unten auf der Seite „Datenschutz“) und tippt auf „Gelesen und einverstanden“. Danke!\n' + location.origin + location.pathname.replace(/index\.html$/, '') + '\n– ' + contactName();
-$('adminBody').addEventListener('click', async e => {
-  if (!S.isSuper) return;
-  const f = e.target.closest('[data-dsf]'); if (f) { dsFilter = f.dataset.dsf; renderAdmin(); return; }
-  const r = e.target.closest('[data-dsr]');
-  if (r) {
-    const ids = r.dataset.dsr === '*' ? Object.keys(S.users).filter(k => { const u = S.users[k]; return !goneSL(u) && !u.pending && !dsConfirmed(u) && k !== S.user.uid; }) : [r.dataset.dsr];
-    if (!ids.length) return;
-    if (ids.length > 1 && !await ask(ids.length + ' Personen beim nächsten Öffnen der App erinnern?')) return;
-    const t = Date.now();
-    ids.forEach(k => fire(F.updateDoc(dref('users', k), { dsremind: t }), 'Erinnerung'));
-    logEv('person', 'erinnert an den Datenschutzhinweis: ' + ids.map(uname).join(', ').slice(0, 200));
-    toast(ids.length === 1 ? uname(ids[0]) + ' wird erinnert' : ids.length + ' Personen werden erinnert'); return;
-  }
-  if (e.target.closest('[data-dsmail]')) {
-    const mails = Object.values(S.users).filter(u => !goneSL(u) && !u.pending && !dsConfirmed(u) && u.email).map(u => u.email);
-    location.href = 'mailto:?bcc=' + encodeURIComponent(mails.join(',')) + '&subject=' + encodeURIComponent('Bitte Datenschutzhinweis der Getränke-Strichliste bestätigen') + '&body=' + encodeURIComponent(dsReminderText());
-    return;
-  }
-  if (e.target.closest('[data-dsshare]')) {
-    const t = dsReminderText();
-    try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
-    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); return;
-  }
-  if (e.target.closest('[data-dsver]')) {
-    if (!await ask('Den Datenschutzhinweis als neue Fassung markieren? Dann müssen ALLE ihn erneut bestätigen (auch du).')) return;
-    const pv = Object.assign({}, privCfg(), { ver: Date.now(), t: Date.now() });
-    S.privacy = pv; fire(F.setDoc(dref('config', 'privacy'), pv), 'Neue Fassung'); logEv('system', 'markiert den Datenschutzhinweis als neue Fassung – alle müssen erneut bestätigen'); toast('Alle werden beim nächsten Öffnen gebeten, erneut zu bestätigen'); renderAll();
-  }
-});
-
 // Super-Admin: neu registrierte Mitglieder
 function newRegsSection() {
   let seen = 0; try { seen = +localStorage.getItem('strichliste_regseen') || 0; } catch (e) {}
@@ -11185,18 +11050,7 @@ function settingsSection() {
   gTd += tdCfgHTML();
   gDemo += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Welche Übungen dürfen Mitglieder und Admins starten? Ausgeschaltete sieht nur der Super-Admin.</div>' +
     DEMO_TRACKS.map(t => '<label class="chk" style="margin-bottom:4px"><input type="checkbox" data-demotr="' + t[0] + '"' + (demoOff().includes(t[0]) ? '' : ' checked') + '> ' + t[1] + ' ' + t[2] + '</label>').join('');
-  gCt += '<h3 class="sub3">Kontakt</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei „Konto wartet auf Freischaltung“, „gesperrt“, „keine Rechte“ und in der Hilfe.</div>' +
-    '<div class="grid2"><label class="f full">Name<input id="ctName" value="' + esc(c.name || S.me || '') + '"></label>' +
-    '<div class="f" style="font-size:.82rem;color:var(--mu);align-self:end">Mitglieder schreiben dir über den Posteingang in der App.</div>' +
-    '<label class="f">Telefon<input id="ctTel" value="' + esc(c.tel || '') + '" placeholder="0171 1234567" inputmode="tel"></label>' +
-    '<label class="f full">Weiterleitung, wenn Mitglieder 5× auf den Titel tippen (leer = nichts passiert)<input id="ctNoAdmin" value="' + esc(c.noAdmin || '') + '" placeholder="https://wexhainer.de/" inputmode="url" autocapitalize="off"></label>' +
-    '<div class="full"><button class="b pri sm" data-set="contactSave">Kontakt speichern</button></div></div>';
-  const pv = privCfg();
-  gCt += '<h3 class="sub3">Datenschutzhinweis</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Steht bei der Registrierung und unten auf jeder Seite. Bitte vom Vorstand bzw. Datenschutz-Verantwortlichen prüfen lassen. <button class="linkbtn" data-set="privacyShow">Vorschau</button></div>' +
-    '<div class="grid2"><label class="f full">Verantwortlicher Verein<input id="pvOrg" value="' + esc(pv.org) + '"></label>' +
-    '<label class="f full">Wie lange werden Daten aufbewahrt?<textarea id="pvKeep" rows="3" class="ta">' + esc(pv.keep) + '</textarea></label>' +
-    '<label class="f full">Zusätzlicher Text (optional)<textarea id="pvExtra" rows="2" class="ta">' + esc(pv.extra) + '</textarea></label>' +
-    '<div class="full"><button class="b pri sm" data-set="privacySave">Datenschutz speichern</button></div></div>';
+  gCt += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:8px">Gilt für alle Apps und wird deshalb an einer Stelle in WexSuperAdmin gepflegt.</div><div class="row"><button type="button" class="b" data-wexadm="verein">Kontakt, Gruppen und App-Links</button><button type="button" class="b" data-wexadm="priv">Datenschutz und Bestätigungen</button></div>';
   const gParty = partyAdmin();
   const uc = undoCfg();
   gUndo += '<h3 class="sub3">Rückgängig nach dem Buchen</h3><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Nach jeder Buchung erscheint kurz „Rückgängig“. Jedes Zurücknehmen wird mit Person, Getränk und Uhrzeit gemerkt; fehlt beim Abgleich etwas, zeigt die App es dort an. Ohne Rückgängig bleibt nur „Korrektur beantragen“.</div>' +
@@ -11240,23 +11094,12 @@ function settingsSection() {
     grp('book', 'beer', 'Buchen & TooDruck', 'Rückgängig ' + (uc2.on ? uc2.secs + ' Sek.' : 'aus') + ' · TooDruck sperrt ' + tdLocks().length + ' Bereiche', gUndo + gTd) +
     grp('look', 'moon', 'Nachtmodus & Party', 'Dunkel ' + tc2.from + '–' + tc2.to + ' Uhr' + (tc2.force ? ' (erzwungen)' : '') + ' · Party ' + (partyAllowed() ? (partyOn() ? 'läuft' : 'erlaubt') : 'aus'), gLook + gParty) +
     grp('demo', 'cap', 'Übungsmodus', dOn + ' von ' + DEMO_TRACKS.length + ' Übungen freigegeben', gDemo) +
-    grp('ct', 'contact', 'Kontakt & Datenschutz', (c.name || S.me || 'kein Name') + (c.tel ? ' · ' + c.tel : ' · keine Telefonnummer'), gCt) +
+    grp('ct', 'contact', 'Verein, Kontakt & Datenschutz', 'In WexSuperAdmin, gilt für alle Apps', gCt) +
     '</div>';
   return h + '</section>';
 }
 $('adminBody').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b || !S.isSuper || /^party/.test(b.dataset.set)) return;
-  if (b.dataset.set === 'contactSave') {
-    const na = $('ctNoAdmin').value.trim().slice(0, 300);
-    if (na && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(na)) { toast('Weiterleitung: bitte einen Link mit https:// eintragen'); return; }
-    const c = { name: $('ctName').value.trim().slice(0, 40), tel: $('ctTel').value.trim().slice(0, 30), noAdmin: na, t: Date.now() };
-    S.contact = c; fire(F.setDoc(dref('config', 'contact'), c), 'Kontakt speichern'); logEv('system', 'ändert den Kontakt: ' + c.name); toast('Kontakt gespeichert'); renderAll();
-  }
-  if (b.dataset.set === 'privacySave') {
-    const pv = { ver: privVer() || 0, org: $('pvOrg').value.trim().slice(0, 120) || PRIV_DEFAULT.org, keep: $('pvKeep').value.trim().slice(0, 800) || PRIV_DEFAULT.keep, extra: $('pvExtra').value.trim().slice(0, 1500), t: Date.now() };
-    S.privacy = pv; fire(F.setDoc(dref('config', 'privacy'), pv), 'Datenschutz speichern'); logEv('system', 'ändert den Datenschutzhinweis'); toast('Datenschutzhinweis gespeichert');
-  }
-  if (b.dataset.set === 'privacyShow') openModal(privacyHTML());
   if (b.dataset.set === 'forceUpd' && S.isSuper) {
     ask('Alle Handys auf v' + APP_VERSION + ' aktualisieren? Handys mit älterer Version laden neu, sobald dort gerade niemand etwas macht.', { title: 'App-Update an alle', ok: 'Aktualisieren' }).then(ok => {
       if (!ok) return;
@@ -14618,7 +14461,7 @@ $('modalBody').addEventListener('click', e => {
 });
 /* Suche im Admin-Bereich: springt zum Bereich, Getränk, zur Person oder zum Tag */
 let admQ = '', admQFocus = false;
-const ADM_WORDS = { verbrauch: 'Firebase-Verbrauch', limit: 'Firebase-Verbrauch', firebase: 'Firebase-Verbrauch', links: 'Links zu anderen Apps', stundentracker: 'Links zu anderen Apps', 'apps': 'Links zu anderen Apps', rundnachricht: 'Nachricht an alle', broadcast: 'Nachricht an alle', ankündigung: 'Nachricht an alle', backup: 'Daten', sichern: 'Daten', csv: 'Daten', import: 'Daten', excel: 'Excel-Auswertung', auswertung: 'Excel-Auswertung', packliste: 'Mitnehmen und zurückzählen', einladen: 'Mitnehmen und zurückzählen', zählen: 'Mitnehmen und zurückzählen', bus: 'Bus-Check-in', check: 'Bus-Check-in', anwesen: 'Anwesenheit', lager: 'Lager', inventur: 'Lager', nachkaufen: 'Lager', mindest: 'Getränke', barcode: 'Getränke', preis: 'Getränke', rückgängig: 'Einstellungen', nachtmodus: 'Einstellungen', texte: 'Einstellungen', party: 'Partymodus', titel: 'Fasnets-Titel', egg: 'Easter Eggs verwalten', gruppe: 'Gruppen', sperr: 'Personen', u18: 'Personen', jugend: 'Personen', antrag: 'Korrekturanträge', nachricht: 'Posteingang', rückfrage: 'Abgleich', fehlt: 'Zu wenig gebucht', nachtragen: 'Buchung nachtragen', historie: 'Historie', protokoll: 'Historie' };
+const ADM_WORDS = { verbrauch: 'Firebase-Verbrauch', limit: 'Firebase-Verbrauch', firebase: 'Firebase-Verbrauch', links: 'Einstellungen', kontakt: 'Einstellungen', datenschutz: 'Einstellungen', rundnachricht: 'Nachricht an alle', broadcast: 'Nachricht an alle', ankündigung: 'Nachricht an alle', backup: 'Daten', sichern: 'Daten', csv: 'Daten', import: 'Daten', excel: 'Excel-Auswertung', auswertung: 'Excel-Auswertung', packliste: 'Mitnehmen und zurückzählen', einladen: 'Mitnehmen und zurückzählen', zählen: 'Mitnehmen und zurückzählen', bus: 'Bus-Check-in', check: 'Bus-Check-in', anwesen: 'Anwesenheit', lager: 'Lager', inventur: 'Lager', nachkaufen: 'Lager', mindest: 'Getränke', barcode: 'Getränke', preis: 'Getränke', rückgängig: 'Einstellungen', nachtmodus: 'Einstellungen', texte: 'Einstellungen', party: 'Partymodus', titel: 'Fasnets-Titel', egg: 'Easter Eggs verwalten', gruppe: 'Einstellungen', sperr: 'Personen', u18: 'Personen', jugend: 'Personen', antrag: 'Korrekturanträge', nachricht: 'Posteingang', rückfrage: 'Abgleich', fehlt: 'Zu wenig gebucht', nachtragen: 'Buchung nachtragen', historie: 'Historie', protokoll: 'Historie' };
 function admFindFill() {
   const box = $('admQRes'); if (!box) return;
   const q = normName(admQ.trim()); if (q.length < 2) { box.innerHTML = ''; return; }
@@ -15132,7 +14975,6 @@ adminBody.addEventListener('change', async e => {
   if (t.dataset.pack && day) { fire(F.updateDoc(dref('days', day.id), { ['packed.' + t.dataset.pack]: t.checked ? true : F.deleteField() }), 'Packliste'); day.packed = Object.assign({}, day.packed || {}, { [t.dataset.pack]: t.checked }); if (!t.checked) delete day.packed[t.dataset.pack]; renderAdmin(); return; }
   if (t.dataset.u18) { const pid = t.dataset.u18, pr = P(pid); if (pr) pr.u18 = t.checked; fire(F.updateDoc(dref('products', pid), { u18: t.checked }), 'Jugendschutz'); logEv('getraenk', pname(pid) + ': für Jugendliche ' + (t.checked ? 'gesperrt' : 'freigegeben')); toast(pname(pid) + (t.checked ? ': für U18 gesperrt' : ': für U18 freigegeben')); renderAdmin(); return; }
   if (t.dataset.minor) { const uid = t.dataset.minor; fire(F.updateDoc(dref('users', uid), { minor: t.checked }), 'Jugendschutz'); logEv('person', uname(uid) + ': ' + (t.checked ? 'als minderjährig markiert' : 'nicht mehr minderjährig')); toast(uname(uid) + (t.checked ? ': Jugendschutz an' : ': Jugendschutz aus')); return; }
-  if (t.dataset.gr) { const id = t.dataset.gr, name = t.value.trim().slice(0, 40); if (!name) { renderAdmin(); return; } saveGroups(groupsAll().map(g => g.id === id ? { id, name } : g)); logEv('person', 'benennt Gruppe um: ' + name); return; }
   if (t.id === 'xlFrom' || t.id === 'xlTo') { if (t.value) { if (t.id === 'xlFrom') xlFrom = t.value; else xlTo = t.value; } return; }
   if (t.id === 'logDate') { logDate = t.value || todayISO(); S.logScans = null; renderAdmin(); return; }
   if (t.id === 'logScans') { logWithScans = t.checked; S.logScans = null; renderAdmin(); return; }
@@ -15562,15 +15404,6 @@ adminBody.addEventListener('click', async e => {
     const u = S.users[id]; if (!u || !await ask('Anmeldung von „' + u.name + '“ (' + (u.email || '') + ') für die Strichliste ablehnen? Das Konto selbst bleibt bestehen (löschen nur in WexSuperAdmin).')) return;
     fire(F.updateDoc(dref('users', id), { slGone: true, slBlock: true }), 'Ablehnen'); toast('Anmeldung für die Strichliste abgelehnt'); logEv('person', 'lehnt die Anmeldung von ' + u.name + ' ab');
   }
-  else if (a === 'grAdd') {
-    const name = ($('grNew').value || '').trim().slice(0, 40); if (!name) { toast('Bitte einen Namen eingeben'); return; }
-    saveGroups(groupsAll().concat([{ id: 'g' + Date.now().toString(36), name }])); logEv('person', 'legt Gruppe „' + name + '“ an');
-  }
-  else if (a === 'grDel') {
-    const g = groupsAll().find(x => x.id === id); if (!g || !await ask('Gruppe „' + g.name + '“ löschen? Zugeordnete Personen haben danach keine Gruppe mehr.')) return;
-    saveGroups(groupsAll().filter(x => x.id !== id)); logEv('person', 'löscht Gruppe „' + g.name + '“');
-    Object.keys(S.users).filter(k => S.users[k].grp === id).forEach(k => fire(F.updateDoc(dref('users', k), { grp: F.deleteField() }), 'Gruppe'));
-  }
   else if (a === 'erTest') {
     const r = allRules().find(x => x.id === id); if (!r) return;
     const v = r.kind === 'schnaps' ? 11 : r.kind === 'after' ? r.n2 : r.n || 1, tx = pickText(r, v);
@@ -15747,7 +15580,7 @@ function renderVersion() {
   const nr = typeof unreadReplies === 'function' ? unreadReplies() : 0;
   const vt = 'Version v' + APP_VERSION, clNew = clVisible() && clSeen() !== APP_VERSION;
   $('ver').innerHTML = (S.user && S.meDoc ? '<button class="b fbbtn" data-msg="' + (nr ? 'mine' : 'new') + '">💬 Kontakt & Feedback' + (nr ? ' <b class="nbadge">' + nr + ' neu</b>' : '') + '<small>Frage, Fehler oder Idee? Schreib uns.</small></button>' : '') + '<div>' + (clVisible() ? '<button class="linkbtn" id="verBtn" title="Versionsverlauf">' + esc(vt) + (clNew ? ' <b class="nbadge">neu</b>' : '') + '</button>' : esc(vt)) + esc(txt) + ' · <button class="linkbtn" id="dsLink">Datenschutz</button></div>';
-  $('dsLink').onclick = () => openModal(privacyHTML());
+  $('dsLink').onclick = () => dsOpen();
   if ($('verBtn')) $('verBtn').onclick = openChangelog;
 }
 /* ---------- Nachrichten vom Super-Admin: an alle, an Admins und Vorstand oder an einzelne Mitglieder ----------
@@ -15908,8 +15741,6 @@ async function bcSend() {
 /* ---------- Links zu anderen Apps (Super-Admin legt fest; auf der Anmeldeseite und/oder der Startseite) ----------
    config/applinks = { login: bool, home: bool, title, items: [{ name, desc, url, img, soon }] }  – soon: „Coming soon“, nicht antippbar, Link optional  – img: kleines Bild als data-URL oder https-Link.
    Vor der Anmeldung lesbar (Regeln: config 'applinks' öffentlich), ändern nur der Super-Admin. */
-const AL_PRESETS = [{ name: 'WexGetränke', desc: 'Getränke per Scan buchen', url: 'https://firestorm1902.github.io/wexhainis-strichliste/', img: 'https://firestorm1902.github.io/wexhainis-strichliste/icons/icon-192.png' }, { name: 'WexStunden', desc: 'Arbeitsstunden für den Verein erfassen', url: 'https://firestorm1902.github.io/wexhainis-stundentracker/', img: 'https://firestorm1902.github.io/wexhainis-stundentracker/icon-192.png' }];
-let alDraft = null, alDirty = false;
 const alCfg = () => Object.assign({ login: true, home: true, title: 'Weitere Apps vom Verein', items: [] }, S.appLinks || {});
 const alOkUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ''));
 // Link auf diese App selbst wird nicht angezeigt (die Liste ist gemeinsam mit WexStunden)
@@ -15932,82 +15763,8 @@ function renderAppLinks() {
   const html = appLinksHTML(c);
   const noauth = configured && S.authReady && !S.user;
   a.hidden = !(noauth && c.login && html); if (!a.hidden && a.innerHTML !== html) a.innerHTML = html;
-  m.hidden = !(S.user && c.home && html); if (!m.hidden && m.innerHTML !== html) m.innerHTML = html;
+  m.hidden = !(S.user && c.home && html) || window.wexOneAcct();   // in WexApps: Wechseln über die Leiste if (!m.hidden && m.innerHTML !== html) m.innerHTML = html;
 }
-async function alImage(file) { // quadratisch zuschneiden, 192 px, PNG (Transparenz) oder JPEG, möglichst klein
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden')); i.src = url; });
-    const w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h), N = 192;
-    const cv = document.createElement('canvas'); cv.width = cv.height = N;
-    cv.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, N, N);
-    let data = cv.toDataURL('image/png');
-    { const w = cv.toDataURL('image/webp', .85); if (w.startsWith('data:image/webp') && w.length < data.length) data = w; } // WebP behält Transparenz und ist meist viel kleiner
-    if (data.length > 60000) { const c2 = document.createElement('canvas'); c2.width = c2.height = N; const x = c2.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.drawImage(cv, 0, 0); let q = .85; data = c2.toDataURL('image/jpeg', q); while (data.length > 60000 && q > .4) { q -= .1; data = c2.toDataURL('image/jpeg', q); } }
-    return data;
-  } finally { URL.revokeObjectURL(url); }
-}
-function appLinksSection() {
-  if (!alDraft) { alDraft = JSON.parse(JSON.stringify(alCfg())); alDirty = false; }
-  const d = alDraft;
-  let h = '<section><h2>Links zu anderen Apps</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Kacheln mit Bild, die zu anderen Apps führen (z. B. WexStunden). Antippen öffnet die App in einem neuen Fenster.</div>' +
-    '<label class="chk"><input type="checkbox" id="alLogin"' + (d.login ? ' checked' : '') + '> auf der Anmeldeseite zeigen (auch für noch nicht Angemeldete)</label>' +
-    '<label class="chk"><input type="checkbox" id="alHome"' + (d.home ? ' checked' : '') + '> nach dem Anmelden unten auf der Startseite zeigen</label>' +
-    '<label class="f" style="margin-top:6px">Überschrift<input id="alTitle" maxlength="40" value="' + esc(d.title || '') + '"></label>';
-  h += (d.items || []).map((x, i) => '<div class="aledit" data-ali="' + i + '"><div class="alprev">' + alIcon(x, 56) + '<div class="row" style="margin:0;flex-direction:column;gap:4px"><button class="b sm" data-al="img">🖼 Bild …</button>' + (x.img ? '<button class="b sm" data-al="noimg">Bild weg</button>' : '') + '</div></div>' +
-    '<div class="grid2" style="flex:1"><label class="f">Name<input data-alf="name" maxlength="30" value="' + esc(x.name || '') + '"></label><label class="f">Kurzbeschreibung<input data-alf="desc" maxlength="60" value="' + esc(x.desc || '') + '"></label>' +
-    '<label class="f full">Link (https://…)<input data-alf="url" inputmode="url" autocapitalize="off" value="' + esc(x.url || '') + '"' + (x.url && !alOkUrl(x.url) ? ' style="border-color:var(--pen)"' : '') + '></label>' +
-    '<label class="chk full" style="margin:0"><input type="checkbox" data-alsoon' + (x.soon ? ' checked' : '') + '> Coming soon (noch nicht antippbar, Link optional)</label>' +
-    (alIsSelf(x.url) ? '<div class="full" style="font-size:.78rem;color:var(--mu)">Das ist diese App – hier wird der Link ausgeblendet, in WexStunden aber angezeigt.</div>' : '') +
-    '<div class="full row" style="margin-top:0"><button class="b sm" data-al="up"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">↑</button><button class="b sm" data-al="down"' + (i < d.items.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">↓</button><button class="b sm dng" data-al="del">Entfernen</button></div></div></div>').join('');
-  const missing = AL_PRESETS.filter(p => !(d.items || []).some(x => x.url === p.url));
-  h += '<div class="row"><button class="b sm" data-al="add">+ App hinzufügen</button>' + missing.map((p, i) => '<button class="b sm" data-al="preset" data-alp="' + i + '">+ ' + esc(p.name) + '</button>').join('') + '</div>';
-  h += '<div id="alPv">' + alPvHTML(d) + '</div>';
-  h += '<div class="row"><button class="b pri" data-al="save"' + (alDirty ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button>' + (alDirty ? '<button class="b" data-al="reset">Verwerfen</button>' : '') + '</div><input type="file" id="alFile" accept="image/*" hidden>';
-  return h + '</section>';
-}
-const alPvHTML = d => { const pv = appLinksHTML(d); return pv ? '<h3 class="sub3">Vorschau</h3><div class="applinks alpv">' + pv + '</div>' : ''; };
-const alLive = () => { alDirty = true; const sb = document.querySelector('[data-al=save]'); if (sb) sb.disabled = false; const pv = $('alPv'); if (pv) pv.innerHTML = alPvHTML(alDraft); };
-let alImgFor = -1;
-const alTouch = () => { alDirty = true; renderAdmin(); };
-document.addEventListener('input', e => {
-  const t = e.target; if (!alDraft) return;
-  if (t.id === 'alTitle') { alDraft.title = t.value; alLive(); return; }
-  const f = t.dataset && t.dataset.alf; if (!f) return;
-  const i = +t.closest('[data-ali]').dataset.ali; alDraft.items[i][f] = t.value.trim(); alLive(); // nur Vorschau neu – das Feld behält den Fokus
-});
-document.addEventListener('change', e => {
-  const t = e.target; if (!alDraft) return;
-  if (t.id === 'alLogin') { alDraft.login = t.checked; alTouch(); }
-  if (t.id === 'alHome') { alDraft.home = t.checked; alTouch(); }
-  if (t.hasAttribute && t.hasAttribute('data-alsoon')) { alDraft.items[+t.closest('[data-ali]').dataset.ali].soon = t.checked; alTouch(); }
-  if (t.id === 'alFile') {
-    const file = t.files && t.files[0]; t.value = ''; if (!file || alImgFor < 0) return;
-    alImage(file).then(img => { alDraft.items[alImgFor].img = img; alTouch(); }).catch(err => toast(err.message));
-  }
-});
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-al]'); if (!b || !S.isSuper || !alDraft) return;
-  const a = b.dataset.al, box = b.closest('[data-ali]'), i = box ? +box.dataset.ali : -1, L = alDraft.items = alDraft.items || [];
-  if (a === 'add') { L.push({ name: '', desc: '', url: 'https://', img: '' }); alTouch(); }
-  else if (a === 'preset') { L.push(Object.assign({}, AL_PRESETS.filter(p => !L.some(x => x.url === p.url))[+b.dataset.alp])); alTouch(); }
-  else if (a === 'del') { if (await ask('„' + (L[i].name || 'App') + '“ entfernen?', { ok: 'Entfernen', danger: true })) { L.splice(i, 1); alTouch(); } }
-  else if (a === 'up' && i > 0) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; alTouch(); }
-  else if (a === 'down' && i < L.length - 1) { [L[i + 1], L[i]] = [L[i], L[i + 1]]; alTouch(); }
-  else if (a === 'img') { alImgFor = i; $('alFile').click(); }
-  else if (a === 'noimg') { L[i].img = ''; alTouch(); }
-  else if (a === 'reset') { alDraft = null; alDirty = false; renderAdmin(); }
-  else if (a === 'save') {
-    const bad = L.find(x => !x.name || (!x.soon && !alOkUrl(x.url)) || (x.soon && x.url && x.url !== 'https://' && !alOkUrl(x.url)));
-    if (bad) { toast('Bitte bei jeder App Name und einen Link mit https:// eintragen (bei „Coming soon“ darf der Link leer sein)'); return; }
-    const v = { login: !!alDraft.login, home: !!alDraft.home, title: (alDraft.title || '').trim(), items: L.map(x => Object.assign({ name: x.name, desc: x.desc || '', url: alOkUrl(x.url) ? x.url : '', img: alImgOk(x.img) ? x.img : '' }, x.soon ? { soon: true } : {})), t: Date.now() };
-    if (JSON.stringify(v).length > 900000) { toast('Zu groß – bitte kleinere Bilder verwenden'); return; }
-    S.appLinks = v; alDirty = false; alDraft = null;
-    fire(F.setDoc(dref('config', 'applinks'), v), 'Links speichern'); logEv('system', 'ändert die Links zu anderen Apps (' + v.items.map(x => x.name).join(', ') + ')');
-    toast('Gespeichert'); renderAppLinks(); renderAdmin();
-  }
-});
-
 /* ---------- TooDruck-Modus: Admins sperren sich selbst kritische Einstellungen bis zum nächsten Morgen 6:00 ----------
    Gilt pro Person (gespeichert in prefs/{uid}.td, also auf allen eigenen Geräten). Admins können ihn nicht vorzeitig beenden;
    der Super-Admin nur mit zweimaliger Passworteingabe. Was gesperrt wird, legt der Super-Admin fest (config/features.tdLock). */
@@ -16050,7 +15807,7 @@ const TD_CATS = [
   { k: 'days', t: 'Tage', d: 'Tag löschen, abschließen, wieder öffnen, Datum und Ort ändern', sel: '[data-act=delDay],[data-act=close],[data-act=reopen],[data-day]' },
   { k: 'drinks', t: 'Getränke und Preise', d: 'Getränke anlegen, ändern (Name, Preis, Barcodes, Grenze …) und löschen', sel: '[data-p],[data-u18],[data-act=toggleOff],[data-act=newScan],[data-act=addProd],[data-act=delProd],[data-act=toggleNewProd]' },
   { k: 'bookings', t: 'Buchungen', d: 'Buchungen stornieren und nachtragen, Fehlendes nachbuchen', sel: '[data-act=storno],[data-act=addBooking],[data-act=missFix],[data-act=undoAllLoad],[data-act=undoAllPer]' },
-  { k: 'settings', t: 'Einstellungen (Super-Admin)', d: 'Einstellungen, Easter Eggs, Gruppen, Fasnets-Titel, Partymodus, Links zu anderen Apps', secs: ['Einstellungen', 'Easter Eggs verwalten', 'Gruppen', 'Fasnets-Titel', 'Partymodus', 'Links zu anderen Apps'] },
+  { k: 'settings', t: 'Einstellungen (Super-Admin)', d: 'Einstellungen, Easter Eggs, Fasnets-Titel, Partymodus', secs: ['Einstellungen', 'Easter Eggs verwalten', 'Fasnets-Titel', 'Partymodus'] },
   { k: 'msgs', t: 'Nachrichten an Mitglieder', d: 'Nachrichten senden und zurückziehen', secs: ['Nachricht an alle'] }
 ];
 const TD_DEFAULT = ['people', 'reset', 'days', 'drinks', 'settings'];
@@ -16199,6 +15956,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.158.0', d: '2026-12-23', i: [['m', 'Datenschutz: ein Hinweis für alle Wex-Apps. Du siehst nur die Apps, für die du freigeschaltet bist. In WexApps steht er auf der Startseite, zusammen mit Kontakt & Feedback.'], ['a', 'Kontakt, Datenschutz, Gruppen und Links zu anderen Apps pflegt der Super-Admin jetzt in WexSuperAdmin.']] },
   { v: '2.157.0', d: '2026-12-23', i: [['m', 'Tippst du auf eine Push-Nachricht, öffnet sich jetzt direkt der passende Bereich: Rückfrage, deine Anträge, Antworten, Kasse, für Admins auch Korrekturanträge, neue Anmeldungen und der Abgleich des Tages.']] },
   { v: '2.156.0', d: '2026-12-22', i: [['m', 'In WexApps gibt es nur noch eine Kontoverwaltung auf der Startseite. Hier heißt der Reiter dort „Mehr“ und enthält nur noch, was zur Strichliste gehört.']] },
   { v: '2.155.0', d: '2026-12-22', i: [['a', 'Wer zu WexApps weitergeleitet wird und dort die Benachrichtigungen erlaubt hat, bekommt sie nur noch über WexApps, nicht mehr zusätzlich über die Strichliste.']] },

@@ -48,7 +48,7 @@ function allowed(op){
     const keys=Object.keys(op.data).map(k=>k.split('.')[0]);
     if(w.adm && keys.every(k=>['name','pending','minor','grp'].includes(k)) && (!('pending' in op.data) || op.data.pending===false)) return true;
     if(w.adm && ex && ex.pending===true && keys.every(k=>['pending','deleted','blocked'].includes(k))) return true;
-    if(op.id===w.uid && keys.every(k=>['email','dsgvo','delreq','eggoff'].includes(k))) return true;
+    if(op.id===w.uid && keys.every(k=>['email','dsgvo','dsapps','delreq','eggoff'].includes(k))) return true;
     return false;
   }
   if(op.col==='gboard' && !w.adm){ const pk=Object.keys((op.data||{}).p||{}); if(pk.some(k=>k!==w.uid)) return false; }

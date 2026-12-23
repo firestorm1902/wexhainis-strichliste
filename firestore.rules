@@ -235,7 +235,10 @@ service cloud.firestore {
         || (adminCan('people') && resource.data.get('pending', false) == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'deleted', 'blocked']))
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'delreq', 'eggoff', 'mnr'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'dsapps', 'delreq', 'eggoff', 'mnr'])
+            // Datenschutzhinweis je App bestätigt: dsapps.{App-Kürzel} = Zeitpunkt (WexBase wexPriv)
+            && (!('dsapps' in request.resource.data.diff(resource.data).affectedKeys())
+                || (request.resource.data.dsapps is map && request.resource.data.dsapps.size() <= 12))
             && (!('email' in request.resource.data.diff(resource.data).affectedKeys())
                 || request.resource.data.email == request.auth.token.email.lower())
             // Mitgliedsnummer (Ganzzahl ohne führende Nullen, 1 bis 999999), trägt das Mitglied selbst ein

@@ -467,7 +467,7 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
 // Kontakt & Feedback aus den anderen Apps (WexBase → wexContact): info beginnt mit dem App-Namen, z. B. „WexUmzug v1.19.0“
-const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\w() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + x[1] + ')' : ''; };
+const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\w() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + ((/ · zu ([^·]{2,30})/.exec(String(m.info)) || [])[1] || x[1]).trim() + ')' : ''; };
 // Nachrichten und Antworten aus WexStunden verschicken beide Apps; wer über WexApps alles auf einem Weg bekommt, soll sie nur einmal sehen (dann nur die von WexStunden)
 const notHub = async (uids, is) => { if (!is) return uids; const via = await hub.docs(uids); return uids.filter(u => !via[u]); };
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
