@@ -1,6 +1,7 @@
 /* „Nur Vorname“ für einzelne Mitglieder (users/{uid}.vn == true, setzt nur der Super-Admin in WexSuperAdmin).
    pubnames/main = { m: { uid: angezeigter Name } }, nur für diese Mitglieder. Alle Apps ersetzen damit die Namen bei der Anzeige
    (core/wex-base.js, wexNm); Verwaltungsbereiche zeigen weiter den vollen Namen. In den Daten selbst bleibt der volle Name stehen.
+   pubnames/people = { p: { uid: { n, g, c } } }: Mitgliederliste aller Apps (core/wex-base.js, wexPeople), ohne users.nl.
    Gleicher Vorname bei einem anderen Mitglied: Anfangsbuchstabe des Nachnamens dazu, notfalls bis zu 3 Buchstaben. */
 const { onDocumentWritten } = require('./still');
 
@@ -16,14 +17,26 @@ function shortNames(users) {   // users: [{ id, name, vn, deleted, pending }]
   return out;
 }
 
-module.exports = ({ db, REGION }) => {
-  const ref = db.collection('pubnames').doc('main');
-  const sync = () => db.runTransaction(async tx => {
-    const cur = await tx.get(ref), us = await tx.get(db.collection('users').select('name', 'vn', 'deleted', 'pending'));
-    const m = shortNames(us.docs.map(d => Object.assign({ id: d.id }, d.data()))), old = (cur.exists && cur.data().m) || {};
-    const key = o => JSON.stringify(Object.entries(o).sort());
-    if (key(m) !== key(old)) tx.set(ref, { m, t: Date.now() });
+// Mitgliederliste (pubnames/people): nur was jedes Mitglied sehen darf; wer „Nur Vorname“ hat, steht hier nur mit der Kurzform
+function people(users, short, supers = []) {
+  const p = {};
+  users.filter(u => u.name && u.deleted !== true && u.pending !== true && u.blocked !== true && u.nl !== true).forEach(u => {
+    p[u.id] = Object.assign({ n: short[u.id] || String(u.name).trim() }, u.grp ? { g: String(u.grp) } : {}, u.chat === true || supers.includes(u.id) ? { c: 1 } : {});
   });
+  return p;
+}
+
+module.exports = ({ db, REGION, SUPER_UIDS = [] }) => {
+  const ref = db.collection('pubnames').doc('main'), pref = db.collection('pubnames').doc('people');
+  let made = false;   // Mitgliederliste schon angelegt? (merkt sich die laufende Instanz)
+  const sync = () => db.runTransaction(async tx => {
+    const cur = await tx.get(ref), pc = await tx.get(pref), us = await tx.get(db.collection('users').select('name', 'vn', 'deleted', 'pending', 'blocked', 'nl', 'grp', 'chat'));
+    const L = us.docs.map(d => Object.assign({ id: d.id }, d.data())), m = shortNames(L), p = people(L, m, SUPER_UIDS), old = (cur.exists && cur.data().m) || {}, po = (pc.exists && pc.data().p) || null;
+    const key = o => JSON.stringify(Object.entries(o || {}).map(([k, v]) => [k, v && v.n ? [v.n, v.g || '', v.c || 0] : v]).sort());
+    if (key(m) !== key(old)) tx.set(ref, { m, t: Date.now() });
+    if (!po || key(p) !== key(po)) tx.set(pref, { p, t: Date.now() });
+  }).then(() => { made = true; });
+  const ensure = async () => { if (made) return; if ((await pref.get()).exists) made = true; else await sync(); };
   let at = 0, map = Promise.resolve({});
   // Name, den andere Mitglieder sehen dürfen (für Push-Texte); höchstens 30 s alt
   const pub = async (uid, name) => {
@@ -32,8 +45,8 @@ module.exports = ({ db, REGION }) => {
   };
   const ex = {};   // Schreibweise „ex.name = …“: nur so erkennt tools/geaendert.js die Funktion
   ex.nurVorname = onDocumentWritten({ region: REGION, document: 'users/{uid}' }, async ev => {
-    const k = s => { const d = s && s.exists ? s.data() : null; return d ? [d.name || '', d.vn === true, d.deleted === true, d.pending === true].join('|') : ''; };
+    const k = s => { const d = s && s.exists ? s.data() : null; return d ? [d.name || '', d.vn === true, d.deleted === true, d.pending === true, d.blocked === true, d.nl === true, d.grp || '', d.chat === true].join('|') : ''; };
     if (k(ev.data.before) !== k(ev.data.after)) await sync();
   });
-  return { sync, pub, shortNames, ex };
+  return { sync, ensure, pub, shortNames, people, ex };
 };

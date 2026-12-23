@@ -41,7 +41,7 @@ const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
-const names = require('./names')({ db, REGION }); // „Nur Vorname“
+const names = require('./names')({ db, REGION, SUPER_UIDS }); // „Nur Vorname“
 Object.assign(exports, names.ex);
 const hub = require('./hub')({ db }); // Push über WexApps für weitergeleitete Mitglieder
 const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
@@ -889,6 +889,7 @@ exports.pushTestGeplant = onSchedule({ region: REGION, schedule: '*/15 * * * *',
 // Jedes Abo wird einzeln ausgewertet (probe.dev.<app>_<Kürzel> = { a App, n Gerät, t0 angemeldet, first, ok letzte Zustellung, cnt Anzahl, lost, why,
 // rg/rs letzte Empfangsquittung: angezeigt um / gesendet um }). Ein verlorenes Abo bleibt mit seinem Zeitpunkt in der Liste stehen.
 exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZone: 'Europe/Berlin' }, async () => {
+  await names.ensure().catch(e => console.warn('Mitgliederliste', e)); // legt sie an, falls es sie noch nicht gibt
   const ref = db.collection('config').doc('pushtest'), s = await ref.get(); if (!s.exists) return;
   const pr = s.data().probe; if (!pr || !pr.on) return;
   if (Date.now() > (pr.until || 0)) { await ref.update({ 'probe.on': false }).catch(() => {}); return; }

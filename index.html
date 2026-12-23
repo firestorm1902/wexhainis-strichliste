@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.161.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.162.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7653,7 +7653,7 @@ function renderBest() {
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
   h += '<h2 style="font-size:1.05rem">' + esc(mk === bc.metric ? bc.title : mName) + '</h2>';
-  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, pubN(x.uid, x.n), 34) + '<span><b>' + esc(pubN(x.uid, x.n)) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
+  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, pubN(x.uid, x.n), 34) + '<span><b data-wexp="' + esc(x.uid) + '" data-wexpn="' + esc(pubN(x.uid, x.n)) + '">' + esc(pubN(x.uid, x.n)) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
   const myI = P_.findIndex(x => x.uid === me), mine = { uid: me, n: S.me || (S.meDoc && S.meDoc.name) || 'Du', g: (S.meDoc && S.meDoc.grp) || '', [mk]: 0 };
   if (!P_.length) h += '<div class="empty">' + (mk === bc.metric ? 'Noch niemand. Das erste Wasser bringt dich auf Platz 1!' : 'Noch niemand in dieser Wertung.') + '</div>';
   else {
@@ -7749,7 +7749,7 @@ $('helpBtn').addEventListener('click', () => {
     '<div class="note ok demonote" style="margin:10px 0"><b>🎓 Erst mal ausprobieren?</b> Im Übungsmodus spielst du alles an einem Beispiel durch – ohne dass etwas gespeichert wird.<div class="row" style="margin-top:8px"><button class="b sm go" data-tutor="pick">Übungsmodus starten</button></div></div>' +
     '<h3 class="sub3">1. Einmal anmelden</h3><p>Mit <b>Registrieren</b> legst du ein Konto mit deinem Vor- und Nachnamen, deiner E-Mail und einem Passwort an. Dein Name lässt sich danach nicht mehr ändern. Bevor du buchen kannst, muss ' + esc(contactName()) + ' dein Konto <b>freischalten</b>.</p>' +
     '<h3 class="sub3">2. Getränk buchen</h3><ul><li><b>Kamera starten</b> und den Barcode der Flasche in den gelben Rahmen halten – fertig.</li><li>Kein Barcode lesbar? In der Liste „Deine Getränke heute“ beim Getränk auf <b>+1</b> tippen.</li>' + (uc.on ? '<li>Vertippt? Die Meldung „… gebucht“ bleibt ' + uc.secs + ' Sekunden stehen (die Restzeit steht daneben) – dort auf <b>Rückgängig</b> tippen.</li><li>Dasselbe Getränk lässt sich erst wieder buchen, wenn diese Zeit abgelaufen ist (oder du Rückgängig getippt hast). Andere Getränke kannst du sofort buchen.</li>' : '<li>Vertippt? Über <b>„Korrektur beantragen“</b> stornieren lassen.</li><li>Dasselbe Getränk lässt sich erst nach ' + cooldownSecs() + ' Sekunden wieder buchen. Andere Getränke kannst du sofort buchen.</li>') + '</ul>' +
-    '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>Mein Konto</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
+    '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>Mein Konto</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Mitglieder</b>: Über den Personen-Knopf oben suchst du andere Mitglieder, siehst ihr Bild und schreibst ihnen, wenn ihr beide den Chat habt. Ganz unten im Fenster kannst du dich selbst ausblenden.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
     '<h3 class="sub3">Ohne Netz?</h3><p>Kein Problem. Buchungen werden auf dem Handy gespeichert und gesendet, sobald wieder Netz da ist („offline · 3 warten“ oben). Dabei nicht abmelden.</p>' +
     '<h3 class="sub3">Als App installieren</h3><p>' + (window.__isStandalone ? 'Du nutzt die Strichliste schon als App. 👍' : 'Am bequemsten startest du die Strichliste wie eine App vom Startbildschirm. <button class="linkbtn" id="installHelp" style="font-size:inherit">So geht’s</button>') + '</p>' +
     '<h3 class="sub3">Tipps</h3><ul><li>Passwort vergessen? Beim Anmelden „Passwort vergessen?“ tippen.</li><li>Neues Handy? Einfach mit derselben E-Mail anmelden – alles ist wieder da.</li></ul>' +
@@ -15841,6 +15841,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.162.0', d: '2026-12-23', i: [['m', 'Neu: Mitgliederliste (Personen-Knopf oben). Mitglieder mit Bild suchen und ansehen, auf Wunsch gleich eine Nachricht schreiben. Ob du dort stehst, stellst du ganz unten im Fenster ein.']] },
   { v: '2.161.0', d: '2026-12-23', i: [['m', 'Manche Mitglieder werden auf Wunsch nur mit Vornamen angezeigt, z. B. in Bestenliste, Easter Eggs und Minigames. Verwaltung und Kasse sehen weiter den vollen Namen.'], ['b', 'Minigames: Die Übersicht zeigt wieder, wer gerade auf Mitspieler wartet.']] },
   { v: '2.160.0', d: '2026-12-23', i: [['s', 'Der Posteingang ist nur noch in WexSuperAdmin. Unter Aufgaben steht die Zahl der neuen Nachrichten mit einem Knopf dorthin.']] },
   { v: '2.159.1', d: '2026-12-23', i: [['s', 'Einstellungen → Vorsicht: Der Knopf zum Zurücksetzen führt direkt an die richtige Stelle in WexSuperAdmin.']] },
