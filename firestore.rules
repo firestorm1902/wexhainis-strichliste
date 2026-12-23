@@ -1352,6 +1352,15 @@ service cloud.firestore {
         && request.resource.data.get('pin', {}) is map && request.resource.data.get('arch', {}) is map
         && request.resource.data.get('clr', {}) is map && request.resource.data.get('block', {}) is map && request.resource.data.get('block', {}).size() <= 200 && request.resource.data.get('hide', false) is bool;
     }
+    // Sperren in Einzelchats, für beide Seiten sichtbar: {Blockierender}_{Blockierter}. Liest nur, wer beteiligt ist (auch der Super-Admin nicht).
+    // Die eigentliche Sperre beim Schreiben hängt weiter an chatState.block (chatBlocked)
+    match /chatBlocks/{id} {
+      allow read: if chatOn() && (resource.data.to == request.auth.uid || resource.data.by == request.auth.uid);
+      allow create, update: if chatOn() && request.resource.data.keys().hasOnly(['by', 'to', 'at'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.to && request.resource.data.at == request.time;
+      allow delete: if signedIn() && id.matches(request.auth.uid + '_.+');
+    }
     // Verzeichnis für den Chat (Mitglieder dürfen users/ nicht lesen): Name und Gruppe, schreibt jede Person selbst (wie im Profil) bzw. die Admin-App
     match /chatDir/{uid} {
       allow read: if chatOn();
