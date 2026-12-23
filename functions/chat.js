@@ -265,9 +265,11 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
     const refs = await db.collection('chats').listDocuments(), have = new Set((await db.collection('chats').select().get()).docs.map(d => d.id));
     return refs.map(r => ({ id: r.id, ref: r, k: kindOf(r.id), ex: have.has(r.id) })).filter(x => kinds.includes(x.k));
   }
-  async function wipe(kinds, mode, who) {
+  // before (ms, nur Leeren): nur Nachrichten davor, wie beim Ablauf der Speicherzeit
+  async function wipe(kinds, mode, who, before) {
     const L = await wipeList(kinds), r = { chats: 0, msgs: 0, bad: 0 };
     const one = async x => {
+      if (before) { for (;;) { const g = await delChatMsgs(x.id, before); r.msgs += g.size; await afterDel(x.id, g, 'exp'); if (g.size) r.chats++; if (g.size < 12000) return; } }
       const now = Date.now(), del = !x.ex || (mode === 'delete' && x.k !== 'chan');   // Vereinskanäle bleiben bestehen (werden nur geleert)
       for (;;) { const g = await delChatMsgs(x.id, now + 1000, 0); r.msgs += g.size; if (g.size < 12000) break; }
       if (del) { await db.recursiveDelete(x.ref); const s = await db.collection('chatSched').where('cid', '==', x.id).get(); await Promise.all(s.docs.map(d => d.ref.delete())); }
