@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.160.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.161.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5004,11 +5004,12 @@ function fail(where) {
 function startUserListeners() {
   stop('products'); stop('meta'); stop('activeDay'); stop('mine'); stop('me'); S.active = undefined;
   S.me = null; S.meLoaded = false;
+  if (nmFor) { nmFor = ''; if (window.wexNmStop) wexNmStop(); }
   const u = S.user;
   unsub.me = F.onSnapshot(dref('users', u.uid), snap => {
     const d = snap.exists() ? snap.data() : null;
     if (window.wexHubGo && wexHubGo(d)) return;
-    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true; if (S.me && !pushTried) { pushTried = true; setTimeout(pushEnsure, 3000); }
+    S.meDoc = d; S.me = d && !d.deleted ? d.name : null; S.meLoaded = true; nmSync(); if (S.me && !pushTried) { pushTried = true; setTimeout(pushEnsure, 3000); }
     // ältere Konten: E-Mail nachtragen (erlaubt die Regel nur für die eigene Adresse)
     if (d && !d.email && u.email && !snap.metadata.fromCache) fire(F.updateDoc(dref('users', u.uid), { email: u.email.toLowerCase() }), 'E-Mail nachtragen');
     // Rolle oder Sperre geändert? Rechte neu prüfen
@@ -5687,13 +5688,13 @@ function bellItems() {
   if (!S.user) return [];
   const out = [], U = S.users || {};
   if (memberOk()) { // Meldungen für jedes Mitglied: Rückfragen, entschiedene Anträge, Antworten auf Nachrichten
-    (S.myAsks || []).filter(a => a.status === 'open').forEach(a => out.push({ key: 'myask:' + a.id, sec: 'Rückfrage', go: 'ask', icon: '❓', t: 'Rückfrage von ' + (a.byName || 'einem Admin') + ': ' + String(a.text || '').slice(0, 60) }));
+    (S.myAsks || []).filter(a => a.status === 'open').forEach(a => out.push({ key: 'myask:' + a.id, sec: 'Rückfrage', go: 'ask', icon: '❓', t: 'Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin') + ': ' + String(a.text || '').slice(0, 60) }));
     (S.myReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > reqSeen()).forEach(r => out.push({ key: 'myreq:' + r.id + ':' + r.at, sec: 'Anträge', go: 'req', icon: r.status === 'ok' ? '✅' : '❌', t: 'Dein Antrag ' + reqTxt(r) + ' wurde ' + (r.status === 'ok' ? 'genehmigt' : 'abgelehnt') }));
     (S.myMsgs || []).filter(m => m.replyAt && m.replyAt > msgSeen()).forEach(m => out.push({ key: 'mymsg:' + m.id + ':' + m.replyAt, sec: 'Nachrichten', go: 'msg', icon: '💬', t: 'Antwort von ' + (m.replyBy || contactName()) + ': ' + String(m.reply || '').slice(0, 60) }));
   }
   if (memberOk()) {
     (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).forEach(r => out.push({ key: 'mypr:' + r.id + ':' + r.at, sec: 'Begleichung', go: 'konto', icon: prStorno(r) ? '↩️' : r.status === 'ok' ? '✅' : '❌', t: prStorno(r) ? 'Deine gebuchte Zahlung über ' + money(r.amt) + ' wurde storniert – der Betrag ist wieder offen.' : 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht' : 'abgelehnt') + (r.reason ? ' – ' + String(r.reason).slice(0, 50) : '') }));
-    (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (a.byName || 'der Kasse') + ': ' + money(a.amt) }));
+    (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (pubN(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt) }));
   }
   if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') }));
   if (S.isAdmin) Object.keys(U).forEach(k => { const u = U[k]; if (goneSL(u)) return;
@@ -5833,7 +5834,16 @@ $('modalBody').addEventListener('click', e => {
 });
 /* ---------- Konto-Knopf oben: „👤 Name · Rolle ▾“ – kurze Abfrage mit Konto und „Abmelden“ ---------- */
 // Absender einer Nachricht: Name und Rolle (ältere Nachrichten ohne Rolle kamen immer vom Super-Admin)
-const bcFrom = b => (b.byName || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
+// „Nur Vorname“ (WexSuperAdmin): Mitglieder sehen bei manchen nur den Vornamen; Verwaltung, Kasse und Rechnungen zeigen den vollen Namen.
+// Nur für die Anzeige benutzen, gespeichert wird immer der volle Name (die Regeln prüfen ihn).
+const pubN = (u, n) => (window.wexNm ? wexNm(u, n) : n) || '';
+const pubIn = (t, u, n) => { const k = pubN(u, n); return n && k !== n ? String(t || '').split(n).join(k) : t; };   // Name mitten in einem Text
+let nmFor = '';
+function nmSync() {   // Namen erst laden, wenn das Konto freigeschaltet ist (vorher sperren die Regeln)
+  const d = S.meDoc, k = S.user && d && !d.pending && !d.deleted && !d.blocked ? S.user.uid : ''; if (k === nmFor) return; nmFor = k;
+  if (k && window.wexNmStart) wexNmStart({ F, db, uid: k, on: () => { renderAll(); avatarsChanged(); } }); else if (window.wexNmStop) wexNmStop();
+}
+const bcFrom = b => (pubN(b.by, b.byName) || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
 const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock) ? 'gesperrt' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : S.isCash ? 'Kassenwart' : isPending() ? 'wartet auf Freischaltung' : 'Mitglied';
 function renderAcct() {
   renderBell(); renderTally();
@@ -6546,7 +6556,7 @@ function onLiveEgg(d) {
   if (Date.now() - (d.t || 0) > 120000) return; // älter als 2 Minuten: nicht mehr zeigen
   if (!eggOnce('seen_' + S.user.uid + '_' + d.id)) return;
   if (d.alc && isMinor()) return; // Jugendschutz
-  showEgg({ title: d.title, sub: d.sub, group: true, uid: d.uid, name: d.name, rid: d.rid });
+  showEgg({ title: pubIn(d.title, d.uid, d.name), sub: pubIn(d.sub, d.uid, d.name), group: true, uid: d.uid, name: pubN(d.uid, d.name), rid: d.rid });
 }
 
 /* ---------- Admin: anstehende Easter Eggs ---------- */
@@ -7643,7 +7653,7 @@ function renderBest() {
   // Personen nach alkoholfreien Getränken
   const P_ = Object.keys(B.p || {}).map(uid => Object.assign({ uid }, B.p[uid])).filter(x => (x[mk] || 0) > 0).sort((a, b) => (b[mk] || 0) - (a[mk] || 0) || a.n.localeCompare(b.n, 'de'));
   h += '<h2 style="font-size:1.05rem">' + esc(mk === bc.metric ? bc.title : mName) + '</h2>';
-  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, x.n, 34) + '<span><b>' + esc(x.n) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
+  const row = (x, i) => '<div class="rank' + (x.uid === me ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span>' + avatarHTML(x.uid, pubN(x.uid, x.n), 34) + '<span><b>' + esc(pubN(x.uid, x.n)) + '</b>' + (x.g && gname(x.g) ? '<br><small style="color:var(--mu)">' + esc(gname(x.g)) + '</small>' : '') + '</span><span class="val">' + (x[mk] || 0) + '</span></div>';
   const myI = P_.findIndex(x => x.uid === me), mine = { uid: me, n: S.me || (S.meDoc && S.meDoc.name) || 'Du', g: (S.meDoc && S.meDoc.grp) || '', [mk]: 0 };
   if (!P_.length) h += '<div class="empty">' + (mk === bc.metric ? 'Noch niemand. Das erste Wasser bringt dich auf Platz 1!' : 'Noch niemand in dieser Wertung.') + '</div>';
   else {
@@ -7801,7 +7811,7 @@ function listenPay() {
   unsub.myPayAsk = F.onSnapshot(F.query(col('payask'), F.where('uid', '==', S.user.uid)), snap => {
     const old = {}; (S.myPayAsk || []).forEach(a => { old[a.id] = a.t; });
     S.myPayAsk = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-    if (!f2) S.myPayAsk.forEach(a => { if (old[a.id] !== a.t) { noteToast('Zahlungsaufforderung von ' + (a.byName || 'der Kasse') + ': ' + money(a.amt)); notifyBg('Zahlungsaufforderung', money(a.amt) + ' von ' + (a.byName || 'der Kasse'), 'myreq', 'konto'); buzz(120); } });
+    if (!f2) S.myPayAsk.forEach(a => { if (old[a.id] !== a.t) { noteToast('Zahlungsaufforderung von ' + (pubN(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt)); notifyBg('Zahlungsaufforderung', money(a.amt) + ' von ' + (pubN(a.by, a.byName) || 'der Kasse'), 'myreq', 'konto'); buzz(120); } });
     f2 = false; if (extraTab === 'konto') renderExtra(); updateBadge(); payAskPopup();
   }, err => { console.warn('payask', err); S.myPayAsk = []; });
 }
@@ -7815,7 +7825,7 @@ function payAskPopup() {
   S.payPopId = a.id + ':' + a.t;
   const c = S.kasseCfg || S.payCfg || {}, row = (k, v) => v ? '<div class="pp-r"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : '';
   const bank = c.iban ? '<div class="pp-b"><div class="pp-s" style="margin:0 0 4px">Überweisen an</div>' + row('Empfänger', c.name) + row('IBAN', ibanFmt(c.iban)) + row('BIC', c.bic) + row('Bank', c.bank) + row('Verwendungszweck', 'Getränke ' + (a.name || S.me || '')) + (+c.days > 0 ? row('Zahlbar bis', fmtDate(isoOf(new Date(a.t + c.days * 86400000)))) : '') + '<button type="button" class="b sm" data-pp="copy">IBAN kopieren</button></div>' : '';
-  $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(a.byName || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
+  $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(pubN(a.by, a.byName) || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
     '<p>Bitte begleiche deinen offenen Betrag für die Getränke.' + (a.note ? '<br>' + esc(a.note) : '') + '</p>' + bank + (prOn() ? '<p class="pp-s">Nach der Zahlung kannst du in „Mein Getränkekonto“ die Begleichung beantragen.</p>' : '') +
     '<button type="button" class="b pri" data-pp="read">✓ Gelesen</button><button type="button" class="b" data-pp="konto">Gelesen und zum Getränkekonto</button>';
   el.hidden = false;
@@ -7848,7 +7858,7 @@ function myPrHTML(o) {
   const L = S.myPayReqs || [], op = L.filter(x => x.status === 'open'), last = L.filter(x => x.status !== 'open').sort((a, b) => (b.at || b.t) - (a.at || a.t))[0];
   prMarkSeen();
   let h = '';
-  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(a.byName || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
+  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubN(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
   op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
   if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' && !prGone(last) ? 'gebucht ✓' : prStorno(last) || prGone(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
@@ -8954,7 +8964,7 @@ function renderHist() {
   });
   const list = (histTab === 'all' ? g : m).slice().reverse();
   const own = histTab !== 'all';
-  $('hist').innerHTML = list.length ? list.map(x => '<div class="hi">' + avatarHTML(own ? S.user.uid : x.uid, own ? S.me : (x.name || ''), 38) + '<b>' + esc(x.title) + '</b><time>' + fmtTime(x.t) + '</time><span>' + esc(x.sub) + '</span></div>').join('')
+  $('hist').innerHTML = list.length ? list.map(x => '<div class="hi">' + avatarHTML(own ? S.user.uid : x.uid, own ? S.me : pubN(x.uid, x.name), 38) + '<b>' + esc(own ? x.title : pubIn(x.title, x.uid, x.name)) + '</b><time>' + fmtTime(x.t) + '</time><span>' + esc(own ? x.sub : pubIn(x.sub, x.uid, x.name)) + '</span></div>').join('')
     : '<div class="empty">' + (histTab === 'all' ? 'Heute noch kein gemeinsames Easter Egg. Das erste gibt’s beim Anstich.' : (() => { const r = activeRules().find(x => x.who !== 'group' && x.kind === 'count' && x.n === 1); return r ? 'Noch keins. Dein erstes ' + CAT_ONE[r.cat || 'all'] + ' bringt „' + esc(fill(pickText(r, 1).t, { n: 1 })) + '“.' : 'Noch keins.'; })()) + '</div>';
 }
 
@@ -9353,7 +9363,7 @@ function listenMyAsks() {
   unsub.myAsks = F.onSnapshot(F.query(col('asks'), F.where('uid', '==', S.user.uid)), snap => {
     const old = new Set((S.myAsks || []).map(a => a.id));
     S.myAsks = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
-    if (!first) S.myAsks.forEach(a => { if (!old.has(a.id) && a.status === 'open') { noteToast('Rückfrage von ' + (a.byName || 'einem Admin') + ' – oben in der App'); notifyBg('Rückfrage von ' + (a.byName || 'einem Admin'), String(a.text || '').slice(0, 140), 'myask', 'home'); buzz(120); } });
+    if (!first) S.myAsks.forEach(a => { if (!old.has(a.id) && a.status === 'open') { noteToast('Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin') + ' – oben in der App'); notifyBg('Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin'), String(a.text || '').slice(0, 140), 'myask', 'home'); buzz(120); } });
     first = false; renderAskBox(); updateBadge();
   }, err => console.warn('myAsks', err));
 }
@@ -9361,7 +9371,7 @@ function renderAskBox() {
   const el = $('askBox'); if (!el) return;
   const L = (S.myAsks || []).filter(a => a.status === 'open');
   el.hidden = !L.length; if (!L.length) { el.innerHTML = ''; return; }
-  el.innerHTML = L.map(a => '<div class="note bad" style="margin-top:10px"><b>Rückfrage von ' + esc(a.byName || 'einem Admin') + '</b> <small>' + askAge(a.t) + '</small>' +
+  el.innerHTML = L.map(a => '<div class="note bad" style="margin-top:10px"><b>Rückfrage von ' + esc(pubN(a.by, a.byName) || 'einem Admin') + '</b> <small>' + askAge(a.t) + '</small>' +
     '<p style="margin:6px 0;white-space:pre-line">' + esc(a.text) + '</p>' +
     ((a.ps || []).length ? '<div style="margin-top:8px"><b style="font-size:.88rem">Wie viele hast du genommen?</b><div style="font-size:.8rem;color:var(--mu)">Gilt für „Ja, bitte nachbuchen“. 0 = dieses Getränk nicht.</div>' +
       (a.ps || []).map((pid, i) => '<div class="row" style="margin-top:6px;align-items:center"><span style="flex:1">' + esc(pname(pid)) + '</span>' + stepper('askN_' + a.id + '_' + i, askNums(a.text, ASK_TAG_SUG, a.ps)[pid] || 1, { min: 0, max: 99 }) + '</div>').join('') + '</div>' : '') +
@@ -9461,7 +9471,8 @@ const busRand = () => { const a = new Uint32Array(1); crypto.getRandomValues(a);
 const busFmt = c => String(c || '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
 const HOW_TXT = { qr: 'QR-Code', geo: 'Standort', leader: 'vom Bus-Leiter', admin: 'vom Admin' };
 const BUS_NOTE_MS = 3 * 60 * 1000; // so lange bleibt „Eingecheckt“ auf der Startseite stehen
-const howTxt = x => (HOW_TXT[x.how] || x.how || '') + (x.byName && (x.how === 'leader' || x.how === 'admin') ? ' (' + x.byName + ')' : '');
+const busN = (u, n) => (S.isAdmin ? n : pubN(u, n)) || '';
+const howTxt = x => (HOW_TXT[x.how] || x.how || '') + (x.byName && (x.how === 'leader' || x.how === 'admin') ? ' (' + busN(x.by, x.byName) + ')' : '');
 
 /* ---------- Mitglieder und Bus-Leiter: Kasten oben auf der Startseite ---------- */
 function renderBusBox() {
@@ -9476,7 +9487,7 @@ function renderBusBox() {
     h += '<div class="note busnote lead" style="margin-top:10px"><b>🚌 Du bist Bus-Leiter: ' + esc(busName(d, lead)) + '</b>' +
       '<span>' + (loc ? '📍 Standort geteilt um ' + fmtTime(loc.t) + ' Uhr (±' + Math.round(loc.acc) + ' m). ' + (loc.acc > 150 ? '<b>⚠️ Ungenau – kurz ans Fenster oder nach draußen, damit andere dich finden.</b> ' : '') : busLead.err ? '⚠️ ' + esc(busLead.err) + ' ' : '📍 Standort wird ermittelt … ') + 'Lass die App offen, solange eingecheckt wird – die anderen werden über die Nähe zu deinem Handy erkannt.</span>' +
       '<b style="margin-top:4px">' + L.length + ' eingecheckt</b>' +
-      (L.length ? '<div class="buslist">' + L.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(x.name || '') + '</span><small>' + esc(howTxt(x)) + '</small><button class="b sm" data-busrm="' + esc(x.id) + '" aria-label="entfernen">✕</button></div>').join('') + '</div>' : '') +
+      (L.length ? '<div class="buslist">' + L.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(busN(x.uid, x.name)) + '</span><small>' + esc(howTxt(x)) + '</small><button class="b sm" data-busrm="' + esc(x.id) + '" aria-label="entfernen">✕</button></div>').join('') + '</div>' : '') +
       '<div style="margin-top:4px"><small>Ohne Handy dabei? Registrierte Person suchen:</small>' + busPickHTML('lb') + '</div></div>';
   }
   const myAge = S.myBus ? Date.now() - S.myBus.t : 0;
@@ -9502,7 +9513,7 @@ $('busBox').addEventListener('click', e => {
   }
   if (e.target.closest('[data-busgeo]')) { busGeoCheckin(); return; }
   const rm = e.target.closest('[data-busrm]');
-  if (rm) { const x = (S.activeBus || []).find(c => c.id === rm.dataset.busrm); if (x) ask((x.name || 'Person') + ' aus dem Bus-Check-in entfernen?', { ok: 'Entfernen', danger: true }).then(ok => { if (ok) { fire(F.deleteDoc(dref('checkins', x.id)), 'Check-in'); busCostRevoke(x.day, x.uid); logEv('person', 'Bus-Leiter entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day); } }); return; }
+  if (rm) { const x = (S.activeBus || []).find(c => c.id === rm.dataset.busrm); if (x) ask((busN(x.uid, x.name) || 'Person') + ' aus dem Bus-Check-in entfernen?', { ok: 'Entfernen', danger: true }).then(ok => { if (ok) { fire(F.deleteDoc(dref('checkins', x.id)), 'Check-in'); busCostRevoke(x.day, x.uid); logEv('person', 'Bus-Leiter entfernt ' + (x.name || '') + ' aus dem Bus-Check-in', x.day); } }); return; }
   const pk = e.target.closest('[data-pick]');
   if (pk && pk.dataset.pickfor === 'lb') {
     const d = S.activeDay, lead = myLeadBus(d), uid = pk.dataset.pick, R = (d && d.bus && d.bus.roster) || {};
@@ -9547,7 +9558,7 @@ function busPickFill(pre) {
   const q = normName(inp.value.trim());
   if (!q) { box.innerHTML = ''; return; }
   const L = busCands(pre).filter(x => normName(x.name).split(/\s+/).some(w => w.startsWith(q)) || (q.length >= 3 && normName(x.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, 8);
-  box.innerHTML = L.length ? L.map(x => '<button type="button" class="pickrow" data-pick="' + esc(x.uid) + '" data-pickfor="' + pre + '">' + avatarHTML(x.uid, x.name, 26) + '<span>' + esc(x.name) + '</span><b>+ eintragen</b></button>').join('')
+  box.innerHTML = L.length ? L.map(x => '<button type="button" class="pickrow" data-pick="' + esc(x.uid) + '" data-pickfor="' + pre + '">' + avatarHTML(x.uid, busN(x.uid, x.name), 26) + '<span>' + esc(busN(x.uid, x.name)) + '</span><b>+ eintragen</b></button>').join('')
     : '<div class="empty" style="padding:6px 0">' + busWhyNot(pre, q) + '</div>';
 }
 // Warum taucht jemand nicht auf? (Admins sehen alle Personen, Bus-Leiter nur die Liste)
@@ -9555,7 +9566,7 @@ function busWhyNot(pre, q) {
   const hit = k => normName(uname(k)).split(/\s+/).some(w => w.startsWith(q)) || (q.length >= 3 && normName(uname(k)).includes(q));
   const done = pre === 'lb' ? (S.activeBus || []) : (S.dayBus || []);
   const out = [];
-  done.filter(x => normName(x.name || '').split(/\s+/).some(w => w.startsWith(q))).forEach(x => { const d = pre === 'lb' ? S.activeDay : selDayObj(); out.push(esc(x.name) + ': schon eingecheckt' + (x.bus && d ? ' (' + esc(busName(d, x.bus)) + ')' : '') + ' um ' + fmtTime(x.t)); });
+  done.filter(x => normName(x.name || '').split(/\s+/).some(w => w.startsWith(q))).forEach(x => { const d = pre === 'lb' ? S.activeDay : selDayObj(); out.push(esc(busN(x.uid, x.name)) + ': schon eingecheckt' + (x.bus && d ? ' (' + esc(busName(d, x.bus)) + ')' : '') + ' um ' + fmtTime(x.t)); });
   if (S.isAdmin) Object.keys(S.users || {}).filter(k => hit(k) && !done.some(x => x.uid === k)).forEach(k => { const u = S.users[k];
     const why = goneSL(u) || u.deleted ? 'Konto gelöscht' : u.pending ? 'noch nicht freigeschaltet (Aufgaben → Neue Anmeldungen)' : u.blocked || u.slBlock ? 'gesperrt' : '';
     if (why) out.push(esc(uname(k)) + ': ' + why); });
@@ -11171,7 +11182,7 @@ function reqMine() {
   try { localStorage.setItem('strichliste_reqseen', String(Date.now())); } catch (e) {}
   setTimeout(() => { renderReqBox(); updateBadge(); }, 0);
   openModal('<h2>Meine Anträge</h2>' + (L.length ? L.map(r => '<div class="rq"><div><span><b>' + esc(reqTxt(r)) + '</b> ' + reqStatus(r) + '<br><small>' + esc(dayName(r.day)) + ' · gestellt ' + new Date(r.t).toLocaleDateString('de-DE') + '</small>' +
-    (r.note ? '<br><small>„' + esc(r.note) + '“</small>' : '') + (r.status !== 'open' ? '<br><small>' + (r.status === 'ok' ? 'Genehmigt' : 'Abgelehnt') + ' von ' + esc(r.byName || 'Admin') + (r.reason ? ': „' + esc(r.reason) + '“' : '') + '</small>' : '') + '</span></div>' +
+    (r.note ? '<br><small>„' + esc(r.note) + '“</small>' : '') + (r.status !== 'open' ? '<br><small>' + (r.status === 'ok' ? 'Genehmigt' : 'Abgelehnt') + ' von ' + esc(pubN(r.by, r.byName) || 'Admin') + (r.reason ? ': „' + esc(r.reason) + '“' : '') + '</small>' : '') + '</span></div>' +
     (r.status === 'open' ? '<button class="b sm" data-req="withdraw" data-id="' + r.id + '">Zurückziehen</button>' : '') + '</div>').join('') : '<div class="empty">Noch keine Anträge.</div>') +
     '<div class="row"><button class="b sm" data-req="new">Neuer Antrag</button></div>');
 }
@@ -11380,7 +11391,7 @@ const SHIP_LENS = [5, 4, 3, 3, 2], SHIP_L = 'ABCDEFGHIJ';
 const shipKeyword = t => String(t || '').toLowerCase().replace(/[^a-zäöüß]/g, '') === 'schiffeversenken';
 let SH = null;
 const shipOther = g => g.a === SH.uid ? g.b : g.a;
-const shipGName = (g, uid) => (uid === g.a ? g.aN : g.bN) || 'Spieler';
+const shipGName = (g, uid) => pubN(uid, uid === g.a ? g.aN : g.bN) || 'Spieler';
 const shipGSym = (g, uid) => shipSym(uid === g.a ? g.aG : g.bG);
 function shipToast(m) { const t = $('shToast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(shipToast.t); shipToast.t = setTimeout(() => t.classList.remove('show'), 2400); }
 function shipOpen() {
@@ -11584,15 +11595,15 @@ function shipLobbyHTML() {
   const now = Date.now(), L = SH.lobby.filter(p => p.uid !== SH.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
   return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p>' +
     '<h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, p.name, p.grp) + '<span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + esc(pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-sh="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand das Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">Klassisch 10×10 mit 5 Schiffen. Wer trifft, darf nochmal schießen.</p>';
 }
 function shipInviteHTML(g) {
   const me = g.b === SH.uid;
   return shipHead(g) + (me
-    ? '<div class="sh-box"><p><b>' + esc(g.aN) + '</b> möchte gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-sh="yes">Annehmen</button><button class="sbtn" data-sh="no">Ablehnen</button></div></div>'
-    : '<div class="sh-box"><p>Warte auf <b>' + esc(g.bN) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+    ? '<div class="sh-box"><p><b>' + esc(pubN(g.a, g.aN)) + '</b> möchte gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-sh="yes">Annehmen</button><button class="sbtn" data-sh="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubN(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
 }
 function shipPlaceHTML(g) {
   const o = shipOther(g), ready = (g.rdy || {})[SH.uid], sym = shipGSym(g, SH.uid);
@@ -11647,7 +11658,7 @@ function gameOpen(k) { if ((k === 'hub18' || (MPG[k] && MPG[k].adult)) && isMino
 const DUEL = { c4: { title: 'Vier gewinnt', rule: 'Tippe auf eine Spalte, der Stein fällt nach unten. Wer zuerst vier in einer Reihe hat, gewinnt.' }, ttt: { title: 'Tic Tac Toe', rule: 'Wer zuerst drei in einer Reihe hat, gewinnt.' } };
 let DU = null;
 const duOther = g => g.a === DU.uid ? g.b : g.a;
-const duName = (g, u) => (u === g.a ? g.aN : g.bN) || 'Spieler';
+const duName = (g, u) => pubN(u, u === g.a ? g.aN : g.bN) || 'Spieler';
 const duSym = (g, u) => shipSym(u === g.a ? g.aG : g.bG);
 function duelOpen(gm) {
   if (!S.user || !S.meDoc) return;
@@ -11742,7 +11753,7 @@ function duelHead(g) {
 function duelLobbyHTML() {
   const now = Date.now(), L = DU.lobby.filter(p => p.uid !== DU.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
   return '<p class="sh-lead">Du bist in der Lobby: ' + playerAv(S.user.uid, myName(), myGroup(), 30) + ' <b>' + esc(myName()) + '</b></p><h3>Wer will noch spielen?</h3>' +
-    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, p.name, p.grp) + '<span style="flex:1"><b>' + esc(p.name || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
+    (L.length ? L.map(p => '<div class="sh-row">' + playerAv(p.uid, pubN(p.uid, p.name), p.grp) + '<span style="flex:1"><b>' + esc(pubN(p.uid, p.name) || 'Spieler') + '</b>' + (gname(p.grp) ? '<br><small>' + esc(gname(p.grp)) + '</small>' : '') + '</span><button class="sbtn pri" data-du="inv" data-u="' + esc(p.uid) + '">Spielen</button></div>').join('')
       : '<div class="sh-empty">Gerade ist niemand sonst da.<br><small>Sobald jemand dasselbe Stichwort eingibt, erscheint er hier. Lass das Fenster einfach offen.</small></div>') +
     '<p class="sh-rule">' + DUEL[DU.gm].rule + '</p>';
 }
@@ -11776,8 +11787,8 @@ function duelRender() {
   const g = DU.game; let body;
   if (!g) body = duelLobbyHTML();
   else if (g.st === 'invite') body = duelHead(g) + (g.b === DU.uid
-    ? '<div class="sh-box"><p><b>' + esc(g.aN) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
-    : '<div class="sh-box"><p>Warte auf <b>' + esc(g.bN) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+    ? '<div class="sh-box"><p><b>' + esc(pubN(g.a, g.aN)) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubN(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
   else body = duelPlayHTML(g);
   const sc = el.scrollTop, html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-du="back">‹ Zurück</button><h2>' + DUEL[DU.gm].title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   if (el.__k === html && el.firstChild) return; // unverändert: nicht neu zeichnen (sonst gehen Taps verloren)
@@ -11921,7 +11932,7 @@ function raceOver(score) {
 function raceBoard() {
   const box = $('rcBoard'); if (!box || !RC) return;
   const B = RC.board.slice().sort((x, y) => y.best - x.best);
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, x.name, x.grp, 30) + '<span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === RC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + esc(pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' m</b></div>').join('') : '<div class="sh-empty">Noch keine Fahrt. Sei der Erste!</div>');
 }
 /* ---------- Arcade-Einzelspiele: Wespen fangen, Bierkrug stapeln, Konfetti-Schlange, Flappy-Wespe
    Bestenliste in gamescores (Dokument „<spiel>_<uid>“, beste Punktzahl pro Person und Spiel) ---------- */
@@ -12449,7 +12460,7 @@ function arcOver() {
 function arcBoard() {
   const box = $('acBoard'); if (!box || !ARC) return;
   const B = ARC.board.slice().sort((x, y) => y.best - x.best), u = AG[ARC.g].unit;
-  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, x.name, x.grp, 30) + '<span style="flex:1">' + esc(x.name || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
+  box.innerHTML = '<h3>Bestenliste</h3>' + (B.length ? B.slice(0, 10).map((x, i) => '<div class="sh-row' + (x.uid === ARC.uid ? ' me' : '') + '"><b>' + (i + 1) + '.</b>' + playerAv(x.uid, pubN(x.uid, x.name), x.grp, 30) + '<span style="flex:1">' + esc(pubN(x.uid, x.name) || 'Spieler') + '</span><b>' + x.best + ' ' + u + '</b></div>').join('') : '<div class="sh-empty">Noch niemand. Sei der Erste!</div>');
 }
 /* ---------- Mehrspieler: Narren-Stein-Papier (bis 10) und Mensch ärgere dich nicht (2–4)
    Eine Runde = Dokument mpgames/{id}: p = Mitspieler, st = lobby|play|done. Nur der Eröffner wertet bei Stein-Papier aus; beim Brettspiel schreibt der, der dran ist. ---------- */
@@ -12531,7 +12542,7 @@ function shClean(data) {
   if (d.gm === 'c4') o.mv = o.mv.map(x => Math.min(6, x));
   return o;
 }
-const mpName = (g, u) => { const n = ((g.p || {})[u] || {}).n || 'Spieler'; return MP && MP.guest ? (n.trim().split(/\s+/)[0] || 'Spieler') : n; }; // Gäste sehen nur Vornamen
+const mpName = (g, u) => { const n = pubN(u, ((g.p || {})[u] || {}).n) || 'Spieler'; return MP && MP.guest ? (n.trim().split(/\s+/)[0] || 'Spieler') : n; }; // Gäste sehen nur Vornamen
 const mpSym = (g, u) => shipSym(((g.p || {})[u] || {}).g);
 const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g, size);
 /* ---------- Gäste: ohne Konto per Einladungslink/QR-Code bei einer Runde mitspielen (seit v2.69.0) ---------- */
@@ -13181,7 +13192,7 @@ function mpRender0() {
   else if (!g) {
     const open = MP.lobby.filter(mpFresh);
     body = '<p class="sh-rule">' + M.rule + '</p>' + (MP.err ? '<p class="sh-rule" style="color:#ff8a80;font-weight:700">⚠ ' + esc(MP.err) + '</p>' : '') + '<div class="sh-btns"><button class="sbtn pri" data-mp="create" style="flex:1"' + (MP.creating ? ' disabled' : '') + '>' + (MP.creating ? 'Eröffne …' : 'Neue Runde eröffnen') + '</button></div><h3>Offene Runden</h3>' +
-      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, x.hN, (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(x.hN || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
+      (open.length ? open.map(x => { const k = Object.keys(x.p || {}).length; return '<div class="sh-row">' + playerAv(x.host, pubN(x.host, x.hN), (x.p[x.host] || {}).g) + '<span style="flex:1">' + esc(pubN(x.host, x.hN) || 'Spieler') + '<br><small>' + k + ' von ' + M.max + ' Spielern</small></span><button class="sbtn pri" data-mp="join" data-id="' + x.id + '"' + (k >= M.max ? ' disabled' : '') + '>Beitreten</button></div>'; }).join('') : '<div class="sh-empty">Gerade ist keine Runde offen. Eröffne eine!</div>');
   } else body = g.gm === 'nsp' ? nspHTML(g) : (g.st === 'lobby' ? lobbyMen(g) : g.gm === 'bot' ? botHTML(g) : g.gm === 'nie' || g.gm === 'eher' ? nieHTML(g) : g.gm === 'kings' ? kingsHTML(g) : g.gm === 'bus' ? busHTML(g) : menHTML(g));
   if (g && g.st === 'lobby' && g.host === MP.uid && !MP.guest) body += inviteBox(g);
   if (g && UG_FL[g.gm]) body = ugWrap(g.gm, body);
@@ -13466,16 +13477,17 @@ async function miniReset(k) {
 }
 function miniRender() {
   const el = $('mini'); if (!el || el.hidden || !MN) return;
-  const ae = document.activeElement; if (ae && ae.matches && ae.matches('#mini .gted') && !miniForce) return; // beim Bearbeiten der Spielinhalte nicht neu zeichnen (Fokus/Cursor bleiben) const now = Date.now();
+  const ae = document.activeElement; if (ae && ae.matches && ae.matches('#mini .gted') && !miniForce) return; // beim Bearbeiten der Spielinhalte nicht neu zeichnen (Fokus/Cursor bleiben)
+  const now = Date.now();
   const off = S.gamesOff || [], LIST = MN.adult ? MINI18 : MINI;
   const cards = LIST.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
     let st;
-    if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(MN.top.name || '') : 'Noch keine Fahrt – sei der Erste!';
-    else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(t.name || '') : 'Noch niemand – sei der Erste!'; }
-    else if (MPG[g.k]) { const w = MN.mpl.filter(x => x.gm === g.k); st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' Runde offen' : ' Runden offen') + '</b>: ' + w.slice(0, 3).map(x => esc(x.hN || '') + ' (' + Object.keys(x.p || {}).length + ')').join(', ') : '⚪ Keine offene Runde'; }
+    if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(pubN(MN.top.uid, MN.top.name)) : 'Noch keine Fahrt – sei der Erste!';
+    else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(pubN(t.uid, t.name)) : 'Noch niemand – sei der Erste!'; }
+    else if (MPG[g.k]) { const w = MN.mpl.filter(x => x.gm === g.k); st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' Runde offen' : ' Runden offen') + '</b>: ' + w.slice(0, 3).map(x => esc(pubN(x.host, x.hN)) + ' (' + Object.keys(x.p || {}).length + ')').join(', ') : '⚪ Keine offene Runde'; }
     else {
       const w = MN.lobby.filter(p => (p.gm || 'ship') === g.k && p.uid !== MN.uid && now - p.t < 50000);
-      st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(p.name || '')).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
+      st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(pubN(p.uid, p.name))).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
     }
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
@@ -13804,7 +13816,7 @@ async function renderParty() {
   if (on) $('partyChip').textContent = join ? '🪩 Party: dabei' : '🪩 Party: aus';
   if (on && mine == null && S.user && S.me && !isPending() && !partyAsking && $('dlg').hidden) {
     partyAsking = true;
-    const yes = await ask((S.party.byName || contactName()) + ' hat den Partymodus gestartet' + (S.party.until ? ' (bis ' + new Date(S.party.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)' : '') + '. Willst du mitmachen?',
+    const yes = await ask((pubN(S.party.by, S.party.byName) || contactName()) + ' hat den Partymodus gestartet' + (S.party.until ? ' (bis ' + new Date(S.party.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)' : '') + '. Willst du mitmachen?',
       { title: '🎉 Partymodus!', ok: 'Mitmachen', cancel: 'Nein danke', danger: false, warn: PARTY_WARN, note: 'Der Bildschirm wird bunt und wechselt die Farben. Du kannst jederzeit unten links über „Party“ aussteigen oder wieder einsteigen.' });
     try { localStorage.setItem(partyKey(), yes ? '1' : '0'); } catch (e) {}
     partyAsking = false; if (yes) toast('Wefzg, dreh durch! 🪩'); renderParty();
@@ -15829,6 +15841,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.161.0', d: '2026-12-23', i: [['m', 'Manche Mitglieder werden auf Wunsch nur mit Vornamen angezeigt, z. B. in Bestenliste, Easter Eggs und Minigames. Verwaltung und Kasse sehen weiter den vollen Namen.'], ['b', 'Minigames: Die Übersicht zeigt wieder, wer gerade auf Mitspieler wartet.']] },
   { v: '2.160.0', d: '2026-12-23', i: [['s', 'Der Posteingang ist nur noch in WexSuperAdmin. Unter Aufgaben steht die Zahl der neuen Nachrichten mit einem Knopf dorthin.']] },
   { v: '2.159.1', d: '2026-12-23', i: [['s', 'Einstellungen → Vorsicht: Der Knopf zum Zurücksetzen führt direkt an die richtige Stelle in WexSuperAdmin.']] },
   { v: '2.159.0', d: '2026-12-23', i: [['s', 'Zurücksetzen / Werkszustand ist umgezogen: Es geht jetzt zentral für alle Apps in WexSuperAdmin unter Mehr → Backups → Zurücksetzen. Einen einzelnen Tag setzt du weiter hier zurück.']] },

@@ -41,9 +41,11 @@ const opt = { region: REGION };
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
+const names = require('./names')({ db, REGION }); // „Nur Vorname“
+Object.assign(exports, names.ex);
 const hub = require('./hub')({ db }); // Push über WexApps für weitergeleitete Mitglieder
 const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
-Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks, hub })); // bkLog erst weiter unten definiert, daher als Hülle
+Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks, hub, names })); // bkLog erst weiter unten definiert, daher als Hülle
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
@@ -52,7 +54,7 @@ Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a) => pushSuper(...a) }));
 // We(x) Chat: Push bei neuen Nachrichten (chatPush, eigene Datei)
 let chatPushTo = async () => ({ gesendet: 0 });
-{ const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
+{ const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks, names }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
 { const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
   saveOld: { sl: (...a) => saveBackup('vorher-', ...a), std: (...a) => hooks.stdSaveBackup('wexstunden-vorher-', ...a) } }); delete bk._test; Object.assign(exports, bk); }
@@ -320,6 +322,7 @@ exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' 
 
 // 0b. Erinnerung: Anmeldung wartet länger als einen Tag → eine zweite Push an Super-Admin und Admins (je Person nur einmal)
 exports.pushFreischaltungErinnerung = onSchedule({ region: REGION, schedule: 'every day 10:00', timeZone: 'Europe/Berlin' }, async () => {
+  await names.sync().catch(e => console.warn('pubnames', e)); // Sicherheitsnetz, z. B. nach dem Einspielen eines Backups
   const s = await db.collection('users').where('pending', '==', true).get(), now = Date.now();
   for (const d of s.docs) {
     const u = d.data(); if (u.deleted || u.slGone || !(+u.t) || now - (+u.t) < 864e5) continue;
@@ -409,7 +412,7 @@ exports.pushPartyStart = onDocumentWritten({ ...opt, document: 'config/party' },
   if (a.until && Date.now() >= a.until) return;
   const uids = (await activeUids()).filter(u => u !== a.by);
   const bis = a.until ? ' (bis ' + new Date(a.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) + ' Uhr)' : '';
-  await pushTo(uids, { title: '🪩 Partymodus gestartet', body: cut((a.byName || 'Ein Admin') + ' hat den Partymodus gestartet' + bis + '. Öffne die App und mach mit!', 120), go: '', tag: 'party' });
+  await pushTo(uids, { title: '🪩 Partymodus gestartet', body: cut((await names.pub(a.by, a.byName) || 'Ein Admin') + ' hat den Partymodus gestartet' + bis + '. Öffne die App und mach mit!', 120), go: '', tag: 'party' });
 });
 
 // Kritische Aktionen eines Getränke-Admins (aus dem Protokoll log/{id}) → Super-Admin
@@ -459,7 +462,7 @@ exports.pushKorrekturAntwort = onDocumentUpdated({ ...opt, document: 'reqs/{id}'
 // 7. Rückfrage eines Admins → Mitglied (neu) bzw. Antwort → fragender Admin
 exports.pushRueckfrage = onDocumentCreated({ ...opt, document: 'asks/{id}' }, async event => {
   const a = event.data && event.data.data(); if (!a || !a.uid || a.status !== 'open') return;
-  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: 'myask', tag: 'myask:' + event.params.id });
+  await pushTo([a.uid], { title: 'Rückfrage von ' + (await names.pub(a.by, a.byName) || 'einem Admin'), body: cut(a.text, 140), go: 'myask', tag: 'myask:' + event.params.id });
 });
 exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.by || !a.answerAt || a.answerAt === b.answerAt) return;
@@ -511,7 +514,7 @@ exports.pushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'bcmsg/{id}'
   else if (b.to === 'staff') uids = await activeUids(u => u.role === 'admin' || u.role === 'vorstand');
   else uids = await activeUids();
   uids = uids.filter(u => u !== b.by);
-  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (b.byName || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc:' + event.params.id });
+  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (await names.pub(b.by, b.byName) || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc:' + event.params.id });
 });
 
 // 11. + 12. „Nicht stören“ vorbei → Sammel-Push mit dem, was in der Pause nicht zugestellt wurde (einmal pro Handy, danach gelöscht)
@@ -634,7 +637,7 @@ exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeou
     if (!await remindDue('ask_' + d.id, a.t, [3])) continue;
     sent.rueckfrage++;
     await rlog(a.uid, '⏰ Erinnerung an ' + (a.name || 'Mitglied') + ': Rückfrage' + (a.byName ? ' von ' + a.byName : '') + ' noch offen – „' + cut(a.text, 80) + '“');
-    await pushTo([a.uid], { title: '⏰ Rückfrage noch offen', body: (a.byName ? a.byName + ': ' : '') + cut(a.text, 120), go: 'myask', tag: 'myask:' + d.id }).catch(e => console.warn('remind ask', e));
+    await pushTo([a.uid], { title: '⏰ Rückfrage noch offen', body: (a.byName ? await names.pub(a.by, a.byName) + ': ' : '') + cut(a.text, 120), go: 'myask', tag: 'myask:' + d.id }).catch(e => console.warn('remind ask', e));
   }
   // Anträge auf Begleichung → Kasse (gesammelt)
   const kItems = [];

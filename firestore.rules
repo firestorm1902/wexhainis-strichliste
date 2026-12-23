@@ -1380,6 +1380,11 @@ service cloud.firestore {
         && request.resource.data.t is number);
       allow delete: if isSuper();
     }
+    // „Nur Vorname“: angezeigte Namen einzelner Mitglieder (schreibt nur der Server, functions/names.js)
+    match /pubnames/{id} {
+      allow read: if canSee();
+      allow write: if false;
+    }
     match /chatcfg/{id} {
       allow read: if chatOn();
       allow write: if isSuper();

@@ -29,7 +29,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 
-module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, hub }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, hub, names = { pub: async (u, n) => n } }) => {
   const opt = { region: REGION };
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nf = n => (+n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -126,7 +126,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
   ex.stdPushEntscheidung = onDocumentUpdated({ ...opt, document: 'stunden/{id}' }, async event => {
     const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid || (b.status || 'ok') === (a.status || 'ok')) return;
     if (a.okBy && a.okBy === a.uid) return;
-    if (a.status === 'ok') return pushTo([a.uid], { title: '✅ Stunden genehmigt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.okByName ? ' – von ' + cut(a.okByName, 40) : ''), go: 'list', tag: 'std-dec:' + event.params.id });
+    if (a.status === 'ok') return pushTo([a.uid], { title: '✅ Stunden genehmigt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.okByName ? ' – von ' + cut(await names.pub(a.okBy, a.okByName), 40) : ''), go: 'list', tag: 'std-dec:' + event.params.id });
     if (a.status === 'abgelehnt') { const q = { title: '❌ Eintrag abgelehnt', body: nf(a.stunden) + ' h am ' + dfmt(a.datum) + (a.grund ? ' – ' + cut(a.grund, 100) : ''), go: 'list', tag: 'std-dec:' + event.params.id, resendX: { id: event.params.id } }; return hooks.pushRes ? hooks.pushRes('std', [a.uid], q, 'hours') : pushTo([a.uid], q); }
   });
   // 3. Nachrichten an Stunden-Admins
@@ -187,7 +187,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
   // 9. Nachricht an alle
   ex.stdPushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'stdbc/{id}' }, async event => {
     const b = event.data && event.data.data(); if (!b || !b.text || (b.until && Date.now() > b.until)) return;
-    await pushTo((await stdUids()).filter(u => u !== b.by), { title: '📣 ' + (cut(b.title, 60) || 'Nachricht von ' + cut(b.byName, 40)), body: cut(b.text, 160), go: 'bc', tag: 'std-bc:' + event.params.id });
+    await pushTo((await stdUids()).filter(u => u !== b.by), { title: '📣 ' + (cut(b.title, 60) || 'Nachricht von ' + cut(await names.pub(b.by, b.byName), 40)), body: cut(b.text, 160), go: 'bc', tag: 'std-bc:' + event.params.id });
   });
   // 10. Wochenübersicht → Super-Admin (täglich 18 Uhr prüfen, ob heute der gewählte Wochentag ist)
   const WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };

@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
-module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: async (u, n) => n } }) => {
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
   const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
@@ -97,9 +97,9 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
   }
 
   // Text der Benachrichtigung
-  function note(c, m) {
+  async function note(c, m) {
     const what = m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
-    const name = cut(m.name || 'Jemand', 40);
+    const name = cut(await names.pub(m.by, m.name) || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
     return { title: cname, body: name + ': ' + what };
@@ -112,7 +112,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
     const c = cs.data(), to = await recipients(c, cid, m.by, Array.isArray(m.men) ? m.men : []);
-    const res = await pushTo(to, Object.assign(note(c, m), { go: cid, tag: 'chat-' + cid, dlv: c.type === 'dm' || c.type === 'group' }));
+    const res = await pushTo(to, Object.assign(await note(c, m), { go: cid, tag: 'chat-' + cid, dlv: c.type === 'dm' || c.type === 'group' }));
     if (res.fehler && res.fehler.length) console.warn('chatPush', cid, JSON.stringify(res));
   });
   // Bearbeitet: Benachrichtigung still ersetzen (nur Ungelesene, nur letzte Nachricht)
@@ -126,7 +126,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
     const to = await recipients(c, cid, m.by);
     const st = await Promise.all(to.map(u => db.collection('chatState').doc(u).get()));
     const unread = to.filter((u, i) => !(st[i].exists && +((st[i].data().read || {})[cid] || 0) >= t));
-    const n = note(c, m); n.body = '✏️ ' + n.body;
+    const n = await note(c, m); n.body = '✏️ ' + n.body;
     const res = await pushTo(unread, Object.assign(n, { go: cid, tag: 'chat-' + cid, silent: true }));
     if (res.fehler && res.fehler.length) console.warn('chatPushEdit', cid, JSON.stringify(res));
   });
