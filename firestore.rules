@@ -1182,6 +1182,8 @@ service cloud.firestore {
     // chats/{cid}: dm (d_{uidA}_{uidB}, sortiert), group (grp_…), chan (all bzw. g_{Gruppe}), ann (Ankündigungen, nur Moderatoren schreiben).
     // Einzel- und Gruppenchats lesen nur ihre Mitglieder – auch der Super-Admin nicht.
     function chatOn() { return isSuper() || (isActive() && profile().get('chat', false) == true); }
+    // Zentrale Speicherzeit für private Chats (chatcfg/main.dmKeep, setzt chatAdm): dann keine eigene Vereinbarung möglich
+    function chatDmFree() { return !exists(chatCfgP()) || get(chatCfgP()).data.get('dmKeep', 0) == 0; }
     function chatCfgP() { return /databases/$(database)/documents/chatcfg/main; }
     function chatMod() { return isSuper() || (chatOn() && exists(chatCfgP()) && request.auth.uid in get(chatCfgP()).data.get('admins', [])); }
     // Reihenfolge wichtig: Abfrage „members array-contains uid“ wird über die erste Bedingung erlaubt
@@ -1252,8 +1254,9 @@ service cloud.firestore {
         || (isSuper() && request.resource.data.type in ['chan', 'ann'] && cid.matches('^(all|ann|g_[A-Za-z0-9_-]{1,40})$')
           && request.resource.data.keys().hasOnly(['type', 'name', 'grp', 't', 'by'])));
       allow update: if
+        // Reihenfolge wichtig (höchstens 1000 Prüfschritte je Zugriff): zuerst billig prüfen, welche Felder sich ändern
         // neue Nachricht: Vorschau „last“ (wer schreiben darf)
-        (chatCanWrite(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last']) && chatLastOk(request.resource.data.last))
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last']) && chatCanWrite(cid) && chatLastOk(request.resource.data.last))
         // Gruppen-Admin: Name, Mitglieder, Admins
         || (resource.data.type == 'group' && (request.auth.uid in resource.data.get('admins', []) || isSuper()) && chatOn()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members', 'admins'])
@@ -1265,7 +1268,7 @@ service cloud.firestore {
           && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
           && request.resource.data.admins == resource.data.get('admins', []).removeAll([request.auth.uid]))
         // Nachricht anheften/lösen: Einzelchat beide, Gruppe Gruppen-Admins, Kanäle Moderatoren
-        || (chatIn(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin'])
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin']) && chatIn(cid)
           && ((resource.data.type == 'dm' && request.auth.uid in resource.data.members) || (resource.data.type == 'group' && (request.auth.uid in resource.data.get('admins', []) || isSuper())) || (resource.data.type in ['chan', 'ann'] && chatMod()))
           && (!('pin' in request.resource.data) || (request.resource.data.pin is map && request.resource.data.pin.keys().hasOnly(['mid', 'text', 'kind', 'by', 'name', 't'])
             && request.resource.data.pin.text is string && request.resource.data.pin.text.size() <= 200)))
@@ -1282,14 +1285,14 @@ service cloud.firestore {
           && request.resource.data.ty.diff(resource.data.get('ty', {})).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.ty[request.auth.uid] is int && request.resource.data.ty[request.auth.uid] <= request.time.toMillis() + 600000)
         // Selbstlöschende Nachrichten (nur Einzelchat, beide müssen zustimmen): Vorschlag ephAsk { d, by, t }, Zustimmung der anderen Person setzt eph { d, since }
-        || (resource.data.type == 'dm' && chatOn() && request.auth.uid in resource.data.members && (
-          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk']) && 'ephAsk' in request.resource.data
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk', 'eph']) && resource.data.type == 'dm' && chatOn() && request.auth.uid in resource.data.members && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk']) && 'ephAsk' in request.resource.data && chatDmFree()
             && request.resource.data.ephAsk.keys().hasOnly(['d', 'by', 't']) && request.resource.data.ephAsk.by == request.auth.uid
             && request.resource.data.ephAsk.d in [0, 86400000, 172800000, 604800000] && request.resource.data.ephAsk.t is int)
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk']) && !('ephAsk' in request.resource.data))
           || ('ephAsk' in resource.data && resource.data.ephAsk.by != request.auth.uid && !('ephAsk' in request.resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ephAsk', 'eph'])
-            && request.resource.data.eph.keys().hasOnly(['d', 'since']) && request.resource.data.eph.d == resource.data.ephAsk.d
+            && request.resource.data.eph.keys().hasOnly(['d', 'since']) && request.resource.data.eph.d == resource.data.ephAsk.d && chatDmFree()
             && request.resource.data.eph.since is int && request.resource.data.eph.since <= request.time.toMillis() + 60000
             && request.resource.data.eph.since >= request.time.toMillis() - 600000)))
         // Kanäle umbenennen: Super-Admin

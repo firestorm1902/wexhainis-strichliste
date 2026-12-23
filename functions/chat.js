@@ -19,7 +19,7 @@
        (nur öffentliche Adressen, keine internen Netze, max. 400 KB, 5 s).
     7. Verwaltung (chatAdm, keine Push): Gruppe zu Einsatz/Umzug anlegen (Moderatoren), Gruppenliste und Speicherzeit setzen,
        Chat für alle leeren (Gruppen-Admin/Moderator), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
-       (chats.keep für Gruppen/Kanäle, chats.eph für selbstlöschende Einzelchats).
+       (chats.keep für Gruppen/Kanäle, chatcfg/main.dmKeep zentral für alle Einzelchats, chats.eph für selbstlöschende Einzelchats).
    Gleicher Chat = gleiche Benachrichtigung (tag chat-{cid}), sie wird ersetzt statt gestapelt. */
 const { onDocumentCreated, onDocumentUpdated } = require('./still');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -277,12 +277,24 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
     for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(x => one(x).catch(e => { console.error('wipe', x.id, e); r.bad++; })));
     return r;
   }
+  // Zentrale Speicherzeit für private Chats (chatcfg/main.dmKeep, ms; leer = Mitglieder vereinbaren sie selbst)
+  async function purgeDm(v) {
+    const L = (await db.collection('chats').where('type', '==', 'dm').select().get()).docs; let n = 0, bad = 0;
+    for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(async d => { try { const g = await delChatMsgs(d.id, Date.now() - v); n += g.size; await afterDel(d.id, g, 'exp'); } catch (er) { bad++; console.warn('purgeDm', d.id, er); } }));
+    return { n, bad };
+  }
   // Speicherzeit (chats.keep, ms) und selbstlöschende Einzelchats (chats.eph = { d, since }): alle 10 Minuten aufräumen
   ex.chatPurge = onSchedule({ region: REGION, schedule: 'every 10 minutes', timeZone: 'Europe/Berlin' }, async () => {
     const now = Date.now();
     const [k, e] = await Promise.all([db.collection('chats').where('keep', '>', 0).get(), db.collection('chats').where('eph.d', '>', 0).get()]);
     for (const d of k.docs) { try { await afterDel(d.id, await delChatMsgs(d.id, now - d.data().keep), 'exp'); } catch (er) { console.warn('chatPurge', d.id, er); } }
-    for (const d of e.docs) { const x = d.data().eph || {}; try { await afterDel(d.id, await delChatMsgs(d.id, now - x.d, x.since || 0), 'exp'); } catch (er) { console.warn('chatPurge', d.id, er); } }
+    for (const d of e.docs) { const x = d.data().eph || {}; try {
+      // eph.to: Vereinbarung durch die zentrale Speicherzeit beendet – gilt nur noch für Nachrichten bis dahin
+      await afterDel(d.id, await delChatMsgs(d.id, x.to ? Math.min(now - x.d, x.to) : now - x.d, x.since || 0), 'exp');
+      if (x.to && now - x.d > x.to) await d.ref.update({ eph: FieldValue.delete() });
+    } catch (er) { console.warn('chatPurge', d.id, er); } }
+    // private Chats nur einmal je Stunde (spart Lesevorgänge, die App blendet Abgelaufenes sofort aus)
+    if (new Date(now).getMinutes() < 10) { const c = await db.collection('chatcfg').doc('main').get(), v = c.exists ? +c.data().dmKeep || 0 : 0; if (v > 0) await purgeDm(v); }
   });
   async function termPeople(k, id) {
     // Angemeldete eines Einsatzes (Schichtplan veröffentlicht: die Eingeteilten) bzw. eines Umzugs (Busplatz oder Selbstanreise)
@@ -354,6 +366,17 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {} }) => {
         const r = await wipe(kinds, b.mode, { by: me, name: cut((u && u.name) || 'Super-Admin', 40) });
         console.log('Chats ' + b.mode, kinds.join(','), JSON.stringify(r), me);
         return r.bad ? res.status(500).json({ error: r.bad + ' Chats konnten nicht verarbeitet werden – bitte noch einmal starten' }) : res.json(Object.assign({ ok: true }, r));
+      }
+      if (op === 'dmKeep') {
+        if (!sup) return res.status(403).json({ error: 'Nur für den Super-Admin' });
+        const v = b.keep; if (!KEEPS.includes(v)) return res.status(400).json({ error: 'Ungültig' });
+        await db.collection('chatcfg').doc('main').set({ dmKeep: v ? v : FieldValue.delete(), dmKeepT: Date.now() }, { merge: true });
+        if (!v) return res.json({ ok: true, n: 0 });
+        // bestehende Vereinbarungen enden jetzt, offene Vorschläge fallen weg
+        const now = Date.now(), [e, q] = await Promise.all([db.collection('chats').where('eph.d', '>', 0).get(), db.collection('chats').where('ephAsk.t', '>', 0).get()]), up = {};
+        e.docs.forEach(d => { if (!d.data().eph.to) up[d.id] = { 'eph.to': now }; }); q.docs.forEach(d => { up[d.id] = Object.assign(up[d.id] || {}, { ephAsk: FieldValue.delete() }); });
+        const ids = Object.keys(up); for (let i = 0; i < ids.length; i += 400) { const w = db.batch(); ids.slice(i, i + 400).forEach(id => w.update(db.collection('chats').doc(id), up[id])); await w.commit(); }
+        return res.json(Object.assign({ ok: true }, await purgeDm(v)));
       }
       const cid = String(b.cid || '').slice(0, 80), ref = cid ? db.collection('chats').doc(cid) : null, cs = ref ? await ref.get() : null, c = cs && cs.exists ? cs.data() : null;
       if (op === 'keep') {
