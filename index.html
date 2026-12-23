@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.159.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.159.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -10577,7 +10577,7 @@ function renderAdmin() {
     backupBox() +
     (S.isSuper ? '<div class="danger"><b>⚠️ Vorsicht – kann nicht rückgängig gemacht werden</b><div class="row" style="margin-top:6px"><button class="b sm" data-act="restore">Backup importieren</button>' +
       (day ? '<button class="b sm dng" data-act="resetDay">Diesen Tag zurücksetzen</button><button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
-      '</div><div style="font-size:.82rem;margin-top:6px">Die ganze Strichliste oder Teile davon zurücksetzen: in WexSuperAdmin unter Mehr → Backups → Zurücksetzen.</div>' : '') +
+      '<button type="button" class="b sm" data-wexadm="reset:sl">Strichliste zurücksetzen (WexSuperAdmin)</button></div>' : '') +
     (S.isSuper ? '</div>' : '') +
     '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">Angemeldet als ' + esc(S.user.email) + ' (Abmelden über „Scannen“). „Backup importieren“ liest auch ältere Backups und Daten aus der Offline-Version.</div></section>';
   const navX = el.querySelector('.admnav-in') ? el.querySelector('.admnav-in').scrollLeft : 0;
@@ -15865,6 +15865,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.159.1', d: '2026-12-23', i: [['s', 'Einstellungen → Vorsicht: Der Knopf zum Zurücksetzen führt direkt an die richtige Stelle in WexSuperAdmin.']] },
   { v: '2.159.0', d: '2026-12-23', i: [['s', 'Zurücksetzen / Werkszustand ist umgezogen: Es geht jetzt zentral für alle Apps in WexSuperAdmin unter Mehr → Backups → Zurücksetzen. Einen einzelnen Tag setzt du weiter hier zurück.']] },
   { v: '2.158.0', d: '2026-12-23', i: [['m', 'Datenschutz: ein Hinweis für alle Wex-Apps. Du siehst nur die Apps, für die du freigeschaltet bist. In WexApps steht er auf der Startseite, zusammen mit Kontakt & Feedback.'], ['a', 'Kontakt, Datenschutz, Gruppen und Links zu anderen Apps pflegt der Super-Admin jetzt in WexSuperAdmin.']] },
   { v: '2.157.0', d: '2026-12-23', i: [['m', 'Tippst du auf eine Push-Nachricht, öffnet sich jetzt direkt der passende Bereich: Rückfrage, deine Anträge, Antworten, Kasse, für Admins auch Korrekturanträge, neue Anmeldungen und der Abgleich des Tages.']] },
