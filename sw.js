@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.156.0';
+const VERSION = 'strichliste-v2.157.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -118,8 +118,7 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const c = list.find(x => x.url.startsWith(self.registration.scope));
     if (c) { if (go) c.postMessage({ go }); return c.focus(); }
-    const map = { admin: 'admin', myreq: 'req', mymsg: 'msg', konto: 'konto', kasse: 'kasse' };
-    return self.clients.openWindow('./' + (map[go] ? '?go=' + map[go] : ''));
+    return self.clients.openWindow('./' + (go ? '?go=' + encodeURIComponent(go) : ''));
   }));
 });
 

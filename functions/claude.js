@@ -90,7 +90,7 @@ module.exports = ({ db, REGION, SUPER_UIDS = [], push = async () => {} }) => ({
         });
         if (ok && news) await push(SUPER_UIDS, {
           title: n.st === 'fix' ? '🤖 Korrektur von Claude liegt bereit' : n.st === 'wait' ? '🤖 Claude hat geantwortet' : '🤖 Claude kam nicht weiter',
-          body: ((LABEL[c.repo] || c.repo) + ' · ' + String(d.data().text || '').replace(/\s+/g, ' ')).slice(0, 150), go: 'admin', tag: 'claude:' + d.id });
+          body: ((LABEL[c.repo] || c.repo) + ' · ' + String(d.data().text || '').replace(/\s+/g, ' ')).slice(0, 150), go: 'admin:inbox:' + d.id, tag: 'claude:' + d.id });
       } catch (e) { console.warn('claudeWatch', d.id, e.message || e); }
     }
   }),

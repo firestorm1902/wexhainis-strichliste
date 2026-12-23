@@ -75,8 +75,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, bucket = () => getStora
     const ok = [], bad = [];
     for (const a of Object.keys(APPS)) { try { const r = await save(a, 'backup', name, 'automatisch (Server)'); if (r) ok.push(APPS[a].n + ' ' + r.n); } catch (e) { bad.push(APPS[a].n); } }
     await push(SUPER_UIDS, bad.length
-      ? { title: '⚠️ Backup fehlgeschlagen: ' + bad.join(', '), body: 'Bitte in der Admin-App unter Protokoll prüfen.' + (ok.length ? ' Gesichert: ' + ok.join(' · ') : ''), go: 'admin', tag: 'wexbackup-fail' }
-      : { title: '✅ Wex-Apps-Backup gesichert', body: ok.join(' · ') + ' Einträge', go: 'admin', tag: 'wexbackup-ok' }).catch(e => console.warn('backup push', e));
+      ? { title: '⚠️ Backup fehlgeschlagen: ' + bad.join(', '), body: 'Bitte in der Admin-App unter Protokoll prüfen.' + (ok.length ? ' Gesichert: ' + ok.join(' · ') : ''), go: 'admin:log', tag: 'wexbackup-fail' }
+      : { title: '✅ Wex-Apps-Backup gesichert', body: ok.join(' · ') + ' Einträge', go: 'admin:backup', tag: 'wexbackup-ok' }).catch(e => console.warn('backup push', e));
     return { ok, bad };
   }
   async function restore(file, mode, uid) {

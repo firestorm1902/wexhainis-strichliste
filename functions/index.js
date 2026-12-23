@@ -141,7 +141,7 @@ async function lossWarn(appName, labels) {
     for (const l of [...new Set(labels)]) { const k = require('crypto').createHash('sha1').update(appName + '|' + l).digest('hex').slice(0, 10); if (now - (+last[k] || 0) < 6 * 3600000) continue; up[k] = now; fresh.push(l); }
     if (!fresh.length) return;
     await ref.set(up, { merge: true });
-    await pushTo(SUPER_UIDS, { title: '⚠️ Push-Abo verloren', body: cut(fresh.join(', '), 120) + ' (' + appName + ') – App dort einmal öffnen.', go: 'admin', tag: 'loss', noLossWarn: true });
+    await pushTo(SUPER_UIDS, { title: '⚠️ Push-Abo verloren', body: cut(fresh.join(', '), 120) + ' (' + appName + ') – App dort einmal öffnen.', go: 'admin:push', tag: 'loss', noLossWarn: true });
   } catch (e) { console.warn('lossWarn', e); }
 }
 hooks.lossWarn = lossWarn;
@@ -163,6 +163,10 @@ async function plogWrite(app, p, list, snaps, owner, tokens, held, exp, skip) {
   } catch (err) { console.warn('plogWrite', err); }
 }
 hooks.plogWrite = plogWrite;
+// Ziele (go) beim Antippen – die Strichliste wertet sie in pushGo() aus, die Admin-App in ihrem pushGo(), WexApps verteilt (wexhainis-apps/sw.js und hubRoute):
+//   konto, kasse, myreq, mymsg (mymsg:hub = aus WexUmzug/WexApps/Chat geschrieben), myask, '' = nur öffnen
+//   admin:<Bereich>[:ID] – req, ask:Tag, reg:Person bleiben in der Strichliste (reg beim Super-Admin → Admin-App);
+//   inbox:Nachricht, user:Person, backup, log, push, home gehen nur an den Super-Admin → in WexApps immer die Admin-App
 async function pushTo(uids, p) {
   if (!p.rid && !p.noLog) p = Object.assign({}, p, { rid: newRid(), ts: Date.now(), plog: true });
   const list = [...new Set(uids)].filter(Boolean);
@@ -310,7 +314,7 @@ exports.pushNeueAnmeldung = onDocumentCreated({ ...opt, document: 'users/{uid}' 
   if (!u || u.pending !== true) { console.log('signup: übersprungen', event.params.uid, u ? 'pending=' + u.pending : 'keine Daten'); return; }
   const to = (await adminUids()).filter(x => x !== event.params.uid);
   console.log('signup: sende an', to.length, 'Empfänger für', event.params.uid);
-  await pushTo(to, { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin', tag: 'signup:' + event.params.uid });
+  await pushTo(to, { title: '🆕 Neue Anmeldung', body: (cut(u.name, 40) || 'Jemand') + ' wartet auf Freischaltung', go: 'admin:reg:' + event.params.uid, tag: 'signup:' + event.params.uid });
 });
 
 // 0b. Erinnerung: Anmeldung wartet länger als einen Tag → eine zweite Push an Super-Admin und Admins (je Person nur einmal)
@@ -321,7 +325,7 @@ exports.pushFreischaltungErinnerung = onSchedule({ region: REGION, schedule: 'ev
     const ref = db.collection('pushState').doc('signup-remind_' + d.id);
     if ((await ref.get()).exists) continue;
     await ref.set({ at: now });
-    await pushTo((await adminUids()).filter(x => x !== d.id), { title: '⏰ Freischaltung offen', body: (cut(u.name, 40) || 'Jemand') + ' wartet seit über einem Tag', go: 'admin', tag: 'signup-remind:' + d.id });
+    await pushTo((await adminUids()).filter(x => x !== d.id), { title: '⏰ Freischaltung offen', body: (cut(u.name, 40) || 'Jemand') + ' wartet seit über einem Tag', go: 'admin:reg:' + d.id, tag: 'signup-remind:' + d.id });
   }
 });
 
@@ -336,15 +340,15 @@ exports.pushKontoAenderung = onDocumentUpdated({ ...opt, document: 'users/{uid}'
   const bl = x => !!(x.blocked || x.slBlock);
   if (!bl(b) && bl(a)) {
     await pushTo([uid], { title: 'Konto gesperrt', body: 'Dein Zugang zur Strichliste wurde gesperrt.', go: '', tag: 'acct:' + uid });
-    await pushSuper(sup, { title: 'Konto gesperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+    await pushSuper(sup, { title: 'Konto gesperrt', body: nm, go: 'admin:user:' + uid, tag: 'acct-s:' + uid });
   } else if (bl(b) && !bl(a)) {
     await pushTo([uid], { title: 'Konto entsperrt', body: 'Du kannst die Strichliste wieder nutzen.', go: '', tag: 'acct:' + uid });
-    await pushSuper(sup, { title: 'Konto entsperrt', body: nm, go: 'admin', tag: 'acct-s:' + uid });
+    await pushSuper(sup, { title: 'Konto entsperrt', body: nm, go: 'admin:user:' + uid, tag: 'acct-s:' + uid });
   }
   if ((b.role || '') !== (a.role || '') && !a.pending) {
     const r = x => ROLE_LABEL[x || ''] || String(x);
     await pushTo([uid], { title: 'Neue Rolle', body: 'Du bist jetzt: ' + r(a.role), go: '', tag: 'role:' + uid });
-    await pushSuper(sup, { title: 'Rolle geändert', body: nm + ': ' + r(b.role) + ' → ' + r(a.role), go: 'admin', tag: 'role-s:' + uid });
+    await pushSuper(sup, { title: 'Rolle geändert', body: nm + ': ' + r(b.role) + ' → ' + r(a.role), go: 'admin:user:' + uid, tag: 'role-s:' + uid });
   }
 });
 
@@ -369,7 +373,7 @@ exports.pushWochenuebersicht = onSchedule({ region: REGION, memory: '512MiB', ti
   await pushTo(SUPER_UIDS, {
     title: '📊 Wochenübersicht',
     body: 'Umsatz 7 Tage: ' + eur(week) + ' (' + n + ' Getränke) · Offen: ' + eur(open) + ' bei ' + persons + ' Pers. · Offene Anträge: ' + (payOpen + reqOpen) + (pend ? ' · Freischaltungen: ' + pend : ''),
-    go: 'admin', tag: 'weekly'
+    go: 'admin:home', tag: 'weekly'
   });
 });
 
@@ -421,7 +425,7 @@ exports.pushKritischeAktion = onDocumentCreated({ ...opt, document: 'log/{id}' }
   const re = KRIT[l.type]; if (!re || !re.test(String(l.text))) return;
   const u = await db.collection('users').doc(l.uid).get();
   if (!u.exists || u.data().role !== 'admin') return; // nur Getränke-Admins
-  await pushSuper(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin', tag: 'krit:' + event.params.id });
+  await pushSuper(SUPER_UIDS, { title: '⚠️ ' + cut(l.who || u.data().name || 'Admin', 30), body: cut(l.text, 140), go: 'admin:log', tag: 'krit:' + event.params.id });
 });
 
 // Test-Push je Mitglied: der Super-Admin legt in der App ein Protokoll-Dokument (type 'pushtest', to = Ziel) an; Ergebnis kommt in res.sl zurück
@@ -437,7 +441,7 @@ exports.pushTestStrichliste = onDocumentCreated({ ...opt, document: 'log/{id}' }
 exports.pushNeuerKorrektur = onDocumentCreated({ ...opt, document: 'reqs/{id}' }, async event => {
   const r = event.data && event.data.data(); if (!r || r.status !== 'open') return;
   const uids = (await adminUids()).filter(u => u !== r.uid);
-  await pushTo(uids, { title: 'Neuer Korrekturantrag', body: (r.name || 'Jemand') + ': ' + await reqTxt(r), go: 'admin', tag: 'req-new:' + event.params.id });
+  await pushTo(uids, { title: 'Neuer Korrekturantrag', body: (r.name || 'Jemand') + ': ' + await reqTxt(r), go: 'admin:req', tag: 'req-new:' + event.params.id });
 });
 
 // 6. Korrekturantrag entschieden → antragstellende Person
@@ -449,11 +453,11 @@ exports.pushKorrekturAntwort = onDocumentUpdated({ ...opt, document: 'reqs/{id}'
 // 7. Rückfrage eines Admins → Mitglied (neu) bzw. Antwort → fragender Admin
 exports.pushRueckfrage = onDocumentCreated({ ...opt, document: 'asks/{id}' }, async event => {
   const a = event.data && event.data.data(); if (!a || !a.uid || a.status !== 'open') return;
-  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: '', tag: 'myask:' + event.params.id });
+  await pushTo([a.uid], { title: 'Rückfrage von ' + (a.byName || 'einem Admin'), body: cut(a.text, 140), go: 'myask', tag: 'myask:' + event.params.id });
 });
 exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.by || !a.answerAt || a.answerAt === b.answerAt) return;
-  await pushTo([a.by], { title: 'Antwort von ' + (a.name || 'Mitglied'), body: cut(a.answer, 140), go: 'admin', tag: 'ask-ans:' + event.params.id });
+  await pushTo([a.by], { title: 'Antwort von ' + (a.name || 'Mitglied'), body: cut(a.answer, 140), go: 'admin:ask:' + (a.day || ''), tag: 'ask-ans:' + event.params.id });
 });
 
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
@@ -466,7 +470,7 @@ exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, asy
   const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
   // Nachrichten aus WexStunden gehen schon über deren eigene Funktion an die WexStunden-Geräte
   const viaStd = /^WexStunden/.test(String(m.info || '')), to = await notHub(SUPER_UIDS.filter(u => u !== m.uid), viaStd);
-  const st = await (viaStd ? pushTo : pushSuper)(to, { title: t + (m.name ? ' von ' + m.name : '') + msgApp(m), body: cut(m.text, 160), go: 'admin', tag: 'msg-new:' + event.params.id });
+  const st = await (viaStd ? pushTo : pushSuper)(to, { title: t + (m.name ? ' von ' + m.name : '') + msgApp(m), body: cut(m.text, 160), go: 'admin:inbox:' + event.params.id, tag: 'msg-new:' + event.params.id });
   await event.data.ref.update(Object.assign({ 'pushSt.sl': pst(st) }, st.std ? { 'pushSt.std': pst(st.std) } : {})).catch(e => console.warn('pushSt', e));
 });
 exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
@@ -474,7 +478,7 @@ exports.pushNachrichtAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}'
   const p = { title: 'Antwort von ' + (a.replyBy || 'der Verwaltung'), body: cut(a.reply, 140), tag: 'myreply:' + event.params.id };
   // Aus We(x) Chat geschrieben: zuerst dorthin (eigene Geräteliste); ist dort kein Gerät angemeldet, über die Strichliste
   if (/^We\(x\) Chat/.test(String(a.info || ''))) { const c = await chatPushTo([a.uid], { ...p, go: '@fb' }).catch(e => { console.warn('Antwort Chat', e); return {}; }); if (c.ok) return; }
-  const st = await pushTo(await notHub([a.uid], /^WexStunden/.test(String(a.info || ''))), { ...p, go: 'mymsg' });
+  const st = await pushTo(await notHub([a.uid], /^WexStunden/.test(String(a.info || ''))), { ...p, go: /^(WexUmzug|WexApps|We\(x\) Chat) v/.test(String(a.info || '')) ? 'mymsg:hub' : 'mymsg' });
   await event.data.after.ref.update({ 'replySt.sl': pst(st) }).catch(e => console.warn('replySt', e));
 });
 
@@ -489,7 +493,7 @@ exports.pushAusgebucht = onDocumentUpdated({ ...opt, document: 'dused/{dayId}' }
   if (p.over == null || p.over === '' || !Object.keys(load).some(k => load[k] > 0)) return; // ohne Buchungsgrenze nichts melden
   const lim = (+load[pid] || 0) + (+p.over || 0);
   if (!(nb < lim && na >= lim)) return;
-  await pushTo(await adminUids(), { title: (p.name || 'Getränk') + ' ist ausgebucht', body: 'Eingeladen ' + (+load[pid] || 0) + ' + Reserve ' + (+p.over || 0) + ' – alle gebucht', go: 'admin', tag: 'soldout:' + event.params.dayId + ':' + pid });
+  await pushTo(await adminUids(), { title: (p.name || 'Getränk') + ' ist ausgebucht', body: 'Eingeladen ' + (+load[pid] || 0) + ' + Reserve ' + (+p.over || 0) + ' – alle gebucht', go: 'admin:ask:' + event.params.dayId, tag: 'soldout:' + event.params.dayId + ':' + pid });
 });
 
 // 10. Nachricht des Super-Admins → alle / Admins und Vorstand / einzelne Personen
@@ -620,7 +624,7 @@ exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeou
     if (!await remindDue('ask_' + d.id, a.t, [3])) continue;
     sent.rueckfrage++;
     await rlog(a.uid, '⏰ Erinnerung an ' + (a.name || 'Mitglied') + ': Rückfrage' + (a.byName ? ' von ' + a.byName : '') + ' noch offen – „' + cut(a.text, 80) + '“');
-    await pushTo([a.uid], { title: '⏰ Rückfrage noch offen', body: (a.byName ? a.byName + ': ' : '') + cut(a.text, 120), go: '', tag: 'myask:' + d.id }).catch(e => console.warn('remind ask', e));
+    await pushTo([a.uid], { title: '⏰ Rückfrage noch offen', body: (a.byName ? a.byName + ': ' : '') + cut(a.text, 120), go: 'myask', tag: 'myask:' + d.id }).catch(e => console.warn('remind ask', e));
   }
   // Anträge auf Begleichung → Kasse (gesammelt)
   const kItems = [];
@@ -631,12 +635,12 @@ exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeou
   const rItems = [];
   for (const d of reqs.docs) { const r = d.data(); if (await remindDue('req_' + d.id, r.t, [2])) rItems.push({ uid: r.uid, text: 'Korrekturantrag von ' + (r.name || 'Jemand') + ': ' + await reqTxt(r) }); }
   sent.korrektur = rItems.length;
-  await remindGroup(await adminUids(), rItems, n => '⏰ ' + plural(n, 'Korrekturantrag', 'Korrekturanträge') + ' offen', 'admin', 'remind-req', 'Getränke-Admins');
+  await remindGroup(await adminUids(), rItems, n => '⏰ ' + plural(n, 'Korrekturantrag', 'Korrekturanträge') + ' offen', 'admin:req', 'remind-req', 'Getränke-Admins');
   // Kontakt & Feedback ohne Antwort → Super-Admin (gesammelt)
   const mItems = [];
   for (const d of msgs.docs) { const m = d.data(); if (m.replyAt) continue; if (await remindDue('msg_' + d.id, m.t, [3])) mItems.push({ uid: m.uid, text: 'Nachricht von ' + (m.name || 'Jemand') + ' ohne Antwort – „' + cut(m.text, 50) + '“' }); }
   sent.nachricht = mItems.length;
-  await remindGroup(SUPER_UIDS, mItems, n => '⏰ ' + plural(n, 'Nachricht', 'Nachrichten') + ' ohne Antwort', 'admin', 'remind-msg', 'Super-Admin');
+  await remindGroup(SUPER_UIDS, mItems, n => '⏰ ' + plural(n, 'Nachricht', 'Nachrichten') + ' ohne Antwort', 'admin:inbox', 'remind-msg', 'Super-Admin');
   console.log('Erinnerungen', JSON.stringify(sent));
 });
 
@@ -646,7 +650,7 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
   const every = +c.every || 0, t = +c.t || 0;
   if (every <= 0 || Date.now() - t <= every * 864e5) return;
   const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
-  await pushSuper(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin', tag: 'backup-due' });
+  await pushSuper(SUPER_UIDS, { title: 'Zeit für ein Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'admin:backup', tag: 'backup-due' });
 });
 
 // 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
@@ -680,12 +684,12 @@ async function saveBackup(prefix, name, by, keep, uid) {
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
     await bkLog('💾 Backup Strichliste erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
-    await pushSuper(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin', tag: 'backup-ok' })
+    await pushSuper(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin:backup', tag: 'backup-ok' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
     await bkLog('⚠️ Backup Strichliste fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
-    await pushSuper(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin', tag: 'backup-fail' })
+    await pushSuper(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin:log', tag: 'backup-fail' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
   }
@@ -898,7 +902,7 @@ exports.pushSimMitglied = onDocumentWritten({ region: REGION, document: 'config/
   if (!sm || !sm.t || sm.t === (b.sim || {}).t || Date.now() - sm.t > 5 * 60000) return;
   const rid = newRid(), ts = Date.now(), name = cut(sm.name || 'Test-Mitglied', 40);
   const kenn = rid.slice(-4).toUpperCase() + ' · ' + new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' });   // eindeutige Kennung, damit mehrere Test-Nachrichten unterscheidbar sind
-  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
+  const p = { title: 'Neue Nachricht von ' + name, body: 'Simulierte Mitglieder-Nachricht (Test) · Kennung ' + kenn, go: 'admin:inbox', tag: 'msg-sim:' + rid, rid, ts, kind: 'sim', noDnd: true };
   let sl = null, sd = null;
   const kSl = devSel(a, 'sl'), kStd = devSel(a, 'std');   // Geräte-Auswahl aus der Verwaltung
   try {

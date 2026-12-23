@@ -144,7 +144,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
   ex.stdPushSuperNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
     const m = event.data && event.data.data(); if (!m || !fromStd(m)) return;
     const t = m.kind === 'bug' ? 'Fehlermeldung' : m.kind === 'idea' ? 'Feedback' : 'Neue Nachricht';
-    const st = await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + ' von ' + cut(m.name, 40), body: cut(m.text, 160), go: 'adm:msg', tag: 'std-msg:' + event.params.id });
+    const st = await pushTo(SUPER_UIDS.filter(u => u !== m.uid), { title: t + ' von ' + cut(m.name, 40), body: cut(m.text, 160), go: 'adm:msg:super:' + event.params.id, tag: 'std-msg:' + event.params.id });
     await event.data.ref.update({ 'pushSt.std': pst(st) }).catch(e => console.warn('pushSt', e));
   });
   ex.stdPushSuperAntwort = onDocumentUpdated({ ...opt, document: 'msgs/{id}' }, async event => {
