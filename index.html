@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.163.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.164.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5688,13 +5688,13 @@ function bellItems() {
   if (!S.user) return [];
   const out = [], U = S.users || {};
   if (memberOk()) { // Meldungen für jedes Mitglied: Rückfragen, entschiedene Anträge, Antworten auf Nachrichten
-    (S.myAsks || []).filter(a => a.status === 'open').forEach(a => out.push({ key: 'myask:' + a.id, sec: 'Rückfrage', go: 'ask', icon: '❓', t: 'Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin') + ': ' + String(a.text || '').slice(0, 60) }));
+    (S.myAsks || []).filter(a => a.status === 'open').forEach(a => out.push({ key: 'myask:' + a.id, sec: 'Rückfrage', go: 'ask', icon: '❓', t: 'Rückfrage von ' + (pubT(a.by, a.byName) || 'einem Admin') + ': ' + String(a.text || '').slice(0, 60) }));
     (S.myReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > reqSeen()).forEach(r => out.push({ key: 'myreq:' + r.id + ':' + r.at, sec: 'Anträge', go: 'req', icon: r.status === 'ok' ? '✅' : '❌', t: 'Dein Antrag ' + reqTxt(r) + ' wurde ' + (r.status === 'ok' ? 'genehmigt' : 'abgelehnt') }));
     (S.myMsgs || []).filter(m => m.replyAt && m.replyAt > msgSeen()).forEach(m => out.push({ key: 'mymsg:' + m.id + ':' + m.replyAt, sec: 'Nachrichten', go: 'msg', icon: '💬', t: 'Antwort von ' + (m.replyBy || contactName()) + ': ' + String(m.reply || '').slice(0, 60) }));
   }
   if (memberOk()) {
     (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).forEach(r => out.push({ key: 'mypr:' + r.id + ':' + r.at, sec: 'Begleichung', go: 'konto', icon: prStorno(r) ? '↩️' : r.status === 'ok' ? '✅' : '❌', t: prStorno(r) ? 'Deine gebuchte Zahlung über ' + money(r.amt) + ' wurde storniert – der Betrag ist wieder offen.' : 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht' : 'abgelehnt') + (r.reason ? ' – ' + String(r.reason).slice(0, 50) : '') }));
-    (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (pubN(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt) }));
+    (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (pubT(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt) }));
   }
   if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') }));
   if (S.isAdmin) Object.keys(U).forEach(k => { const u = U[k]; if (goneSL(u)) return;
@@ -5839,13 +5839,14 @@ $('modalBody').addEventListener('click', e => {
 if (!window.wexNkH) Object.assign(window, { wexNkOn: () => false, wexNk: () => '', wexNkH: (u, n) => esc(n), wexNkT: (u, n) => n, wexNkRow: () => '' });   // älterer Kern im Zwischenspeicher
 const pubN = (u, n) => (window.wexNm ? wexNm(u, n) : n) || '';
 const pubH = (u, n) => window.wexNkH ? wexNkH(u, n) : esc(n);   // Spitzname groß, Name darunter
-const pubIn = (t, u, n) => { const k = pubN(u, n); return n && k !== n ? String(t || '').split(n).join(k) : t; };   // Name mitten in einem Text
+const pubT = (u, n) => { const k = pubN(u, n); return k && window.wexNkT ? wexNkT(u, k) : k; };   // „Spitzname (Name)“ für eine Zeile
+const pubIn = (t, u, n) => { const k = pubT(u, n); return n && k !== n ? String(t || '').split(n).join(k) : t; };   // Name mitten in einem Text
 let nmFor = '';
 function nmSync() {   // Namen erst laden, wenn das Konto freigeschaltet ist (vorher sperren die Regeln)
   const d = S.meDoc, k = S.user && d && !d.pending && !d.deleted && !d.blocked ? S.user.uid : ''; if (k === nmFor) return; nmFor = k;
   if (k && window.wexNmStart) wexNmStart({ F, db, uid: k, on: () => { renderAll(); avatarsChanged(); } }); else if (window.wexNmStop) wexNmStop();
 }
-const bcFrom = b => (pubN(b.by, b.byName) || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
+const bcFrom = b => (pubT(b.by, b.byName) || 'Vereinsleitung') + ' (' + (b.byRole || 'Super-Admin') + ')';
 const acctRole = () => S.isSuper ? 'Super-Admin' : S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock) ? 'gesperrt' : S.isAdmin ? 'Getränke-Admin' : S.isBoard ? 'Vorstand' : S.isCash ? 'Kassenwart' : isPending() ? 'wartet auf Freischaltung' : 'Mitglied';
 function renderAcct() {
   renderBell(); renderTally();
@@ -7814,7 +7815,7 @@ function listenPay() {
   unsub.myPayAsk = F.onSnapshot(F.query(col('payask'), F.where('uid', '==', S.user.uid)), snap => {
     const old = {}; (S.myPayAsk || []).forEach(a => { old[a.id] = a.t; });
     S.myPayAsk = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-    if (!f2) S.myPayAsk.forEach(a => { if (old[a.id] !== a.t) { noteToast('Zahlungsaufforderung von ' + (pubN(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt)); notifyBg('Zahlungsaufforderung', money(a.amt) + ' von ' + (pubN(a.by, a.byName) || 'der Kasse'), 'myreq', 'konto'); buzz(120); } });
+    if (!f2) S.myPayAsk.forEach(a => { if (old[a.id] !== a.t) { noteToast('Zahlungsaufforderung von ' + (pubT(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt)); notifyBg('Zahlungsaufforderung', money(a.amt) + ' von ' + (pubT(a.by, a.byName) || 'der Kasse'), 'myreq', 'konto'); buzz(120); } });
     f2 = false; if (extraTab === 'konto') renderExtra(); updateBadge(); payAskPopup();
   }, err => { console.warn('payask', err); S.myPayAsk = []; });
 }
@@ -7828,7 +7829,7 @@ function payAskPopup() {
   S.payPopId = a.id + ':' + a.t;
   const c = S.kasseCfg || S.payCfg || {}, row = (k, v) => v ? '<div class="pp-r"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : '';
   const bank = c.iban ? '<div class="pp-b"><div class="pp-s" style="margin:0 0 4px">Überweisen an</div>' + row('Empfänger', c.name) + row('IBAN', ibanFmt(c.iban)) + row('BIC', c.bic) + row('Bank', c.bank) + row('Verwendungszweck', 'Getränke ' + (a.name || S.me || '')) + (+c.days > 0 ? row('Zahlbar bis', fmtDate(isoOf(new Date(a.t + c.days * 86400000)))) : '') + '<button type="button" class="b sm" data-pp="copy">IBAN kopieren</button></div>' : '';
-  $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(pubN(a.by, a.byName) || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
+  $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(pubT(a.by, a.byName) || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
     '<p>Bitte begleiche deinen offenen Betrag für die Getränke.' + (a.note ? '<br>' + esc(a.note) : '') + '</p>' + bank + (prOn() ? '<p class="pp-s">Nach der Zahlung kannst du in „Mein Getränkekonto“ die Begleichung beantragen.</p>' : '') +
     '<button type="button" class="b pri" data-pp="read">✓ Gelesen</button><button type="button" class="b" data-pp="konto">Gelesen und zum Getränkekonto</button>';
   el.hidden = false;
@@ -7861,7 +7862,7 @@ function myPrHTML(o) {
   const L = S.myPayReqs || [], op = L.filter(x => x.status === 'open'), last = L.filter(x => x.status !== 'open').sort((a, b) => (b.at || b.t) - (a.at || a.t))[0];
   prMarkSeen();
   let h = '';
-  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubN(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
+  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubT(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
   op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
   if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' && !prGone(last) ? 'gebucht ✓' : prStorno(last) || prGone(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
@@ -7963,7 +7964,7 @@ function kontoHub() {
     '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') + kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
     kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
-    '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + esc(nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
+    '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + pubH(uid, nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + (wexNkOn() ? kRow('kNick', 'user', 'Spitzname', esc(wexNk(uid)) || 'noch keiner') : '') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
     '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + (S.isSuper && !window.__DEMO ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') : '') + '</div>' +
     '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
@@ -9366,7 +9367,7 @@ function listenMyAsks() {
   unsub.myAsks = F.onSnapshot(F.query(col('asks'), F.where('uid', '==', S.user.uid)), snap => {
     const old = new Set((S.myAsks || []).map(a => a.id));
     S.myAsks = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
-    if (!first) S.myAsks.forEach(a => { if (!old.has(a.id) && a.status === 'open') { noteToast('Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin') + ' – oben in der App'); notifyBg('Rückfrage von ' + (pubN(a.by, a.byName) || 'einem Admin'), String(a.text || '').slice(0, 140), 'myask', 'home'); buzz(120); } });
+    if (!first) S.myAsks.forEach(a => { if (!old.has(a.id) && a.status === 'open') { noteToast('Rückfrage von ' + (pubT(a.by, a.byName) || 'einem Admin') + ' – oben in der App'); notifyBg('Rückfrage von ' + (pubT(a.by, a.byName) || 'einem Admin'), String(a.text || '').slice(0, 140), 'myask', 'home'); buzz(120); } });
     first = false; renderAskBox(); updateBadge();
   }, err => console.warn('myAsks', err));
 }
@@ -9374,7 +9375,7 @@ function renderAskBox() {
   const el = $('askBox'); if (!el) return;
   const L = (S.myAsks || []).filter(a => a.status === 'open');
   el.hidden = !L.length; if (!L.length) { el.innerHTML = ''; return; }
-  el.innerHTML = L.map(a => '<div class="note bad" style="margin-top:10px"><b>Rückfrage von ' + esc(pubN(a.by, a.byName) || 'einem Admin') + '</b> <small>' + askAge(a.t) + '</small>' +
+  el.innerHTML = L.map(a => '<div class="note bad" style="margin-top:10px"><b>Rückfrage von ' + esc(pubT(a.by, a.byName) || 'einem Admin') + '</b> <small>' + askAge(a.t) + '</small>' +
     '<p style="margin:6px 0;white-space:pre-line">' + esc(a.text) + '</p>' +
     ((a.ps || []).length ? '<div style="margin-top:8px"><b style="font-size:.88rem">Wie viele hast du genommen?</b><div style="font-size:.8rem;color:var(--mu)">Gilt für „Ja, bitte nachbuchen“. 0 = dieses Getränk nicht.</div>' +
       (a.ps || []).map((pid, i) => '<div class="row" style="margin-top:6px;align-items:center"><span style="flex:1">' + esc(pname(pid)) + '</span>' + stepper('askN_' + a.id + '_' + i, askNums(a.text, ASK_TAG_SUG, a.ps)[pid] || 1, { min: 0, max: 99 }) + '</div>').join('') + '</div>' : '') +
@@ -11185,7 +11186,7 @@ function reqMine() {
   try { localStorage.setItem('strichliste_reqseen', String(Date.now())); } catch (e) {}
   setTimeout(() => { renderReqBox(); updateBadge(); }, 0);
   openModal('<h2>Meine Anträge</h2>' + (L.length ? L.map(r => '<div class="rq"><div><span><b>' + esc(reqTxt(r)) + '</b> ' + reqStatus(r) + '<br><small>' + esc(dayName(r.day)) + ' · gestellt ' + new Date(r.t).toLocaleDateString('de-DE') + '</small>' +
-    (r.note ? '<br><small>„' + esc(r.note) + '“</small>' : '') + (r.status !== 'open' ? '<br><small>' + (r.status === 'ok' ? 'Genehmigt' : 'Abgelehnt') + ' von ' + esc(pubN(r.by, r.byName) || 'Admin') + (r.reason ? ': „' + esc(r.reason) + '“' : '') + '</small>' : '') + '</span></div>' +
+    (r.note ? '<br><small>„' + esc(r.note) + '“</small>' : '') + (r.status !== 'open' ? '<br><small>' + (r.status === 'ok' ? 'Genehmigt' : 'Abgelehnt') + ' von ' + esc(pubT(r.by, r.byName) || 'Admin') + (r.reason ? ': „' + esc(r.reason) + '“' : '') + '</small>' : '') + '</span></div>' +
     (r.status === 'open' ? '<button class="b sm" data-req="withdraw" data-id="' + r.id + '">Zurückziehen</button>' : '') + '</div>').join('') : '<div class="empty">Noch keine Anträge.</div>') +
     '<div class="row"><button class="b sm" data-req="new">Neuer Antrag</button></div>');
 }
@@ -11592,7 +11593,7 @@ function shipEnemyBoard(g, play, reveal) {
 }
 function shipHead(g) {
   const o = shipOther(g);
-  return '<div class="sh-vs"><span>' + shipGSym(g, SH.uid) + ' <b>' + esc(shipGName(g, SH.uid)) + '</b></span><em>gegen</em><span>' + shipGSym(g, o) + ' <b>' + esc(shipGName(g, o)) + '</b></span></div>';
+  return '<div class="sh-vs"><span>' + shipGSym(g, SH.uid) + ' <b>' + pubH(SH.uid, shipGName(g, SH.uid)) + '</b></span><em>gegen</em><span>' + shipGSym(g, o) + ' <b>' + pubH(o, shipGName(g, o)) + '</b></span></div>';
 }
 function shipLobbyHTML() {
   const now = Date.now(), L = SH.lobby.filter(p => p.uid !== SH.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
@@ -11605,8 +11606,8 @@ function shipLobbyHTML() {
 function shipInviteHTML(g) {
   const me = g.b === SH.uid;
   return shipHead(g) + (me
-    ? '<div class="sh-box"><p><b>' + esc(pubN(g.a, g.aN)) + '</b> möchte gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-sh="yes">Annehmen</button><button class="sbtn" data-sh="no">Ablehnen</button></div></div>'
-    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubN(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+    ? '<div class="sh-box"><p><b>' + esc(pubT(g.a, g.aN)) + '</b> möchte gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-sh="yes">Annehmen</button><button class="sbtn" data-sh="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubT(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
 }
 function shipPlaceHTML(g) {
   const o = shipOther(g), ready = (g.rdy || {})[SH.uid], sym = shipGSym(g, SH.uid);
@@ -11751,7 +11752,7 @@ function duelClick(e) {
 }
 function duelHead(g) {
   const o = duOther(g), pc = u => u === g.a ? 'pa' : 'pb';
-  return '<div class="sh-vs"><span class="dpl ' + pc(DU.uid) + '">' + playerAv(DU.uid, duName(g, DU.uid), DU.uid === g.a ? g.aG : g.bG, 26) + ' <b>' + esc(duName(g, DU.uid)) + '</b></span><em>gegen</em><span class="dpl ' + pc(o) + '">' + playerAv(o, duName(g, o), o === g.a ? g.aG : g.bG, 26) + ' <b>' + esc(duName(g, o)) + '</b></span></div>';
+  return '<div class="sh-vs"><span class="dpl ' + pc(DU.uid) + '">' + playerAv(DU.uid, duName(g, DU.uid), DU.uid === g.a ? g.aG : g.bG, 26) + ' <b>' + pubH(DU.uid, duName(g, DU.uid)) + '</b></span><em>gegen</em><span class="dpl ' + pc(o) + '">' + playerAv(o, duName(g, o), o === g.a ? g.aG : g.bG, 26) + ' <b>' + pubH(o, duName(g, o)) + '</b></span></div>';
 }
 function duelLobbyHTML() {
   const now = Date.now(), L = DU.lobby.filter(p => p.uid !== DU.uid && now - p.t < 50000).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'de'));
@@ -11790,8 +11791,8 @@ function duelRender() {
   const g = DU.game; let body;
   if (!g) body = duelLobbyHTML();
   else if (g.st === 'invite') body = duelHead(g) + (g.b === DU.uid
-    ? '<div class="sh-box"><p><b>' + esc(pubN(g.a, g.aN)) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
-    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubN(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
+    ? '<div class="sh-box"><p><b>' + esc(pubT(g.a, g.aN)) + '</b> möchte ' + DUEL[g.gm].title + ' gegen dich spielen.</p><div class="sh-btns"><button class="sbtn pri" data-du="yes">Annehmen</button><button class="sbtn" data-du="no">Ablehnen</button></div></div>'
+    : '<div class="sh-box"><p>Warte auf <b>' + esc(pubT(g.b, g.bN)) + '</b> …</p><small>Die Einladung gilt 3 Minuten. Mit „Zurück“ ziehst du sie zurück.</small></div>');
   else body = duelPlayHTML(g);
   const sc = el.scrollTop, html = '<div class="shipin"><div class="shiptop"><button class="sbtn" data-du="back">‹ Zurück</button><h2>' + DUEL[DU.gm].title + '</h2></div>' + body + '</div><div id="shToast" class="shtoast" role="status"></div>';
   if (el.__k === html && el.firstChild) return; // unverändert: nicht neu zeichnen (sonst gehen Taps verloren)
@@ -13209,7 +13210,7 @@ function mpRender0() {
 }
 function lobbyMen(g) {
   const ids = Object.keys(g.p), me = MP.uid;
-  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG[g.gm].max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + esc(mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
+  return '<div class="sh-box"><p>' + ids.length + ' von ' + MPG[g.gm].max + ' Spielern</p>' + ids.map(u => '<div class="sh-row">' + mpAv(g, u) + '<span style="flex:1">' + pubH(u, mpName(g, u)) + (u === g.host ? ' (Eröffner)' : '') + '</span></div>').join('') +
     (g.host === me ? '<div class="sh-btns"><button class="sbtn pri" data-mp="start" style="flex:1">Starten</button></div>' : '<small>Warte, bis der Eröffner startet.</small>') + '</div>';
 }
 function mpClick(e) {
@@ -13369,7 +13370,7 @@ function busHTML(g) {
       h += '<div class="sh-box" style="text-align:center"><b>' + esc(cardTxt(card)) + '</b> – wer diesen Wert hat, legt ab und verteilt <b>' + rv + (rv === 1 ? ' Schluck' : ' Schlücke') + '</b> pro Karte.' + (cnt ? '<div class="sh-btns"><button class="sbtn pri ug-throb" data-mp="buslay" style="flex:1;padding:12px">Ablegen (' + cnt + '×) und ' + cnt * rv + ' verteilen</button></div>' : '') +
         lays.map(u => '<div class="sh-row">' + mpAv(g, u, 26) + '<span style="flex:1">' + esc(mpName(g, u)) + ' legt ' + pl[u].l.n + '× ab</span><b>verteilt ' + pl[u].l.n * rv + ' 🍻</b></div>').join('') + '</div>';
     }
-    h += '<div class="sh-box"><b>Karten auf der Hand</b>' + order.map(u => '<div class="sh-row">' + mpAv(g, u, 26) + '<span style="flex:1">' + esc(mpName(g, u)) + '</span><b>' + ((pl[u] || {}).c || []).length + ' 🃏</b></div>').join('') + '<small>Wer am Ende die meisten Karten übrig hat, fährt den Bus.</small></div>';
+    h += '<div class="sh-box"><b>Karten auf der Hand</b>' + order.map(u => '<div class="sh-row">' + mpAv(g, u, 26) + '<span style="flex:1">' + pubH(u, mpName(g, u)) + '</span><b>' + ((pl[u] || {}).c || []).length + ' 🃏</b></div>').join('') + '<small>Wer am Ende die meisten Karten übrig hat, fährt den Bus.</small></div>';
     if (host) h += '<div class="sh-btns"><button class="sbtn pri" data-mp="' + (pr >= 10 ? 'busgo' : 'busrev') + '" style="flex:1;padding:12px">' + (pr >= 10 ? '🚌 Busfahrer ermitteln' : pr ? 'Nächste Karte aufdecken' : 'Erste Karte aufdecken') + '</button></div>';
     else h += '<small style="display:block;text-align:center">Der Eröffner deckt die nächste Karte auf.</small>';
   } else {
@@ -13485,12 +13486,12 @@ function miniRender() {
   const off = S.gamesOff || [], LIST = MN.adult ? MINI18 : MINI;
   const cards = LIST.filter(g => S.isSuper || !off.includes(g.k)).map(g => {
     let st;
-    if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(pubN(MN.top.uid, MN.top.name)) : 'Noch keine Fahrt – sei der Erste!';
-    else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(pubN(t.uid, t.name)) : 'Noch niemand – sei der Erste!'; }
-    else if (MPG[g.k]) { const w = MN.mpl.filter(x => x.gm === g.k); st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' Runde offen' : ' Runden offen') + '</b>: ' + w.slice(0, 3).map(x => esc(pubN(x.host, x.hN)) + ' (' + Object.keys(x.p || {}).length + ')').join(', ') : '⚪ Keine offene Runde'; }
+    if (g.k === 'race') st = MN.top ? '🏆 Rekord: <b>' + MN.top.best + ' m</b> von ' + shipSym(MN.top.grp) + ' ' + esc(pubT(MN.top.uid, MN.top.name)) : 'Noch keine Fahrt – sei der Erste!';
+    else if (AG[g.k]) { const t = MN.arc[g.k]; st = t ? '🏆 Rekord: <b>' + t.best + ' ' + AG[g.k].unit + '</b> von ' + shipSym(t.grp) + ' ' + esc(pubT(t.uid, t.name)) : 'Noch niemand – sei der Erste!'; }
+    else if (MPG[g.k]) { const w = MN.mpl.filter(x => x.gm === g.k); st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' Runde offen' : ' Runden offen') + '</b>: ' + w.slice(0, 3).map(x => esc(pubT(x.host, x.hN)) + ' (' + Object.keys(x.p || {}).length + ')').join(', ') : '⚪ Keine offene Runde'; }
     else {
       const w = MN.lobby.filter(p => (p.gm || 'ship') === g.k && p.uid !== MN.uid && now - p.t < 50000);
-      st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(pubN(p.uid, p.name))).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
+      st = w.length ? '🟢 <b>' + w.length + (w.length === 1 ? ' wartet' : ' warten') + '</b>: ' + w.slice(0, 4).map(p => shipSym(p.grp) + ' ' + esc(pubT(p.uid, p.name))).join(', ') + (w.length > 4 ? ' …' : '') : '⚪ Niemand wartet gerade';
     }
     return '<button type="button" class="mini-card" data-mini="' + g.k + '"><span class="mini-ic">' + g.i + '</span><span class="mini-tx"><b>' + g.t + '</b><small>' + g.d + '</small><span class="mini-st">' + (off.includes(g.k) ? '🚫 <b>Ausgeblendet</b> (nur für dich sichtbar)' : st) + '</span></span></button>';
   }).join('');
@@ -13819,7 +13820,7 @@ async function renderParty() {
   if (on) $('partyChip').textContent = join ? '🪩 Party: dabei' : '🪩 Party: aus';
   if (on && mine == null && S.user && S.me && !isPending() && !partyAsking && $('dlg').hidden) {
     partyAsking = true;
-    const yes = await ask((pubN(S.party.by, S.party.byName) || contactName()) + ' hat den Partymodus gestartet' + (S.party.until ? ' (bis ' + new Date(S.party.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)' : '') + '. Willst du mitmachen?',
+    const yes = await ask((pubT(S.party.by, S.party.byName) || contactName()) + ' hat den Partymodus gestartet' + (S.party.until ? ' (bis ' + new Date(S.party.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)' : '') + '. Willst du mitmachen?',
       { title: '🎉 Partymodus!', ok: 'Mitmachen', cancel: 'Nein danke', danger: false, warn: PARTY_WARN, note: 'Der Bildschirm wird bunt und wechselt die Farben. Du kannst jederzeit unten links über „Party“ aussteigen oder wieder einsteigen.' });
     try { localStorage.setItem(partyKey(), yes ? '1' : '0'); } catch (e) {}
     partyAsking = false; if (yes) toast('Wefzg, dreh durch! 🪩'); renderParty();
@@ -15844,6 +15845,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.164.0', d: '2026-12-23', i: [['m', 'Spitznamen stehen jetzt überall zusammen mit dem Namen (bei manchen nur der Vorname): untereinander oder, wo nur eine Zeile Platz ist, als „Spitzname (Name)“.']] },
   { v: '2.163.0', d: '2026-12-23', i: [['m', 'Neu: Spitznamen. Wenn der Verein sie einschaltet, trägst du deinen in der Mitgliederliste (Personen-Knopf oben) oder im Konto ein. Er steht groß da, dein Name klein darunter.']] },
   { v: '2.162.0', d: '2026-12-23', i: [['m', 'Neu: Mitgliederliste (Personen-Knopf oben). Mitglieder mit Bild suchen und ansehen, auf Wunsch gleich eine Nachricht schreiben. Ob du dort stehst, stellst du ganz unten im Fenster ein.']] },
   { v: '2.161.0', d: '2026-12-23', i: [['m', 'Manche Mitglieder werden auf Wunsch nur mit Vornamen angezeigt, z. B. in Bestenliste, Easter Eggs und Minigames. Verwaltung und Kasse sehen weiter den vollen Namen.'], ['b', 'Minigames: Die Übersicht zeigt wieder, wer gerade auf Mitspieler wartet.']] },
