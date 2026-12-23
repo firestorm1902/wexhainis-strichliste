@@ -4764,7 +4764,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.165.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.165.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11388,6 +11388,7 @@ document.addEventListener('click', e => {
    Lobby (shiplobby) zeigt, wer gerade spielen will; das Spiel läuft über ein gemeinsames Dokument (shipgames).
    Beide Flotten stehen im Spiel-Dokument (nur für die zwei Spieler lesbar); jedes Handy rechnet Treffer und Sieg selbst aus den Schüssen – ein Weg über die Datenbank pro Schuss. Treffer = nochmal schießen. */
 const SHIP_SYM = { wefzg: '🐝', wache: '🛡️', glauer: '🔔', goischd: '👻', hexe: '🧹' };
+const SHIP_NOI = Object.values(SHIP_SYM).join('');   // Gruppen-Symbole in den Minispielen nicht in Strich-Icons umwandeln (WexCore)
 const shipSym = g => (typeof g === 'string' && Object.prototype.hasOwnProperty.call(SHIP_SYM, g)) ? SHIP_SYM[g] : '⛵';
 // Profilbild des Spielers mit kleinem Gruppensymbol in der Ecke
 const playerAv = (uid, name, grp, size) => '<span class="pav">' + avatarHTML(uid, name || '', size || 34) + '<i class="pg">' + shipSym(grp) + '</i></span>';
@@ -11403,7 +11404,7 @@ function shipOpen() {
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
   closeModal();
   let el = $('ship');
-  if (!el) { el = document.createElement('div'); el.id = 'ship'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Schiffe versenken'); el.addEventListener('click', shipClick); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'ship'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Schiffe versenken'); el.addEventListener('click', shipClick); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
   const uid = S.user.uid;
   SH = { uid, gA: [], gB: [], lobby: [], game: null, fleet: null, draft: null, lock: false, unsubs: [], timers: [] };
@@ -11669,7 +11670,7 @@ function duelOpen(gm) {
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
   closeModal();
   let el = $('duel');
-  if (!el) { el = document.createElement('div'); el.id = 'duel'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', duelClick); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'duel'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.addEventListener('click', duelClick); document.body.appendChild(el); }
   el.setAttribute('aria-label', DUEL[gm].title); el.hidden = false; document.body.style.overflow = 'hidden';
   const uid = S.user.uid, mine = x => (x.gm || 'ship') === gm;
   DU = { gm, uid, lobby: [], gA: [], gB: [], game: null, lock: false, unsubs: [], timers: [] };
@@ -11809,7 +11810,7 @@ function raceOpen() {
   if (!S.user || !S.meDoc) return;
   closeModal();
   let el = $('race');
-  if (!el) { el = document.createElement('div'); el.id = 'race'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Fasnets-Umzug'); el.addEventListener('click', raceClick); el.addEventListener('pointerdown', racePoint); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'race'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Fasnets-Umzug'); el.addEventListener('click', raceClick); el.addEventListener('pointerdown', racePoint); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
   let lb = 0; try { lb = +localStorage.getItem('race_best_' + S.user.uid) || 0; } catch (e) {}
   RC = { uid: S.user.uid, board: [], best: lb, state: 'ready', run: null, raf: 0, unsubs: [], key: ev => { if (ev.key === 'ArrowLeft') raceLane(-1); if (ev.key === 'ArrowRight') raceLane(1); if (ev.key === ' ' || ev.key === 'Enter') { if (RC.state !== 'run') raceStart(); } } };
@@ -12394,7 +12395,7 @@ function arcOpen(g) {
   if (!S.user || !S.meDoc || !AG[g]) return;
   closeModal();
   let el = $('arc');
-  if (!el) { el = document.createElement('div'); el.id = 'arc'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', arcClick); el.addEventListener('pointerdown', arcPoint); el.addEventListener('pointermove', arcMove); el.addEventListener('pointerup', arcUp); el.addEventListener('pointercancel', arcUp); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'arc'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.addEventListener('click', arcClick); el.addEventListener('pointerdown', arcPoint); el.addEventListener('pointermove', arcMove); el.addEventListener('pointerup', arcUp); el.addEventListener('pointercancel', arcUp); document.body.appendChild(el); }
   const G = AG[g]; el.setAttribute('aria-label', G.title); el.hidden = false; document.body.style.overflow = 'hidden';
   let lb = 0; try { lb = +localStorage.getItem('arc_best_' + g + '_' + S.user.uid) || 0; } catch (e) {}
   ARC = { g, uid: S.user.uid, board: [], best: lb, state: 'ready', s: null, raf: 0, last: 0, p0: null, unsubs: [], key: arcKey };
@@ -12552,7 +12553,7 @@ const mpAv = (g, u, size) => playerAv(u, mpName(g, u), ((g.p || {})[u] || {}).g,
 /* ---------- Gäste: ohne Konto per Einladungslink/QR-Code bei einer Runde mitspielen (seit v2.69.0) ---------- */
 function guestShow() {
   if (!GP || $('guest')) return; const M = MPG[GP.gm];
-  const el = document.createElement('div'); el.id = 'guest'; el.className = 'shipov'; el.style.zIndex = 98; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Mitspielen');
+  const el = document.createElement('div'); el.id = 'guest'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.style.zIndex = 98; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Mitspielen');
   el.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; if (b.dataset.g === 'go') guestGo(); else { el.remove(); document.body.style.overflow = ''; if (!M) { GP = null; try { history.replaceState(null, '', location.pathname); } catch (e2) {} } } });
   let nm = ''; try { nm = localStorage.getItem('gast_name') || ''; } catch (e) {}
   el.innerHTML = '<div class="shipin"><div class="shiptop"><h2>Mitspielen</h2></div>' + (M ? '<div class="sh-box"><p>Du bist zu <b>' + esc(M.title) + '</b> eingeladen. Du brauchst kein Konto – nur einen Namen.</p>' +
@@ -12607,7 +12608,7 @@ async function guestEnd() {
 }
 // Abschied für Gäste: keine Anmelde- oder Registrierungsseite, nur ein Dankeschön
 function guestBye() {
-  if ($('guestBye')) return; const el = document.createElement('div'); el.id = 'guestBye'; el.className = 'shipov'; el.style.zIndex = 99; el.setAttribute('role', 'dialog');
+  if ($('guestBye')) return; const el = document.createElement('div'); el.id = 'guestBye'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.style.zIndex = 99; el.setAttribute('role', 'dialog');
   el.innerHTML = '<div class="shipin"><div class="sh-box" style="text-align:center;margin-top:30vh"><div class="ug-big" style="font-size:2.6rem">👋</div><p><b>Danke fürs Mitspielen!</b></p><p style="font-size:.9rem">Dein Gastzugang wurde gelöscht. In 5 Sekunden geht es zur Vereinswebsite.</p><p><a href="https://wexhainer.de/" style="font-weight:700">Jetzt zur Website</a></p></div></div>';
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   setTimeout(() => { location.href = 'https://wexhainer.de/'; }, 5000);
@@ -12653,7 +12654,7 @@ function mpOpen(gm) {
   if (!navigator.onLine) { toast('Dafür wird Internet benötigt'); return; }
   closeModal();
   let el = $('mp');
-  if (!el) { el = document.createElement('div'); el.id = 'mp'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.addEventListener('click', mpClick); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'mp'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.addEventListener('click', mpClick); document.body.appendChild(el); }
   el.setAttribute('aria-label', MPG[gm].title); el.hidden = false; document.body.style.overflow = 'hidden';
   const uid = me.uid;
   MP = { gm, uid, guest: gst, lobby: [], g: null, id: null, unsubs: [], docUn: null, busy: false, tick: 0 };
@@ -13446,7 +13447,7 @@ function miniOpen(adult) {
   if (!S.user || !S.meDoc) return;
   closeModal();
   let el = $('mini');
-  if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); el.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.gc')) gcOpen[d.dataset.gc] = d.open; }, true); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'mini'; el.className = 'shipov'; el.dataset.noi = SHIP_NOI; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Minigames'); el.addEventListener('click', miniClick); el.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.gc')) gcOpen[d.dataset.gc] = d.open; }, true); document.body.appendChild(el); }
   el.hidden = false; document.body.style.overflow = 'hidden';
   MN = { adult: !!adult, uid: S.user.uid, lobby: [], mpl: [], top: null, arc: {}, unsubs: [], timer: setInterval(miniRender, 10000) };
   MN.unsubs.push(F.onSnapshot(F.query(col('shiplobby')), snap => { MN.lobby = snap.docs.map(d => d.data()); miniRender(); }, err => console.warn('mini', err)));
@@ -15845,6 +15846,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.165.1', d: '2026-12-23', i: [['b', 'Minigames: Schiffe versenken und die anderen Spiele zeigen wieder die Symbole der Gruppen (Besen, Glocke, Schild) statt Radiergummi & Co.']] },
   { v: '2.165.0', d: '2026-12-23', i: [['b', 'Ein Update der Strichliste löscht nicht mehr die Offline-Kopien der anderen Wexhainer Apps.'], ['m', 'Die App startet ohne Netz zuverlässiger.']] },
   { v: '2.164.0', d: '2026-12-23', i: [['m', 'Spitznamen stehen jetzt überall zusammen mit dem Namen (bei manchen nur der Vorname): untereinander oder, wo nur eine Zeile Platz ist, als „Spitzname (Name)“.']] },
   { v: '2.163.0', d: '2026-12-23', i: [['m', 'Neu: Spitznamen. Wenn der Verein sie einschaltet, trägst du deinen in der Mitgliederliste (Personen-Knopf oben) oder im Konto ein. Er steht groß da, dein Name klein darunter.']] },
