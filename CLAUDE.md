@@ -72,3 +72,8 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 
 ## Nur eine Kontoverwaltung (WexApps)
 Ist eine App in WexApps eingebettet (`wexOneAcct()` aus wex-base.js), gibt es Profilbild, Mitgliedsnummer, Passwort, Darstellung, Konto löschen, Abmelden und (bei Weiterleitung, `wexHubRoute(me)`) Benachrichtigungen nur im Konto auf der Startseite von WexApps (`acctOpen`/`wexAcctOpen` in `wexhainis-apps/index.html`). Die App blendet dann den Namens-Knopf oben aus, ihr Reiter „Konto“ heißt „Mehr“ und enthält `wexAcctCard()` plus nur das, was allein diese App betrifft. Eigenständig geöffnet bleibt das volle Konto. Neue Apps und neue Konto-Einstellungen genauso bauen: Allgemeines in WexApps, App-Eigenes unter „Mehr“; auf `wexav` (neues Profilbild) hören und bei Bedarf `window.wexOut`/`wexOutWarn` setzen.
+
+## Kosten-Schätzung pflegen (jede App, auch neue)
+Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Apps.
+- Pflicht bei jeder neuen App und Funktion: Ändert sie die Kosten (Lese-/Schreibvorgänge, Server-Funktionen, Zeitpläne, Dateien, Downloads, bezahlte Dienste), im selben Zug die Schätzung in `wexhainis-admin/index.html` anpassen, `KO_STAND` (Datum, was) setzen und dem Nutzer die Wirkung in Euro nennen – auch wenn es 0 € sind.
+- Neue App: `KO_APPS` und `KO_DEF.apps`. Server-Funktionen: `KO_FN`, `KO_JOBS`, `KO_RUNS`, `KO_SRVR`; Abgleich mit `node tools/kosten.js` (Strichliste). Kostet etwas nur bei eingeschaltetem Schalter, den Schalter mitrechnen (Beispiel `koDmR`). Neuer bezahlter Dienst: eigene Zeile in `koCalc`, Preis nur nach Prüfung auf der Preisseite.
