@@ -31,6 +31,13 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { FieldValue } = require('firebase-admin/firestore');
 
 module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: async (u, n) => n } }) => {
+  // Formatzeichen (*fett* _kursiv_ __unter__ ~durch~, „# “, „> “) für Push und Chatliste entfernen – gleich wie fmtP in wexhainis-chat/index.html
+  const FMT = [['__', '_'], ['\\*', '\\*'], ['_', '_'], ['~', '~']].map(([q, c]) => new RegExp('(^|[^\\p{L}\\p{N}' + c + '])' + q + '(?=[^\\s' + c + '])([^' + c + '\\n]*?[^\\s' + c + '])' + q + '(?![\\p{L}\\p{N}' + c + '])', 'gu'));
+  const fmtP = raw => String(raw || '').split('\n').map(l => {
+    const L = []; let t = l.replace(/^#{1,3} +(?=\S)/, '').replace(/^> ?(?=\S)/, '').replace(/[\uE000\uE001]/g, '').replace(/\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]*~_]/gi, u => '\uE000' + (L.push(u) - 1) + '\uE001');
+    FMT.forEach(re => { t = t.replace(re, '$1$2'); });
+    return t.replace(/\uE000(\d+)\uE001/g, (_, k) => L[k]);
+  }).join('\n');
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const dKey = t => t.slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
   const okUser = u => u && !u.blocked && !u.deleted && !u.pending && u.chat === true;
@@ -100,7 +107,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
 
   // Text der Benachrichtigung
   async function note(c, m) {
-    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(m.text, 100) : 'Foto') : m.kind === 'video' ? '🎬 ' + (m.text ? cut(m.text, 100) : 'Video') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(m.text, 180);
+    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(fmtP(m.text), 100) : 'Foto') : m.kind === 'video' ? '🎬 ' + (m.text ? cut(fmtP(m.text), 100) : 'Video') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(fmtP(m.text), 180);
     const name = cut(await names.pub(m.by, m.name) || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
@@ -171,7 +178,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     const m = { by, name, t: FieldValue.serverTimestamp(), kind: 'text', text };
     if (x.reply && typeof x.reply === 'object') m.reply = { id: String(x.reply.id || ''), name: String(x.reply.name || ''), text: String(x.reply.text || '').slice(0, 200), kind: String(x.reply.kind || 'text') };
     b.set(ref, m);
-    b.update(cs.ref, { last: { t: FieldValue.serverTimestamp(), by, name, text: text.slice(0, 120), kind: 'text', mid: ref.id } });
+    b.update(cs.ref, { last: { t: FieldValue.serverTimestamp(), by, name, text: fmtP(text).slice(0, 120), kind: 'text', mid: ref.id } });
     await b.commit();
     return '';
   }
