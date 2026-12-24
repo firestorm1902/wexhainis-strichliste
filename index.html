@@ -221,6 +221,9 @@ small.dsub{display:block;font-size:.68rem;font-weight:400;opacity:.8;line-height
 /* Kopfzeile wie in allen Wex-Apps (Stundentracker, WexUmzug, WexApps): gleiche Knopfgröße für ?, Hell/Dunkel, Glocke und Konto */
 header.top #helpBtn,header.top #themeBtn,header.top #bellBtn,header.top #acctBtn{padding:4px 10px;min-height:34px;font-size:.84rem;font-weight:600;line-height:1.2;border-radius:10px;border-width:1.5px}
 header.top #helpBtn{min-width:34px;font-weight:800}
+/* „Zurück zum Scannen“: mit Menü unten überflüssig (Reiter „Strichliste“), sonst kurz statt des Schriftzugs */
+html.nm header.top #backBtn{display:none}
+header.top #backBtn{font-size:0;min-height:38px;padding:0 10px;border-radius:11px;order:-1}header.top #backBtn::after{content:'‹ Zurück';font-size:.84rem;font-weight:600}
 header.top #acctBtn .av{--s:22px;width:22px;height:22px;font-size:.6rem}
 header.top #helpBtn,header.top #themeBtn,header.top #bellBtn:not(.ring),header.top #acctBtn,header.top #backBtn{background:#141414;color:#fff;border-color:#f1ede2}
 header.top .net{font-size:.78rem;padding:4px 10px}
@@ -4764,7 +4767,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.165.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.166.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7370,7 +7373,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'
   let hint = false;
   setInterval(() => {
     const show = !gone && !!(S.user && S.authReady && !window.__DEMO) && document.documentElement.classList.contains('nm');
-    if (show && b.hidden) { place(); if (!hint) { hint = true; try { if (!localStorage.getItem('wex_fab_hint')) { localStorage.setItem('wex_fab_hint', '1'); toast('Schwebender Knopf: tippen = Einhandmodus, halten = Bildschirm absenken, in die Tonne ziehen = ausblenden'); } } catch (er) { } } }
+    if (show && b.hidden) { place(); if (!hint && document.documentElement.classList.contains('wexfab')) { hint = true; try { if (localStorage.getItem('wex_fab') === '1' && !localStorage.getItem('wex_fab_hint')) { localStorage.setItem('wex_fab_hint', '1'); toast('Schwebender Knopf: tippen = Einhandmodus, halten = Bildschirm absenken, in die Tonne ziehen = ausblenden'); } } catch (er) { } } }
     b.hidden = !show; if (show && !drag) place();
   }, 1000);
 })();
@@ -7977,6 +7980,7 @@ function kontoLook() {
   return kBack('Darstellung') +
     '<div class="klab">Hell oder Dunkel</div><div class="kg" style="padding:12px 14px"><div class="mode" style="display:flex">' + th('Auto', 'Automatisch') + th('Light', 'Hell') + th('Dark', 'Dunkel') + '</div>' + (forced ? '<small style="color:var(--mu);display:block;margin-top:6px">Zurzeit ist der Nachtmodus für alle eingeschaltet.</small>' : '') + '</div>' +
     '<div class="klab">Effekte</div><div class="kg" style="padding:12px 14px"><div class="mode" style="display:flex">' + [['normal', 'Normal'], ['dezent', 'Dezent'], ['aus', 'Aus']].map(([k, l]) => '<button type="button" data-xa="fxSet" data-m="' + k + '" class="' + (fxMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><small style="color:var(--mu);display:block;margin-top:6px">Normal: alle Animationen. Dezent: nur Haken, Zahlen und Überblenden. Aus: keine Animationen. Gilt für alle drei Apps auf diesem Handy.</small></div>' +
+    '<label class="kg" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px">' + wexFabSw() + '<span><b>Schwebende Knöpfe</b><small style="color:var(--mu);display:block;margin-top:2px">' + WEX_FAB_T + '</small></span></label>' +
     '<div class="klab">Einhandmodus</div><div class="kg" style="padding:12px 14px"><div class="mode" style="display:flex">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-xa="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><small style="color:var(--mu);display:block;margin-top:6px">Die wichtigste Aktion schwebt unten an der gewählten Seite, Menüs öffnen sich von unten. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small></div>' +
     '<div class="klab">Menü und Ansicht</div><div class="kg">' +
     kSw('data-xa="menuTgl"', 'Neues Menü unten', 'Untere Leiste mit Symbolen. Aus: klassische Leiste oben. Gilt auch für WexStunden und Verwaltung.', menuNew()) +
@@ -8149,8 +8153,8 @@ async function pushTest() {
 function pushHelpHTML() {
   const env = camEnv(), host = esc(location.host);
   let h = '<h2>Push-Benachrichtigungen</h2><p>Mit Push meldet sich dein Handy, auch wenn die App <b>geschlossen</b> ist – zum Beispiel wenn dein Antrag gebucht wurde oder eine Zahlung angefordert wird.</p>';
-  const ios = '<h3 class="sub3">iPhone</h3><ol class="steps"><li>Voraussetzung: iOS 16.4 oder neuer.</li><li>Die Seite in <b>Safari</b> öffnen → <b>Teilen</b> <span class="ico">' + SHARE_ICO + '</span> → <b>„Zum Home-Bildschirm“</b>. Nur so geht Push auf dem iPhone.</li><li>Die App <b>vom Home-Bildschirm</b> starten (nicht aus Safari), oben auf deinen <b>Namen</b> tippen, bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Erlauben“</b> wählen.</li><li>Falls blockiert: iPhone-<b>Einstellungen</b> → <b>Mitteilungen</b> → die App suchen → <b>Mitteilungen erlauben</b> einschalten.</li></ol>';
-  const and = '<h3 class="sub3">Android</h3><ol class="steps"><li>Oben auf deinen <b>Namen</b> tippen, dort bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Zulassen“</b> wählen.</li><li>Falls blockiert: In <b>Chrome</b> oben rechts <b>⋮</b> → <b>Einstellungen</b> → <b>Website-Einstellungen</b> → <b>Benachrichtigungen</b> → bei <b>' + host + '</b> auf <b>Zulassen</b> stellen.</li><li>Bei einer installierten App: App-Symbol lange drücken → <b>App-Info</b> → <b>Benachrichtigungen</b> einschalten.</li><li>Kommt trotzdem nichts: in den Android-Einstellungen prüfen, ob für Chrome bzw. die App <b>Benachrichtigungen</b> an sind und kein Energiesparmodus die App stoppt.</li></ol>';
+  const ios = '<h3 class="sub3">iPhone</h3><ol class="steps"><li>Voraussetzung: iOS 16.4 oder neuer.</li><li>Die Seite in <b>Safari</b> öffnen → <b>Teilen</b> <span class="ico">' + SHARE_ICO + '</span> → <b>„Zum Home-Bildschirm“</b>. Nur so geht Push auf dem iPhone.</li><li>Die App <b>vom Home-Bildschirm</b> starten (nicht aus Safari), oben auf dein <b>Profilbild</b> tippen, bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Erlauben“</b> wählen.</li><li>Falls blockiert: iPhone-<b>Einstellungen</b> → <b>Mitteilungen</b> → die App suchen → <b>Mitteilungen erlauben</b> einschalten.</li></ol>';
+  const and = '<h3 class="sub3">Android</h3><ol class="steps"><li>Oben auf dein <b>Profilbild</b> tippen, dort bei „Benachrichtigungen“ auf <b>„Aktivieren“</b> tippen und <b>„Zulassen“</b> wählen.</li><li>Falls blockiert: In <b>Chrome</b> oben rechts <b>⋮</b> → <b>Einstellungen</b> → <b>Website-Einstellungen</b> → <b>Benachrichtigungen</b> → bei <b>' + host + '</b> auf <b>Zulassen</b> stellen.</li><li>Bei einer installierten App: App-Symbol lange drücken → <b>App-Info</b> → <b>Benachrichtigungen</b> einschalten.</li><li>Kommt trotzdem nichts: in den Android-Einstellungen prüfen, ob für Chrome bzw. die App <b>Benachrichtigungen</b> an sind und kein Energiesparmodus die App stoppt.</li></ol>';
   h += env.ios ? ios + and : and + ios;
   h += '<p style="font-size:.8rem;color:var(--mu)">Die Namen der Menüpunkte sind je nach Handy leicht anders. Danach oben unter deinem Namen auf <b>„Neu prüfen“</b> tippen – bei „angemeldet“ ✅ ist alles bereit.</p>';
   return h;
@@ -15846,6 +15850,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.166.0', d: '2026-12-24', i: [['n', 'Kopfzeile: alles in einer Zeile, damit mehr Platz für den Inhalt bleibt. Dein Konto öffnest du über dein Profilbild oben rechts.'], ['n', 'Die schwebenden Knöpfe am Rand sind jetzt ausgeschaltet. Wer sie möchte, schaltet sie im Konto unter „Schwebende Knöpfe“ ein.']] },
   { v: '2.165.1', d: '2026-12-23', i: [['b', 'Minigames: Schiffe versenken und die anderen Spiele zeigen wieder die Symbole der Gruppen (Besen, Glocke, Schild) statt Radiergummi & Co.']] },
   { v: '2.165.0', d: '2026-12-23', i: [['b', 'Ein Update der Strichliste löscht nicht mehr die Offline-Kopien der anderen Wexhainer Apps.'], ['m', 'Die App startet ohne Netz zuverlässiger.']] },
   { v: '2.164.0', d: '2026-12-23', i: [['m', 'Spitznamen stehen jetzt überall zusammen mit dem Namen (bei manchen nur der Vorname): untereinander oder, wo nur eine Zeile Platz ist, als „Spitzname (Name)“.']] },
