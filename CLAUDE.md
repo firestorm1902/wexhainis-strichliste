@@ -87,7 +87,7 @@ Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Ap
 
 ## Link-Vorschau, 404-Seite, Suchmaschinen (gilt für alle Apps, auch neue)
 - Jede App hat im Kopf `robots` = `noindex, nofollow`, `description` und `og:…` sowie `share.jpg` (Vorschaubild, 1200 × 630, mit voller Adresse) und `404.html`. Texte dort nie mit Namen von Mitgliedern.
-- `share.jpg` und `404.html` nicht von Hand ändern: `node share.js [app …]` in `wexhainis-chat/ae/quelle/` baut sie. Neue App: Zeile in `A` ergänzen. Neues Bild: `?v=` bei `og:image` erhöhen.
+- `share.jpg` und `404.html` nicht von Hand ändern: `node share.js [app …]` in `wexhainis-chat/ae/quelle/` baut sie. Neue App: Zeile in `A` ergänzen. Adressen, die zu keiner App gehören (`…github.io/wexhainis`), fängt das Repo `firestorm1902.github.io` ab: `node share.js start`, neue Mitglieder-App in `START` ergänzen. Dort nie einen Service Worker anlegen. Neues Bild: `?v=` bei `og:image` erhöhen.
 - Service Worker speichern nur Antworten mit `ok`, damit die 404-Seite nie als Startseite im Offline-Speicher landet. Keine `robots.txt` mit Sperre: Sonst sehen Suchmaschinen das `noindex` nicht.
 
 ## Offline-Standard (gilt für alle Apps, auch neue)
