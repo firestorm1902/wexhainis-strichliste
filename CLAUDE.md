@@ -91,6 +91,13 @@ Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Ap
 
 - **Interner Kommentar der Kasse** (`paynotes/{Zahlungs-ID}`): sehen nur Kasse, Vorstand und Super-Admin. Nie in `pays`, `payreq`, Beleg, Rechnung, Historie oder Push schreiben, denn das kann das Mitglied lesen.
 
+## Familie (`fam/{Mitglied}`)
+`{ payer, st: open|ok|no|out, t, at, n, pn }`. Jede Person bucht selbst, bezahlt wird vom Zahler (`payer`). Nur eine Ebene; wer mitbezahlt wird, zahlt nicht für andere.
+- **Der Zahler sieht nur Beträge**, nie was und wann die anderen getrunken haben: Summen nur über die Server-Funktion `strichlisteFamilie`, auch Rechnung und Beleg zeigen je Mitglied nur die Summe. Regeln für `scans`/`buscosts` nicht für den Zahler öffnen.
+- Offener Betrag eines Mitglieds immer mit `owe()` (nicht `myOpen()`), in der Kasse immer über `kasseRows()`/`kaRow(uid)`/`kaPays(r)`: eine Zeile je Familie.
+- Zahlungen und Gutschriften immer über `paySplit` + `payWrite` buchen: Teile je Person mit `fam` (Zahler) und `grp` (gemeinsame Nummer). So stimmt jedes Einzelkonto auch nach dem Verlassen. Storno und Löschen betreffen alle Teile (`payParts`).
+- Dieselbe Zuordnung steht an drei Stellen: `kaPayer` (Strichliste), `famPayer` (WexSuperAdmin), `famRoot` (`functions/familie.js`). Zusammen ändern.
+
 ## Zahlungen: zwei Daten
 `pays.t` = eingegangen am (`payDate()`, zurückdatiert = 12:00 Uhr), `pays.at` = gebucht am. Neue Buchungen immer mit `at`. Anzeige über `payAtTx(p)`; bei alten zurückdatierten Zahlungen fragt `patLoad` einmal den Anlagezeitpunkt beim Server ab.
 

@@ -7,6 +7,7 @@ module.exports = {
     async H => { await H.act(); console.log('   hl:', await H.p.evaluate(() => document.querySelector('.co-hl')?.outerHTML.slice(0, 80))); await H.hlTap(); },
     async H => { console.log('   hl:', await H.p.evaluate(() => document.querySelector('.co-hl')?.outerHTML.slice(0, 80))); await H.hlTap(); console.log('   hl:', await H.p.evaluate(() => document.querySelector('.co-hl')?.outerHTML.slice(0, 80))); await H.hlTap(); await H.p.waitForTimeout(500);
       for (let k = 0; k < 3; k++) { const d = H.p.locator('#dlg:visible, #modal:visible'); if (!(await d.count())) break; const b = d.locator('button.pri, button.b.pri, button:has-text("Weiter"), button:has-text("Senden"), button:has-text("Beantragen")').filter({ visible: true }).last(); console.log('   Dialog-Knopf:', await b.textContent().catch(() => '?')); await b.click().catch(() => {}); await H.p.waitForTimeout(700); } },
+    async H => { await H.p.locator('#sbar [data-s=konto]').click(); await H.p.waitForTimeout(500); if (!(await H.p.locator('[data-xa=kFam]:visible').count())) await H.tap('[data-xa=kHub]'); await H.tap('[data-xa=kFam]'); await H.tap('[data-xa=famAdd]'); await H.tap('.wexpR[data-u=u_tom]'); await H.p.click('#dlgOk'); await H.p.waitForTimeout(900); await H.act(); },
     async H => { console.log('   hl vorher:', await H.p.evaluate(() => document.querySelector('.co-hl')?.outerHTML.slice(0, 60))); await H.act(); await H.p.locator('#sbar [data-s=home]').click(); await H.p.waitForTimeout(600); await H.tap('[data-plus="p_radler"]'); await H.act(); },
     async H => { console.log('   hl vorher:', await H.p.evaluate(() => document.querySelector('.co-hl')?.outerHTML.slice(0, 60))); await H.hlTap(); await H.p.waitForTimeout(600);
       const sel = H.p.locator('select:visible').nth(1); const v = await sel.evaluate(s => [...s.options].find(o => o.value)?.value); await sel.selectOption(v); await H.p.getByRole('button', { name: 'Antrag senden' }).click(); await H.p.waitForTimeout(800); },
@@ -79,6 +80,7 @@ module.exports.kasse = [
 module.exports.kasse.push(
   async H => { await kRow(H, 'gerda'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(500); await dlgOk(H); },
   async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(600); console.log('   Dialog:', await H.p.locator('#dlg:visible, #modal:visible').first().innerText().catch(() => '-').then(t => t.slice(0, 250).replace(/\n/g, ' '))); const o = H.p.getByText('Nur ohne Aufforderung'); if (await o.count()) await o.first().click(); await H.p.waitForTimeout(300); const s = H.p.locator('#dlg:visible button, #modal:visible button').filter({ hasText: 'Senden' }); if (await s.count()) await s.last().click(); await H.p.waitForTimeout(800); await dlgOk(H); },
+  async H => { await H.act(); await H.p.waitForTimeout(1500); await kRow(H, 'max'); await H.p.waitForTimeout(500); },
   async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(800); await dlgOk(H); },
   async H => {},
 );

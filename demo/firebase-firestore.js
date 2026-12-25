@@ -32,6 +32,7 @@ function allowed(op){
   const ex=(view()[op.col]||{})[op.id];
   if(op.col==='days' && op.t==='del'){ const d=ex||{}; const act=((view().meta||{}).state||{}).active; return w.adm && d.closed!==true && !('ended' in d) && act!==op.id; }
   if(op.col==='pays') return op.t==='set' ? (w.sup||(w.csh&&op.data.by===w.uid&&op.data.amt>0)) : (w.sup||w.csh);
+  if(op.col==='fam'){ if(op.t==='del') return w.sup||w.csh||(ex&&ex.payer===w.uid); if(op.t==='upd') return op.id===w.uid&&!!ex; return w.act&&op.data.payer===w.uid&&op.id!==w.uid&&op.data.st==='open'&&(!ex||['no','out'].includes(ex.st)); }
   if(op.col==='paynotes') return op.t==='del' ? (w.sup||w.csh) : ((w.sup||w.csh)&&op.data.by===w.uid&&!!op.data.text);
   if(op.col==='payreq'){ if(op.t==='set') return w.sup||(w.act&&op.data.uid===w.uid&&op.data.status==='open'&&op.data.amt>0); if(op.t==='del') return w.sup||w.csh||(ex&&ex.uid===w.uid&&ex.status==='open'); return w.sup||(w.csh&&['ok','no'].includes(op.data.status)); }
   if(op.col==='payask'){ if(op.t==='upd') return w.sup||w.csh||(ex&&ex.uid===w.uid&&Object.keys(op.data).every(k=>k==='readAt')); if(op.t==='del') return w.sup||w.csh; return w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.uid&&op.data.amt>0); }
@@ -83,7 +84,7 @@ function checkPerm(q){
   if(q.col==='scans' && !w.rd && !w.csh){ const f=q.filters.find(x=>x[0]==='uid'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
   if(q.col==='users' && !w.rd && !w.csh) throw {code:'permission-denied'};
   if(q.col==='log' && !w.sup) throw {code:'permission-denied'};
-  if((q.col==='pays'||q.col==='payreq'||q.col==='payask') && !(w.sup||w.brd||w.csh)){ const f=q.filters.find(x=>x[0]==='uid'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
+  if((q.col==='pays'||q.col==='payreq'||q.col==='payask') && !(w.sup||w.brd||w.csh)){ const f=q.filters.find(x=>x[0]==='uid'||x[0]==='fam'); if(!f||f[2]!==w.uid) throw {code:'permission-denied'}; }
   if(q.col==='paynotes' && !(w.sup||w.brd||w.csh)) throw {code:'permission-denied'};
   if(q.col==='dsum' && (!w.sup || window.__oldRules)) throw {code:'permission-denied'};
 }
@@ -109,7 +110,7 @@ export async function getDoc(r){ window.__qn=(window.__qn||0)+1; (window.__ql=wi
 export async function getDocs(q){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((q.col||'?'));  q=q.type==='col'?{col:q.col,filters:[]}:q; checkPerm(q); const docs=runQuery(q).map(x=>snapDoc(q.col,x.id,x.d)); return {docs,size:docs.length}; }
 export async function getCountFromServer(q){ window.__qn=(window.__qn||0)+1; (window.__ql=window.__ql||[]).push((q.col||'?'));  if(!navigator.onLine) throw {code:'unavailable'}; const r=await getDocs(q); return {data:()=>({count:r.size})}; }
 export function onSnapshot(ref,a,b,c){ let cb=a,err=b; if(typeof a==='object'&&typeof b==='function'){cb=b;err=c;} const q=ref.type==='col'?{type:'q',col:ref.col,filters:[]}:ref; const l={ref:q,cb,err}; listeners.add(l); setTimeout(()=>listeners.has(l)&&fireL(l),0); return ()=>listeners.delete(l); }
-export function writeBatch(){ const ops=[]; return { set:(r,d,o)=>ops.push({t:'set',col:r.col,id:r.id,data:d,merge:!!(o&&o.merge)}), delete:r=>ops.push({t:'del',col:r.col,id:r.id}), commit:async()=>{ for(const o of ops) await write(o); } }; }
+export function writeBatch(){ const ops=[]; return { set:(r,d,o)=>ops.push({t:'set',col:r.col,id:r.id,data:d,merge:!!(o&&o.merge)}), delete:r=>ops.push({t:'del',col:r.col,id:r.id}), update:(r,d)=>ops.push({t:'upd',col:r.col,id:r.id,data:d}), commit:async()=>{ for(const o of ops) await write(o); } }; }
 
 export async function runTransaction(db, fn){
   if(!navigator.onLine) throw {code:'unavailable'};
