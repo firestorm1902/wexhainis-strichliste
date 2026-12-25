@@ -494,9 +494,9 @@ html.party.fx-beat .b.pri{animation:partyHue 3s linear infinite,fxBeat 1s ease-i
 @media (prefers-reduced-motion:reduce){.partyfx i,.partyfx b,.partyfx .fxl,.partyfx .fxl span,html.party .top,html.party .b,html.party .tag.act,html.party .egg-in,.partychip{animation:none}.partyfx .fxl{display:none}}
 .dlg{position:fixed;inset:0;z-index:99;background:rgba(20,20,20,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .dlg[hidden]{display:none}
-.paypop{position:fixed;inset:0;z-index:120;background:rgba(20,20,20,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.paypop{position:fixed;inset:0;z-index:120;background:rgba(20,20,20,.88);display:flex;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));overflow:auto}
 .paypop[hidden]{display:none}
-.paypop-in{width:100%;max-width:440px;background:var(--white);color:var(--ink);border:3px solid var(--ink);border-radius:22px;padding:26px 20px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.paypop-in{width:100%;max-width:440px;margin:auto;background:var(--white);color:var(--ink);border:3px solid var(--ink);border-radius:22px;padding:26px 20px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .paypop-in .pp-i{font-size:3rem;line-height:1}
 .paypop-in h2{font:700 1.7rem/1.1 "Oswald","Arial Narrow",sans-serif;margin:8px 0 4px}
 .paypop-in .pp-a{font:800 2.6rem/1.1 "Oswald","Arial Narrow",sans-serif;margin:10px 0}
@@ -505,6 +505,9 @@ html.party.fx-beat .b.pri{animation:partyHue 3s linear infinite,fxBeat 1s ease-i
 .drkl{margin-top:6px;font-size:.88rem}.drkl>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-top:1px solid rgba(127,127,127,.25)}.drkl>div span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .paypop-in .pp-b{text-align:left;background:var(--bg2,rgba(127,127,127,.12));border-radius:12px;padding:10px 12px;margin:10px 0}
 .paypop-in .pp-r{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;padding:2px 0}.paypop-in .pp-r span{color:var(--mu)}.paypop-in .pp-r b{text-align:right;word-break:break-all}
+.pbx{text-align:left}.pbx-r{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 0;border-top:1px solid rgba(127,127,127,.22)}.pbx-r:first-child{border-top:0}.pbx-r>span{flex:1;min-width:0;font-size:.92rem;line-height:1.3;overflow-wrap:anywhere}.pbx-r small{display:block;color:var(--mu);font-size:.76rem}.pbx-r button{flex:none;width:44px;height:40px;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;border-radius:10px}.pbx-r button:active{background:rgba(127,127,127,.2)}
+.pbx-q summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:.95rem}.pbx-q img{display:block;width:100%;max-width:240px;margin:2px auto 8px;border-radius:10px;background:#fff}.pbx-q p{font-size:.84rem!important;color:var(--mu);margin:6px 0!important;line-height:1.4}.pbx-q .b{width:100%}
+.kanr{border:2px solid var(--ink);border-radius:14px;padding:12px 14px;margin:0 0 10px;line-height:1.45}.kanr .row{margin:10px 0 0}
 .paypop-in .b{display:block;width:100%;margin-top:12px;padding:15px;font-size:1.1rem}
 .dlg-in{width:100%;max-width:420px;background:var(--white);color:var(--ink);border:2px solid var(--ink);border-radius:18px;padding:20px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.5);animation:dlgIn .18s ease-out;border-top:6px solid var(--wy)}
 .dlg-in h3{font:700 1.3rem/1.15 "Oswald","Arial Narrow",sans-serif;margin:0 0 8px}
@@ -4770,7 +4773,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.174.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.175.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7535,7 +7538,8 @@ $('extra').addEventListener('click', e => {
   if (a === 'kaAskAll') kasseAskAll();
   if (a === 'kaMailAll') kasseMailAll();
   if (a === 'kaWaAll') kasseWaAll();
-  if (a === 'kaPay') kassePay(b.dataset.u, false);
+  if (a === 'kaPay') kassePay(b.dataset.u, false, +b.dataset.amt || 0);
+  if (a === 'kaNrGo') kaNrGo(b.dataset.u);
   if (a === 'kaAll') kassePay(b.dataset.u, true);
   if (a === 'kaBonus') kasseBonus(b.dataset.u);
   if (a === 'kaDel') kasseStorno(b.dataset.id);
@@ -8008,15 +8012,61 @@ function payAskPopup() {
   if (!el) return;
   if (!a) { if (S.payPopId) { el.hidden = true; S.payPopId = null; } return; }
   if (S.payPopId === a.id + ':' + a.t && !el.hidden) return;
-  if (!S.payCfgTried) { S.payCfgTried = true; F.getDoc(dref('config', 'kasse')).then(cs => { S.payCfg = cs.exists() ? cs.data() : {}; S.payPopId = null; payAskPopup(); }).catch(err => { console.warn('payCfg', err); S.payCfg = {}; }); }
+  payCfgNeed();
   S.payPopId = a.id + ':' + a.t;
-  const c = S.kasseCfg || S.payCfg || {}, row = (k, v) => v ? '<div class="pp-r"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : '';
-  const bank = c.iban ? '<div class="pp-b"><div class="pp-s" style="margin:0 0 4px">Überweisen an</div>' + row('Empfänger', c.name) + row('IBAN', ibanFmt(c.iban)) + row('BIC', c.bic) + row('Bank', c.bank) + row('Verwendungszweck', 'Getränke ' + (a.name || S.me || '')) + (+c.days > 0 ? row('Zahlbar bis', fmtDate(isoOf(new Date(a.t + c.days * 86400000)))) : '') + '<button type="button" class="b sm" data-pp="copy">IBAN kopieren</button></div>' : '';
+  const pb = payBox(a), bank = pb ? '<div class="pp-b"><div class="pp-s" style="margin:0 0 4px">Überweisen an</div>' + pb + '</div>' : '';
   $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(pubT(a.by, a.byName) || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
     '<p>Bitte begleiche deinen offenen Betrag für die Getränke.' + (a.note ? '<br>' + esc(a.note) : '') + '</p>' + bank + (prOn() ? '<p class="pp-s">Nach der Zahlung kannst du in „Mein Getränkekonto“ die Begleichung beantragen.</p>' : '') +
     '<button type="button" class="b pri" data-pp="read">✓ Gelesen</button><button type="button" class="b" data-pp="konto">Gelesen und zum Getränkekonto</button>';
-  el.hidden = false;
+  el.hidden = false; el.scrollTop = 0;
 }
+function payCfgNeed() {
+  if (S.payCfgTried) return; S.payCfgTried = true;
+  F.getDoc(dref('config', 'kasse')).then(cs => { S.payCfg = cs.exists() ? cs.data() : {}; S.payPopId = null; payAskPopup(); if (extraTab === 'konto') renderExtra(); }).catch(err => { console.warn('payCfg', err); S.payCfg = {}; });
+}
+/* Angaben zum Überweisen (Pop-up und Konto): jede Zeile einzeln kopierbar, dazu der GiroCode. Verwendungszweck mit der Nummer der Aufforderung (a.nr) */
+const payZweck = a => 'Getränke ' + (a.name || S.me || '') + (a.nr ? ' ' + a.nr : '');
+const payCfgOf = () => S.kasseCfg || S.payCfg || {};
+function payBox(a) {
+  const c = payCfgOf(); if (!c.iban) return a.nr ? '<div class="pbx">Verwendungszweck: <b>' + esc(payZweck(a)) + '</b></div>' : '';
+  const ic = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></svg>';
+  const row = (k, v, cp) => v ? '<div class="pbx-r"><span><small>' + k + '</small><b>' + esc(v).replace(/Z-\d{4}-\d+$/, '<span style="white-space:nowrap">$&</span>') + '</b></span>' + (cp ? '<button type="button" data-pcopy="' + esc(cp) + '" data-pk="' + k + '" aria-label="' + k + ' kopieren">' + ic + '</button>' : '') + '</div>' : '';
+  return '<div class="pbx">' + row('Empfänger', c.name, c.name) + row('IBAN', ibanFmt(c.iban), String(c.iban).replace(/\s/g, '')) + row('BIC', c.bic) + row('Bank', c.bank) + row('Betrag', eur(a.amt), (+a.amt).toFixed(2).replace('.', ',')) + row('Verwendungszweck', payZweck(a), payZweck(a)) +
+    (+c.days > 0 ? row('Zahlbar bis', fmtDate(isoOf(new Date(a.t + c.days * 86400000)))) : '') +
+    (c.name ? '<details class="pbx-q" data-k="pq' + esc(a.id || '') + '"><summary>QR-Code zum Überweisen</summary><div data-pqr="' + esc(a.id || '') + '"><p>Wird erstellt …</p></div></details>' : '') + '</div>';
+}
+// GiroCode (EPC-QR, Fassung 002). Umlaute umschreiben: Dann ist der Text in jedem Zeichensatz gleich und jede Banking-App liest ihn richtig
+function payEpc(a, c) {
+  const t = (s, n) => String(s || '').replace(/[äöüÄÖÜß]/g, x => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[x]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const bic = String(c.bic || '').replace(/\s/g, '').toUpperCase();
+  return ['BCD', '002', '1', 'SCT', /^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic) ? bic : '', t(c.name, 70), String(c.iban).replace(/\s/g, '').toUpperCase(), 'EUR' + (+a.amt).toFixed(2), '', '', t(payZweck(a), 140)].join('\n');
+}
+async function payQrCanvas(a) {
+  const c = payCfgOf(); if (!await window.__zxLoad()) throw new Error('zxing');
+  const h = new Map([[ZXing.EncodeHintType.ERROR_CORRECTION, ZXing.QRCodeDecoderErrorCorrectionLevel.M], [ZXing.EncodeHintType.MARGIN, 0]]), m = new ZXing.QRCodeWriter().encode(payEpc(a, c), ZXing.BarcodeFormat.QR_CODE, 0, 0, h);
+  const n = m.getWidth(), W = 720, z = Math.floor((W - 80) / n), o = Math.floor((W - z * n) / 2), cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W; cv.height = W + 96;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.fillStyle = '#000';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m.get(i, j)) x.fillRect(o + i * z, o + j * z, z, z);
+  x.textAlign = 'center'; x.font = '700 38px sans-serif'; x.fillText(eur(a.amt), W / 2, W + 16, W - 40); x.font = '28px sans-serif'; x.fillText(payZweck(a), W / 2, W + 62, W - 40);
+  return cv;
+}
+document.addEventListener('toggle', async e => {
+  const d = e.target; if (!d.open || !d.classList || !d.classList.contains('pbx-q')) return;
+  const b = d.querySelector('[data-pqr]'), a = (S.myPayAsk || []).find(x => x.id === b.dataset.pqr); if (!a || b.dataset.ok) return; b.dataset.ok = '1';
+  try {
+    const cv = await payQrCanvas(a);
+    b.innerHTML = '<img alt="QR-Code mit den Überweisungsdaten" src="' + cv.toDataURL('image/png') + '"><p><b>Anderes Gerät:</b> Scanne den Code mit deiner Banking-App.</p><p><b>Dasselbe Handy:</b> Teile oder speichere das Bild und öffne es in der Banking-App. Das können nicht alle Banken. Sonst kopiere die Angaben oben einzeln.</p><button type="button" class="b sm" data-pshare="' + esc(a.id) + '">Bild teilen oder speichern</button>';
+    b._cv = cv; b._blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  } catch (err) { console.warn('girocode', err); delete b.dataset.ok; b.innerHTML = '<p>Der QR-Code konnte nicht erstellt werden. Nutze die Angaben oben.</p>'; }
+}, true);
+document.addEventListener('click', async e => {
+  const t = e.target.closest ? e.target : null; if (!t) return;
+  const k = t.closest('[data-pcopy]'); if (k) { (navigator.clipboard ? navigator.clipboard.writeText(k.dataset.pcopy) : Promise.reject()).then(() => toast(k.dataset.pk + ' kopiert'), () => toast('Kopieren nicht möglich')); return; }
+  const s = t.closest('[data-pshare]'); if (!s) return;
+  const b = s.closest('[data-pqr]'), blob = b && b._blob; if (!blob) return; const name = 'Ueberweisung-Getraenke.png', file = new File([blob], name, { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (err) { if (err && err.name === 'AbortError') return; console.warn('share', err); }
+  downloadBlob(name, blob);
+});
 async function payAskRead(go) {
   const a = (S.myPayAsk || []).find(x => !x.readAt); if (!a) { $('payPop').hidden = true; return; }
   a.readAt = Date.now(); $('payPop').hidden = true; S.payPopId = null; updateBadge();
@@ -8025,7 +8075,6 @@ async function payAskRead(go) {
 }
 $('payPop').addEventListener('click', e => {
   const b = e.target.closest('[data-pp]'); if (!b) return;
-  if (b.dataset.pp === 'copy') { const c = S.kasseCfg || S.payCfg || {}; (navigator.clipboard ? navigator.clipboard.writeText(String(c.iban || '').replace(/\s/g, '')) : Promise.reject()).then(() => toast('IBAN kopiert'), () => toast('Kopieren nicht möglich')); return; }
   payAskRead(b.dataset.pp === 'konto');
 });
 function listenCash() {
@@ -8065,7 +8114,7 @@ function myPrHTML(o) {
   const L = S.myPayReqs || [], op = L.filter(x => x.status === 'open'), last = L.filter(x => x.status !== 'open').sort((a, b) => (b.at || b.t) - (a.at || a.t))[0];
   prMarkSeen();
   let h = '';
-  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubT(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
+  (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubT(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; payCfgNeed(); const pb = payBox(a); if (pb) h += '<details class="pc" style="margin:8px 0 0" data-k="pbx' + esc(a.id) + '"><summary><span><b>Überweisen</b><br><small>' + (payCfgOf().iban ? 'IBAN, Verwendungszweck und QR-Code' : 'Verwendungszweck') + '</small></span></summary><div style="padding:4px 14px 12px">' + pb + '</div></details>'; });
   op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.' + (x.note ? '<br><small>„' + esc(x.note) + '“</small>' : '') + '</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
   if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' && !prGone(last) ? 'gebucht ✓' + esc(prBy(last)) : prStorno(last) || prGone(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + esc(prBy(last)) + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
@@ -8397,7 +8446,32 @@ async function kasseLoad(force) {
 }
 const kasseCanPay = () => !!(S.isCash || S.isSuper); // Getränke-Admins haben keinen Zugriff auf die Kasse
 const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
-let kaQ = '';
+let kaQ = '', kaNrV = null, kaNrT = 0;   // kaNrV = Suche nach einer Zahlungsnummer: { nr, st: 'load' | 'none' | 'err' | 'ok', d }
+// Nummer aus der Eingabe lesen, auch aus einem ganzen Verwendungszweck vom Kontoauszug und mit Leerzeichen dazwischen. Nur Ziffern = Nummer aus diesem Jahr
+function kaNrOf(q) {
+  q = String(q || '').trim(); const y = new Date().getFullYear(), f = m => m && 'Z-' + m[1] + '-' + String(+m[2]).padStart(4, '0');
+  return f(q.match(/z[\s-]*(20\d\d)[\s-]*(\d{4,6})(?!\d)/i)) || f(q.replace(/[\s-]/g, '').match(/z(20\d\d)(\d{4})/i)) || f(q.match(/^(20\d\d)[\s-]*(\d{4,6})$/)) || (/^\d{1,4}$/.test(q) && +q ? f([0, y, q]) : '') || '';
+}
+function kaNrFind(q) {
+  const nr = kaNrOf(q); clearTimeout(kaNrT); if (kaNrV && kaNrV.nr === nr && kaNrV.st !== 'err') return;
+  const show = () => { const el = $('kaNr'); if (el) el.innerHTML = kaNrHTML(); };
+  if (!nr) { if (kaNrV) { kaNrV = null; show(); } return; }
+  const v = kaNrV = { nr, st: 'load' }; show();
+  kaNrT = setTimeout(() => F.getDoc(dref('zahlnr', nr)).then(s => { v.st = s.exists() ? 'ok' : 'none'; v.d = s.exists() ? s.data() : null; }, err => { console.warn('zahlnr', err); v.st = 'err'; }).then(() => { if (kaNrV === v) show(); }), 400);
+}
+function kaNrHTML() {
+  const v = kaNrV; if (!v || !S.kasse) return ''; const box = t => '<div class="kanr">' + t + '</div>';
+  if (v.st !== 'ok') return box(v.st === 'load' ? 'Suche ' + esc(v.nr) + ' …' : v.st === 'none' ? 'Keine Aufforderung mit der Nummer <b>' + esc(v.nr) + '</b>.' : 'Die Nummer konnte nicht gesucht werden. Dafür wird Internet benötigt.');
+  const d = v.d, r = kaRow(d.uid), a = r && (S.kasse.asks || {})[r.uid], cur = a && a.nr === d.nr, P = r ? kaPays(r).filter(p => p.kind !== 'bonus' && (p.at || p.t) >= d.t) : [];
+  return box('<b>' + esc(d.nr) + '</b><br><b>' + esc(d.name) + '</b> · ' + money(d.amt) + '<br><small>angefordert am ' + esc(fmtDate(isoOf(new Date(d.t)))) + (d.byName ? ' von ' + esc(d.byName) : '') + '<br>' +
+    (P.length ? 'Seitdem gebucht: ' + P.slice(0, 3).map(p => money(p.amt) + ' am ' + esc(fmtDate(isoOf(new Date(p.at || p.t))))).join(', ') + '<br>' : 'Seitdem keine Zahlung gebucht.<br>') + (!r ? 'Die Person steht nicht mehr in der Kasse.' : r.open > 0.004 ? 'Aktuell offen: ' + money(r.open) + (cur ? '' : ' (diese Aufforderung ist nicht mehr aktuell)') : 'Aktuell nichts offen.') + '</small>' +
+    (r ? '<div class="row">' + (r.open > 0.004 && kasseCanPay() ? '<button type="button" class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '" data-amt="' + Math.min(d.amt, r.open) + '">Zahlung buchen</button>' : '') + '<button type="button" class="b sm" data-xa="kaNrGo" data-u="' + esc(r.uid) + '">Person zeigen</button></div>' : ''));
+}
+// Person aus der Nummernsuche in der Liste aufklappen
+function kaNrGo(uid) {
+  kaQ = ''; kaNrV = null; S.kasseFilt = 'all'; renderExtra();
+  const el = [...document.querySelectorAll('#extra details[data-pn]')].find(d => d.dataset.k === 'ka' + uid); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); }
+}
 // Familie in der Kasse: wer bezahlt für uid? Nur eine Ebene; ist der Zahler selbst Mitglied einer Familie oder entfernt, zahlt jede Person selbst (wie famRoot in functions/familie.js)
 function kaPayer(uid) { const K = S.kasse, m = K.fam || {}, f = m[uid], p = f && f.st === 'ok' ? f.payer : ''; return p && p !== uid && !(m[p] && m[p].st === 'ok') && K.users[p] && !goneSL(K.users[p]) ? p : ''; }
 // Eine Zeile je Familie (uid = Zahler): fam = Einzelzeilen (Zahler zuerst), ids = alle Personen, Beträge zusammengerechnet
@@ -8585,8 +8659,9 @@ function renderKasse() {
   h += kassePrHTML();
   const kadm = prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
   const mi = (x, l) => '<button type="button" class="kmi" data-xa="' + x + '">' + l + '</button>';
-  h += '<div class="ktool">' + (R.length ? '<input id="kaFind" class="kfind" type="search" placeholder="Person suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search">' : '<span style="flex:1"></span>') +
+  h += '<div class="ktool">' + (R.length ? '<input id="kaFind" class="kfind" type="search" placeholder="Person oder Nummer suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search">' : '<span style="flex:1"></span>') +
     '<details class="kmenu"><summary aria-label="Aktionen">⋯</summary><div class="kmpop">' + mi('kaRefresh', S.kasseLoading ? 'Lädt …' : 'Aktualisieren') + mi('kaMore', (S.kasseAll ? '✓ ' : '') + 'Auch ohne Buchungen') + (kasseCanPay() ? mi('kaMailAll', '✉️ Sammelmail') + mi('kaWaAll', '💬 WhatsApp-Text') : '') + '</div></details></div>';
+  h += '<div id="kaNr" aria-live="polite">' + kaNrHTML() + '</div>';
   h += '<div class="kact"><button type="button" class="b" data-xa="kaExcel">📊 Excel-Export</button>' + (kasseCanPay() ? '<button type="button" class="b pri" data-xa="kaAskAll">📨 An alle auffordern</button>' : '') + '</div>';
   if (R.length) h += '<div class="kseg">' + [['all', 'Alle', R.length], ['open', 'Offen', nOpen], ['paid', 'Bezahlt', nPaid]].map(([f, l, n]) => '<button type="button" class="' + (filt === f ? 'on' : '') + '" data-xa="kaFilt" data-f="' + f + '">' + l + ' <em>' + n + '</em></button>').join('') + '</div>';
   if (kadm) h += '<details class="pc kadm" data-k="kaAdm"><summary><span><b>⚙️ Kasse verwalten</b><br><small>Begleichung, Rechnungsangaben, Buskosten</small></span></summary><div class="kadmin">' + kadm + '</div></details>';
@@ -8595,7 +8670,7 @@ function renderKasse() {
   h += R.filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
     const pl = kaPays(r), nmQ = (r.fam || [r]).map(x => x.name).join(' ').toLowerCase();
     return '<details class="pc" data-pn="' + esc(nmQ) + '"' + (!kaQ || nmQ.includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.dn) + '</b><br><small>' + (r.fam ? esc(kaFamTx(r)) + '<br>' : '') + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (pl.length && pl[0].byName ? '<br><small>✓ ' + (pl.length > 1 ? 'zuletzt ' : '') + 'gebucht von ' + esc(pl[0].byName) + payAtTx(pl[0]) + '</small>' : '') + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
-      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + (S.kasse.asks[r.uid].nr ? ', Nr. ' + esc(S.kasse.asks[r.uid].nr) : '') + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       (r.fam ? r.fam.map((x, i) => '<details class="pc" style="margin:0 14px 8px" data-k="kf' + esc(x.uid) + '"><summary><span><b>' + esc(x.dn) + '</b><br><small>' + x.n + ' Getränke · Kosten ' + money(x.cost) + (i ? '' : ' · bezahlt für alle') + '</small></span><small>' + money(x.open) + '</small></summary>' + (kasseDetail(x) || '<div class="empty">Keine Buchungen.</div>') + (i && kasseCanPay() ? '<div class="row" style="margin:0;padding:4px 14px 12px"><button class="b sm" data-xa="kaFamDel" data-u="' + esc(x.uid) + '">Aus der Familie nehmen</button></div>' : '') + '</details>').join('') : kasseDetail(r)) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>gebucht von ' + esc(p.byName || '?') + payAtTx(p) + (p.fam ? ' · ' + (p.parts && p.parts.length > 1 ? 'aufgeteilt: ' + esc(p.parts.map(x => x.name + ' ' + money(x.amt)).join(', ')) : 'Familienzahlung') : '') + (p.note ? ' · ' + esc(p.note) : '') + '</small>' + payNoteHTML(p) + '<span class="pbtn">' + payNoteBtn(p) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</span></span><small>' + money(p.amt) + '</small></div>').join('') + payMerge((S.kasse.stornos || []).filter(p => r.ids.includes(p.uid))).map(stornoRow).join('') + '</details>';
   }).join('');
@@ -8905,6 +8980,24 @@ async function kasseCfgSave() {
   catch (err) { console.error(err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Speichern fehlgeschlagen'); }
 }
 
+/* Laufende Nummer Z-JJJJ-0001 je Aufforderung für den Verwendungszweck. Dokument in „zahlnr“ (ID = Nummer, nur Anlegen erlaubt), bleibt auch nach dem Bezahlen, damit die Kasse sie findet.
+   Nummer und Aufforderung werden zusammen gespeichert. Vergeben zwei Handys gleichzeitig dieselbe, schlägt das zweite fehl und nimmt die nächste. s = Jahr * 1000000 + laufende Nummer (Sortierung) */
+async function askSend(L, t) {
+  if (!navigator.onLine) throw new Error('offline');
+  let rest = L, done = 0, err = null;
+  for (let k = 0; k < 5 && rest.length; k++) {
+    const y = new Date().getFullYear(), q = await F.getDocs(F.query(col('zahlnr'), F.orderBy('s', 'desc'), F.limit(1))), top = q.docs.length ? +q.docs[0].data().s || 0 : 0, s0 = Math.max(top, y * 1000000);
+    const res = await Promise.allSettled(rest.map((x, i) => {
+      const s = s0 + 1 + i, nr = 'Z-' + Math.floor(s / 1000000) + '-' + String(s % 1000000).padStart(4, '0'), me = { t, by: S.user.uid, byName: S.me || '' };
+      const p = Object.assign({ uid: x.uid, name: x.name, amt: x.amt, note: '', nr }, me), b = F.writeBatch(db);
+      b.set(dref('zahlnr', nr), Object.assign({ nr, s, uid: x.uid, name: x.name, amt: x.amt }, me)); b.set(dref('payask', x.uid), p);
+      return b.commit().then(() => { S.kasse.asks = S.kasse.asks || {}; S.kasse.asks[x.uid] = Object.assign({ id: x.uid }, p); });
+    }));
+    const bad = []; res.forEach((r, i) => { if (r.status === 'fulfilled') done++; else { bad.push(rest[i]); err = r.reason; } });
+    rest = bad; if (rest.length && !(err && err.code === 'permission-denied')) break;
+  }
+  return { done, bad: rest.length, err };
+}
 /* Zahlungsaufforderung: die Person sieht sie in der Glocke und in Mein Getränkekonto (eine pro Person, neue ersetzt die alte) */
 async function kasseAsk(uid) {
   if (!kasseCanPay()) return;
@@ -8912,9 +9005,8 @@ async function kasseAsk(uid) {
   const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', String(r.open).replace('.', ','), { title: 'Zahlung anfordern von ' + r.name, ok: 'Senden', num: true });
   if (v == null) return; const amt = fnum(v);
   if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
-  const p = { uid, name: r.name, amt, note: '', t: Date.now(), by: S.user.uid, byName: S.me || '' };
-  try { await F.setDoc(dref('payask', uid), p); S.kasse.asks = S.kasse.asks || {}; S.kasse.asks[uid] = Object.assign({ id: uid }, p); renderExtra(); logEv('buchung', 'fordert ' + money(amt) + ' von ' + r.name + ' an'); toast('Aufforderung gesendet – ' + r.name + ' sieht sie in der Glocke'); }
-  catch (err) { console.error(err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Nicht gesendet'); }
+  try { const x = await askSend([{ uid, name: r.name, amt }], Date.now()); if (!x.done) throw x.err; renderExtra(); logEv('buchung', 'fordert ' + money(amt) + ' von ' + r.name + ' an'); toast('Aufforderung ' + S.kasse.asks[uid].nr + ' gesendet – ' + r.name + ' sieht sie in der Glocke'); }
+  catch (err) { console.error(err); toast(err && err.message === 'offline' ? 'Dafür wird Internet benötigt' : err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Nicht gesendet'); }
 }
 /* Zahlungsaufforderung an alle mit offenem Betrag: jede Person bekommt ihren eigenen offenen Betrag */
 async function kasseAskAll() {
@@ -8925,8 +9017,8 @@ async function kasseAskAll() {
   const ch = await dlgShow({ title: 'Zahlung von allen anfordern', msg: (all.length === 1 ? '1 Person hat ' : all.length + ' Personen haben ') + sum(all) + ' offen. Jede Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen.', list: all.slice().sort((a, b) => b.open - a.open).map(r => [r.name, money(r.open), asks[r.uid] ? 'hat schon eine Aufforderung' : '']), choices: [['new', 'Nur ohne Aufforderung (' + fresh.length + ')'], ['all', 'An alle (' + all.length + '), bestehende ersetzen']], choice: fresh.length ? 'new' : 'all', ok: 'Senden' });
   if (!ch) return;
   const L = ch === 'new' ? fresh : all; if (!L.length) { toast('Alle haben schon eine Aufforderung'); return; }
-  const t = Date.now(), res = await Promise.allSettled(L.map(r => { const p = { uid: r.uid, name: r.name, amt: r.open, note: '', t, by: S.user.uid, byName: S.me || '' }; return F.setDoc(dref('payask', r.uid), p).then(() => { S.kasse.asks = S.kasse.asks || {}; S.kasse.asks[r.uid] = Object.assign({ id: r.uid }, p); }); }));
-  const ok = res.filter(x => x.status === 'fulfilled').length, bad = res.length - ok; renderExtra();
+  let x; try { x = await askSend(L.map(r => ({ uid: r.uid, name: r.name, amt: r.open })), Date.now()); } catch (err) { console.error(err); toast(err && err.message === 'offline' ? 'Dafür wird Internet benötigt' : 'Nicht gesendet'); return; }
+  if (x.err) console.error(x.err); const ok = x.done, bad = x.bad; renderExtra(); if (!ok) { toast('Nicht gesendet (Regeln veröffentlicht?)'); return; }
   logEv('buchung', 'fordert ' + ok + ' Personen zur Zahlung auf (' + sum(L) + ')');
   toast(ok + ' Aufforderung' + (ok === 1 ? '' : 'en') + ' gesendet' + (bad ? ', ' + bad + ' fehlgeschlagen (Regeln veröffentlicht?)' : ''));
 }
@@ -8964,13 +9056,13 @@ async function kasseAskDel(uid) {
 }
 // ist nach einer Buchung nichts mehr offen, erledigt sich die Aufforderung von selbst
 function kasseAskDone(uid, rest) { if (rest > 0.004 || !S.kasse) return; const r = kaRow(uid); (r ? r.ids : [uid]).forEach(u => { if ((S.kasse.asks || {})[u]) { delete S.kasse.asks[u]; F.deleteDoc(dref('payask', u)).catch(() => {}); } }); }
-async function kassePay(uid, whole) {
+async function kassePay(uid, whole, pre) {
   if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
   let amt;
   if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt', date: 1, cmt: payCmt(), intern: 1 })) return; }
   else {
-    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true, date: 1, cmt: payCmt(), intern: 1 });
+    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(pre || r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true, date: 1, cmt: payCmt(), intern: 1 });
     if (v == null) return; amt = fnum(v);
     if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
   }
@@ -9878,7 +9970,7 @@ function busWhyNot(pre, q) {
 }
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'lbFind') busPickFill('lb'); if (t.id === 'abFind') busPickFill('ab');
   if (t.id === 'pFind') { persQ = t.value.trim().toLowerCase(); document.querySelectorAll('#adminBody details[data-pn]').forEach(d => { d.hidden = !!persQ && !d.dataset.pn.includes(persQ); }); }
-  if (t.id === 'kaFind') { kaQ = t.value.trim().toLowerCase(); document.querySelectorAll('#extra details[data-pn]').forEach(d => { d.hidden = !!kaQ && !d.dataset.pn.includes(kaQ); }); } });
+  if (t.id === 'kaFind') { kaQ = t.value.trim().toLowerCase(); kaNrFind(t.value); document.querySelectorAll('#extra details[data-pn]').forEach(d => { d.hidden = !!kaQ && !d.dataset.pn.includes(kaQ); }); } });
 /* ---------- Check-in per Standort ----------
    Der Bus-Leiter teilt alle 15 s seinen Standort (busloc/{Tag_Bus}, nur Admins und er selbst lesen).
    Das Mitglied schreibt in einem Zug: busgeo/{Tag_uid} mit seinem Standort und checkins/{Tag_uid}.
@@ -15652,7 +15744,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['fam', 'Familien'], ['famkids', 'Kinder ohne Handy'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['zahlnr', 'Nummern der Aufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['fam', 'Familien'], ['famkids', 'Kinder ohne Handy'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -15701,7 +15793,7 @@ async function restoreBackup(d) {
 }
 /* Auswahl beim Import: welche Bereiche, und ob gleiche Einträge überschrieben oder nur fehlende ergänzt werden */
 const BK_OFF = ['users', 'avatars', 'log']; // standardmäßig aus: Personen gelten auch für die anderen Apps
-const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', belege: 'Erstellte Zahlungsbelege mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', paynotes: 'Nur für Kasse, Vorstand und Super-Admin sichtbar', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
+const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', belege: 'Erstellte Zahlungsbelege mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', zahlnr: 'Laufende Nummern der Aufforderungen für den Verwendungszweck', paynotes: 'Nur für Kasse, Vorstand und Super-Admin sichtbar', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
 function bkPick(d) {
   return new Promise(res => {
     const C = BACKUP_COLS.filter(([c]) => d.data[c] && Object.keys(d.data[c]).length);
@@ -16150,6 +16242,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.175.0', d: '2026-12-25', i: [['a', 'Jede Zahlungsaufforderung hat jetzt eine eigene Nummer im Verwendungszweck (Z-2026-0001). Die Kasse gibt sie in die Suche ein und findet sofort die Person.'], ['a', 'Überweisen: IBAN, Betrag und Verwendungszweck lassen sich einzeln kopieren. Dazu gibt es einen QR-Code für die Banking-App, den du auch als Bild teilen kannst. Alles steht auch unter „Konto“.']] },
   { v: '2.174.0', d: '2026-12-25', i: [['m', 'Die Lade-Wespen sind beim ersten Laden jetzt immer kurz zu sehen, auch bei schnellem Netz.']] },
   { v: '2.173.0', d: '2026-12-25', i: [['a', 'Familie: Leg für jede Person ein Limit je Monat fest. Bei 80 % und beim Erreichen bekommst du eine Nachricht.'], ['a', 'Familie: Nach jedem abgeschlossenen Ausflug bekommst du den Betrag deiner Familie als Nachricht.'], ['a', 'Kinder ohne Handy: Trag sie unter „Konto“ → „Familie“ ein und buche für sie mit. Alkohol ist dabei gesperrt.'], ['a', 'Wer mitbezahlt wird, kann seine einzelnen Getränke freigeben. Ohne Freigabe sieht der Zahler weiter nur Beträge.'], ['m', 'Mitgliederliste: Alle freigeschalteten Mitglieder stehen darin, selbst ausblenden geht nicht mehr.']] },
   { v: '2.172.0', d: '2026-12-25', i: [['a', 'Familie: Unter „Konto“ → „Familie“ lädst du Familienmitglieder ein. Jede Person bucht mit ihrem eigenen Konto, die Kosten werden zusammengerechnet und du bezahlst alles auf einmal. Du siehst von den anderen nur die Beträge, nicht die einzelnen Getränke.'], ['a', 'Wer eingeladen wird, muss zustimmen. Beide Seiten können die Familie jederzeit beenden, danach bezahlt jede Person wieder selbst.'], ['a', 'Kasse: Eine Familie steht als eine Zeile mit allen Personen. Zahlungen, Rechnung, Beleg und Aufforderung gelten für die ganze Familie, Zahlungen werden automatisch auf die Personen aufgeteilt.']] },

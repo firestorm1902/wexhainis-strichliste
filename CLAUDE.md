@@ -92,6 +92,10 @@ Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Ap
 
 - **Interner Kommentar der Kasse** (`paynotes/{Zahlungs-ID}`): sehen nur Kasse, Vorstand und Super-Admin. Nie in `pays`, `payreq`, Beleg, Rechnung, Historie oder Push schreiben, denn das kann das Mitglied lesen.
 
+## Zahlungsaufforderung mit Nummer (`payask`, `zahlnr`)
+- Jede Aufforderung nur über `askSend()` senden: Es speichert Nummer (`zahlnr/Z-JJJJ-0001`, nur Anlegen erlaubt) und `payask/{uid}` zusammen. `zahlnr` bleibt nach dem Bezahlen, damit die Kasse die Nummer vom Kontoauszug findet (`kaNrFind`).
+- Überweisungsdaten nur über `payBox()`, Verwendungszweck nur über `payZweck()`, GiroCode nur über `payEpc()` (Umlaute umgeschrieben). Mitglieder lesen `zahlnr` nie, ihre Nummer steht in `payask.nr`.
+
 ## Familie (`fam/{Mitglied}`)
 `{ payer, st: open|ok|no|out, t, at, n, pn, lim?, show? }`. Jede Person bucht selbst, bezahlt wird vom Zahler (`payer`). Nur eine Ebene; wer mitbezahlt wird, zahlt nicht für andere.
 - **Der Zahler sieht nur Beträge**, nie was und wann die anderen getrunken haben: Summen nur über die Server-Funktion `strichlisteFamilie`. Ausnahme: Das Mitglied gibt seine Getränke selbst frei (`show`). Auch Rechnung und Beleg zeigen je Mitglied nur die Summe. Regeln für `scans`/`buscosts` nicht für den Zahler öffnen.

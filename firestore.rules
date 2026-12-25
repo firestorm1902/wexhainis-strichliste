@@ -845,7 +845,8 @@ service cloud.firestore {
     }
 
     function payAskOk(d, id) {
-      return d.keys().hasOnly(['uid', 'name', 'amt', 'note', 't', 'by', 'byName'])
+      return d.keys().hasOnly(['uid', 'name', 'amt', 'note', 't', 'by', 'byName', 'nr'])
+        && (!('nr' in d) || (d.nr is string && d.nr.matches('^Z-[0-9]{4}-[0-9]{4,6}$')))
         && d.uid == id && d.name is string && d.name.size() <= 40
         && d.amt is number && d.amt > 0 && d.amt <= 10000
         && d.note is string && d.note.size() <= 200 && d.t is number
@@ -859,6 +860,21 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
             && request.resource.data.readAt is number);
       allow delete: if isSuper() || isCash();
+    }
+
+    // Nummern der Zahlungsaufforderungen (Verwendungszweck, Z-JJJJ-0001): bleiben auch, wenn die Aufforderung erledigt ist. Nur anlegen, nie ändern
+    function zahlNrOk(d, id) {
+      return d.keys().hasOnly(['nr', 's', 'uid', 'name', 'amt', 't', 'by', 'byName'])
+        && d.nr == id && id.matches('^Z-[0-9]{4}-[0-9]{4,6}$') && d.s is int && d.s > 0
+        && d.uid is string && d.name is string && d.name.size() <= 40
+        && d.amt is number && d.amt > 0 && d.amt <= 10000
+        && d.t is number && d.by == request.auth.uid && d.byName is string && d.byName.size() <= 40;
+    }
+    match /zahlnr/{id} {
+      allow read: if isSuper() || isBoard() || isCash();
+      allow create: if (isSuper() || isCash()) && zahlNrOk(request.resource.data, id);
+      allow update: if false;
+      allow delete: if isSuper();
     }
 
     function invOk(d, id) {
