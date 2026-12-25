@@ -746,11 +746,11 @@ service cloud.firestore {
     }
 
     function payOk(d) {
-      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'by', 'byName', 'note', 'kind'])
+      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'at', 'by', 'byName', 'note', 'kind'])
         && d.get('kind', 'pay') in ['pay', 'bonus']
         && d.uid is string && d.name is string && d.name.size() <= 40
         && d.amt is number && d.amt > 0 && d.amt <= 10000
-        && d.t is number && d.by == request.auth.uid
+        && d.t is number && d.get('at', 0) is number && d.by == request.auth.uid   // t = eingegangen am, at = gebucht am
         && d.byName is string && d.byName.size() <= 40
         && d.note is string && d.note.size() <= 200;
     }
