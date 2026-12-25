@@ -26,6 +26,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" /></noscript>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="description" content="Die Getränke-Strichliste der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="de_DE" />
+<meta property="og:title" content="WexGetränke" />
+<meta property="og:description" content="Die Getränke-Strichliste der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
+<meta property="og:url" content="https://firestorm1902.github.io/wexhainis-strichliste/" />
+<meta property="og:image" content="https://firestorm1902.github.io/wexhainis-strichliste/share.jpg?v=1" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <title>WexGetränke</title>
 <script>
 /* ZXing (Barcode-Erkennung): erst lokal, dann CDN */
@@ -4773,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16208,6 +16219,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.1', d: '2026-12-25', i: [['m', 'Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.'], ['m', 'Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App.'], ['s', 'Suchmaschinen wie Google werden gebeten, die App nicht anzuzeigen.'], ['m', 'Behoben: Nach einem falschen Link konnte die App ohne Netz eine Fehlerseite zeigen.']] },
   { v: '2.176.0', d: '2026-12-25', i: [['s', 'Widget-Link ist umgezogen: WexSuperAdmin → Mehr → Einstellungen. Vorhandene Links gelten weiter.']] },
   { v: '2.175.0', d: '2026-12-25', i: [['a', 'Jede Zahlungsaufforderung hat jetzt eine eigene Nummer im Verwendungszweck (Z-2026-0001). Die Kasse gibt sie in die Suche ein und findet sofort die Person.'], ['a', 'Überweisen: IBAN, Betrag und Verwendungszweck lassen sich einzeln kopieren. Dazu gibt es einen QR-Code für die Banking-App, den du auch als Bild teilen kannst. Alles steht auch unter „Konto“.']] },
   { v: '2.174.0', d: '2026-12-25', i: [['m', 'Die Lade-Wespen sind beim ersten Laden jetzt immer kurz zu sehen, auch bei schnellem Netz.']] },

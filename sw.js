@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.176.0';
+const VERSION = 'strichliste-v2.176.1';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -78,7 +78,7 @@ self.addEventListener('fetch', event => {
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
-        .then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res; })
+        .then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); } return res; })   // nie die 404-Seite als Startseite merken
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
         // App-Verknüpfungen wie ./?scan=1 offline ebenfalls auf die gecachte Seite
     );
