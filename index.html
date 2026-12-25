@@ -4770,7 +4770,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.173.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.174.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7552,16 +7552,16 @@ async function loadBoard() {
   if (S.boardLoading) return;
   const sid = bestSeason || season().from;
   if (S.board && S.board.sid === sid && Date.now() - S.board.t < 60000) return;
-  S.boardLoading = true; renderExtra();
+  const first = !S.board, t0 = Date.now(); S.boardLoading = true; renderExtra();
   try {
-    const [d, t] = await Promise.all([S.active ? F.getDoc(dref('gboard', S.active)) : null, F.getDoc(dref('gboard', 'ss_' + sid))]);
+    const [d, t] = await Promise.all([S.active ? F.getDoc(dref('gboard', S.active)) : null, F.getDoc(dref('gboard', 'ss_' + sid))]); if (first) await waitHold(t0);
     S.board = { day: d && d.exists() ? d.data() : { g: {}, p: {} }, total: t.exists() ? t.data() : { g: {}, p: {} }, sid, t: Date.now() };
   } catch (err) { toast('Bestenliste braucht Internet'); }
   S.boardLoading = false; renderExtra();
 }
 async function loadMine() {
   if (S.mineLoading || (S.myAll && Date.now() - S.myAllT < 60000)) return;
-  S.mineLoading = true; renderExtra();
+  const first = !S.myAll, t0 = Date.now(), uid = S.user && S.user.uid; S.mineLoading = true; renderExtra();
   try {
     const list = (await F.getDocs(F.query(col('scans'), F.where('uid', '==', S.user.uid)))).docs.map(d => d.data());
     S.dayInfo = S.dayInfo || {};
@@ -7570,6 +7570,7 @@ async function loadMine() {
     const need = [...new Set(list.map(x => x.day).concat(bc.map(x => x.day)))].filter(id => !S.dayInfo[id]);
     try { const got = groupBy(await byIds('days', need), '_id'); need.forEach(id => { S.dayInfo[id] = got[id] ? Object.assign({ id }, got[id][0]) : { id, date: '', place: '' }; }); }
     catch (e) { need.forEach(id => { S.dayInfo[id] = { id, date: '', place: '' }; }); }
+    if (first) { await waitHold(t0); if (!S.user || S.user.uid !== uid) { S.mineLoading = false; return; } }   // Wespe kurz zeigen; inzwischen abgemeldet: nichts übernehmen
     S.myAll = list.sort((a, b) => a.t - b.t); S.myAllT = Date.now(); setTimeout(dotShare, 0);
   } catch (err) { toast('Dafür wird Internet benötigt'); }
   S.mineLoading = false; renderExtra();
@@ -8375,7 +8376,7 @@ function pushHelpHTML() {
 const fnum = v => { const n = parseFloat(String(v).replace(/\s/g, '').replace(/€/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 async function kasseLoad(force) {
   if (S.kasseLoading || (!force && S.kasse && Date.now() - S.kasse.t < 60000)) return;
-  S.kasseLoading = true; renderExtra();
+  const first = !S.kasse, t0 = Date.now(), uid0 = S.user && S.user.uid; S.kasseLoading = true; renderExtra();
   try {
     const opt = n => F.getDocs(col(n)).then(q => q.docs.map(d => Object.assign({ id: d.id }, d.data())), e => { console.warn(n, e); return []; }); // darf fehlen (z. B. keine Rechte)
     const [us, sc, pa, ds, bus, reqAll, askAll, invs, cs, notesL, famAll] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays')), F.getDocs(col('days')), opt('buscosts'), opt('payreq'), opt('payask'), opt('rechnungen'), F.getDoc(dref('config', 'kasse')).catch(() => null), opt('paynotes'), opt('fam')]);
@@ -8388,6 +8389,7 @@ async function kasseLoad(force) {
     const allPays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
     const pays = allPays.filter(p => !p.storno), stornos = allPays.filter(p => p.storno); // stornierte Zahlungen zählen nirgends mit, bleiben aber in der Liste sichtbar
     const reqs = reqAll.filter(x => x.status === 'open').sort((a, b) => a.t - b.t), asks = {}; askAll.forEach(x => { asks[x.id] = x; });
+    if (first) { await waitHold(t0); if (!S.user || S.user.uid !== uid0) { S.kasseLoading = false; return; } }
     S.kasse = { users, cost, cnt, items, days, pays, stornos, reqs, asks, invs, bus, fam: Object.fromEntries(famAll.map(x => [x.id, x])), notes: Object.fromEntries(notesL.map(x => [x.id, x])), t: Date.now() };
     S.kasseCfg = cs ? (cs.exists() ? cs.data() : {}) : S.kasseCfg || {};
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
@@ -8570,6 +8572,7 @@ async function kassePrNo(id) {
     .catch(err => { console.error(err); toast('Nicht gespeichert – bitte aktualisieren'); kasseLoad(true); });
 }
 // Lade-Wespe aus dem Kern (wexWait/wexWaitBox); fehlt sie noch im Zwischenspeicher, nur der Text
+const waitHold = t0 => window.wexHold ? wexHold(t0) : null;   // Mindestdauer der Lade-Wespe beim ersten Laden
 const waitH = (art, text, sm) => window.wexWait ? wexWait(art, text, sm) : '<div class="empty">' + text + '</div>', waitBox = (art, text) => window.wexWaitBox ? wexWaitBox(art, text) : (toast(text), { text() {}, done() {} });
 function renderKasse() {
   if (!S.kasse && S.kasseLoading) return waitH('kasse', 'Kasse wird gezählt …');
@@ -16147,6 +16150,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.174.0', d: '2026-12-25', i: [['m', 'Die Lade-Wespen sind beim ersten Laden jetzt immer kurz zu sehen, auch bei schnellem Netz.']] },
   { v: '2.173.0', d: '2026-12-25', i: [['a', 'Familie: Leg für jede Person ein Limit je Monat fest. Bei 80 % und beim Erreichen bekommst du eine Nachricht.'], ['a', 'Familie: Nach jedem abgeschlossenen Ausflug bekommst du den Betrag deiner Familie als Nachricht.'], ['a', 'Kinder ohne Handy: Trag sie unter „Konto“ → „Familie“ ein und buche für sie mit. Alkohol ist dabei gesperrt.'], ['a', 'Wer mitbezahlt wird, kann seine einzelnen Getränke freigeben. Ohne Freigabe sieht der Zahler weiter nur Beträge.'], ['m', 'Mitgliederliste: Alle freigeschalteten Mitglieder stehen darin, selbst ausblenden geht nicht mehr.']] },
   { v: '2.172.0', d: '2026-12-25', i: [['a', 'Familie: Unter „Konto“ → „Familie“ lädst du Familienmitglieder ein. Jede Person bucht mit ihrem eigenen Konto, die Kosten werden zusammengerechnet und du bezahlst alles auf einmal. Du siehst von den anderen nur die Beträge, nicht die einzelnen Getränke.'], ['a', 'Wer eingeladen wird, muss zustimmen. Beide Seiten können die Familie jederzeit beenden, danach bezahlt jede Person wieder selbst.'], ['a', 'Kasse: Eine Familie steht als eine Zeile mit allen Personen. Zahlungen, Rechnung, Beleg und Aufforderung gelten für die ganze Familie, Zahlungen werden automatisch auf die Personen aufgeteilt.']] },
   { v: '2.171.0', d: '2026-12-25', i: [['m', 'Neue Lade-Wespen: Sie malt Striche, poliert den Pokal der Bestenliste und blättert im Album deines Rückblicks.'], ['a', 'Beim Backup trägt eine Wespe Kisten ins Regal, solange gesichert wird.'], ['a', 'Kasse: Auch beim Bestätigen eines Antrags auf Begleichung lässt sich jetzt das Datum „Eingegangen am“ eintragen.'], ['m', 'Bei Zahlungen steht jetzt auch, wann sie gebucht wurden („gebucht von … am …“), zusätzlich zum Eingangsdatum.']] },
