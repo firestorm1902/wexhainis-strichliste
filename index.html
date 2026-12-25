@@ -4767,7 +4767,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.166.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.167.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5699,7 +5699,7 @@ function bellItems() {
     (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).forEach(r => out.push({ key: 'mypr:' + r.id + ':' + r.at, sec: 'Begleichung', go: 'konto', icon: prStorno(r) ? '↩️' : r.status === 'ok' ? '✅' : '❌', t: prStorno(r) ? 'Deine gebuchte Zahlung über ' + money(r.amt) + ' wurde storniert – der Betrag ist wieder offen.' : 'Dein Begleichungsantrag über ' + money(r.amt) + ' wurde ' + (r.status === 'ok' ? 'gebucht' : 'abgelehnt') + (r.reason ? ' – ' + String(r.reason).slice(0, 50) : '') }));
     (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (pubT(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt) }));
   }
-  if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') }));
+  if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') + (r.note ? ' – „' + String(r.note).slice(0, 60) + '“' : '') }));
   if (S.isAdmin) Object.keys(U).forEach(k => { const u = U[k]; if (goneSL(u)) return;
     if (u.pending === true && k !== S.user.uid) out.push({ key: 'reg:' + k, sec: 'Neue Anmeldungen', icon: '🆕', t: 'Neue Anmeldung: ' + (u.name || u.email || '') });
     if (u.delreq) out.push({ key: 'del:' + k, sec: 'Löschanträge', icon: '🗑', t: 'Löschantrag: ' + (u.name || '') }); });
@@ -7866,7 +7866,7 @@ function myPrHTML(o) {
   prMarkSeen();
   let h = '';
   (S.myPayAsk || []).filter(payAskOpen).forEach(a => { h += '<div class="reqbox" style="margin:8px 0 0"><span>📨 Zahlungsaufforderung von <b>' + esc(pubT(a.by, a.byName) || 'der Kasse') + '</b> (' + esc(fmtDate(isoOf(new Date(a.t)))) + '): <b>' + money(a.amt) + '</b>. ' + (prOn() ? 'Nach der Zahlung kannst du die Begleichung hier beantragen.' : '') + '</span></div>'; });
-  op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
+  op.forEach(x => { h += '<div class="reqbox" style="margin:8px 0 0"><span>⏳ Antrag auf Begleichung: <b>' + money(x.amt) + '</b>' + (x.full ? ' (gesamter offener Betrag)' : '') + ' – der Kassenwart prüft ihn.' + (x.note ? '<br><small>„' + esc(x.note) + '“</small>' : '') + '</span><button class="linkbtn" data-xa="prWd" data-id="' + esc(x.id) + '">Zurückziehen</button></div>'; });
   if (!op.length && o.open > 0.004 && prOn()) h += '<div class="row" style="margin:8px 0 0"><button class="b sm pri" data-xa="prNew">💶 Begleichung beantragen</button></div>';
   if (!op.length && last) h += '<div style="font-size:.78rem;color:var(--mu);margin-top:6px">Letzter Antrag (' + money(last.amt) + '): ' + (last.status === 'ok' && !prGone(last) ? 'gebucht ✓' : prStorno(last) || prGone(last) ? 'Zahlung storniert, der Betrag ist wieder offen' : 'abgelehnt' + (last.reason ? ' – ' + esc(last.reason) : '')) + '</div>';
   return h;
@@ -7875,10 +7875,11 @@ async function prNew() {
   if (!prOn()) { toast('Begleichung beantragen ist zurzeit ausgeschaltet'); return; }
   const o = myOpen(); if (!o || !(o.open > 0.004)) { toast('Aktuell ist nichts offen'); return; }
   if ((S.myPayReqs || []).some(x => x.status === 'open')) { toast('Du hast schon einen offenen Antrag'); return; }
+  const cmt = { label: 'Kommentar für die Kasse (optional)', ph: 'z. B. per PayPal gesendet' };
   const ch = prFull()
-    ? ((await ask('Du hast ' + money(o.open) + ' offen. Möchtest du den gesamten offenen Betrag begleichen? Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', { title: 'Begleichung beantragen', ok: 'Beantragen' })) ? 'full' : null)
-    : await dlgShow({ title: 'Begleichung beantragen', msg: 'Du hast ' + money(o.open) + ' offen. Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', choices: [['full', 'Gesamten offenen Betrag (' + money(o.open) + ')'], ['amt', 'Anderen Betrag angeben']], choice: 'full', ok: 'Weiter' });
-  if (!ch) return;
+    ? ((await ask('Du hast ' + money(o.open) + ' offen. Möchtest du den gesamten offenen Betrag begleichen? Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', { title: 'Begleichung beantragen', ok: 'Beantragen', cmt })) ? 'full' : null)
+    : await dlgShow({ title: 'Begleichung beantragen', msg: 'Du hast ' + money(o.open) + ' offen. Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', choices: [['full', 'Gesamten offenen Betrag (' + money(o.open) + ')'], ['amt', 'Anderen Betrag angeben']], choice: 'full', ok: 'Weiter', cmt });
+  if (!ch) return; const note = dlgCmt();
   let amt = o.open, full = true;
   if (ch === 'amt') {
     const v = await askText('Betrag in € (höchstens ' + money(o.open) + ')', '', { title: 'Betrag', ok: 'Beantragen', num: true });
@@ -7886,7 +7887,7 @@ async function prNew() {
     if (!(amt > 0) || amt > o.open + 0.004) { toast('Bitte einen Betrag zwischen 0 und ' + money(o.open) + ' eingeben'); return; }
     if (Math.abs(amt - o.open) < 0.005) full = true;
   }
-  const r = { uid: S.user.uid, name: S.me || '', amt, full, note: '', t: Date.now(), status: 'open' };
+  const r = { uid: S.user.uid, name: S.me || '', amt, full, note, t: Date.now(), status: 'open' };
   try { await F.setDoc(dref('payreq', newId('payreq')), r); toast('Antrag gesendet: ' + money(amt)); logEv('buchung', 'beantragt Begleichung ' + money(amt) + (full ? ' (gesamt)' : '')); }
   catch (err) { console.error(err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Antrag nicht gesendet'); }
 }
@@ -8279,18 +8280,19 @@ function kassePrHTML() {
   const rows = kasseRows(), can = kasseCanPay();
   return '<section style="margin:0 0 10px;border:1.5px solid var(--y);border-radius:12px;padding:10px 12px"><h3 class="sub3" style="margin:0 0 6px">Anträge auf Begleichung (' + L.length + ')</h3>' + L.map(x => {
     const r = rows.find(y => y.uid === x.uid), open = r ? r.open : null;
-    return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || (r && r.name) || '?') + '</b><b>' + money(x.amt) + '</b></div><div style="font-size:.78rem;color:var(--mu)">' + esc(fmtDate(isoOf(new Date(x.t)))) + (x.full ? ' · gesamter offener Betrag' : '') + (open != null ? ' · aktuell offen: ' + money(open) : '') + '</div>' +
+    return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || (r && r.name) || '?') + '</b><b>' + money(x.amt) + '</b></div><div style="font-size:.78rem;color:var(--mu)">' + esc(fmtDate(isoOf(new Date(x.t)))) + (x.full ? ' · gesamter offener Betrag' : '') + (open != null ? ' · aktuell offen: ' + money(open) : '') + '</div>' + (x.note ? '<div style="font-size:.88rem;margin-top:4px;overflow-wrap:anywhere">💬 „' + esc(x.note) + '“</div>' : '') +
       ((can || r) ? '<div class="row" style="margin:6px 0 0">' + (can ? '<button class="b sm pri" data-xa="kaPrOk" data-id="' + esc(x.id) + '">✓ Zahlung buchen</button>' : '') + (r && r.cost > 0.004 && can ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(x.uid) + '" data-amt="' + (x.full ? 0 : x.amt) + '">🧾 Rechnung' + (x.full ? '' : ' (' + money(x.amt) + ')') + '</button>' : '') + (can ? '<button class="b sm" data-xa="kaPrNo" data-id="' + esc(x.id) + '">Ablehnen</button>' : '') + '</div>' : '') + '</div>';
   }).join('') + '</section>';
 }
+const payCmt = val => ({ label: 'Kommentar (optional, das Mitglied sieht ihn)', ph: 'z. B. bar bekommen', val });
 async function kassePrOk(id) {
   if (!kasseCanPay()) return;
   const q = (S.kasse.reqs || []).find(x => x.id === id); if (!q) return;
-  if (!await ask('Zahlung ' + money(q.amt) + ' von ' + q.name + ' buchen?', { ok: 'Buchen', title: 'Antrag bestätigen' })) return;
-  const p = { uid: q.uid, name: q.name, amt: q.amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: 'auf Antrag' }, pid = newId('pays');
+  if (!await ask('Zahlung ' + money(q.amt) + ' von ' + q.name + ' buchen?', { ok: 'Buchen', title: 'Antrag bestätigen', cmt: payCmt(q.note) })) return; const cm = dlgCmt();
+  const p = { uid: q.uid, name: q.name, amt: q.amt, t: Date.now(), by: S.user.uid, byName: S.me || '', note: 'auf Antrag' + (cm ? ': ' + cm : '') }, pid = newId('pays');
   const upd = { status: 'ok', by: S.user.uid, byName: S.me || '', at: Date.now(), payId: pid };
   S.kasse.pays.unshift(Object.assign({ id: pid }, p)); S.kasse.reqs = S.kasse.reqs.filter(x => x.id !== id); renderExtra();
-  try { await F.setDoc(dref('pays', pid), p); await F.updateDoc(dref('payreq', id), upd); { const rr = kasseRows().find(x => x.uid === q.uid); kasseAskDone(q.uid, rr ? rr.open : 0); } logEv('buchung', 'Zahlung ' + money(q.amt) + ' von ' + q.name + ' (auf Antrag)'); toast(money(q.amt) + ' gebucht'); }
+  try { await F.setDoc(dref('pays', pid), p); await F.updateDoc(dref('payreq', id), upd); { const rr = kasseRows().find(x => x.uid === q.uid); kasseAskDone(q.uid, rr ? rr.open : 0); } logEv('buchung', 'Zahlung ' + money(q.amt) + ' von ' + q.name + ' (auf Antrag)' + (cm ? ' – „' + cm + '“' : '')); toast(money(q.amt) + ' gebucht'); }
   catch (err) { console.error('Antrag', err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Nicht gespeichert – bitte aktualisieren'); kasseLoad(true); }
 }
 async function kassePrNo(id) {
@@ -8561,7 +8563,7 @@ function receiptPdf(R) {
   D.y -= 30; D.text(D.M, 'Erhaltene Zahlungen', 11, { bold: 1 }); D.y -= 8;
   const head = () => { D.y -= 13; D.text(X.d, 'Datum', 8.5, { gray: 0.45 }); D.text(X.art, 'Art', 8.5, { gray: 0.45 }); D.text(X.by, 'Entgegengenommen von', 8.5, { gray: 0.45 }); D.text(X.sum, 'Betrag', 8.5, { gray: 0.45, right: 1 }); D.y -= 5; D.line(D.M, 547); };
   head();
-  R.pays.forEach(p => { D.need(20); D.y -= 15; D.text(X.d, sd(isoOf(new Date(p.t))), 9.5); D.text(X.art, String(p.note || 'Zahlung').slice(0, 30), 9.5, { gray: 0.3 }); D.text(X.by, String(p.byName || '').slice(0, 28), 9.5, { gray: 0.3 }); D.text(X.sum, eur(p.amt), 9.5, { right: 1 }); D.y -= 5; D.line(D.M, 547, 0.3); });
+  R.pays.forEach(p => { const nt = String(p.note || ''), lang = nt.length > 30, NL = lang ? nt.match(/.{1,85}(?=\s|$)|.{1,85}/g).map(x => x.trim()) : []; D.need(20 + 12 * NL.length); D.y -= 15; D.text(X.d, sd(isoOf(new Date(p.t))), 9.5); D.text(X.art, lang ? 'Zahlung' : nt || 'Zahlung', 9.5, { gray: 0.3 }); D.text(X.by, String(p.byName || '').slice(0, 28), 9.5, { gray: 0.3 }); D.text(X.sum, eur(p.amt), 9.5, { right: 1 }); NL.forEach(l => { D.y -= 12; D.text(X.art, l, 8.5, { gray: 0.3 }); }); D.y -= 5; D.line(D.M, 547, 0.3); });
   D.need(90); D.y -= 8; D.line(380, 547, 1); D.y -= 18; D.text(380, 'Bezahlt insgesamt', 12, { bold: 1 }); D.text(X.sum, eur(R.paid), 12, { bold: 1, right: 1 });
   if (R.bonus > 0.004) { D.y -= 20; D.text(380, 'Gutschrift (Bonus)', 10, { gray: 0.4 }); D.text(X.sum, eur(R.bonus), 10, { gray: 0.4, right: 1 }); }
   D.y -= 20; D.text(380, 'Getränke gesamt', 10, { gray: 0.4 }); D.text(X.sum, eur(R.cost), 10, { gray: 0.4, right: 1 });
@@ -8686,17 +8688,18 @@ async function kassePay(uid, whole) {
   if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r) return;
   let amt;
-  if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt', date: 1 })) return; }
+  if (whole) { amt = r.open; if (!(amt > 0)) return; if (!await ask(r.name + ' hat ' + money(amt) + ' bezahlt – buchen?', { ok: 'Buchen', title: 'Alles bezahlt', date: 1, cmt: payCmt() })) return; }
   else {
-    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true, date: 1 });
+    const v = await askText('Betrag in € (offen: ' + money(r.open) + ')', r.open > 0 ? String(r.open).replace('.', ',') : '', { title: 'Zahlung von ' + r.name, ok: 'Buchen', num: true, date: 1, cmt: payCmt() });
     if (v == null) return; amt = fnum(v);
     if (!(amt > 0) || amt > 10000) { toast('Bitte einen Betrag über 0 eingeben'); return; }
   }
+  const note = dlgCmt();
   // Eingegangen am: Tag, an dem das Geld auf dem Konto war (heute = jetzt; früher = 12 Uhr mittags; nie in der Zukunft)
   let tp = Date.now(); { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dlgDateVal || ''); if (m && dlgDateVal < todayISO()) tp = new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0).getTime(); }
-  const p = { uid, name: r.name, amt, t: tp, by: S.user.uid, byName: S.me || '', note: '' }, id = newId('pays');
+  const p = { uid, name: r.name, amt, t: tp, by: S.user.uid, byName: S.me || '', note }, id = newId('pays');
   S.kasse.pays.unshift(Object.assign({ id }, p)); renderExtra();
-  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name + (tp < Date.now() - 864e5 ? ' (eingegangen am ' + fmtDate(isoOf(new Date(tp))) + ')' : '')); toast(money(amt) + ' gebucht'); kasseAskDone(uid, r.open - amt); })
+  F.setDoc(dref('pays', id), p).then(() => { logEv('buchung', 'Zahlung ' + money(amt) + ' von ' + r.name + (tp < Date.now() - 864e5 ? ' (eingegangen am ' + fmtDate(isoOf(new Date(tp))) + ')' : '') + (note ? ' – „' + note + '“' : '')); toast(money(amt) + ' gebucht'); kasseAskDone(uid, r.open - amt); })
     .catch(err => { console.error('Zahlung', err); S.kasse.pays = S.kasse.pays.filter(x => x.id !== id); renderExtra(); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung (Regeln veröffentlicht?)' : 'Zahlung nicht gespeichert'); });
 }
 // Gutschrift (Bonus): wird wie eine Zahlung in „pays“ gespeichert, aber mit kind 'bonus' – mindert den offenen Betrag, zählt nicht als bezahlt
@@ -13538,6 +13541,8 @@ function inboxSection() {
 
 /* ---------- Einheitliche Abfragen statt Browser-Fenster (confirm/prompt) ---------- */
 let dlgResolve = null, dlgDateVal = '', dlgVals = {};
+// Kommentar im Dialog (o.cmt = { label, ph, val }): direkt nach dem Dialog mit dlgCmt() lesen. 150 Zeichen, damit „auf Antrag: …“ in die Regel (200) passt
+const CMT_MAX = 150, dlgCmt = () => String(dlgVals.cmt || '').trim().slice(0, CMT_MAX);
 
 document.addEventListener('click', e => { const b = e.target.closest('button'); lastRow = b ? b.closest('tr,li,.rw,details.pc,.rq') : null; }, true);
 // Anmelden: erzwungener Ladebildschirm mit Wespe, bis die App bereit ist
@@ -13658,8 +13663,9 @@ function dlgShow(o) {
       (o.input ? '<input id="dlgIn" maxlength="200" enterkeyhint="done"' + (o.pw ? ' type="password" autocomplete="current-password"' : '') + (o.num ? ' inputmode="numeric" autocomplete="one-time-code" style="font-size:1.6rem;letter-spacing:.15em;text-align:center"' : '') + ' value="' + esc(o.def || '') + '" placeholder="' + esc(o.ph || '') + '">' : '') +
       (o.date ? '<label class="dlg-date" style="display:block;margin:12px 0 4px;text-align:left;font-size:.85rem;opacity:.85">Eingegangen am (Datum auf dem Kontoauszug, optional)<input id="dlgDate" type="date" value="' + esc(todayISO()) + '" max="' + esc(todayISO()) + '" style="display:block;width:100%;margin-top:4px;font-size:1.05rem;padding:10px;box-sizing:border-box"></label>' : '') +
       (o.fields ? o.fields.map(f => '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(f.label) + (f.type === 'area' ? '<textarea id="dlgF_' + f.id + '" maxlength="' + (f.max || 500) + '" rows="' + (f.rows || 4) + '" placeholder="' + esc(f.ph || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + esc(f.val || '') + '</textarea>' : f.type === 'select' ? '<select id="dlgF_' + f.id + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + f.opts.map(([v, l]) => '<option value="' + esc(String(v)) + '"' + (String(v) === String(f.val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' : '<input id="dlgF_' + f.id + '" maxlength="' + (f.max || 100) + '" placeholder="' + esc(f.ph || '') + '" value="' + esc(f.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">') + '</label>').join('') : '') +
-      (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '');
-    const holdOk = !!((danger || /^(Abmelden|Ersetzen|Überschreiben|Ja, überschreiben|Beenden|Ausschalten|Zurücksetzen|Update erzwingen)/.test(okL)) && !o.input && !o.fields && !o.date && !o.choices);
+      (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '') +
+      (o.cmt ? '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(o.cmt.label) + '<input id="dlgF_cmt" maxlength="' + CMT_MAX + '" autocomplete="off" enterkeyhint="done" placeholder="' + esc(o.cmt.ph || '') + '" value="' + esc(o.cmt.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:1.05rem"></label>' : '');
+    const holdOk = !!((danger || /^(Abmelden|Ersetzen|Überschreiben|Ja, überschreiben|Beenden|Ausschalten|Zurücksetzen|Update erzwingen)/.test(okL)) && !o.input && !o.fields && !o.cmt && !o.date && !o.choices);
     $('dlgOk').textContent = okL + (holdOk ? ' · gedrückt halten' : ''); $('dlgOk').className = 'b ' + (danger || holdOk ? 'dng solid' : 'pri') + (holdOk ? ' hold' : '');
     $('dlgOk').dataset.hold = holdOk ? '1' : ''; $('dlgOk').style.setProperty('--hp', 0);
     $('dlgNo').textContent = o.cancel || 'Abbrechen';
@@ -15850,6 +15856,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.167.0', d: '2026-12-25', i: [['m', 'Beim Beantragen einer Begleichung kannst du einen Kommentar mitschicken, z. B. „per PayPal gesendet“.'], ['a', 'Kasse: Beim Buchen einer Zahlung („Zahlung buchen“, „Alles bezahlt“, Antrag bestätigen) lässt sich ein Kommentar eintragen. Das Mitglied sieht ihn, er steht auch auf Beleg und in Excel. Der Kommentar aus einem Antrag wird übernommen.']] },
   { v: '2.166.0', d: '2026-12-24', i: [['n', 'Kopfzeile: alles in einer Zeile, damit mehr Platz für den Inhalt bleibt. Dein Konto öffnest du über dein Profilbild oben rechts.'], ['n', 'Die schwebenden Knöpfe am Rand sind jetzt ausgeschaltet. Wer sie möchte, schaltet sie im Konto unter „Schwebende Knöpfe“ ein.']] },
   { v: '2.165.1', d: '2026-12-23', i: [['b', 'Minigames: Schiffe versenken und die anderen Spiele zeigen wieder die Symbole der Gruppen (Besen, Glocke, Schild) statt Radiergummi & Co.']] },
   { v: '2.165.0', d: '2026-12-23', i: [['b', 'Ein Update der Strichliste löscht nicht mehr die Offline-Kopien der anderen Wexhainer Apps.'], ['m', 'Die App startet ohne Netz zuverlässiger.']] },
