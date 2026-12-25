@@ -159,6 +159,13 @@ section{border-top:1.5px solid var(--ink);padding-top:10px}
 .tl{grid-column:1 / -1;color:#b07a00;display:flex;flex-wrap:wrap;gap:6px}
 .tl:empty{display:none}
 .cnt{font-size:1.5rem;font-weight:800;min-width:32px;text-align:right}
+.kwait{display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 0 26px;color:var(--mu);font-size:.95rem;text-align:center}.kwait svg{width:min(250px,70vw);height:auto;overflow:visible;color:var(--ink)}
+.kwait .kc{animation:2.6s linear infinite}.kwait .ka{transform-origin:110px 68px;animation:kwA 2.6s ease-in-out infinite}.kwait .kb{transform-origin:96px 100px;animation:kwB .52s ease-in-out infinite alternate}.kwait .kf{transform-origin:92px 62px;animation:kwF .14s linear infinite alternate}.kwait .ke{animation:kwE 2.6s steps(1) infinite}.kwait .kp{opacity:0;animation:kwP 2.6s ease-out infinite}
+.kwait.still *{animation:none!important}.kwait.still .kp{opacity:0}
+@keyframes kwB{to{transform:translateY(-1.6px) rotate(1deg)}}@keyframes kwF{to{transform:scaleY(.86)}}@keyframes kwE{0%,74%{transform:translate(1.6px,1.2px)}75%,100%{transform:none}}
+@keyframes kwA{0%,4%,18%,32%,46%,60%,76%,100%{transform:rotate(0)}11%,25%,39%,53%,67%{transform:rotate(14deg)}}@keyframes kwP{0%,74%{opacity:0;transform:translateY(5px) scale(.7)}80%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(-5px)}}
+@keyframes kwC0{0%,4%{opacity:0;transform:translate(-24px,var(--h))}6%{opacity:1;transform:translate(-24px,var(--h))}10%{opacity:1;transform:translate(-9px,calc(var(--h) - 13px))}14%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(7px)}}@keyframes kwC1{0%,18%{opacity:0;transform:translate(-24px,var(--h))}20%{opacity:1;transform:translate(-24px,var(--h))}24%{opacity:1;transform:translate(-9px,calc(var(--h) - 13px))}28%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(7px)}}@keyframes kwC2{0%,32%{opacity:0;transform:translate(-24px,var(--h))}34%{opacity:1;transform:translate(-24px,var(--h))}38%{opacity:1;transform:translate(-9px,calc(var(--h) - 13px))}42%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(7px)}}@keyframes kwC3{0%,46%{opacity:0;transform:translate(-24px,var(--h))}48%{opacity:1;transform:translate(-24px,var(--h))}52%{opacity:1;transform:translate(-9px,calc(var(--h) - 13px))}56%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(7px)}}@keyframes kwC4{0%,60%{opacity:0;transform:translate(-24px,var(--h))}62%{opacity:1;transform:translate(-24px,var(--h))}66%{opacity:1;transform:translate(-9px,calc(var(--h) - 13px))}70%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(7px)}}
+@media (prefers-reduced-motion:reduce){.kwait *{animation:none!important}}
 .empty{color:var(--mu);padding:14px 0;font-size:.92rem}
 .tw{overflow-x:auto;margin:0 -2px}
 table{width:100%;border-collapse:collapse;font-size:.86rem}
@@ -4767,7 +4774,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.167.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.168.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8167,21 +8174,19 @@ async function kasseLoad(force) {
   if (S.kasseLoading || (!force && S.kasse && Date.now() - S.kasse.t < 60000)) return;
   S.kasseLoading = true; renderExtra();
   try {
-    const [us, sc, pa, ds] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays')), F.getDocs(col('days'))]);
+    const opt = n => F.getDocs(col(n)).then(q => q.docs.map(d => Object.assign({ id: d.id }, d.data())), e => { console.warn(n, e); return []; }); // darf fehlen (z. B. keine Rechte)
+    const [us, sc, pa, ds, bus, reqAll, askAll, invs, cs] = await Promise.all([F.getDocs(col('users')), F.getDocs(col('scans')), F.getDocs(col('pays')), F.getDocs(col('days')), opt('buscosts'), opt('payreq'), opt('payask'), opt('rechnungen'), F.getDoc(dref('config', 'kasse')).catch(() => null)]);
     const users = {}, cost = {}, cnt = {}, items = {}, days = {};
     ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '', dateEnd: x.dateEnd || '', busCost: +x.busCost || 0 }; });
     us.docs.forEach(d => { users[d.id] = d.data(); });
     sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + spr(x); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: pkOf(x) }); });
     // Buskosten (pro Person und Tag einmal) zählen wie ein Posten „🚌 Bus“ zu den Kosten
-    let bus = []; try { bus = (await F.getDocs(col('buscosts'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('buscosts', e); }
     bus.forEach(x => { const a = +x.amt || 0; cost[x.uid] = (cost[x.uid] || 0) + a; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: '__bus@' + a }); });
     const allPays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
     const pays = allPays.filter(p => !p.storno), stornos = allPays.filter(p => p.storno); // stornierte Zahlungen zählen nirgends mit, bleiben aber in der Liste sichtbar
-    let reqs = []; try { reqs = (await F.getDocs(col('payreq'))).docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x.status === 'open').sort((a, b) => a.t - b.t); } catch (e) { console.warn('payreq', e); }
-    let asks = {}; try { (await F.getDocs(col('payask'))).docs.forEach(d => { asks[d.id] = Object.assign({ id: d.id }, d.data()); }); } catch (e) { console.warn('payask', e); }
-    let invs = []; try { invs = (await F.getDocs(col('rechnungen'))).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { console.warn('rechnungen', e); }
+    const reqs = reqAll.filter(x => x.status === 'open').sort((a, b) => a.t - b.t), asks = {}; askAll.forEach(x => { asks[x.id] = x; });
     S.kasse = { users, cost, cnt, items, days, pays, stornos, reqs, asks, invs, bus, t: Date.now() };
-    try { const cs = await F.getDoc(dref('config', 'kasse')); S.kasseCfg = cs.exists() ? cs.data() : {}; } catch (e) { S.kasseCfg = S.kasseCfg || {}; }
+    S.kasseCfg = cs ? (cs.exists() ? cs.data() : {}) : S.kasseCfg || {};
   } catch (err) { console.warn('kasse', err); toast('Dafür wird Internet benötigt'); }
   S.kasseLoading = false; renderExtra();
 }
@@ -8305,8 +8310,11 @@ async function kassePrNo(id) {
     .then(() => { logEv('buchung', 'lehnt Begleichungsantrag ' + money(q.amt) + ' von ' + q.name + ' ab'); toast('Antrag abgelehnt'); })
     .catch(err => { console.error(err); toast('Nicht gespeichert – bitte aktualisieren'); kasseLoad(true); });
 }
+// Laden: Wespe an der Kasse zählt Münzen (bei Effekte „Aus“ oder „Bewegung reduzieren“ als Standbild)
+const KASSE_WAIT = '<svg viewBox="0 0 184 112" aria-hidden="true"><path d="M4 101H180" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".25"/><g stroke="#8d8877" stroke-width="1.5"><path d="M18 60L24 42H54L62 60Z" fill="#4a483f"/><rect x="26" y="29" width="26" height="14" rx="3" fill="#1d3326"/><rect x="11" y="60" width="56" height="40" rx="4" fill="#38362f"/><rect x="16" y="80" width="46" height="15" rx="2.5" fill="#4a483f"/></g><path d="M34 87.5h10" stroke="#f5c400" stroke-width="2.6" stroke-linecap="round"/><g fill="#d9d4c4"><circle cx="28" cy="50" r="2"/><circle cx="35.500" cy="50" r="2"/><circle cx="43" cy="50" r="2"/><circle cx="50.500" cy="50" r="2"/><circle cx="25" cy="70" r="2.200"/><circle cx="35" cy="70" r="2.200"/><circle cx="45" cy="70" r="2.200"/><circle cx="55" cy="70" r="2.200" fill="#f5c400"/></g><text x="39" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="#6fe08f">€</text><g class="kb"><g class="kf" fill="#fff" stroke="#a9a493" stroke-width="1"><ellipse cx="78" cy="58" rx="9" ry="17" transform="rotate(-48 78 58)" fill-opacity=".8"/><ellipse cx="80" cy="70" rx="6" ry="12" transform="rotate(-72 80 70)" fill-opacity=".65"/></g><ellipse cx="96" cy="78" rx="16" ry="22" fill="#f5c400"/><path d="M81.500 70Q96 75 110.500 70M80 80Q96 85 112 80M83 90Q96 95 109 90" stroke="#111" stroke-width="5" fill="none"/><path d="M91 27Q88 15 80 14M102 27Q105 15 113 15" stroke="currentColor" stroke-width="2.200" fill="none" stroke-linecap="round"/><circle cx="80" cy="14" r="2.400" fill="currentColor"/><circle cx="113" cy="15" r="2.400" fill="currentColor"/><circle cx="97" cy="42" r="16" fill="#f5c400"/><path d="M80 38Q82 24 97 24Q112 24 114 38Q97 32 80 38Z" fill="#2f8f5b"/><path d="M80 38Q98 31 119 40Q117 43 113 42Q97 36 81 41Z" fill="#1f6b42"/><g fill="#fff" stroke="#111" stroke-width="1.600"><circle cx="93" cy="45" r="5"/><circle cx="106" cy="45" r="5"/></g><path d="M98 45h3" stroke="#111" stroke-width="1.600"/><g class="ke" fill="#111"><circle cx="93.500" cy="45" r="2"/><circle cx="106.500" cy="45" r="2"/></g><path d="M96 53.500q4 2.500 7.500 0" stroke="#111" stroke-width="1.700" fill="none" stroke-linecap="round"/><path d="M84 72Q76 82 84 88" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><path class="ka" d="M109 70Q120 70 128 58" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></g><ellipse class="kc" style="--h:-40px;animation-name:kwC0;transform-box:view-box" cx="152" cy="95" rx="14" ry="4.6" fill="#f5c400" stroke="#7d5f00" stroke-width="1.6"/><ellipse class="kc" style="--h:-34px;animation-name:kwC1;transform-box:view-box" cx="152" cy="89" rx="14" ry="4.6" fill="#f5c400" stroke="#7d5f00" stroke-width="1.6"/><ellipse class="kc" style="--h:-28px;animation-name:kwC2;transform-box:view-box" cx="152" cy="83" rx="14" ry="4.6" fill="#f5c400" stroke="#7d5f00" stroke-width="1.6"/><ellipse class="kc" style="--h:-22px;animation-name:kwC3;transform-box:view-box" cx="152" cy="77" rx="14" ry="4.6" fill="#f5c400" stroke="#7d5f00" stroke-width="1.6"/><ellipse class="kc" style="--h:-16px;animation-name:kwC4;transform-box:view-box" cx="152" cy="71" rx="14" ry="4.6" fill="#f5c400" stroke="#7d5f00" stroke-width="1.6"/><g class="kp"><text x="152" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#1f8a4c">✓</text></g></svg>';
 function renderKasse() {
-  if (!S.kasse) return '<div class="empty">' + (S.kasseLoading ? 'Lade Kosten und Zahlungen …' : 'Konnte nicht geladen werden.') + '<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
+  if (!S.kasse && S.kasseLoading) return '<div class="kwait' + (RM() ? ' still' : '') + '" role="status">' + KASSE_WAIT + '<span>Kasse wird gezählt …</span></div>';
+  if (!S.kasse) return '<div class="empty">Konnte nicht geladen werden.<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
   const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid || r.bonus);
   const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
   const filt = S.kasseFilt || 'all', nOpen = R.filter(r => r.open > 0.004).length, nPaid = R.filter(r => r.open <= 0.004).length;
@@ -15856,6 +15864,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.168.0', d: '2026-12-25', i: [['a', 'Kasse: Beim Laden zählt jetzt eine Wespe Münzen. Außerdem lädt die Kasse schneller, weil alles gleichzeitig geholt wird.']] },
   { v: '2.167.0', d: '2026-12-25', i: [['m', 'Beim Beantragen einer Begleichung kannst du einen Kommentar mitschicken, z. B. „per PayPal gesendet“.'], ['a', 'Kasse: Beim Buchen einer Zahlung („Zahlung buchen“, „Alles bezahlt“, Antrag bestätigen) lässt sich ein Kommentar eintragen. Das Mitglied sieht ihn, er steht auch auf Beleg und in Excel. Der Kommentar aus einem Antrag wird übernommen.']] },
   { v: '2.166.0', d: '2026-12-24', i: [['n', 'Kopfzeile: alles in einer Zeile, damit mehr Platz für den Inhalt bleibt. Dein Konto öffnest du über dein Profilbild oben rechts.'], ['n', 'Die schwebenden Knöpfe am Rand sind jetzt ausgeschaltet. Wer sie möchte, schaltet sie im Konto unter „Schwebende Knöpfe“ ein.']] },
   { v: '2.165.1', d: '2026-12-23', i: [['b', 'Minigames: Schiffe versenken und die anderen Spiele zeigen wieder die Symbole der Gruppen (Besen, Glocke, Schild) statt Radiergummi & Co.']] },
