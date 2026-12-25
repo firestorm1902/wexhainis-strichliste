@@ -32,7 +32,8 @@ function allowed(op){
   const ex=(view()[op.col]||{})[op.id];
   if(op.col==='days' && op.t==='del'){ const d=ex||{}; const act=((view().meta||{}).state||{}).active; return w.adm && d.closed!==true && !('ended' in d) && act!==op.id; }
   if(op.col==='pays') return op.t==='set' ? (w.sup||(w.csh&&op.data.by===w.uid&&op.data.amt>0)) : (w.sup||w.csh);
-  if(op.col==='fam'){ if(op.t==='del') return w.sup||w.csh||(ex&&ex.payer===w.uid); if(op.t==='upd') return op.id===w.uid&&!!ex; return w.act&&op.data.payer===w.uid&&op.id!==w.uid&&op.data.st==='open'&&(!ex||['no','out'].includes(ex.st)); }
+  if(op.col==='fam'){ if(op.t==='del') return w.sup||w.csh||(ex&&ex.payer===w.uid); if(op.t==='upd') return (op.id===w.uid||(ex&&ex.payer===w.uid&&Object.keys(op.data).every(k=>k==='lim')))&&!!ex; return w.act&&op.data.payer===w.uid&&op.id!==w.uid&&op.data.st==='open'&&(!ex||['no','out'].includes(ex.st)); }
+  if(op.col==='famkids') return op.id===w.uid&&w.act;
   if(op.col==='paynotes') return op.t==='del' ? (w.sup||w.csh) : ((w.sup||w.csh)&&op.data.by===w.uid&&!!op.data.text);
   if(op.col==='payreq'){ if(op.t==='set') return w.sup||(w.act&&op.data.uid===w.uid&&op.data.status==='open'&&op.data.amt>0); if(op.t==='del') return w.sup||w.csh||(ex&&ex.uid===w.uid&&ex.status==='open'); return w.sup||(w.csh&&['ok','no'].includes(op.data.status)); }
   if(op.col==='payask'){ if(op.t==='upd') return w.sup||w.csh||(ex&&ex.uid===w.uid&&Object.keys(op.data).every(k=>k==='readAt')); if(op.t==='del') return w.sup||w.csh; return w.sup||(w.csh&&op.data.by===w.uid&&op.id===op.data.uid&&op.data.amt>0); }

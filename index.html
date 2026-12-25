@@ -298,6 +298,7 @@ input.n{min-width:3em}
 .clv ul{margin:4px 0 0;padding-left:1.2em}.clv li{margin:2px 0;font-size:.9rem}.cltag{font-size:.68rem;border:1px solid var(--line);border-radius:6px;padding:0 4px;color:var(--mu);white-space:nowrap}
 .bcov{z-index:110}.bc-in{border-top-color:var(--pen)}.bc-head{font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mu);margin-bottom:6px}
 #bcText{font:inherit;width:100%;resize:vertical}
+.kidbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;font-size:.9rem}.kidbox[hidden]{display:none}.kidbox .b[aria-pressed=true]{background:var(--wy);color:#111}
 .bcchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.bcchips .chip{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:.85rem;padding:3px 9px 3px 4px;border:1.5px solid var(--line);border-radius:99px;background:var(--white);color:var(--ink);cursor:pointer}.bctext{white-space:pre-line;margin:4px 0;font-size:.92rem}
 .mode.xtabs button[data-badge]::after{content:attr(data-badge);background:var(--pen);color:#fff;border-radius:99px;padding:0 7px;font-size:.75rem;font-weight:700;opacity:1;line-height:1.5}
 .bcmine{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}.bcmine.new{border-color:var(--wy);box-shadow:0 0 0 1px var(--wy)}
@@ -1487,6 +1488,7 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
       <div class="full"><button class="b pri" id="nameBtn">Namen festlegen</button></div></div>
     </section>
     <section style="border-top:0;padding-top:0" id="scanSec" hidden>
+      <div id="kidBox" class="kidbox" role="group" aria-label="Buchen für" hidden></div>
       <div id="camBox" class="off">
       <div class="vp">
         <div class="cam" id="camMain"></div>
@@ -4768,7 +4770,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.172.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.173.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6419,7 +6421,7 @@ function eggImage(e) {
 async function eggsAfterBook(pid, scanId) {
   const day = S.activeDay; if (!day || !S.user) return;
   const cat = catOf(P(pid)), uid = S.user.uid, dayId = day.id, rules = activeRules();
-  const mine = S.myScans.filter(s => s.id !== scanId).concat([{ id: scanId, p: pid }]);
+  const mine = S.myScans.filter(s => s.id !== scanId && !s.kid).concat([{ id: scanId, p: pid }]);
   const dayCount = c => c === 'all' ? mine.length : mine.filter(s => catOf(P(s.p)) === c).length;
   const before = c => dayCount(c) - ((c === 'all' || c === cat) ? 1 : 0);
   const us = S.ustats || {};
@@ -6754,7 +6756,7 @@ function markDirty(dayId) { if (!S.isAdmin || !dayId) return; fire(F.setDoc(dref
 function summarize(scans) { // { uid: { n, all, beer, c_… } } – nur Buchungen seit dem letzten Zurücksetzen
   const u = {}, ep = epoch();
   scans.forEach(s => {
-    if ((s.t || 0) < ep || !s.uid) return;
+    if ((s.t || 0) < ep || !s.uid || s.kid) return;   // kid: für ein Kind gebucht, zählt nicht in Bestenliste und Easter Eggs
     const k = ckey(catOf(P(s.p))), m = u[s.uid] = u[s.uid] || { n: s.who || '', all: 0 };
     m.all++; if (k !== 'all') m[k] = (m[k] || 0) + 1;
     const lx = lbx(P(s.p)); if (lx.spezi) m.x_spezi = (m.x_spezi || 0) + 1; if (lx.wschorle) m.x_wschorle = (m.x_wschorle || 0) + 1;
@@ -7803,6 +7805,14 @@ function myPaysLoad() {
    Jede Person bucht mit dem eigenen Konto, bezahlt wird vom Zahler (payer). S.famMe = eigener Eintrag als Mitglied, S.famL = Einträge, bei denen ich zahle.
    Der Zahler darf die Buchungen der anderen nicht lesen: Die Summen kommen vom Server (strichlisteFamilie → S.famSum).
    Zahlungen teilt die Kasse beim Buchen auf die Personen auf (paySplit: pays mit fam = Zahler, grp = gemeinsame Nummer); payMerge zeigt sie wieder als eine. */
+/* Kinder ohne Handy: famkids/{ich} = { k: [Namen], t }. Gebucht wird auf mein Konto, scans mit kid = Name. Nie Alkohol (auch in den Regeln).
+   Sie zählen nicht in Bestenliste und Easter Eggs. S.kidSel = ausgewähltes Kind, springt nach jeder Buchung auf „Ich“ zurück. */
+const kids = () => isMinor() ? [] : S.famKids || [];
+const kidNow = () => kids().includes(S.kidSel) ? S.kidSel : '';
+function kidBox() {
+  const L = kids(), b = $('kidBox'), k = kidNow(); b.hidden = !S.activeDay || !L.length; if (b.hidden) { b.innerHTML = ''; return; }
+  const h = '<span>Buchen für:</span>' + [''].concat(L).map(n => '<button type="button" class="b sm" data-kid="' + esc(n) + '" aria-pressed="' + (n === k) + '">' + esc(n || 'Ich') + '</button>').join(''); if (b.__h !== h || !b.firstChild) { b.__h = h; b.innerHTML = h; }
+}
 const FAM_URL = 'https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/strichlisteFamilie', FAM_MAX = 10;
 const famPayer = () => S.famMe && S.famMe.st === 'ok' ? S.famMe : null;                         // jemand bezahlt für mich
 const famMem = () => famPayer() ? [] : (S.famL || []).filter(f => f.st === 'ok');               // für diese Personen bezahle ich
@@ -7844,10 +7854,10 @@ function famLoad(force, max = 60000) {
 // Übung: gleiche Rechnung aus den Beispieldaten
 function famDemo() {
   const d = JSON.parse(localStorage.getItem('__fs')) || {}, V = c => Object.values(d[c] || {});
-  return famMem().map(f => { const s = V('scans').filter(x => x.uid === f.id), cost = r2(s.reduce((a, x) => a + spr(x), 0)), paid = r2(V('pays').filter(p => p.uid === f.id && !p.storno).reduce((a, p) => a + p.amt, 0)); return { uid: f.id, n: s.length, cost, paid, bonus: 0, open: r2(cost - paid) }; });
+  return famMem().map(f => { const s = V('scans').filter(x => x.uid === f.id), cost = r2(s.reduce((a, x) => a + spr(x), 0)), paid = r2(V('pays').filter(p => p.uid === f.id && !p.storno).reduce((a, p) => a + p.amt, 0)); return { uid: f.id, n: s.length, cost, paid, bonus: 0, open: r2(cost - paid), mon: cost }; });
 }
 function listenFam() {
-  const uid = S.user.uid; stop('famMe'); stop('famL'); stop('famPays'); S.famMe = null; S.famL = []; S.famPays = null; S.famSum = null;
+  const uid = S.user.uid; stop('famMe'); stop('famL'); stop('famPays'); stop('famKids'); S.famKids = []; S.kidSel = ''; S.famMe = null; S.famL = []; S.famPays = null; S.famSum = null;
   try { const o = JSON.parse(localStorage.getItem('strichliste_fam')); if (o && o.u === uid) S.famSum = o; } catch (e) {}
   const upd = () => { updateBadge(); dotShare(); payAskPopup(); if (extraTab === 'konto') renderExtra(); };
   let f1 = true, f2 = true;
@@ -7857,11 +7867,12 @@ function listenFam() {
     if (!f1 && old && old.st === 'ok' && !x) noteToast(famNm(old) + ' bezahlt deine Getränke nicht mehr mit');
     f1 = false; upd();
   }, e => { console.warn('fam', e); S.famMe = null; });
+  unsub.famKids = F.onSnapshot(dref('famkids', uid), s => { S.famKids = s.exists() && Array.isArray(s.data().k) ? s.data().k : []; kidBox(); if (extraTab === 'konto') renderExtra(); }, e => { console.warn('famkids', e); S.famKids = []; });
   unsub.famL = F.onSnapshot(F.query(col('fam'), F.where('payer', '==', uid)), s => {
-    const old = {}; S.famL.forEach(f => { old[f.id] = f.st; });
+    const old = {}, sig = () => S.famL.map(f => f.id + (f.lim ? 'l' : '') + (f.show ? 's' : '')).join(), g0 = sig(); S.famL.forEach(f => { old[f.id] = f.st; });
     S.famL = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.at || a.t) - (b.at || b.t));
     if (!f2) S.famL.forEach(f => { if (old[f.id] && old[f.id] !== f.st && f.st !== 'open') noteToast(famMemNm(f) + { ok: ' ist jetzt in deiner Familie', no: ' hat deine Einladung abgelehnt', out: ' hat deine Familie verlassen' }[f.st]); });
-    f2 = false; upd(); famLoad(false, 6e5);
+    const neu = !f2 && g0 !== sig(); f2 = false; upd(); famLoad(neu, 6e5);
   }, e => { console.warn('fam', e); S.famL = []; });
   // Zahlungen, die für die Familie gebucht wurden (auch die Teile der anderen)
   unsub.famPays = F.onSnapshot(F.query(col('pays'), F.where('fam', '==', uid)), s => {
@@ -7875,17 +7886,44 @@ async function famAct(a, id, el) {
     if (isMinor()) { toast('Unter 18 kannst du nicht für andere bezahlen'); return; }
     if (S.famL.filter(f => f.st === 'ok' || f.st === 'open').length >= FAM_MAX) { toast('Höchstens ' + FAM_MAX + ' Personen'); return; }
     if (!window.wexPeoplePick) { toast('Bitte die App einmal neu laden'); return; }
-    const x = await wexPeoplePick({ title: 'Wen einladen?', note: 'Jemand fehlt? Dann steht die Person nicht in der Mitgliederliste. Einschalten kann sie das selbst unter „Mitglieder“.', skip: S.famL.filter(f => f.st === 'ok' || f.st === 'open').map(f => f.id) });
+    const x = await wexPeoplePick({ title: 'Wen einladen?', note: 'Jemand fehlt? Dann ist die Person noch nicht freigeschaltet oder vom Verein ausgeblendet. Für Kinder ohne Handy gibt es „Kind ohne Handy“.', skip: S.famL.filter(f => f.st === 'ok' || f.st === 'open').map(f => f.id) });
     if (!x) return;
-    if (!await ask(x.n + ' bekommt eine Einladung. Nach dem Annehmen bezahlst du die Getränke und Buskosten von ' + x.n + ' mit, auch was jetzt schon offen ist. Du siehst nur die Summe, nicht die einzelnen Getränke. Beenden könnt ihr das beide jederzeit.', { title: 'In die Familie einladen', ok: 'Einladen' })) return;
+    if (!await ask(x.n + ' bekommt eine Einladung. Nach dem Annehmen bezahlst du die Getränke und Buskosten von ' + x.n + ' mit, auch was jetzt schon offen ist. Du siehst nur Beträge, einzelne Getränke nur mit Freigabe. Beenden könnt ihr das beide jederzeit.', { title: 'In die Familie einladen', ok: 'Einladen' })) return;
     try { await F.setDoc(dref('fam', x.uid), { payer: uid, st: 'open', t: Date.now(), n: x.n.slice(0, 40), pn: (S.meDoc && S.meDoc.name) || S.me || '' }); toast('Einladung gesendet'); logEv('person', 'lädt ' + x.n + ' in die Familie ein'); } catch (err) { famTell(err); }
+    return;
+  }
+  if (a === 'famLim') {
+    const f = S.famL.find(x => x.id === id && x.st === 'ok'); if (!f) return;
+    const v = await askText('Limit für ' + famMemNm(f) + ' in Euro je Monat (leer = kein Limit):', f.lim ? String(f.lim).replace('.', ',') : '', { title: 'Limit im Monat', ph: 'z. B. 20', note: 'Gilt für Getränke. Bei 80 % und beim Erreichen bekommst du eine Nachricht. ' + famMemNm(f) + ' sieht das Limit und kann trotzdem weiter buchen.', ok: 'Speichern' });
+    if (typeof v !== 'string') return;
+    const t = v.replace(/[€\s]/g, '').replace(',', '.'), n = r2(+t); if (t && !(n >= 1 && n <= 1000)) { toast('Bitte einen Betrag von 1 bis 1000 € eingeben'); return; }
+    try { await F.updateDoc(dref('fam', id), { lim: t ? n : F.deleteField() }); toast(t ? 'Limit gespeichert' : 'Limit entfernt'); } catch (err) { famTell(err); }
+    return;
+  }
+  if (a === 'famShow') {
+    if (!famPayer()) return; const on = me.show !== true;
+    if (on && !await ask(famNm(me) + ' sieht dann, was du an welchem Tag getrunken hast (die letzten 31 Tage mit Buchungen). Du kannst das jederzeit wieder ausschalten.', { title: 'Einzelne Getränke freigeben', ok: 'Freigeben' })) return;
+    try { await F.updateDoc(dref('fam', uid), { show: on }); toast(on ? 'Freigegeben' : 'Freigabe beendet'); } catch (err) { famTell(err); }
+    return;
+  }
+  if (a === 'famKidAdd') {
+    if (isMinor()) return; const L = kids(); if (L.length >= 10) { toast('Höchstens 10 Kinder'); return; }
+    const v = await askText('Vorname des Kindes:', '', { title: 'Kind ohne Handy', ph: 'Vorname', note: 'Du buchst für das Kind auf dein Konto: beim Buchen oben den Namen antippen. Alkohol geht dabei nicht.', ok: 'Hinzufügen' });
+    if (typeof v !== 'string') return; const n = v.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim(); if (!n) return;
+    if (L.some(x => x.toLowerCase() === n.toLowerCase())) { toast(n + ' gibt es schon'); return; }
+    try { await F.setDoc(dref('famkids', uid), { k: L.concat(n), t: Date.now() }); toast(n + ' hinzugefügt'); } catch (err) { famTell(err); }
+    return;
+  }
+  if (a === 'famKidDel') {
+    if (!await ask(id + ' entfernen? Schon gebuchte Getränke bleiben auf deinem Konto.', { title: 'Kind ohne Handy', ok: 'Entfernen', danger: true })) return;
+    try { await F.setDoc(dref('famkids', uid), { k: kids().filter(x => x !== id), t: Date.now() }); toast('Entfernt'); } catch (err) { famTell(err); }
     return;
   }
   if (a === 'famYes') {
     if (!me || me.st !== 'open') return;
     if (famMem().length) { toast('Du bezahlst selbst für andere. Entferne sie zuerst aus deiner Familie.'); return; }
     const o = Array.isArray(S.myPays) ? myOpen() : null;
-    if (!await ask(famNm(me) + ' bezahlt dann deine Getränke und Buskosten' + (o && o.open > 0.004 ? ', auch die ' + money(o.open) + ', die gerade offen sind' : '') + '. ' + famNm(me) + ' sieht deine Summe, aber nicht, was und wann du getrunken hast. Du buchst weiter mit deinem eigenen Konto.', { title: 'Einladung annehmen', ok: 'Annehmen' })) return;
+    if (!await ask(famNm(me) + ' bezahlt dann deine Getränke und Buskosten' + (o && o.open > 0.004 ? ', auch die ' + money(o.open) + ', die gerade offen sind' : '') + '. ' + famNm(me) + ' sieht deine Summe und nach jedem Ausflug den Betrag der ganzen Familie, aber keine einzelnen Getränke, außer du gibst sie frei. Du buchst weiter mit deinem eigenen Konto.', { title: 'Einladung annehmen', ok: 'Annehmen' })) return;
     try { await F.updateDoc(dref('fam', uid), { st: 'ok', at: Date.now() }); toast('Du bist jetzt in der Familie'); logEv('person', 'nimmt die Einladung in die Familie von ' + me.pn + ' an'); } catch (err) { famTell(err); }
     return;
   }
@@ -7911,19 +7949,26 @@ function famInvHTML() {
   return '<div class="reqbox" style="margin:0 0 10px;display:block"><b>👪 ' + esc(famNm(f)) + ' lädt dich in die Familie ein</b><br><small>' + esc(famNm(f)) + ' bezahlt dann deine Getränke mit. Du buchst weiter mit deinem eigenen Konto.</small><div class="row" style="margin:8px 0 0"><button type="button" class="b sm pri" data-xa="famYes">Annehmen</button><button type="button" class="b sm" data-xa="famNo">Ablehnen</button></div></div>';
 }
 const famRow = (t, d, m, b) => '<div class="rw famr"><span></span><span><b>' + t + '</b><br><small>' + d + '</small></span><small>' + m + (b ? '<br>' + b : '') + '</small></div>';
+const limT = (lim, mon) => { const t = 'Limit ' + money(lim) + ' im Monat' + (mon == null ? '' : ' · ' + money(mon) + ' verbraucht'); return mon >= lim * 0.8 - 0.004 ? '<b style="color:var(--pen)">' + t + '</b>' : t; };
+const famDays = (f, s) => '<details class="pc" data-k="famd' + esc(f.id) + '"><summary><b>Getränke von ' + esc(famMemNm(f)) + '</b><small>freigegeben</small></summary>' + (s.days.map(d => '<div class="rw famr"><span></span><span><b>' + esc((d.d ? fmtDate(d.d) : 'Ohne Datum') + (d.pl ? ' · ' + d.pl : '')) + '</b><br><small>' + Object.keys(d.m).map(p => d.m[p] + '× ' + esc(pname(p))).join(', ') + '</small></span><small>' + money(d.c) + '</small></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</details>';
+const myMonth = () => { const m = isoOf(new Date()).slice(0, 7); return S.myAll ? r2(S.myAll.filter(s => dayDate(s).startsWith(m)).reduce((a, s) => a + spr(s), 0)) : null; };
+function famKidsHTML() {
+  const L = kids(); if (isMinor()) return '';
+  return '<div class="klab" style="margin-top:16px">Kinder ohne Handy</div>' + (L.length ? '<div class="kg" style="padding:4px 14px">' + L.map(n => { const X = (S.myAll || []).filter(s => s.kid === n); return famRow(esc(n), X.length + ' Getränke, in deinen Kosten enthalten', S.myAll ? money(X.reduce((a, s) => a + spr(s), 0)) : '–', '<button type="button" class="linkbtn" data-xa="famKidDel" data-id="' + esc(n) + '">Entfernen</button>'); }).join('') + '</div>' : '<div style="font-size:.85rem;color:var(--mu);margin:0 0 8px">Du buchst für sie auf dein Konto, ohne eigenes Konto fürs Kind.</div>') + '<button type="button" class="b" data-xa="famKidAdd" style="margin-top:8px">+ Kind ohne Handy</button>';
+}
 function famListHTML(btn) {
   const o = myOpen(), M = famMem(); if (!o || !M.length) return '';
-  return famRow('Du', money(o.cost) + ' Kosten', Array.isArray(S.myPays) ? money(o.open) : '–') + M.map(f => { const s = famOf(f.id); return famRow(esc(famMemNm(f)), s ? s.n + ' Getränke · ' + money(s.cost) + ' Kosten' : S.famErr ? 'Betrag gerade nicht abrufbar' : 'Betrag wird geladen …', s ? money(s.open) : '–', btn ? '<button type="button" class="linkbtn" data-xa="famDel" data-id="' + esc(f.id) + '">Entfernen</button>' : ''); }).join('');
+  return famRow('Du', money(o.cost) + ' Kosten', Array.isArray(S.myPays) ? money(o.open) : '–') + M.map(f => { const s = famOf(f.id); return famRow(esc(famMemNm(f)), s ? s.n + ' Getränke · ' + money(s.cost) + ' Kosten' + (btn && f.lim ? '<br>' + limT(f.lim, s.mon) : '') : S.famErr ? 'Betrag gerade nicht abrufbar' : 'Betrag wird geladen …', s ? money(s.open) : '–', btn ? '<button type="button" class="linkbtn" data-xa="famLim" data-id="' + esc(f.id) + '">Limit</button><br><button type="button" class="linkbtn" data-xa="famDel" data-id="' + esc(f.id) + '">Entfernen</button>' : '') + (btn && s && f.show === true && s.days ? famDays(f, s) : ''); }).join('');
 }
 function kontoFam() {
   famLoad(); myPaysLoad(); const p = famPayer(), L = S.famL || [], open = L.filter(f => f.st === 'open'), no = L.filter(f => f.st === 'no' || f.st === 'out'), M = famMem(), o = Array.isArray(S.myPays) ? owe() : null; // ohne eigene Zahlungen wäre der Betrag zu hoch
   let h = kBack('Familie') + famInvHTML();
-  if (p) return h + '<div class="kg" style="padding:12px 14px"><b>' + esc(famNm(p)) + ' bezahlt deine Getränke</b><p style="margin:6px 0 10px">Seit ' + esc(fmtDate(isoOf(new Date(p.at || p.t)))) + '. Du buchst wie immer mit deinem eigenen Konto. ' + esc(famNm(p)) + ' sieht nur deine Summe, nicht deine einzelnen Getränke.</p><button type="button" class="b" data-xa="famOut">Familie verlassen</button></div>';
+  if (p) return h + '<div class="kg" style="padding:12px 14px"><b>' + esc(famNm(p)) + ' bezahlt deine Getränke</b><p style="margin:6px 0 10px">Seit ' + esc(fmtDate(isoOf(new Date(p.at || p.t)))) + '. Du buchst wie immer mit deinem eigenen Konto. ' + esc(famNm(p)) + ' sieht ' + (p.show === true ? 'deine Summe und deine einzelnen Getränke.' : 'nur Beträge, nicht deine einzelnen Getränke.') + '</p>' + (p.lim ? '<p style="margin:0 0 10px">' + limT(p.lim, myMonth()) + '</p>' : '') + '<button type="button" class="b" data-xa="famShow" style="margin:0 8px 8px 0">' + (p.show === true ? 'Freigabe beenden' : 'Einzelne Getränke freigeben') + '</button><button type="button" class="b" data-xa="famOut">Familie verlassen</button></div>' + (kids().length ? famKidsHTML() : '');
   if (M.length) h += '<div class="kbig"><small>Zusammen offen</small><b>' + (o && !o.wait ? money(Math.max(0, o.open)) : '…') + '</b><span>' + (M.length + 1) + ' Personen</span></div><div class="kg" style="padding:4px 14px">' + famListHTML(true) + '</div>';
   if (open.length || no.length) h += '<div class="klab">Einladungen</div><div class="kg" style="padding:4px 14px">' + open.concat(no).map(f => famRow(esc(famMemNm(f)), f.st === 'open' ? 'eingeladen am ' + esc(fmtDate(isoOf(new Date(f.t)))) : f.st === 'no' ? 'hat abgelehnt' : 'hat die Familie verlassen', '', '<button type="button" class="linkbtn" data-xa="famDel" data-id="' + esc(f.id) + '">' + (f.st === 'open' ? 'Zurückziehen' : 'Ausblenden') + '</button>')).join('') + '</div>';
   if (S.famMe && S.famMe.st === 'open' && !M.length) return h;
   h += isMinor() ? '<div class="empty">Eine erwachsene Person kann dich in ihre Familie einladen und bezahlt dann für dich mit.</div>' : '<button type="button" class="b pri" data-xa="famAdd">+ Familienmitglied einladen</button>';
-  return h + '<div style="font-size:.78rem;color:var(--mu);margin-top:10px">Jede Person bucht mit ihrem eigenen Konto. Die Kosten werden zusammengerechnet, und du bezahlst alles auf einmal. Rechnung und Zahlungsaufforderung bekommst nur du.</div>';
+  return h + famKidsHTML() + '<div style="font-size:.78rem;color:var(--mu);margin-top:10px">Jede Person bucht mit ihrem eigenen Konto. Die Kosten werden zusammengerechnet, und du bezahlst alles auf einmal. Rechnung und Zahlungsaufforderung bekommst nur du. Nach jedem Ausflug kommt eine Nachricht mit dem Betrag der Familie.</div>';
 }
 const paySum = L => Math.round((L || []).reduce((a, p) => a + (+p.amt || 0), 0) * 100) / 100;
 // Offen gesamt = alle Kosten (alle Tage, Preis zum Zeitpunkt der Buchung) − alle Zahlungen
@@ -9295,7 +9340,8 @@ function usedCheckSoon() {
    Verhindert, dass wildes Tippen die Buchungsgrenze überschreitet, bevor der Zähler aktuell ist. Rückgängig hebt die Sperre auf. */
 const bookAt = {};
 const cooldownSecs = () => { const uc = undoCfg(); return uc.on ? uc.secs : 6; };
-const cooldownLeft = (dayId, pid) => { const t = bookAt[dayId + '|' + pid]; return t ? Math.ceil((t + cooldownSecs() * 1000 - Date.now()) / 1000) : 0; };
+const bookKey = (dayId, pid, kid) => dayId + '|' + pid + (kid ? '|' + kid : '');
+const cooldownLeft = (dayId, pid, kid) => { const t = bookAt[bookKey(dayId, pid, kid)]; return t ? Math.ceil((t + cooldownSecs() * 1000 - Date.now()) / 1000) : 0; };
 /* ---------- Buskosten: pro Tag festgelegt (days.busCost), pro Person und Tag einmal in buscosts/{Tag}_{Person} ----------
    Gebucht wird automatisch beim Bus-Check-in oder beim ersten Getränk des Tages – was zuerst kommt. Die Regeln prüfen den Betrag gegen den Tag. */
 S.busCostDone = S.busCostDone || {};
@@ -9340,9 +9386,10 @@ async function busCostEdit(dayId) {
 }
 async function book(pid, src) {
   const day = S.activeDay; if (!day || !S.user) return;
+  const kid = kidNow();   // für ein Kind ohne Handy buchen (gilt immer nur für eine Buchung)
   if (!S.me || isPending()) return;
   { const pp = P(pid); if (isOff(pp) && !((day.load || {})[pid] > 0) && !(S.myScans || []).some(x => x.p === pid)) { showLast('last unk', '<div><b>' + esc(pname(pid)) + ' ist nicht mehr im Sortiment</b><span>Dieses Getränk wird nicht mehr angeboten. Bitte beim Getränke-Admin melden.</span></div>'); if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return; } }
-  { const w = cooldownLeft(day.id, pid);
+  { const w = cooldownLeft(day.id, pid, kid);
     if (w > 0) { toast(pname(pid) + ': bitte noch ' + w + ' s warten'); if (navigator.vibrate) navigator.vibrate([40, 40, 40]); return; } }
   if (!unsub.dused && bookLimit(day, pid) != null && Date.now() - dusedAt > 3000) await dusedFetch(1500); // aktueller Stand, bevor gebucht wird
   if (bookFull(day, pid)) {
@@ -9355,28 +9402,33 @@ async function book(pid, src) {
     showLast('last unk', '<div><b>' + esc(pname(pid)) + ' kann gerade nicht gebucht werden</b><span>Bitte beim Getränke-Admin melden.</span></div><small class="last-cd"></small>');
     if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return;
   }
+  if (kid && u18Blocked(P(pid))) {
+    showLast('last unk', '<div><b>' + esc(pname(pid)) + ' geht nicht für ' + esc(kid) + '</b><span>Für Kinder lässt sich kein Alkohol buchen. Für dich selbst: oben „Ich“ antippen.</span></div><small class="last-cd"></small>');
+    if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return;
+  }
   if (S.driver && isAlc(cat) && !(await ask(pname(pid) + ' enthält Alkohol. Trotzdem buchen?', { title: 'Du fährst heute 🚗', ok: 'Trotzdem buchen', cancel: 'Lieber nicht' }))) return;
-  if (cooldownLeft(day.id, pid) > 0) return; // während der Rückfrage (Fahrer) schon gebucht
+  if (cooldownLeft(day.id, pid, kid) > 0) return; // während der Rückfrage (Fahrer) schon gebucht
   const id = newId('scans');
   const data = { uid: S.user.uid, day: day.id, p: pid, src, t: Date.now(), at: F.serverTimestamp(), who: S.me };
-  bookAt[day.id + '|' + pid] = data.t;
+  if (kid) { data.kid = kid; S.kidSel = ''; kidBox(); }
+  bookAt[bookKey(day.id, pid, kid)] = data.t;
   // optimistisch: sofort als gebucht zeigen; lehnt der Server ab, alles zurückrollen (Zähler, Sperre, Easter Eggs, Meldung)
-  F.setDoc(dref('scans', id), data).catch(err => { console.error('Buchung', err); bookRollback(day.id, pid, id, err); });
+  F.setDoc(dref('scans', id), data).catch(err => { console.error('Buchung', err); bookRollback(day.id, pid, id, err, kid); });
   busCostAuto(day, 'drink');
   usedInc(day.id, pid, 1);
   try { const K = S.myAll && kontoData('season'); const n = K ? K.L.length + 1 : 0; if (n && n % 50 === 0) setTimeout(confetti, 300); } catch (e) {}
-  eggsAfterBook(pid, id).catch(err => console.warn('Easter Egg', err));
+  if (!kid) eggsAfterBook(pid, id).catch(err => console.warn('Easter Egg', err));
   const p = P(pid), notLoaded = !((day.load || {})[pid] > 0);
   const uc = undoCfg();
-  showLast('last' + (notLoaded ? ' unk' : ''), '<div><b>' + esc(p ? p.name : 'Getränk') + ' gebucht</b><span>' +
+  showLast('last' + (notLoaded ? ' unk' : ''), '<div><b>' + esc(p ? p.name : 'Getränk') + (kid ? ' für ' + esc(kid) : '') + ' gebucht</b><span>' +
     (notLoaded ? 'Heute nicht als mitgenommen eingetragen – bitte dem Admin Bescheid geben.' : (S.online ? 'Gespeichert.' : 'Offline gespeichert, wird später gesendet.')) +
     (uc.on ? '' : ' Vertippt? Unten „Korrektur beantragen“.') +
-    '</span></div>' + (uc.on ? '<div class="last-r"><button class="b sm" data-undo="' + id + '" data-up="' + pid + '" data-bt="' + data.t + '">Rückgängig</button><small class="last-cd"></small></div>' : '<small class="last-cd"></small>'), uc.on ? uc.secs : 6);
+    '</span></div>' + (uc.on ? '<div class="last-r"><button class="b sm" data-undo="' + id + '" data-up="' + pid + '" data-bt="' + data.t + '" data-kid="' + esc(kid) + '">Rückgängig</button><small class="last-cd"></small></div>' : '<small class="last-cd"></small>'), uc.on ? uc.secs : 6);
 }
-function bookRollback(dayId, pid, sid, err) {
-  delete bookAt[dayId + '|' + pid];
+function bookRollback(dayId, pid, sid, err, kid) {
+  delete bookAt[bookKey(dayId, pid, kid)];
   usedInc(dayId, pid, -1);
-  try { eggsAfterUndo(pid); } catch (e) {}
+  if (!kid) try { eggsAfterUndo(pid); } catch (e) {}
   { const uid = S.user && S.user.uid; setTimeout(() => eggsRevoke(uid, dayId, [sid]), 2500); }
   const why = err && err.code === 'permission-denied' ? 'Der Server hat die Buchung abgelehnt – z. B. Grenze erreicht, Jugendschutz oder Konto gesperrt. Bitte beim Getränke-Admin melden.' : 'Speichern hat nicht geklappt – bitte nochmal versuchen.';
   showLast('last err', '<div><b>' + esc(pname(pid)) + ' wurde NICHT gebucht</b><span>' + why + '</span></div>', 14);
@@ -9397,11 +9449,12 @@ $('last').addEventListener('click', e => {
   // wer wann was zurückgenommen hat – Admins sehen es beim Abgleich
   if (u.dataset.up) fire(F.setDoc(dref('undos', newId('undos')), { uid: S.user.uid, name: S.me || '', day: S.active, p: u.dataset.up, t: Date.now(), bt }), 'Rückgängig merken');
   if (u.dataset.up) usedInc(S.active, u.dataset.up, -1);
-  if (u.dataset.up) delete bookAt[S.active + '|' + u.dataset.up];
-  if (u.dataset.up) { eggsAfterUndo(u.dataset.up); logEv('buchung', 'nimmt eigene Buchung zurück: ' + pname(u.dataset.up), S.active); }
+  if (u.dataset.up) delete bookAt[bookKey(S.active, u.dataset.up, u.dataset.kid)];
+  if (u.dataset.up) { if (!u.dataset.kid) eggsAfterUndo(u.dataset.up); logEv('buchung', 'nimmt eigene Buchung zurück: ' + pname(u.dataset.up), S.active); }
   { const uid = S.user.uid, day = S.active, sid = u.dataset.undo; setTimeout(() => eggsRevoke(uid, day, [sid]), 2500); } // kurz warten, bis die Gruppen-Zählung der Buchung durch ist
   hideLast(); toast('Buchung zurückgenommen');
 });
+$('kidBox').addEventListener('click', e => { const b = e.target.closest('[data-kid]'); if (b) { S.kidSel = b.dataset.kid; kidBox(); } });
 $('list').addEventListener('click', e => { const b = e.target.closest('[data-plus]'); if (b) book(b.dataset.plus, 'manuell'); });
 $('startBtn').addEventListener('click', async () => {
   setMsg(''); $('camBox').classList.remove('off'); $('startBtn').hidden = true; $('stopBtn').hidden = false;
@@ -9416,7 +9469,7 @@ function renderScan0() {
   $('histSec').hidden = true; $('extraSec').hidden = true;
   const show = !!S.activeDay;
   // Konto-Zeile (Profilbild, Passwort ändern, Abmelden …) immer zeigen; Kamera und Liste nur mit aktivem Tag
-  $('scanSec').hidden = false; $('camBox').hidden = !show; $('listSec').hidden = !show;
+  $('scanSec').hidden = false; $('camBox').hidden = !show; $('listSec').hidden = !show; kidBox();
   if (!configured) {
     info.innerHTML = '<div class="setup"><b>Noch nicht eingerichtet</b><span>In <code>index.html</code> fehlen die Firebase-Zugangsdaten (<code>firebaseConfig</code>). Die Schritte stehen in der <code>README.md</code>.</span></div>';
     return;
@@ -10733,7 +10786,7 @@ function renderAdmin() {
 
     const recent = scans.slice(-30).reverse();
     const fl = dayFlowSteps(day), zGo = !RO && fl.next === 2 && day.id === S.active && !day.closed ? '<div class="flowgo"><span>Alle zurück? Scannen beenden – oben im Bereich „Tag“.</span><button type="button" class="b sm nav" data-flowsec="Tag">Zum Knopf ›</button></div>' : '';
-    h += '<section><h2>Buchungen dieses Tages (' + scans.length + ')</h2>' + zGo + (recent.map(s => '<div class="rw"><span>' + fmtTime(s.t) + '</span><span>' + esc((P(s.p) || {}).name || '(gelöscht)') + '</span><small>' + esc(nameOf(s)) + (s.src === 'manuell' ? ' · ohne Scan' : s.src === 'nachgetragen' ? ' · nachgetragen' : '') + '</small><button class="b sm" data-act="storno" data-id="' + s.id + '">Stornieren</button></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</section>';
+    h += '<section><h2>Buchungen dieses Tages (' + scans.length + ')</h2>' + zGo + (recent.map(s => '<div class="rw"><span>' + fmtTime(s.t) + '</span><span>' + esc((P(s.p) || {}).name || '(gelöscht)') + '</span><small>' + esc(nameOf(s)) + (s.kid ? ' · für ' + esc(s.kid) : '') + (s.src === 'manuell' ? ' · ohne Scan' : s.src === 'nachgetragen' ? ' · nachgetragen' : '') + '</small><button class="b sm" data-act="storno" data-id="' + s.id + '">Stornieren</button></div>').join('') || '<div class="empty">Noch nichts gebucht.</div>') + '</section>';
   }
 
   const prodCard = p =>
@@ -14739,7 +14792,7 @@ function historySection() {
   const L = S.logs;
   if (!L) return h + '<div class="empty">Lade …</div></section>';
   const groups = LOG_TYPES.map(([k, label]) => [k, label, L.filter(x => x.type === k)]).filter(g => g[2].length);
-  if (logWithScans && S.logScans && S.logScans.length) groups.push(['scans', 'Normale Scans', S.logScans.map(x => ({ t: x.t, uid: x.uid, who: nameOf(x), text: pname(x.p) + (x.src === 'manuell' ? ' (ohne Scan)' : x.src === 'nachgetragen' ? ' (nachgetragen)' : '') }))]);
+  if (logWithScans && S.logScans && S.logScans.length) groups.push(['scans', 'Normale Scans', S.logScans.map(x => ({ t: x.t, uid: x.uid, who: nameOf(x), text: pname(x.p) + (x.kid ? ' für ' + x.kid : '') + (x.src === 'manuell' ? ' (ohne Scan)' : x.src === 'nachgetragen' ? ' (nachgetragen)' : '') }))]);
   if (!groups.length) return h + '<div class="empty">Für den ' + fmtDate(logDate) + ' gibt es keine Einträge.</div></section>';
   h += '<div style="font-size:.84rem;margin:8px 0 2px">' + L.length + ' Änderung' + (L.length === 1 ? '' : 'en') + ' am ' + fmtDate(logDate) + '</div>';
   groups.forEach(([k, label, list]) => {
@@ -15372,7 +15425,7 @@ adminBody.addEventListener('click', async e => {
     const list = S.dayScans.filter(s => s.uid === nbSel && s.p === id).sort((x, y) => y.t - x.t);
     if (!list.length) return;
     const sc = list[0];
-    fire(F.deleteDoc(dref('scans', sc.id)), 'Stornieren'); adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]);
+    fire(F.deleteDoc(dref('scans', sc.id)), 'Stornieren'); if (!sc.kid) adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]);
     toast('1× ' + pname(id) + ' für ' + uname(nbSel) + ' storniert');
     logEv('buchung', 'storniert 1× ' + pname(id) + ' von ' + uname(nbSel) + ' (' + fmtTime(sc.t) + ')', day.id);
   }
@@ -15420,7 +15473,7 @@ adminBody.addEventListener('click', async e => {
     const sc = S.dayScans.find(x => x.id === id);
     if (!await ask('Buchung stornieren' + (sc ? ': ' + pname(sc.p) + ' von ' + nameOf(sc) : '') + '?', { title: 'Stornieren', ok: 'Stornieren', danger: true })) return;
     fire(F.deleteDoc(dref('scans', id)), 'Stornieren'); toast('Buchung storniert');
-    if (sc) { adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
+    if (sc) { if (!sc.kid) adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
   }
   else if (a === 'discardDay' && day) {
     if (!dayDiscardable(day)) { toast('Dieser Tag lässt sich nicht mehr verwerfen'); return; }
@@ -15596,7 +15649,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['fam', 'Familien'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['fam', 'Familien'], ['famkids', 'Kinder ohne Handy'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -16094,6 +16147,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.173.0', d: '2026-12-25', i: [['a', 'Familie: Leg für jede Person ein Limit je Monat fest. Bei 80 % und beim Erreichen bekommst du eine Nachricht.'], ['a', 'Familie: Nach jedem abgeschlossenen Ausflug bekommst du den Betrag deiner Familie als Nachricht.'], ['a', 'Kinder ohne Handy: Trag sie unter „Konto“ → „Familie“ ein und buche für sie mit. Alkohol ist dabei gesperrt.'], ['a', 'Wer mitbezahlt wird, kann seine einzelnen Getränke freigeben. Ohne Freigabe sieht der Zahler weiter nur Beträge.'], ['m', 'Mitgliederliste: Alle freigeschalteten Mitglieder stehen darin, selbst ausblenden geht nicht mehr.']] },
   { v: '2.172.0', d: '2026-12-25', i: [['a', 'Familie: Unter „Konto“ → „Familie“ lädst du Familienmitglieder ein. Jede Person bucht mit ihrem eigenen Konto, die Kosten werden zusammengerechnet und du bezahlst alles auf einmal. Du siehst von den anderen nur die Beträge, nicht die einzelnen Getränke.'], ['a', 'Wer eingeladen wird, muss zustimmen. Beide Seiten können die Familie jederzeit beenden, danach bezahlt jede Person wieder selbst.'], ['a', 'Kasse: Eine Familie steht als eine Zeile mit allen Personen. Zahlungen, Rechnung, Beleg und Aufforderung gelten für die ganze Familie, Zahlungen werden automatisch auf die Personen aufgeteilt.']] },
   { v: '2.171.0', d: '2026-12-25', i: [['m', 'Neue Lade-Wespen: Sie malt Striche, poliert den Pokal der Bestenliste und blättert im Album deines Rückblicks.'], ['a', 'Beim Backup trägt eine Wespe Kisten ins Regal, solange gesichert wird.'], ['a', 'Kasse: Auch beim Bestätigen eines Antrags auf Begleichung lässt sich jetzt das Datum „Eingegangen am“ eintragen.'], ['m', 'Bei Zahlungen steht jetzt auch, wann sie gebucht wurden („gebucht von … am …“), zusätzlich zum Eingangsdatum.']] },
   { v: '2.170.0', d: '2026-12-25', i: [['a', 'Kasse: Beim Abhaken einer Zahlung gibt es zusätzlich einen internen Kommentar 🔒. Ihn sehen nur Kasse, Vorstand und Super-Admin, nie das Mitglied. Er lässt sich bei jeder Zahlung auch später eintragen, ändern und löschen.']] },
