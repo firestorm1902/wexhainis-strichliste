@@ -92,6 +92,7 @@ async function chat({ now, uid, chats, state, count }) {
   return Object.assign({ v: 1, app: 'chat', at: now }, out);
 }
 
+const { famOpen } = require('./familie');
 module.exports = ({ db, REGION, SUPER_UIDS }) => ({
   strichlisteWidget: onRequest({ region: REGION, invoker: 'public', maxInstances: 2, memory: '256MiB' }, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -130,7 +131,9 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
     const prod = {}; ps.docs.forEach(d => { prod[d.id] = d.data(); });
     const ids = [...new Set(scans.concat(bus).map(x => x.day).filter(Boolean))], dates = {};
     if (ids.length) (await db.getAll(...ids.map(i => db.collection('days').doc(i)))).forEach(d => { if (d.exists) dates[d.id] = d.data().date || ''; });
-    res.json(summary({ now: Date.now(), scans, bus, pays, prod, dates, active: (meta.data() || {}).active || null, seasons: (cfg.data() || {}).list }));
+    const out = summary({ now: Date.now(), scans, bus, pays, prod, dates, active: (meta.data() || {}).active || null, seasons: (cfg.data() || {}).list });
+    out.open = cent(out.open + await famOpen(db, uid, out.open, prod));   // Familie: der Zahler sieht die Summe aller, wer mitbezahlt wird 0 €
+    res.json(out);
   })
 });
 module.exports._test = { season, ashWednesday, priceAt, summary, umzug, stunden, chat };

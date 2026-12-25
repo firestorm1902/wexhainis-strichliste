@@ -746,7 +746,8 @@ service cloud.firestore {
     }
 
     function payOk(d) {
-      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'at', 'by', 'byName', 'note', 'kind'])
+      return d.keys().hasOnly(['uid', 'name', 'amt', 't', 'at', 'by', 'byName', 'note', 'kind', 'fam', 'grp'])
+        && d.get('fam', '') is string && d.get('fam', '').size() <= 128 && d.get('grp', '') is string && d.get('grp', '').size() <= 128   // Teil einer Familienzahlung: fam = wer zahlt, grp = gemeinsame Nummer
         && d.get('kind', 'pay') in ['pay', 'bonus']
         && d.uid is string && d.name is string && d.name.size() <= 40
         && d.amt is number && d.amt > 0 && d.amt <= 10000
@@ -767,10 +768,34 @@ service cloud.firestore {
         && n.stornoReason is string && n.stornoReason.size() >= 3 && n.stornoReason.size() <= 200;
     }
     match /pays/{id} {
-      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid)
+        || (signedIn() && resource.data.fam == request.auth.uid);
       allow create: if isSuper() || (isCash() && payOk(request.resource.data));
       allow update: if (isSuper() || isCash()) && stornoOk();
       allow delete: if isSuper();
+    }
+
+    // Familie: fam/{Mitglied} = { payer, st, t, at, n (Name Mitglied), pn (Name Zahler) }. Der Zahler lädt ein (open), nur das Mitglied selbst nimmt an (ok),
+    // lehnt ab (no) oder verlässt die Familie (out). Höchstens eine Familie je Person; wer mitbezahlt wird, zahlt nicht selbst für andere.
+    // Buchungen anderer werden dadurch nicht lesbar: Der Zahler bekommt nur Summen (Server-Funktion strichlisteFamilie).
+    function famPath(u) { return /databases/$(database)/documents/fam/$(u); }
+    function famIn(u) { return exists(famPath(u)) && get(famPath(u)).data.st == 'ok'; }
+    function famUser(u) { let p = /databases/$(database)/documents/users/$(u); return exists(p) && get(p).data.get('deleted', false) != true && get(p).data.get('blocked', false) != true
+      && get(p).data.get('pending', false) != true && get(p).data.get('slBlock', false) != true && get(p).data.get('slGone', false) != true; }
+    function famInvOk(d, id) {
+      return d.keys().hasOnly(['payer', 'st', 't', 'n', 'pn']) && d.payer == request.auth.uid && id != request.auth.uid && d.st == 'open' && d.t is number
+        && d.n is string && d.n.size() <= 40 && d.pn == profile().get('name', '')
+        && profile().get('minor', false) != true && !famIn(request.auth.uid) && famUser(id);
+    }
+    match /fam/{id} {
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && (id == request.auth.uid || resource.data.payer == request.auth.uid));
+      allow create: if slActive() && famInvOk(request.resource.data, id);
+      allow update: if slActive() && ((resource.data.st in ['no', 'out'] && famInvOk(request.resource.data, id))
+        || (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'at']) && request.resource.data.at is number
+          && ((resource.data.st == 'open' && request.resource.data.st == 'no')
+            || (resource.data.st == 'ok' && request.resource.data.st == 'out')
+            || (resource.data.st == 'open' && request.resource.data.st == 'ok' && !famIn(resource.data.payer) && famUser(resource.data.payer)))));
+      allow delete: if isSuper() || isCash() || (signedIn() && resource.data.payer == request.auth.uid);
     }
 
     // Interner Kommentar der Kasse zu einer Zahlung (paynotes/{Zahlungs-ID}). Eigene Sammlung, weil das Mitglied seine Zahlung (pays) lesen darf, diesen Text aber nicht.

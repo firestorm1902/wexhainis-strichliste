@@ -38,6 +38,7 @@ const db = getFirestore();
 const REGION = 'europe-west3';
 const SUPER_UIDS = ['M6oUtrEDdAd7dKlrOGxdUezuSsE3'];
 const opt = { region: REGION };
+const { famRoot } = require('./familie');
 const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 // Push-Nachrichten für WexStunden (Stundentracker, ab App 1.21.0) – eigene Datei, gleiche Firebase-Umgebung
@@ -48,6 +49,8 @@ const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
 Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks, hub, names })); // bkLog erst weiter unten definiert, daher als Hülle
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
+// Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
+Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
 Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
@@ -363,13 +366,13 @@ exports.pushWochenuebersicht = onSchedule({ region: REGION, memory: '512MiB', ti
   if (cfg.on !== true) return;
   const today = WD[new Date().toLocaleDateString('en-US', { timeZone: 'Europe/Berlin', weekday: 'short' })];
   if (today !== +cfg.day) return;
-  const [ps, sc, bc, py, pr, rq, us] = await Promise.all(['products', 'scans', 'buscosts', 'pays', 'payreq', 'reqs', 'users'].map(n => db.collection(n).get()));
+  const [ps, sc, bc, py, pr, rq, us, fm] = await Promise.all(['products', 'scans', 'buscosts', 'pays', 'payreq', 'reqs', 'users', 'fam'].map(n => db.collection(n).get()));
   const prod = {}; ps.docs.forEach(d => { prod[d.id] = d.data(); });
   const priceAt = (pid, t) => { const p = prod[pid]; if (!p) return 0; if (t != null && Array.isArray(p.ph)) { const e = p.ph.filter(x => t < x.u).sort((a, b) => a.u - b.u)[0]; if (e) return +e.v || 0; } return +p.price || 0; };
-  const since = Date.now() - 7 * 864e5, cost = {}; let week = 0, n = 0;
-  sc.docs.forEach(d => { const x = d.data(), v = priceAt(x.p, x.t); cost[x.uid] = (cost[x.uid] || 0) + v; if ((x.t || 0) >= since) { week += v; n++; } });
-  bc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + (+x.amt || 0); });
-  const paid = {}; py.docs.forEach(d => { const x = d.data(); if (x.storno) return; paid[x.uid] = (paid[x.uid] || 0) + (+x.amt || 0); });
+  const since = Date.now() - 7 * 864e5, cost = {}, root = famRoot(fm.docs, new Set(us.docs.filter(d => { const u = d.data(); return !u.deleted && !u.slGone; }).map(d => d.id))); let week = 0, n = 0;
+  sc.docs.forEach(d => { const x = d.data(), v = priceAt(x.p, x.t), u = root(x.uid); cost[u] = (cost[u] || 0) + v; if ((x.t || 0) >= since) { week += v; n++; } });
+  bc.docs.forEach(d => { const x = d.data(), u = root(x.uid); cost[u] = (cost[u] || 0) + (+x.amt || 0); });
+  const paid = {}; py.docs.forEach(d => { const x = d.data(); if (x.storno) return; const u = root(x.uid); paid[u] = (paid[u] || 0) + (+x.amt || 0); });
   let open = 0, persons = 0;
   Object.keys(cost).forEach(u => { const o = Math.round((cost[u] - (paid[u] || 0)) * 100) / 100; if (o > 0.004) { open += o; persons++; } });
   const payOpen = pr.docs.filter(d => d.data().status === 'open').length, reqOpen = rq.docs.filter(d => d.data().status === 'open').length;
@@ -619,13 +622,14 @@ async function remindGroup(recips, items, title, go, tag, to) { // eine Sammel-P
 }
 exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 300, schedule: 'every day 10:00', timeZone: 'Europe/Berlin' }, async () => {
   const active = new Set(await activeUids()), open = c => db.collection(c).where('status', '==', 'open').get();
-  const [asksP, payreq, reqs, asks, msgs] = await Promise.all([db.collection('payask').get(), open('payreq'), open('reqs'), open('asks'), open('msgs')]);
+  const [asksP, payreq, reqs, asks, msgs, fam] = await Promise.all([db.collection('payask').get(), open('payreq'), open('reqs'), open('asks'), open('msgs'), db.collection('fam').where('st', '==', 'ok').get()]);
+  const root = famRoot(fam.docs, active); // in einer Familie zahlt jemand anderes: keine Erinnerung an das Mitglied
   const sent = { aufforderung: 0, kasse: 0, korrektur: 0, rueckfrage: 0, nachricht: 0 };
   // Zahlungsaufforderungen → Mitglied
   const hasReq = new Set(payreq.docs.map(d => d.data().uid));
   for (const d of asksP.docs) {
     const a = d.data(), uid = a.uid || d.id;
-    if (!active.has(uid) || hasReq.has(uid) || !(+a.amt > 0)) continue;
+    if (!active.has(uid) || root(uid) !== uid || hasReq.has(uid) || !(+a.amt > 0)) continue;
     const n = await remindDue('payask_' + d.id, a.t, [7, 14]); if (!n) continue;
     sent.aufforderung++;
     await rlog(uid, '⏰ Erinnerung an ' + (a.name || 'Mitglied') + ': Zahlungsaufforderung ' + eur(a.amt) + ' offen (' + n + '. von 2)');
@@ -669,7 +673,7 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
 // 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
 //     im Firebase Storage unter backups/. Die letzten 30 Dateien bleiben, ältere werden gelöscht. Einspielen: Datei herunterladen
 //     und in der App unter „Backup einspielen“ wählen. Voraussetzung: Firebase Storage ist aktiviert und seine Regeln sind gesperrt (Standard: kein Zugriff).
-const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
+const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege', 'fam', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
 const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
 async function buildBackup(by) {
   const out = { v: 4, app: 'server', exported: new Date().toISOString(), by, active: null, meta: {}, data: {}, skipped: ['Profilbilder (nicht gewählt)'] };
