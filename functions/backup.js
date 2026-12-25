@@ -37,7 +37,7 @@ const OLD = {
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays payreq payask rechnungen belege buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
-  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo msgShots pubnames ' +
+  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo msgShots pubnames ' +
   'tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 

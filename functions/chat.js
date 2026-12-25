@@ -6,7 +6,7 @@
        - Einzel- und Gruppenchat: members
        - Kanal „Alle Mitglieder“ und „Ankündigungen“: alle für den Chat freigegebenen Mitglieder (users.chat) und der Super-Admin
        - Gruppenkanal g_{Gruppe}: freigegebene Mitglieder dieser Gruppe
-       Wer mit @Name erwähnt wird (men), bekommt die Push auch bei stummgeschaltetem Chat.
+       Wer mit @Name oder @alle erwähnt wird (men), bekommt die Push auch bei stummgeschaltetem Chat.
        Nicht an: stummgeschaltete Chats (chatState/{uid}.mute[cid]) und wer den Chat gerade offen hat (chatseen/{uid}.cur, in den letzten 2 Minuten).
     2. Nachricht bearbeitet (chatPushEdit) → die Benachrichtigung des Chats wird still mit dem neuen Text ersetzt,
        nur wenn es die letzte Nachricht des Chats ist und nur bei Empfängern, die den Chat noch nicht gelesen haben.
@@ -18,7 +18,7 @@
     6. Link-Vorschau (chatLink): angemeldete Chat-Nutzer schicken eine Adresse, der Server holt Titel, Beschreibung, Bild
        (nur öffentliche Adressen, keine internen Netze, max. 400 KB, 5 s).
     7. Verwaltung (chatAdm, keine Push): Gruppe zu Einsatz/Umzug anlegen (Moderatoren), Gruppenliste und Speicherzeit setzen,
-       Chat für alle leeren (Gruppen-Admin/Moderator), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
+       Chat für alle leeren (Gruppen-Admin/Moderator), Einladungslinks für Gruppen (inv, invInfo, join; Sammlung chatInv nur für den Server), alle Chats leeren/löschen (wipe, nur Super-Admin). chatPurge (alle 10 Min.) löscht abgelaufene Nachrichten samt Medien
        (chats.keep für Gruppen/Kanäle, chatcfg/main.dmKeep zentral für alle Einzelchats, chats.eph für selbstlöschende Einzelchats).
     8. Zusatzfunktionen (chatcfg/main: fSnap, fStory, fEdit, fFire, schaltet der Super-Admin): Flammen zählt chatPush mit (chats/{cid}.fl, ohne eigene Push),
        chatPurge löscht nicht geöffnete Snaps nach 7 Tagen und Storys nach 24 Stunden (Feld exp).
@@ -55,7 +55,8 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
 
   // Empfänger eines Chats (ohne Absender, Stummgeschaltete und gerade Lesende)
   async function recipients(c, cid, by, men) {
-    let list;
+    let list, all = (men || []).includes('alle');   // @alle: in Gruppen jeder, in Kanälen nur Moderatoren und Super-Admin
+    if (all && c.type !== 'group') all = SUPER_UIDS.includes(by) || ((await cfgGet()).admins || []).includes(by);
     if (c.type === 'dm' || c.type === 'group') list = (c.members || []).slice();
     else {
       const s = await db.collection('users').where('chat', '==', true).get();
@@ -68,7 +69,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     const now = Date.now();
     return list.filter((u, i) => {
       const m = st[i].exists ? (st[i].data().mute || {}) : {};
-      if (m[cid] === true && !(men || []).includes(u)) return false; // @erwähnt: trotz Stummschaltung
+      if (m[cid] === true && !all && !(men || []).includes(u)) return false; // @erwähnt: trotz Stummschaltung
       const sn = seen[i].exists ? seen[i].data() : null, open = sn && sn.open && sn.open.toMillis ? sn.open.toMillis() : 0;
       if (sn && sn.on === true && sn.cur === cid && now - open < 120000) return false;
       return true;
@@ -106,8 +107,9 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
   }
 
   // Text der Benachrichtigung
+  const evWhen = e => { const x = e && /^\d{4}-\d\d-\d\d$/.test(e.d || '') ? new Date(e.d + 'T12:00:00Z') : null; return x ? ' · ' + x.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'Europe/Berlin' }) + (/^\d\d:\d\d$/.test(e.h || '') ? ', ' + e.h + ' Uhr' : '') : ''; };
   async function note(c, m) {
-    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(fmtP(m.text), 100) : 'Foto') : m.kind === 'video' ? '🎬 ' + (m.text ? cut(fmtP(m.text), 100) : 'Video') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(fmtP(m.text), 180);
+    const what = m.kind === 'snap' ? '👻 Snap' : m.kind === 'stk' ? '🙂 Sticker' : m.kind === 'event' ? '📅 ' + cut(m.text, 120) + evWhen(m.ev) : m.kind === 'poll' ? '📊 ' + cut(m.text, 150) : m.kind === 'loc' ? (m.until ? '📍 Live-Standort' : '📍 Standort') : m.kind === 'img' ? '📷 ' + (m.text ? cut(fmtP(m.text), 100) : 'Foto') : m.kind === 'video' ? '🎬 ' + (m.text ? cut(fmtP(m.text), 100) : 'Video') : m.kind === 'voice' ? '🎤 Sprachnachricht' + (m.dur ? ' (' + fmtDur(m.dur) + ')' : '') : cut(fmtP(m.text), 180);
     const name = cut(await names.pub(m.by, m.name) || 'Jemand', 40);
     if (c.type === 'dm') return { title: name, body: what };
     const cname = c.type === 'ann' ? '📣 Ankündigungen' : cut(c.name || 'We(x) Chat', 40);
@@ -137,7 +139,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
 
   const ex = {};
   ex.chatPush = onDocumentCreated({ region: REGION, document: 'chats/{cid}/msgs/{mid}' }, async event => {
-    const m = event.data && event.data.data(); if (!m || m.del) return;
+    const m = event.data && event.data.data(); if (!m || m.del || m.kind === 'sys') return;   // sys = Hinweis im Verlauf (z. B. über Link beigetreten)
     if (m.t && m.t.toMillis && m.t.toMillis() < Date.now() - 15 * 60000) return;   // aus einem Backup eingespielt: keine Push
     const cid = event.params.cid, cs = await db.collection('chats').doc(cid).get();
     if (!cs.exists) return;
@@ -172,6 +174,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     if ((c.type === 'dm' || c.type === 'group') && !(c.members || []).includes(by)) return 'Nicht mehr Mitglied des Chats';
     if (c.type === 'chan' && !sup && c.grp !== 'all' && u.grp !== c.grp) return 'Nicht mehr in dieser Gruppe';
     if (c.type === 'ann' && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Nur Moderatoren schreiben in Ankündigungen';
+    if (c.type === 'group' && c.ro === true && !sup && !(c.admins || []).includes(by)) return 'Hier schreiben nur noch die Gruppen-Admins';
     if (c.type === 'dm') { const o = (c.members || []).find(x => x !== by), os = o ? await db.collection('chatState').doc(o).get() : null; if (os && os.exists && (os.data().block || {})[by] && !sup && !((cfg.exists ? cfg.data().admins : []) || []).includes(by)) return 'Zustellung nicht möglich'; }
     const name = cut((u && u.name) || 'Jemand', 40), text = String(x.text || '').slice(0, 4000);
     const ref = db.collection('chats').doc(cid).collection('msgs').doc(), b = db.batch();
@@ -303,7 +306,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
       if (before) { for (;;) { const g = await delChatMsgs(x.id, before); r.msgs += g.size; await afterDel(x.id, g, 'exp'); if (g.size) r.chats++; if (g.size < 12000) return; } }
       const now = Date.now(), del = !x.ex || (mode === 'delete' && x.k !== 'chan');   // Vereinskanäle bleiben bestehen (werden nur geleert)
       for (;;) { const g = await delChatMsgs(x.id, now + 1000, 0); r.msgs += g.size; if (g.size < 12000) break; }
-      if (del) { await db.recursiveDelete(x.ref); const s = await db.collection('chatSched').where('cid', '==', x.id).get(); await Promise.all(s.docs.map(d => d.ref.delete())); }
+      if (del) { const pic = ((await x.ref.get()).data() || {}).pic; if (pic) await db.collection('chatMedia').doc(String(pic)).delete(); const iv = await db.collection('chatInv').where('cid', '==', x.id).get(); await Promise.all(iv.docs.map(d => d.ref.delete())); await db.recursiveDelete(x.ref); const s = await db.collection('chatSched').where('cid', '==', x.id).get(); await Promise.all(s.docs.map(d => d.ref.delete())); }
       else await x.ref.update({ last: { t: FieldValue.serverTimestamp(), by: who.by, name: who.name, text: '', kind: 'clr', mid: '' }, pin: FieldValue.delete(), clrAll: now });
       if (x.ex) r.chats++;
     };
@@ -421,12 +424,44 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
         const ids = Object.keys(up); for (let i = 0; i < ids.length; i += 400) { const w = db.batch(); ids.slice(i, i + 400).forEach(id => w.update(db.collection('chats').doc(id), up[id])); await w.commit(); }
         return res.json(Object.assign({ ok: true }, await purgeDm(v)));
       }
+      // Einladungslink einer Gruppe: chatInv/{Kennung} = { cid, by, t }. Beitreten kann, wer für We(x) Chat freigegeben ist
+      if (op === 'invInfo' || op === 'join') {
+        const k = String(b.k || ''); if (!/^[a-f0-9]{24}$/.test(k)) return res.status(400).json({ error: 'Der Einladungslink ist ungültig' });
+        const iv = await db.collection('chatInv').doc(k).get(), gone = () => res.status(404).json({ error: 'Der Einladungslink gilt nicht mehr' }); if (!iv.exists) return gone();
+        const g = db.collection('chats').doc(iv.data().cid);
+        const r = await db.runTransaction(async tr => {
+          const s = await tr.get(g), x = s.exists ? s.data() : null; if (!x || x.type !== 'group') return null;
+          const n = (x.members || []).length, o = { cid: g.id, name: x.name || 'Gruppe', desc: x.desc || '', n, in: (x.members || []).includes(me) };
+          if (op === 'join' && !o.in) {
+            if (n >= 300) return { full: true };
+            tr.update(g, { members: FieldValue.arrayUnion(me) });
+            tr.set(g.collection('msgs').doc(), { by: me, name: cut((u && u.name) || 'Jemand', 40), t: FieldValue.serverTimestamp(), kind: 'sys', text: 'ist über den Einladungslink beigetreten.' });
+            o.n++; o.joined = true;
+          }
+          return o;
+        });
+        if (!r) { await iv.ref.delete(); return gone(); }
+        return r.full ? res.status(409).json({ error: 'Die Gruppe ist voll (300 Mitglieder)' }) : res.json(r);
+      }
       const cid = String(b.cid || '').slice(0, 80), ref = cid ? db.collection('chats').doc(cid) : null, cs = ref ? await ref.get() : null, c = cs && cs.exists ? cs.data() : null;
       if (op === 'keep') {
         if (!mod) return res.status(403).json({ error: 'Nur Moderatoren' });
         const v = +b.keep; if (!c || !['group', 'chan', 'ann'].includes(c.type) || !KEEPS.includes(v)) return res.status(400).json({ error: 'Ungültig' });
         await ref.update({ keep: v ? v : FieldValue.delete(), keepBy: me, keepT: Date.now() });
         return res.json({ ok: true });
+      }
+      if (op === 'inv') { // act: get (anlegen, falls keiner da), new (alter gilt nicht mehr), off, show (nur nachsehen)
+        if (!c || c.type !== 'group' || !(c.members || []).includes(me) || !((c.admins || []).includes(me) || sup)) return res.status(403).json({ error: 'Nur für Gruppen-Admins' });
+        const L = (await db.collection('chatInv').where('cid', '==', cid).get()).docs, act = String(b.act || 'show');
+        if (act === 'show' || (act === 'get' && L.length)) return res.json({ k: L.length ? L[0].id : '' });
+        await Promise.all(L.map(d => d.ref.delete())); if (act === 'off') return res.json({ k: '' });
+        const k = crypto.randomBytes(12).toString('hex'); await db.collection('chatInv').doc(k).set({ cid, by: me, t: Date.now() });
+        return res.json({ k });
+      }
+      if (op === 'grpAdm') { // Gruppe ohne Admin: ein Mitglied übernimmt
+        if (!c || c.type !== 'group' || !(c.members || []).includes(me)) return res.status(403).json({ error: 'Nicht erlaubt' });
+        const ok = await db.runTransaction(async tr => { const x = (await tr.get(ref)).data(); if (!x || !(x.members || []).includes(me) || (x.admins || []).some(a => x.members.includes(a))) return false; tr.update(ref, { admins: [me] }); return true; });
+        return ok ? res.json({ ok: true }) : res.status(409).json({ error: 'Die Gruppe hat schon einen Admin' });
       }
       if (op === 'clear') {
         // für alle leeren: Gruppe (Gruppen-Admin oder Moderator), Kanal/Ankündigungen (Moderator)
