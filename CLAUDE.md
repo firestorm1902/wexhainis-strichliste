@@ -90,3 +90,9 @@ Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Ap
 - Schreibvorgänge an Knöpfen über `wexSend(fn, late)` abwarten, damit ohne Netz nichts hängt. Transaktionen gehen offline nicht: vorher eine klare Meldung zeigen.
 
 - **Interner Kommentar der Kasse** (`paynotes/{Zahlungs-ID}`): sehen nur Kasse, Vorstand und Super-Admin. Nie in `pays`, `payreq`, Beleg, Rechnung, Historie oder Push schreiben, denn das kann das Mitglied lesen.
+
+## Zahlungen: zwei Daten
+`pays.t` = eingegangen am (`payDate()`, zurückdatiert = 12:00 Uhr), `pays.at` = gebucht am. Neue Buchungen immer mit `at`. Anzeige über `payAtTx(p)`; bei alten zurückdatierten Zahlungen fragt `patLoad` einmal den Anlagezeitpunkt beim Server ab.
+
+## Ladeanimationen
+Nur über den Kern: `wexWait(art, text, klein)` und `wexWaitBox(art, text)` (siehe `core/README.md` im Stundentracker). Nur dort, wo man wirklich wartet; kurze Listen behalten `.skel`. Fortschritt über `[data-kwt]` ändern, nicht neu zeichnen.
