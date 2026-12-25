@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.175.0';
+const VERSION = 'strichliste-v2.176.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -120,6 +120,11 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const go = (event.notification.data && event.notification.data.go) || '';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    if (go.startsWith('um:')) {   // Nachricht von WexUmzug (z. B. Warteliste nachgerückt): dort öffnen
+      const u = list.find(x => x.frameType !== 'nested' && new URL(x.url).pathname.startsWith('/wexhainis-umzug/')), g = go.slice(3);
+      if (u) { u.postMessage({ go: g }); return u.focus(); }
+      return self.clients.openWindow('/wexhainis-umzug/?go=' + encodeURIComponent(g));
+    }
     const c = list.find(x => x.url.startsWith(self.registration.scope));
     if (c) { if (go) c.postMessage({ go }); return c.focus(); }
     return self.clients.openWindow('./' + (go ? '?go=' + encodeURIComponent(go) : ''));

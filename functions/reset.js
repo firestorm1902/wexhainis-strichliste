@@ -53,7 +53,7 @@ const RESET = {
   ] },
   umzug: { n: 'WexUmzug', parts: [
     { k: 'umz', t: 'Umzüge', d: 'alle Termine mit Buskosten und Anmeldungen', cols: ['umzuege'], needs: ['anm'], old: { umzuege: 'd:date' } },
-    { k: 'anm', t: 'Anmeldungen', d: 'Busplätze, Selbstfahrer und Absagen. Die Umzüge bleiben.', cols: ['umzSeat', 'umzBus', 'umzSelf', 'umzNo'], old: { umzSeat: 'in:umzuege:eid', umzBus: 'in:umzuege:eid', umzSelf: 'in:umzuege:eid', umzNo: 'in:umzuege:eid' } },
+    { k: 'anm', t: 'Anmeldungen', d: 'Busplätze, Warteliste, Selbstfahrer und Absagen. Die Umzüge bleiben.', cols: ['umzWait', 'umzSeat', 'umzBus', 'umzSelf', 'umzNo'], old: { umzWait: 'in:umzuege:eid', umzSeat: 'in:umzuege:eid', umzBus: 'in:umzuege:eid', umzSelf: 'in:umzuege:eid', umzNo: 'in:umzuege:eid' } },
     { k: 'cfg', t: 'Umzug-Admins', d: 'Danach pflegst nur noch du die Termine.', empty: ['umzcfg/main'] }
   ], sets: [
     { t: 'Vergangene Umzüge', d: 'Alle Umzüge vor heute samt Anmeldungen. Kommende bleiben.', parts: ['umz'], before: 'today' },

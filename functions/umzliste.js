@@ -5,9 +5,12 @@
                 bei jedem Umzug dieselbe Kennung hat. k '' = Anreise offen (umzSelf mit open: true). Wer schon selbst gewählt hat, wird nie geändert.
      op fam:    { eid, who: uid | 'kid:Name', k: 'bus' | 'self' | 'out' | 'offer' | 'unoffer' } für jedes Mitglied: Kinder ohne Konto (famkids, uid = k_<Kennung>, par = Elternteil)
                 und Familienmitglieder, für die man bezahlt (fam mit st ok). Was jemand selbst gewählt hat, ändert die Familie nie.
+     op wait / unwait: { eid, who: 'me' | uid | 'kid:Name' } Warteliste (warteliste.js): anstellen (ist doch ein Platz frei, gibt es ihn sofort) und austragen.
+                Austragen dürfen auch Umzug-Admins (who = uid aus der Liste). Antwort wait: { pos } oder { bus: true }.
      op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto. */
 const { onRequest } = require('firebase-functions/v2/https');
 const crypto = require('crypto');
+const { untilOf } = require('./warteliste');
 const norm = n => String(n || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
 const guestId = n => 'g_' + crypto.createHash('sha256').update(norm(n)).digest('hex').slice(0, 16);
 const guestName = n => { n = String(n || '').replace(/\s+/g, ' ').trim(); return /^[\p{L}][\p{L}\p{M}'’. -]{1,58}$/u.test(n) && norm(n) ? n : ''; };
@@ -44,11 +47,11 @@ async function fam(db, me, eid, who, k) {
   const col = c => db.collection(c), kid = who.startsWith('kid:') ? who.slice(4).trim() : '', uid = kid ? kidId(me, kid) : who; if (!kid && (!/^[\w-]{1,128}$/.test(uid) || uid === me)) throw bad('Ungültige Person');
   return db.runTransaction(async tx => {
     const id = eid + '_' + uid, q = c => tx.get(col(c).where('eid', '==', eid)), one = (c, i) => tx.get(col(c).doc(i));
-    const [ev, seats, self, no, rel, u, my, gu] = await Promise.all([one('umzuege', eid), q('umzSeat'), one('umzSelf', id), one('umzNo', id), kid ? one('famkids', me) : one('fam', uid), kid ? null : one('users', uid), one('users', me), kid ? q('umzSelf') : null]);
+    const [ev, seats, self, no, rel, u, my, gu, wl] = await Promise.all([one('umzuege', eid), q('umzSeat'), one('umzSelf', id), one('umzNo', id), kid ? one('famkids', me) : one('fam', uid), kid ? null : one('users', uid), one('users', me), kid ? q('umzSelf') : null, one('umzWait', eid)]);
     if (!ev.exists) throw bad('Den Termin gibt es nicht mehr', 404);
     const e = ev.data(), S = seats.docs.map(d => Object.assign({ ref: d.ref }, d.data())), t = Date.now(), pn = (my.data() || {}).name || ''; let st = S.find(s => s.uid === uid), se = self.exists ? self.data() : null;
     if (e.date < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })) throw bad('Der Termin ist vorbei');
-    const mine = x => kid || (x.by === me && !x.prev); if ((st && !mine(st)) || (se && !mine(se) && !se.open)) throw bad('Hat sich schon selbst angemeldet');
+    const mine = x => kid || (x.by === me && (!x.prev || x.wl === x.t)); if ((st && !mine(st)) || (se && !mine(se) && !se.open)) throw bad('Hat sich schon selbst angemeldet');
     if (k === 'offer' || k === 'unoffer') { if (!kid || !st) throw bad('Kein Busplatz'); tx.update(st.ref, { offer: k === 'offer', offT: k === 'offer' ? t : null }); return { ok: 1 }; }
     if (e.closed) throw bad('Die Anmeldung ist geschlossen');
     const busRef = col('umzBus').doc(id), selfRef = col('umzSelf').doc(id), drop = () => { if (st) { tx.delete(st.ref); tx.delete(busRef); } if (se) tx.delete(selfRef); };
@@ -61,11 +64,39 @@ async function fam(db, me, eid, who, k) {
     const base = kid ? { eid, uid, name: kid, t, by: me, par: me, pn } : { eid, uid, name: u.data().name, t, by: me };
     if (k === 'self') { if (st || !se || se.open) { if (st) { tx.delete(st.ref); tx.delete(busRef); } if (g) { tx.delete(g.ref); tx.delete(col('umzBus').doc(eid + '_' + g.uid)); } tx.set(selfRef, base); } return { ok: 1 }; }
     if (e.bus !== true) throw bad('Für diesen Termin fährt kein Bus'); if (st) return { ok: 1 };
-    let n = g ? g.n : 1; if (!g) { const taken = new Set(S.map(s => s.n)); while (taken.has(n)) n++; if (n > (e.cap || 0)) throw bad('Der Bus ist voll'); }
+    let n = g ? g.n : 1; if (!g) { if (wl.exists && (wl.data().l || []).length && t < untilOf(e.date)) throw bad('Es gibt eine Warteliste. Bitte dort eintragen'); const taken = new Set(S.map(s => s.n)); while (taken.has(n)) n++; if (n > (e.cap || 0)) throw bad('Der Bus ist voll'); }
     if (g) tx.delete(col('umzBus').doc(eid + '_' + g.uid));
     tx.set(col('umzSeat').doc(eid + '_' + n), Object.assign({ n, offer: false }, base)); tx.set(busRef, { eid, uid, n }); if (se) tx.delete(selfRef);
     return { ok: 1 };
   });
+}
+// Warteliste: prüft in der Transaktion von warteliste.js (fill), wer sich anstellen darf
+async function wait(db, W, me, eid, who) {
+  if (typeof eid !== 'string' || !/^[\w-]{1,80}$/.test(eid) || typeof who !== 'string') throw bad('Ungültige Anfrage');
+  const col = c => db.collection(c), kid = who.startsWith('kid:') ? who.slice(4).trim() : '', self = who === 'me', uid = self ? me : kid ? kidId(me, kid) : who; if (!kid && !/^[\w-]{1,128}$/.test(uid)) throw bad('Ungültige Person');
+  const [my, u] = await Promise.all([col('users').doc(me).get(), self || kid ? null : col('users').doc(uid).get()]), m = my.data() || {}, t = Date.now();
+  const plus = Object.assign({ uid, name: kid || (self ? m.name : (u.data() || {}).name) || '', t, by: me }, kid ? { par: me, pn: m.name || '' } : {}); if (!plus.name) throw bad('Ungültige Person'); let seat = false;
+  const r = await W.go(eid, { plus, inTx: async (tx, { e, S, L, until }) => {
+    const [no, rel, gu] = await Promise.all([tx.get(col('umzNo').doc(eid + '_' + uid)), self ? null : tx.get(col(kid ? 'famkids' : 'fam').doc(kid ? me : uid)), kid ? tx.get(col('umzSelf').where('eid', '==', eid)) : null]);
+    if (e.bus !== true) throw bad('Für diesen Termin fährt kein Bus'); if (S.some(s => s.uid === uid)) throw bad(self ? 'Du hast schon einen Busplatz' : 'Hat schon einen Busplatz');
+    if (t >= until) throw bad('Die Warteliste ist beendet. Schau in die Tauschbörse');
+    if (e.closed && S.length < (e.cap || 0) && !L.length) throw bad('Die Anmeldung ist geschlossen'); if (L.length >= 150) throw bad('Die Warteliste ist voll');
+    if (!self) {
+      const ok = kid ? rel.exists && (rel.data().k || []).includes(kid) && !m.minor : rel.exists && rel.data().st === 'ok' && rel.data().payer === me && there(u.data()) && !u.data().blocked;
+      if (!ok) throw bad(kid ? 'Das Kind steht nicht in deiner Familie' : 'Die Person gehört nicht zu deiner Familie', 403); if (no.exists) throw bad('Hat für diesen Termin abgesagt');
+    }
+    if (kid) { const want = [norm(kid), norm(kid) + ' ' + norm(m.name).split(' ').pop()], is = x => String(x.uid).startsWith('g_') && want.includes(norm(x.name)); if (S.some(is)) { seat = true; throw bad('Platz vorhanden'); } const d = gu.docs.find(x => is(x.data())); if (d) plus.g = d.id; }
+    return { no: no.exists ? no.ref : null };
+  } }).catch(e => { if (seat) return null; throw e; });
+  if (!r) { await fam(db, me, eid, who, 'bus'); return { bus: true }; }   // stand schon mit Busplatz auf einer eingelesenen Liste
+  if (r.gone) throw bad('Den Termin gibt es nicht mehr', 404);
+  return r.moved.some(x => x.uid === uid) ? { bus: true } : { pos: r.pos };
+}
+async function unwait(db, W, me, eid, who, adm) {
+  if (typeof eid !== 'string' || !/^[\w-]{1,80}$/.test(eid) || typeof who !== 'string') throw bad('Ungültige Anfrage');
+  const uid = who === 'me' ? me : who.startsWith('kid:') ? kidId(me, who.slice(4).trim()) : who;
+  await W.go(eid, { minus: uid, inTx: async (tx, { L }) => { const x = L.find(y => y.uid === uid); if (x && !adm && uid !== me && x.par !== me && x.by !== me) throw bad('Nur für Umzug-Admins', 403); } });
+  return { ok: 1 };
 }
 async function assign(db, g, uid) {
   if (!/^g_[0-9a-f]{16}$/.test(g || '') || typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid) || /^[gk]_/.test(uid)) throw bad('Ungültige Zuordnung');
@@ -82,7 +113,7 @@ async function assign(db, g, uid) {
     return { n };
   });
 }
-module.exports = ({ db, REGION, SUPER_UIDS }) => ({
+module.exports = ({ db, REGION, SUPER_UIDS, W }) => ({
   umzListe: onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 3 }, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
@@ -90,12 +121,15 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
       const m = /^Bearer (.+)$/.exec(req.get('Authorization') || ''), tok = m ? await require('firebase-admin/auth').getAuth().verifyIdToken(m[1]).catch(() => null) : null;
       if (!tok) return res.status(401).json({ error: 'Nicht angemeldet' });
       const b = req.body && typeof req.body === 'object' ? req.body : {};
-      if (!SUPER_UIDS.includes(tok.uid)) {
-        const [u, c] = await Promise.all([db.collection('users').doc(tok.uid).get(), b.op === 'fam' ? null : db.collection('umzcfg').doc('main').get()]), x = u.data();
+      const all = ['fam', 'wait', 'unwait'].includes(b.op); let adm = SUPER_UIDS.includes(tok.uid);
+      if (!adm) {
+        const [u, c] = await Promise.all([db.collection('users').doc(tok.uid).get(), all && b.op !== 'unwait' ? null : db.collection('umzcfg').doc('main').get()]), x = u.data();
         if (!there(x) || x.blocked || x.umz !== true) return res.status(403).json({ error: 'Kein Zugang zu WexUmzug' });
-        if (b.op !== 'fam' && !((c.data() || {}).admins || []).includes(tok.uid)) return res.status(403).json({ error: 'Nur für Umzug-Admins' });
+        adm = !!c && ((c.data() || {}).admins || []).includes(tok.uid); if (!all && !adm) return res.status(403).json({ error: 'Nur für Umzug-Admins' });
       }
-      if (b.op === 'fam') return res.json(await fam(db, tok.uid, b.eid, b.who, b.k));
+      if (b.op === 'fam') { const r = await fam(db, tok.uid, b.eid, b.who, b.k); if (b.k === 'out' && !(await db.collection('umzWait').doc(b.eid).get().then(x => !x.exists))) await unwait(db, W, tok.uid, b.eid, b.who, false).catch(e => { if (!e.http) throw e; }); return res.json(r); }
+      if (b.op === 'wait') return res.json(await wait(db, W, tok.uid, b.eid, b.who));
+      if (b.op === 'unwait') return res.json(await unwait(db, W, tok.uid, b.eid, b.who, adm));
       if (b.op === 'names') { const o = {}; (await db.collection('users').select('name', 'pending', 'deleted').get()).docs.forEach(d => { if (there(d.data())) o[d.id] = d.data().name; }); return res.json({ names: o }); }
       if (b.op === 'add') return res.json(await add(db, tok.uid, b.eid, b.list));
       if (b.op === 'assign') return res.json(await assign(db, b.g, b.uid));
@@ -103,4 +137,4 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('umzListe', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   })
 });
-module.exports._test = { add, assign, fam, guestId, kidId, norm };
+module.exports._test = { add, assign, fam, wait, unwait, guestId, kidId, norm };

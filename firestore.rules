@@ -1149,8 +1149,11 @@ service cloud.firestore {
     }
     // Anmeldung offen: Termin existiert und ist nicht geschlossen
     function umzOpen(eid) { return umzEv(eid).get('closed', false) != true; }
+    // Warteliste: solange jemand wartet (bis zum Vortag 18 Uhr = until), vergibt nur der Server Plätze (functions/warteliste.js)
+    function umzWaitP(eid) { return /databases/$(database)/documents/umzWait/$(eid); }
+    function umzFree(eid) { return !exists(umzWaitP(eid)) || get(umzWaitP(eid)).data.until <= request.time.toMillis(); }
     function umzSeatOk(d, id) {
-      return d.keys().hasOnly(['eid', 'n', 'uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT', 'by', 'par', 'pn'])
+      return d.keys().hasOnly(['eid', 'n', 'uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT', 'by', 'par', 'pn', 'wl', 'prevPar'])
         && d.eid is string && d.n is int && id == d.eid + '_' + string(d.n)
         && d.n >= 1 && d.n <= umzEv(d.eid).cap && umzEv(d.eid).bus == true
         && d.offer is bool && d.t is number;
@@ -1187,10 +1190,11 @@ service cloud.firestore {
       allow read: if isSuper() || umzActive();
       // Platz nehmen: eigener Platz, Nummer innerhalb der Buskapazität, im selben Schreibvorgang den eigenen Merker umzBus anlegen
       allow create: if umzActive() && umzSeatOk(request.resource.data, id)
-        && umzOpen(request.resource.data.eid)
+        && umzOpen(request.resource.data.eid) && umzFree(request.resource.data.eid)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name == profile().get('name', '')
         && request.resource.data.offer == false
+        && !('wl' in request.resource.data) && !('prevPar' in request.resource.data)
         && !('prev' in request.resource.data) && !('by' in request.resource.data) && !('par' in request.resource.data) && !('pn' in request.resource.data)
         && !exists(umzBusP(request.resource.data.eid, request.auth.uid))
         && getAfter(umzBusP(request.resource.data.eid, request.auth.uid)).data.n == request.resource.data.n
@@ -1201,7 +1205,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'offT'])
             && request.resource.data.offer is bool)
         // freigegebenen Platz übernehmen (auch bei geschlossener Anmeldung): der bisherige Inhaber ist damit abgemeldet (sein Merker wird im selben Schreibvorgang gelöscht)
-        || (umzActive() && resource.data.offer == true && resource.data.uid != request.auth.uid
+        || (umzActive() && resource.data.offer == true && resource.data.uid != request.auth.uid && umzFree(resource.data.eid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'name', 't', 'offer', 'offT', 'prev', 'prevName', 'prevT'])
             && umzSeatOk(request.resource.data, id)
             && request.resource.data.uid == request.auth.uid
@@ -1217,6 +1221,11 @@ service cloud.firestore {
       // Geschlossen: Platz (und Kosten) bleiben beim Inhaber, bis ihn jemand über die Tauschbörse übernimmt.
       allow delete: if umzAdmin()
         || (umzActive() && resource.data.uid == request.auth.uid && umzOpen(resource.data.eid) && !existsAfter(umzBusP(resource.data.eid, request.auth.uid)));
+    }
+    // umzWait/{eid}: Warteliste je Umzug, nur der Server schreibt (umzListe, umzWartePlatz, umzWarteTermin)
+    match /umzWait/{id} {
+      allow read: if isSuper() || umzActive();
+      allow write: if false;
     }
     match /umzBus/{id} {
       allow read: if isSuper() || umzActive();

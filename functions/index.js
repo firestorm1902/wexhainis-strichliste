@@ -50,7 +50,10 @@ Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkL
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // WexUmzug: Teilnehmerliste einlesen (umzListe), eigene Datei
-Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS }));
+// Warteliste für den Bus (warteliste.js): rückt automatisch nach und verschickt die Nachrichten dazu
+const umzW = require('./warteliste')({ db, REGION, SUPER_UIDS, names, pushTo: (...a) => pushTo(...a) });
+Object.assign(exports, umzW.ex);
+Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS, W: umzW }));
 // Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
 Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
@@ -197,7 +200,7 @@ async function pushTo(uids, p) {
   if (list.length <= 5) { const nm = await Promise.all(list.map(async u => { try { const d = await db.collection('users').doc(u).get(); return (d.exists && d.data().name) || u.slice(0, 6); } catch (e) { return u.slice(0, 6); } }));
     st.empf = list.map((u, i) => nm[i] + ': ' + tokens.filter(t => owner[t] === u).length + ' Gerät(e)' + (held.filter(h => h.uid === u).length ? ', ' + held.filter(h => h.uid === u).length + ' zurückgehalten' : '')); }
   if (!tokens.length) { await plogWrite('sl', p, list, snaps, owner, tokens, held, []); return st; }
-  const data = Object.assign({ a: 'sl', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
+  const data = Object.assign({ a: p.a || 'sl', title: String(p.title), body: String(p.body || ''), go: String(p.go || ''), tag: String(p.tag || 'bell') }, p.rid ? { rid: String(p.rid), ts: String(p.ts || Date.now()) } : {});
   const exp = [], lostSuper = [], agg = {}, again = [], labOf = (u, t) => { const sn = snaps.find(x => x.id === u), dv = sn && sn.exists ? (sn.data().devs || {})[dKey(t)] : null; return (dv && dv.n) || 'unbekanntes Gerät'; };
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);

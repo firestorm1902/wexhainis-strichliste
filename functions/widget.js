@@ -5,7 +5,7 @@
      a=stunden  eigene Pflichtstunden im Jahr und kommende Einsätze mit der eigenen Schicht
      a=admin    Anzahl offener Aufgaben des Super-Admins (nur Zahlen, keine Namen)
      a=chat     ungelesene Chats und Nachrichten je Art (nur Zahlen, keine Namen, keine Texte)
-   Der Schlüssel steht in slWidget/{uid} (WexGetränke → Mein Konto → Widget-Link; erneuern macht den alten ungültig, löschen schaltet ab).
+   Der Schlüssel steht in slWidget/{uid} (WexSuperAdmin → Einstellungen → Widget-Link; erneuern macht den alten ungültig, löschen schaltet ab).
    Nur für den Super-Admin. Namen, Nachrichten oder Zahlungen anderer werden nie ausgeliefert. */
 const { onRequest } = require('firebase-functions/v2/https');
 const { Timestamp } = require('firebase-admin/firestore');

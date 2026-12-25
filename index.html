@@ -4773,7 +4773,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.175.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7493,8 +7493,6 @@ $('extra').addEventListener('click', e => {
   if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kNick') return wexNick();
   if (a === 'kMnr') mnrDialog(false);
-  if (a === 'kWidget') { kontoSub = 'widget'; wdg = null; renderExtra(); window.scrollTo(0, 0); wdgLoad(); }
-  if (/^wdg/.test(a)) wdgAct(a);
   if (a === 'kFam') { kontoSub = 'fam'; renderExtra(); loadMine(); window.scrollTo(0, 0); }
   if (/^fam/.test(a)) famAct(a, b.dataset.id, b.closest('.famr') || b);
   if (a === 'kaFamDel') kaFamDel(b.dataset.u);
@@ -8173,8 +8171,7 @@ const KI = {
   egg: "<path d='M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 01-13 0C5.5 9 8 3 12 3z'/>",
   fam: "<circle cx='9' cy='7' r='3'/><path d='M3 20c0-4 2.5-6 6-6s6 2 6 6'/><circle cx='17.5' cy='11' r='2.2'/><path d='M17 15.6c2.6 0 4 1.6 4 4.4'/>",
   help: "<circle cx='12' cy='12' r='9'/><path d='M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17h.01'/>",
-  back: "<path d='M15 5l-7 7 7 7'/>",
-  widget: "<rect x='4' y='4' width='16' height='16' rx='4'/><path d='M8 9v6M11 9v6M14 9v6M7 14l9-4'/>"
+  back: "<path d='M15 5l-7 7 7 7'/>"
 };
 const kIc = k => '<span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[k] + '</svg></span>';
 const kRow = (a, ic, t, d, tag) => '<button type="button" class="kr go" data-xa="' + a + '">' + kIc(ic) + '<span class="kt"><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span>' + (tag || '') + '</button>';
@@ -8223,12 +8220,12 @@ function kontoHub() {
   const grp = typeof gname === 'function' ? gname(myGroup()) : '';
   if (wexOneAcct()) return bcKontoHTML() + wexAcctCard() +   // in WexApps: nur, was zur Strichliste gehört
     '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Strichliste', st)) + '</div>' +
-    '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') + kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
+    '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
     kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + pubH(uid, nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
     '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + (wexNkOn() ? kRow('kNick', 'user', 'Spitzname', esc(wexNk(uid)) || 'noch keiner') : '') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
-    '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + (S.isSuper && !window.__DEMO ? kRow('kWidget', 'widget', 'Widget-Link', 'Nur Super-Admin: Wex-Widgets auf dem Homescreen') : '') + '</div>' +
+    '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + '</div>' +
     '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
 function kontoLook() {
@@ -8247,42 +8244,11 @@ function kontoLook() {
     kSw('data-vm="a11y"', 'Barrierefreie Ansicht', 'Größere Schrift und Knöpfe, stärkere Kontraste, keine Animationen.', vmOn('a11y')) + '</div>' + egg + wt +
     '<div style="font-size:.78rem;color:var(--mu)">Diese Einstellungen gelten nur für dieses Handy.</div>';
 }
-/* ---------- Widget-Link (nur Super-Admin): slWidget/{uid} = { tok, t }, gelesen von der Server-Funktion strichlisteWidget ---------- */
-const WDG_URL = 'https://europe-west3-wexhainis-getraenkestrichliste.cloudfunctions.net/strichlisteWidget?t=';
-let wdg = null; // { tok } nach dem Laden, tok leer = abgeschaltet; { err: true } = nicht geladen
-async function wdgLoad() {
-  try { const x = await F.getDoc(dref('slWidget', S.user.uid)); wdg = { tok: x.exists() ? x.data().tok || '' : '' }; } catch (e) { console.warn('slWidget', e); wdg = { err: true }; }
-  if (kontoSub === 'widget') renderExtra();
-}
-async function wdgCopy() { try { await navigator.clipboard.writeText(WDG_URL + wdg.tok); toast('Link kopiert'); } catch (e) { prompt('Link kopieren:', WDG_URL + wdg.tok); } }
-async function wdgAct(a) {
-  if (!S.isSuper || !wdg) return;
-  if (a === 'wdgRetry') { wdg = null; renderExtra(); return wdgLoad(); }
-  if (a === 'wdgCopy') return wdg.tok ? wdgCopy() : undefined;
-  if (a === 'wdgOff' && !(await ask('Widget-Link abschalten? Alle Wex-Widgets bekommen dann keine Daten mehr.', { title: 'Widget-Link', ok: 'Abschalten', danger: true }))) return;
-  if (a === 'wdgNew' && wdg.tok && !(await ask('Neuen Link erstellen? Der alte gilt dann nicht mehr und muss in jedem Wex-Widget ersetzt werden.', { title: 'Widget-Link', ok: 'Erneuern' }))) return;
-  if (a !== 'wdgOff' && a !== 'wdgNew') return;
-  const tok = a === 'wdgOff' ? '' : Array.from(crypto.getRandomValues(new Uint8Array(20))).map(b => b.toString(16).padStart(2, '0')).join('');
-  try {
-    if (tok) await F.setDoc(dref('slWidget', S.user.uid), { tok, t: Date.now() }); else await F.deleteDoc(dref('slWidget', S.user.uid));
-    wdg = { tok }; toast(tok ? 'Link erstellt' : 'Widget-Link abgeschaltet');
-  } catch (err) { console.error('slWidget', err); toast(err && err.code === 'permission-denied' ? 'Keine Berechtigung' : 'Fehler: Dafür wird Internet benötigt'); }
-  renderExtra();
-}
-function kontoWidget() {
-  const box = h => kBack('Widget-Link') + '<div class="kg" style="padding:12px 14px">' + h + '</div>';
-  if (!wdg) return box('<div class="empty">Wird geladen …</div>');
-  if (wdg.err) return box('<p style="margin:0 0 10px">Der Link konnte nicht geladen werden.</p><button type="button" class="b" data-xa="wdgRetry">Noch einmal</button>');
-  return box('<p style="margin:0 0 10px">' + (wdg.tok ? 'Dein Link ist aktiv. Kopiere ihn und füge ihn in jedem Wex-Widget ein.' : 'Noch kein Link. Ein Link reicht für alle Wex-Widgets: Getränke, Umzüge, Stunden, Verwaltung und Chat.') + '</p>' +
-    '<div class="row">' + (wdg.tok ? '<button type="button" class="b pri" data-xa="wdgCopy">Link kopieren</button><button type="button" class="b" data-xa="wdgNew">Erneuern</button><button type="button" class="b dng" data-xa="wdgOff">Abschalten</button>' : '<button type="button" class="b pri" data-xa="wdgNew">Link erstellen</button>') + '</div>' +
-    '<div style="font-size:.78rem;color:var(--mu);margin-top:8px">Wer den Link kennt, sieht ohne Anmeldung deine Getränke und den offenen Betrag, deine Umzüge und Stunden, die Anzahl offener Aufgaben und ungelesener Nachrichten. Gib ihn nicht weiter. Buchen oder ändern kann man damit nichts.</div>');
-}
 function renderKonto() {
   if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
   if (kontoSub === 'fam') return kontoFam();
   if (kontoSub === 'look') return kontoLook();
-  if (kontoSub === 'widget' && S.isSuper) return kontoWidget();
   if (kontoSub === 'pw') return kBack('Passwort ändern') + '<div class="kg" style="padding:12px 14px"><div class="grid2"><label class="f full">Aktuelles Passwort<input id="pwOld2" type="password" autocomplete="current-password"></label><label class="f">Neues Passwort<input id="pwNew2a" type="password" autocomplete="new-password"></label><label class="f">Wiederholen<input id="pwNew2b" type="password" autocomplete="new-password"></label></div><div class="row"><button type="button" class="b pri" data-xa="kPwSave">Passwort speichern</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Mindestens 6 Zeichen.</div></div>';
   if (kontoSub === 'costs') return kBack('Kosten und Buchungen') + renderKontoCosts();
   return kontoHub();
@@ -16242,6 +16208,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.0', d: '2026-12-25', i: [['s', 'Widget-Link ist umgezogen: WexSuperAdmin → Mehr → Einstellungen. Vorhandene Links gelten weiter.']] },
   { v: '2.175.0', d: '2026-12-25', i: [['a', 'Jede Zahlungsaufforderung hat jetzt eine eigene Nummer im Verwendungszweck (Z-2026-0001). Die Kasse gibt sie in die Suche ein und findet sofort die Person.'], ['a', 'Überweisen: IBAN, Betrag und Verwendungszweck lassen sich einzeln kopieren. Dazu gibt es einen QR-Code für die Banking-App, den du auch als Bild teilen kannst. Alles steht auch unter „Konto“.']] },
   { v: '2.174.0', d: '2026-12-25', i: [['m', 'Die Lade-Wespen sind beim ersten Laden jetzt immer kurz zu sehen, auch bei schnellem Netz.']] },
   { v: '2.173.0', d: '2026-12-25', i: [['a', 'Familie: Leg für jede Person ein Limit je Monat fest. Bei 80 % und beim Erreichen bekommst du eine Nachricht.'], ['a', 'Familie: Nach jedem abgeschlossenen Ausflug bekommst du den Betrag deiner Familie als Nachricht.'], ['a', 'Kinder ohne Handy: Trag sie unter „Konto“ → „Familie“ ein und buche für sie mit. Alkohol ist dabei gesperrt.'], ['a', 'Wer mitbezahlt wird, kann seine einzelnen Getränke freigeben. Ohne Freigabe sieht der Zahler weiter nur Beträge.'], ['m', 'Mitgliederliste: Alle freigeschalteten Mitglieder stehen darin, selbst ausblenden geht nicht mehr.']] },

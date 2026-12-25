@@ -3,7 +3,7 @@
    nur noch über WexApps: Die Handys tragen ihre Kennung in appsPushTokens/{Nutzer-ID} ein (tokens, t, devs, off).
    Solange dort noch kein Gerät angemeldet ist, geht alles wie bisher über die einzelnen Apps – niemand verpasst etwas.
    Jeder Versandweg (index.js, stundentracker.js, chat.js) ruft dafür hub.swap() auf und schickt in den Daten a = Kürzel der App mit
-   (sl, std, ch), damit WexApps das richtige Symbol zeigt und beim Antippen die richtige App öffnet.
+   (sl, std, um, ch), damit WexApps das richtige Symbol zeigt und beim Antippen die richtige App öffnet.
    off.ch = true: Mitglied hat Chat-Nachrichten in WexApps ausgeschaltet. */
 const { FieldValue } = require('firebase-admin/firestore');
 const COL = 'appsPushTokens';
