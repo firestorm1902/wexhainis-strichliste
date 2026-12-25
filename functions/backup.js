@@ -27,7 +27,7 @@ const APPS = {
 // Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
 const OLD = {
   sl: { n: 'Strichliste', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
-    cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege', 'fam', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
+    cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
     cfg: id => !/^(std|umz|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
   std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
     cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
@@ -36,7 +36,7 @@ const OLD = {
 // tfShare: geteilte Soundboards der eigenen App Tonfang (verschlüsselt, laufen nach 30 Tagen ab)
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
-  'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask rechnungen belege fam buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
+  'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask rechnungen belege fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
   'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo msgShots pubnames ' +
   'tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup

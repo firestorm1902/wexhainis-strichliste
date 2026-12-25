@@ -26,7 +26,7 @@ const RESET = {
       all: 'sonst stimmen die offenen Beträge nicht mehr', warn: { k: 'kasse', t: 'Ohne „Kasse“ bleiben die Zahlungen stehen und zählen als Guthaben.' } },
     { k: 'bus', t: 'Bus-Check-ins', d: 'Check-ins mit Standorten und Codes', cols: ['checkins', 'busgeo', 'busloc', 'buscode'] },
     { k: 'kasse', t: 'Kasse', d: 'Zahlungen mit Kommentaren, Anträge, Aufforderungen, Rechnungen und Belege. Danach ist wieder alles offen, die Rechnungsangaben bleiben.', cols: ['pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege'], all: 'sonst stimmen die offenen Beträge nicht mehr' },
-    { k: 'fam', t: 'Familien', d: 'Wer für wen mitbezahlt, auch offene Einladungen. Danach hat wieder jede Person ihren eigenen offenen Betrag.', cols: ['fam'] },
+    { k: 'fam', t: 'Familien', d: 'Wer für wen mitbezahlt, auch offene Einladungen, Limits und Kinder ohne Handy. Danach hat wieder jede Person ihren eigenen offenen Betrag.', cols: ['fam', 'famkids'] },
     { k: 'prod', t: 'Getränke', d: 'Getränke mit Preisen, Barcodes und Bestand, Packliste', cols: ['products'], cfg: ['packlist'], needs: ['stock'] },
     { k: 'stock', t: 'Lagerbestand', d: 'Bestand aller Getränke auf 0. Getränke, Preise und Mindestbestand bleiben.', fn: 'stock' },
     { k: 'stockmv', t: 'Lagerverlauf', d: 'Eingang, Entnahme, Inventur und Buchungen je Tag', cols: ['stockmv'], old: { stockmv: 't' } },

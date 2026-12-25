@@ -235,13 +235,12 @@ service cloud.firestore {
         || (adminCan('people') && resource.data.get('pending', false) == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'deleted', 'blocked']))
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'dsapps', 'delreq', 'eggoff', 'mnr', 'nl', 'nick'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'dsgvo', 'dsapps', 'delreq', 'eggoff', 'mnr', 'nick'])
             // nick = Spitzname: nur wenn der Super-Admin die Funktion eingeschaltet hat (config/names.nick); entfernen geht immer
             && (!('nick' in request.resource.data.diff(resource.data).affectedKeys()) || !('nick' in request.resource.data)
                 || (request.resource.data.nick is string && request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 40
                   && get(/databases/$(database)/documents/config/names).data.get('nick', false) == true))
-            // nl = nicht in der Mitgliederliste zeigen (WexBase wexPeople)
-            && (!('nl' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.nl is bool)
+            // nl (nicht in der Mitgliederliste zeigen) setzt nur der Super-Admin
             // Datenschutzhinweis je App bestätigt: dsapps.{App-Kürzel} = Zeitpunkt (WexBase wexPriv)
             && (!('dsapps' in request.resource.data.diff(resource.data).affectedKeys())
                 || (request.resource.data.dsapps is map && request.resource.data.dsapps.size() <= 12))
@@ -791,11 +790,26 @@ service cloud.firestore {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && (id == request.auth.uid || resource.data.payer == request.auth.uid));
       allow create: if slActive() && famInvOk(request.resource.data, id);
       allow update: if slActive() && ((resource.data.st in ['no', 'out'] && famInvOk(request.resource.data, id))
+        // lim = Limit je Monat in Euro (setzt der Zahler), show = der Zahler darf die einzelnen Getränke sehen (setzt nur das Mitglied)
+        || (resource.data.payer == request.auth.uid && resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lim'])
+          && (!('lim' in request.resource.data) || (request.resource.data.lim is number && request.resource.data.lim >= 1 && request.resource.data.lim <= 1000)))
+        || (id == request.auth.uid && resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['show']) && request.resource.data.show is bool)
         || (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'at']) && request.resource.data.at is number
           && ((resource.data.st == 'open' && request.resource.data.st == 'no')
             || (resource.data.st == 'ok' && request.resource.data.st == 'out')
             || (resource.data.st == 'open' && request.resource.data.st == 'ok' && !famIn(resource.data.payer) && famUser(resource.data.payer)))));
       allow delete: if isSuper() || isCash() || (signedIn() && resource.data.payer == request.auth.uid);
+    }
+
+    // Kinder ohne Handy (famkids/{Mitglied} = { k: [Namen], t }): Das Mitglied bucht für sie auf sein eigenes Konto (scans mit kid = Name), nie Alkohol.
+    function kidsPath() { return /databases/$(database)/documents/famkids/$(request.auth.uid); }
+    function kidOk(d) { return !('kid' in d) || (d.kid is string && exists(kidsPath()) && d.kid in get(kidsPath()).data.k && !productIsAlc(d.p)); }
+    match /famkids/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isSuper() || (slActive() && request.auth.uid == uid && profile().get('minor', false) != true
+        && request.resource.data.keys().hasOnly(['k', 't']) && request.resource.data.t is number
+        && request.resource.data.k is list && request.resource.data.k.size() <= 10 && request.resource.data.k.join('').size() <= 200);
+      allow delete: if isSuper() || (signedIn() && request.auth.uid == uid);
     }
 
     // Interner Kommentar der Kasse zu einer Zahlung (paynotes/{Zahlungs-ID}). Eigene Sammlung, weil das Mitglied seine Zahlung (pays) lesen darf, diesen Text aber nicht.
@@ -1079,7 +1093,7 @@ service cloud.firestore {
       allow create: if adminCan('bookings') || (
         slActive()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'day', 'p', 'src', 't', 'at', 'who'])
+        && request.resource.data.keys().hasOnly(['uid', 'day', 'p', 'src', 't', 'at', 'who', 'kid']) && kidOk(request.resource.data)
         && request.resource.data.day is string
         && request.resource.data.p is string
         && request.resource.data.t is number
