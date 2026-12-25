@@ -773,6 +773,19 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // Interner Kommentar der Kasse zu einer Zahlung (paynotes/{Zahlungs-ID}). Eigene Sammlung, weil das Mitglied seine Zahlung (pays) lesen darf, diesen Text aber nicht.
+    match /paynotes/{id} {
+      allow read: if isSuper() || isBoard() || isCash();
+      allow create, update: if (isSuper() || isCash())
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'by', 'byName', 't'])
+        && request.resource.data.uid is string && request.resource.data.uid.size() <= 128
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 40
+        && request.resource.data.t is number;
+      allow delete: if isSuper() || isCash();
+    }
+
     function payReqOk(d) {
       return d.keys().hasOnly(['uid', 'name', 'amt', 'full', 'note', 't', 'status'])
         && d.uid == request.auth.uid && d.status == 'open'

@@ -669,7 +669,7 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
 // 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
 //     im Firebase Storage unter backups/. Die letzten 30 Dateien bleiben, ältere werden gelöscht. Einspielen: Datei herunterladen
 //     und in der App unter „Backup einspielen“ wählen. Voraussetzung: Firebase Storage ist aktiviert und seine Regeln sind gesperrt (Standard: kein Zugriff).
-const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'payreq', 'payask', 'rechnungen', 'belege', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
+const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'rechnungen', 'belege', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
 const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
 async function buildBackup(by) {
   const out = { v: 4, app: 'server', exported: new Date().toISOString(), by, active: null, meta: {}, data: {}, skipped: ['Profilbilder (nicht gewählt)'] };
