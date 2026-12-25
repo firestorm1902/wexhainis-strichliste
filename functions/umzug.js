@@ -63,7 +63,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
     ]);
     const st = {};
     seats.docs.forEach(d => { const x = d.data(); st[x.eid] = x.offer ? 'Bus, Platz in der Tauschbörse' : 'mit dem Bus'; });
-    selfs.docs.forEach(d => { const x = d.data(); if (!st[x.eid]) st[x.eid] = 'fahre selber'; });
+    selfs.docs.forEach(d => { const x = d.data(); if (!st[x.eid]) st[x.eid] = x.open ? 'Anreise noch wählen' : 'fahre selber'; });
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const list = ev.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && (!mine || st[e.id])).sort((a, b) => a.date.localeCompare(b.date));
     const name = mine ? 'WexUmzüge (meine)' : 'WexUmzüge';

@@ -354,7 +354,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, hub, hooks = {}, names = { pub: asyn
     if (k === 'umz') {
       const e = await db.collection('umzuege').doc(id).get(); if (!e.exists) return null;
       const [b, s] = await Promise.all([db.collection('umzBus').where('eid', '==', id).get(), db.collection('umzSelf').where('eid', '==', id).get()]);
-      return { title: e.data().title || 'Umzug', date: e.data().date || '', uids: [...new Set(b.docs.concat(s.docs).map(d => d.data().uid))] };
+      return { title: e.data().title || 'Umzug', date: e.data().date || '', uids: [...new Set(b.docs.concat(s.docs).map(d => d.data().uid).filter(u => !String(u).startsWith('g_')))] };
     }
     return null;
   }

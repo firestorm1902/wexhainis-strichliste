@@ -49,6 +49,8 @@ const hooks = {}; // vom Stundentracker-Modul gefüllt (hooks.stdPushTo)
 Object.assign(exports, require('./stundentracker')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), hooks, hub, names })); // bkLog erst weiter unten definiert, daher als Hülle
 // WexUmzug: Kalender-Abo (umzKalender, eigene Datei)
 Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
+// WexUmzug: Teilnehmerliste einlesen (umzListe), eigene Datei
+Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS }));
 // Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
 Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
