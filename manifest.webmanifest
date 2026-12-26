@@ -2,7 +2,7 @@
   "id": "./",
   "name": "WexGetränke",
   "short_name": "WexGetränke",
-  "description": "WexGetränke – die Getränke-Strichliste der 1. Wexhainer Narrenzunft: Getränke per Barcode buchen, auch offline.",
+  "description": "WexGetränke – die Getränke-App der 1. Wexhainer Narrenzunft: Getränke per Barcode buchen, auch offline.",
   "lang": "de",
   "dir": "ltr",
   "start_url": "./",

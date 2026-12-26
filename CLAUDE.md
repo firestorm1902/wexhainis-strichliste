@@ -85,6 +85,9 @@ Die Admin-App schätzt unter Mehr → Kosten & Nutzung die Monatskosten aller Ap
 - Pflicht bei jeder neuen App und Funktion: Ändert sie die Kosten (Lese-/Schreibvorgänge, Server-Funktionen, Zeitpläne, Dateien, Downloads, bezahlte Dienste), im selben Zug die Schätzung in `wexhainis-admin/index.html` anpassen, `KO_STAND` (Datum, was) setzen und dem Nutzer die Wirkung in Euro nennen – auch wenn es 0 € sind.
 - Neue App: `KO_APPS` und `KO_DEF.apps`. Server-Funktionen: `KO_FN`, `KO_JOBS`, `KO_RUNS`, `KO_SRVR`; Abgleich mit `node tools/kosten.js` (Strichliste). Kostet etwas nur bei eingeschaltetem Schalter, den Schalter mitrechnen (Beispiel `koDmR`). Neuer bezahlter Dienst: eigene Zeile in `koCalc`, Preis nur nach Prüfung auf der Preisseite.
 
+## Name der Strichliste
+Für Mitglieder heißt sie „Getränke“ (Listen, Kacheln, Spalten) bzw. „Getränke-App“ (in Sätzen), nie „Strichliste“. Ausnahme: „Meine Strichliste“ (der eigene Zettel in der App). Repo, Adresse, Dateinamen, Funktionen und Code behalten `strichliste`.
+
 ## Link-Vorschau, 404-Seite, Suchmaschinen (gilt für alle Apps, auch neue)
 - Jede App hat im Kopf `robots` = `noindex, nofollow`, `description` und `og:…` sowie `share.jpg` (Vorschaubild, 1200 × 630, mit voller Adresse) und `404.html`. Texte dort nie mit Namen von Mitgliedern.
 - `share.jpg` und `404.html` nicht von Hand ändern: `node share.js [app …]` in `wexhainis-chat/ae/quelle/` baut sie. Neue App: Zeile in `A` ergänzen. Adressen, die zu keiner App gehören (`…github.io/wexhainis`), fängt das Repo `firestorm1902.github.io` ab: `node share.js start`. Diese Seite zeigt nur den Hinweis, bewusst ohne App-Auswahl. Dort nie einen Service Worker anlegen. Neues Bild: `?v=` bei `og:image` erhöhen.

@@ -226,7 +226,7 @@ async function pushTo(uids, p) {
   }
   await pushStatWrite('sl', agg);
   if (p.rid) { await plogWrite('sl', p, list, snaps, owner, tokens, held, exp); await rcptExpect('sl', p, exp); }
-  if (lostSuper.length && !p.noLossWarn) await lossWarn('Strichliste', lostSuper);
+  if (lostSuper.length && !p.noLossWarn) await lossWarn('Getränke', lostSuper);
   if (again.length && !p.onlyKeys) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über die Strichliste
   return st;
 }
@@ -351,10 +351,10 @@ exports.pushKontoAenderung = onDocumentUpdated({ ...opt, document: 'users/{uid}'
   }
   const bl = x => !!(x.blocked || x.slBlock);
   if (!bl(b) && bl(a)) {
-    await pushTo([uid], { title: 'Konto gesperrt', body: 'Dein Zugang zur Strichliste wurde gesperrt.', go: '', tag: 'acct:' + uid });
+    await pushTo([uid], { title: 'Konto gesperrt', body: 'Dein Zugang zur Getränke-App wurde gesperrt.', go: '', tag: 'acct:' + uid });
     await pushSuper(sup, { title: 'Konto gesperrt', body: nm, go: 'admin:user:' + uid, tag: 'acct-s:' + uid });
   } else if (bl(b) && !bl(a)) {
-    await pushTo([uid], { title: 'Konto entsperrt', body: 'Du kannst die Strichliste wieder nutzen.', go: '', tag: 'acct:' + uid });
+    await pushTo([uid], { title: 'Konto entsperrt', body: 'Du kannst die Getränke-App wieder nutzen.', go: '', tag: 'acct:' + uid });
     await pushSuper(sup, { title: 'Konto entsperrt', body: nm, go: 'admin:user:' + uid, tag: 'acct-s:' + uid });
   }
   if ((b.role || '') !== (a.role || '') && !a.pending) {
@@ -444,7 +444,7 @@ exports.pushKritischeAktion = onDocumentCreated({ ...opt, document: 'log/{id}' }
 exports.pushTestStrichliste = onDocumentCreated({ ...opt, document: 'log/{id}' }, async event => {
   const l = event.data && event.data.data(); if (!l || l.type !== 'pushtest' || !l.to || !SUPER_UIDS.includes(l.uid)) return;
   let res;
-  try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (Strichliste)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'test:' + event.params.id }); }
+  try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (Getränke)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'test:' + event.params.id }); }
   catch (e) { res = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
   // We(x) Chat nur, wenn die Person dafür freigeschaltet ist (off: nicht freigeschaltet)
   let ch = { off: true };
@@ -479,7 +479,7 @@ exports.pushRueckfrageAntwort = onDocumentUpdated({ ...opt, document: 'asks/{id}
 
 // 8. Kontakt & Feedback: neue Nachricht → Super-Admin; Antwort → die Person
 // Kontakt & Feedback aus den anderen Apps (WexBase → wexContact): info beginnt mit dem App-Namen, z. B. „WexUmzug v1.19.0“
-const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\w() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + ((/ · zu ([^·]{2,30})/.exec(String(m.info)) || [])[1] || x[1]).trim() + ')' : ''; };
+const msgApp = m => { const x = /^(WexUmzug|WexApps|We\(x\) Chat|[A-Z][\wäöüß() ]{2,24}?) v\d/.exec(String(m.info || '')); return x && !/^(Version|WexStunden)/.test(x[1]) ? ' (' + ((/ · zu ([^·]{2,30})/.exec(String(m.info)) || [])[1] || x[1]).trim() + ')' : ''; };
 // Nachrichten und Antworten aus WexStunden verschicken beide Apps; wer über WexApps alles auf einem Weg bekommt, soll sie nur einmal sehen (dann nur die von WexStunden)
 const notHub = async (uids, is) => { if (!is) return uids; const via = await hub.docs(uids); return uids.filter(u => !via[u]); };
 exports.pushNachricht = onDocumentCreated({ ...opt, document: 'msgs/{id}' }, async event => {
@@ -705,12 +705,12 @@ async function saveBackup(prefix, name, by, keep, uid) {
     await Promise.all(old.map(nm => bucket.file(nm).delete().catch(e => console.warn('backup delete', e))));
     await db.collection('config').doc('backup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
     console.log('Backup ok', prefix + name, n, 'Buchungen');
-    await bkLog('💾 Backup Strichliste erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
+    await bkLog('💾 Backup Getränke erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Buchungen · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
     await pushSuper(SUPER_UIDS, { title: '✅ WexGetränke-Backup gesichert', body: by + ' · ' + n + ' Buchungen', go: 'admin:backup', tag: 'backup-ok' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(e => console.warn('backup push', e));
   } catch (e) {
     console.error('Backup fehlgeschlagen', prefix + name, e);
-    await bkLog('⚠️ Backup Strichliste fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
+    await bkLog('⚠️ Backup Getränke fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
     await pushSuper(SUPER_UIDS, { title: '⚠️ WexGetränke-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'admin:log', tag: 'backup-fail' })
       .then(st => console.log('backup push WexGetränke', JSON.stringify(st))).catch(x => console.warn('backup push', x));
     throw e;
@@ -934,7 +934,7 @@ exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZo
     }));
   }
   if (Object.keys(up).length) await ref.update(up).catch(e => console.warn('probe log', e));
-  if (lostBy.sl.length) await lossWarn('Strichliste', lostBy.sl);
+  if (lostBy.sl.length) await lossWarn('Getränke', lostBy.sl);
   if (lostBy.std.length) await lossWarn('WexStunden', lostBy.std);
   if (lostBy.ch.length) await lossWarn('We(x) Chat', lostBy.ch);
   if (lostBy.hub.length) await lossWarn('WexApps', lostBy.hub);

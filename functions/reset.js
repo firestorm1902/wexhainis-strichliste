@@ -19,7 +19,7 @@ const FRESH = 600, WORD = 'LÖSCHEN';
 
 const RESET = {
   // Posteingang und Profilbilder gelten für alle Apps → apps
-  sl: { n: 'Strichliste', parts: [
+  sl: { n: 'Getränke', parts: [
     { k: 'stats', t: 'Statistiken & Bestenlisten', d: 'Zähler und Bestenlisten. Buchungen bis jetzt zählen danach nicht mehr mit. Setzt auch die Easter Eggs zurück.', cols: ['gstats', 'ustats', 'gboard', 'dsum'], needs: ['eggrun'] },
     { k: 'eggrun', t: 'Easter Eggs (Verläufe und Sammelalben)', d: 'Danach können alle Easter Eggs neu ausgelöst werden. Bestenlisten und Zähler bleiben.', cols: ['live', 'ueggs', 'album'] },
     { k: 'data', t: 'Buchungen und Tage', d: 'Tage, Buchungen, Buskosten, Fahrer-Markierungen, Rückgängig-Protokoll und Rückfragen', cols: ['scans', 'days', 'dused', 'drv', 'undos', 'asks', 'dsum', 'buscosts'], needs: ['bus'],
@@ -33,7 +33,7 @@ const RESET = {
     { k: 'msgs', t: 'Korrekturanträge und Nachrichten an Mitglieder', d: 'mit Lesebestätigungen', cols: ['reqs', 'bcmsg', 'bcread'], cfg: ['broadcast'], old: { reqs: 't', bcread: 'in:bcmsg:bc', bcmsg: 't' } },
     { k: 'eggs', t: 'Eigene Easter Eggs und Fasnets-Titel', d: 'Easter Eggs, Kategorien, Titel und Bestenlisten-Einstellungen zurück auf Standard', cfg: ['eggs', 'eggcats', 'titles', 'best'] },
     { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Texte, Abschnitte, Farben, Rückgängig, Funktionen, Partymodus und Spielinhalte', cfg: ['texts', 'sections', 'theme', 'undo', 'features', 'party', 'gametexts'] },
-    { k: 'log', t: 'Historie', d: 'Das Protokoll der Strichliste, auch die Einträge der Verwaltung. Danach steht dort nur noch, dass zurückgesetzt wurde.', cols: ['log'], old: { log: 't' } }
+    { k: 'log', t: 'Historie', d: 'Das Protokoll der Getränke-App, auch die Einträge der Verwaltung. Danach steht dort nur noch, dass zurückgesetzt wurde.', cols: ['log'], old: { log: 't' } }
   ], sets: [
     { t: 'Neue Saison', d: 'Buchungen, Kasse, Bestenlisten, Lagerverlauf und Nachrichten weg. Getränke, Bestand und Einstellungen bleiben.', parts: ['stats', 'data', 'kasse', 'stockmv', 'msgs'] },
     { t: 'Nur Bestenlisten', d: 'Zähler, Bestenlisten und Easter Eggs beginnen von vorn. Alle Buchungen bleiben.', parts: ['stats'] },

@@ -5,7 +5,7 @@
         { op: 'restore', file, mode } Datei einspielen: 'missing' = nur Fehlendes ergänzen, 'all' = Gesichertes auf den alten Stand
         setzen. Neueres wird nie gelöscht. Vorher wird der jetzige Stand gesichert ({präfix}-vorher-…).
         { op: 'resetInfo' | 'reset' | 'resetState' } je App zurücksetzen (reset.js).
-   Strichliste und WexStunden sichern sich selbst (index.js, stundentracker.js), ihre Dateien lassen sich hier aber auch einspielen (OLD).
+   Getränke und WexStunden sichern sich selbst (index.js, stundentracker.js), ihre Dateien lassen sich hier aber auch einspielen (OLD).
    Personen bleiben dabei immer, wie sie sind: Sie gelten für alle Apps (geht nur einzeln in der App selbst).
    Während des Einspielens sind die Auslöser der betroffenen Sammlungen still (still.js), sonst gingen alte Meldungen als Push raus.
    Neue App: in APPS eintragen. Vergisst man das, landen ihre Sammlungen automatisch in „Weitere“ (rest): Alles, was hier
@@ -26,7 +26,7 @@ const APPS = {
 };
 // Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
 const OLD = {
-  sl: { n: 'Strichliste', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
+  sl: { n: 'Getränke', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
     cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
     cfg: id => !/^(std|umz|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
   std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],

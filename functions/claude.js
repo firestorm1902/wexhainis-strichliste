@@ -50,7 +50,7 @@ function issueBody(m, c) {
   ].filter(x => x != null).join('\n');
 }
 
-const LABEL = { 'wexhainis-strichliste': 'Strichliste', 'wexhainis-stundentracker': 'Stundentracker', 'wexhainis-umzug': 'WexUmzug', 'wexhainis-chat': 'We(x) Chat', 'wexhainis-apps': 'WexApps', 'wexhainis-admin': 'Admin' };
+const LABEL = { 'wexhainis-strichliste': 'Getränke', 'wexhainis-stundentracker': 'Stundentracker', 'wexhainis-umzug': 'WexUmzug', 'wexhainis-chat': 'We(x) Chat', 'wexhainis-apps': 'WexApps', 'wexhainis-admin': 'Admin' };
 const BOT = 'claude[bot]', MAX_WAIT = 45 * 60e3, WATCH = 14 * 86400e3;
 async function gh(tok, method, path, body) {
   const r = await fetch('https://api.github.com/repos/' + OWNER + '/' + path, {

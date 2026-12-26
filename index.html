@@ -27,13 +27,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" /></noscript>
 <meta name="robots" content="noindex, nofollow" />
-<meta name="description" content="Die Getränke-Strichliste der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
+<meta name="description" content="Die Getränke-App der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="de_DE" />
 <meta property="og:title" content="WexGetränke" />
-<meta property="og:description" content="Die Getränke-Strichliste der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
+<meta property="og:description" content="Die Getränke-App der Wexhainer Narrenzunft: Getränke buchen und Kosten sehen, auch offline." />
 <meta property="og:url" content="https://firestorm1902.github.io/wexhainis-strichliste/" />
-<meta property="og:image" content="https://firestorm1902.github.io/wexhainis-strichliste/share.jpg?v=1" />
+<meta property="og:image" content="https://firestorm1902.github.io/wexhainis-strichliste/share.jpg?v=2" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -1443,7 +1443,7 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
 <body>
 <header class="top">
   <div class="top-in">
-    <h1 id="title"><span class="t1" data-tx="t1">Wexhainer</span><span class="t2" data-tx="t2">Getränke-Strichliste</span></h1>
+    <h1 id="title"><span class="t1" data-tx="t1">Wexhainer</span><span class="t2" data-tx="t2">Getränke-App</span></h1>
     <div class="top-side"><span style="display:flex;gap:6px;align-items:center"><button class="b sm back" id="helpBtn" aria-label="Hilfe und Infos">?</button><button class="b sm back" id="themeBtn" aria-label="Hell- oder Nachtmodus">Auto</button><span class="net" id="net">…</span></span><button class="b sm back" id="backBtn" hidden>Zurück zum Scannen</button></div>
   </div>
   <div class="acct-row"><button class="b sm back bell" id="bellBtn" hidden aria-haspopup="dialog" aria-label="Meldungen">🔔<em id="bellN"></em></button><button class="b sm back acct" id="acctBtn" hidden aria-expanded="false" aria-controls="acctPanel"></button></div>
@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4986,7 +4986,7 @@ async function initFirebase() {
   if (window.wexHook) wexHook(F, db);   // WexBase: Ladekreis/Haken bei Speichern & Co.
   let introTried = false;
   F.onAuthStateChanged(auth, async u => {
-    if (!window.__DEMO) if (window.wexShot && window.wexContact) { ERR_UI = ERR_UI || wexContact({ app: 'Strichliste', ver: APP_VERSION, F, db, silent: true, user: () => S.user, name: () => myName() }); setTimeout(ERR_UI.sync, 800); }   // Fehler mit Screenshot melden (WexBase)
+    if (!window.__DEMO) if (window.wexShot && window.wexContact) { ERR_UI = ERR_UI || wexContact({ app: 'Getränke', ver: APP_VERSION, F, db, silent: true, user: () => S.user, name: () => myName() }); setTimeout(ERR_UI.sync, 800); }   // Fehler mit Screenshot melden (WexBase)
     if (u && !u.isAnonymous && !introTried) { introTried = true; try { if (window.wexIntro && wexIntro.auto) wexIntro.auto({ name: () => S.me, ready: () => S.meLoaded, load: () => F.getDoc(F.doc(db, 'config', 'intro')).then(x => x.exists() ? x.data() : null), quiet: () => typeof dndOn === 'function' && dndOn() }); } catch (e) {} }   // Intro beim Öffnen der App
     if (u && u.isAnonymous) {
       // Gast: kein Mitglied – nur für die eingeladene Runde angemeldet
@@ -5383,7 +5383,7 @@ async function camHelp(e) {
     title = 'Kamera geht hier nicht';
     why = v.inApp ? 'Der Link wurde in ' + (v.app || 'einer anderen App') + ' geöffnet. Deren eingebauter Browser erlaubt meist keine Kamera.' : 'Dieser Browser bietet hier keinen Kamerazugriff an.';
     steps = [v.ios ? 'Oben/unten auf <b>„…“</b> oder das Kompass-Symbol tippen → <b>„In Safari öffnen“</b>.' : 'Oben rechts auf <b>⋮</b> tippen → <b>„In Chrome öffnen“</b> bzw. <b>„Im Browser öffnen“</b>.',
-      'Oder den Link kopieren und in ' + (v.ios ? 'Safari' : 'Chrome') + ' einfügen: <button type="button" class="b sm" data-copylink>Link kopieren</button>', 'Am besten danach die Strichliste <b>als App installieren</b> – dann startet sie immer im richtigen Browser.'];
+      'Oder den Link kopieren und in ' + (v.ios ? 'Safari' : 'Chrome') + ' einfügen: <button type="button" class="b sm" data-copylink>Link kopieren</button>', 'Am besten danach die Getränke-App <b>als App installieren</b> – dann startet sie immer im richtigen Browser.'];
   } else if (/NotAllowed|Security|PermissionDenied/.test(n)) {
     title = 'Kamera nicht erlaubt';
     why = perm === 'denied' ? 'Die Kamera ist für diese Seite gesperrt – vermutlich wurde einmal „Blockieren“ getippt. Das Handy fragt deshalb nicht mehr nach.' : 'Der Zugriff auf die Kamera wurde abgelehnt.';
@@ -5391,7 +5391,7 @@ async function camHelp(e) {
   } else if (/NotReadable|TrackStart|Abort/.test(n)) {
     title = 'Kamera ist gerade belegt';
     why = 'Eine andere App nutzt die Kamera – oft ein laufendes Telefonat, ein Videoanruf oder die Kamera-App.';
-    steps = ['Telefonat/Videoanruf beenden bzw. andere Apps mit Kamera schließen.', v.pwa ? 'Die Strichliste ganz schließen und neu öffnen.' : 'Die Seite neu laden.', 'Hilft das nicht: Handy einmal neu starten.'];
+    steps = ['Telefonat/Videoanruf beenden bzw. andere Apps mit Kamera schließen.', v.pwa ? 'Die Getränke-App ganz schließen und neu öffnen.' : 'Die Seite neu laden.', 'Hilft das nicht: Handy einmal neu starten.'];
   } else if (/NotFound|DevicesNotFound|Overconstrained/.test(n)) {
     title = 'Keine Kamera gefunden';
     why = v.desktop ? 'An diesem Computer ist keine Kamera angeschlossen oder freigegeben.' : 'Das Gerät meldet keine passende Kamera.';
@@ -5572,7 +5572,7 @@ $('aForgot').addEventListener('click', async () => {
   catch (err) { toast(err.code === 'auth/invalid-email' ? 'Die E-Mail-Adresse ist ungültig.' : 'Falls es ein Konto gibt, kommt gleich eine E-Mail zum Zurücksetzen.'); }
 });
 /* ---------- Texte der Startseite: der Super-Admin ändert sie direkt auf der Seite (config/texts) ---------- */
-const TX_DEF = { t1: 'Wexhainer', t2: 'Getränke-Strichliste', scan: '📷 Getränk scannen', scanStop: 'Scannen beenden', scanPhT: 'Getränk scannen', scanPh: 'Kamera starten und den Barcode waagerecht in die Mitte halten.',
+const TX_DEF = { t1: 'Wexhainer', t2: 'Getränke-App', scan: '📷 Getränk scannen', scanStop: 'Scannen beenden', scanPhT: 'Getränk scannen', scanPh: 'Kamera starten und den Barcode waagerecht in die Mitte halten.',
   drv: 'Ich fahre heute', drvOn: 'Fahrer ✓', listHead: 'Deine Getränke heute', reqQ: 'Etwas vergessen oder falsch gebucht?', reqBtn: 'Korrektur beantragen',
   tabBest: 'Bestenliste', tabAlbum: 'Sammelalbum', tabKonto: 'Mein Konto', tabKasse: 'Kasse', tabWrap: 'Rückblick', eggsHead: 'Easter Eggs heute' };
 const TX_DYN = ['drv', 'drvOn', 'listHead', 'reqQ', 'reqBtn']; // setzt der jeweilige Render-Code selbst
@@ -6390,7 +6390,7 @@ function jingle(anim) {
 // Popups müssen aktiv geschlossen werden
 $('eggClose').addEventListener('click', e => { e.stopPropagation(); nextEgg(); });
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
-const eggText = e => (e.kind === 'album' ? '🏅 Neues Abzeichen im Sammelalbum: ' : '🐝 ') + e.title + (e.sub ? '\n' + e.sub : '') + (e.group && e.name ? '\n(ausgelöst von ' + e.name + ')' : '') + '\n\nWexhainis Getränke-Strichliste – Dreh durch!\n' + APP_URL;
+const eggText = e => (e.kind === 'album' ? '🏅 Neues Abzeichen im Sammelalbum: ' : '🐝 ') + e.title + (e.sub ? '\n' + e.sub : '') + (e.group && e.name ? '\n(ausgelöst von ' + e.name + ')' : '') + '\n\nWexhainis Getränke-App – Dreh durch!\n' + APP_URL;
 $('eggShare').addEventListener('click', async e => {
   e.stopPropagation(); if (!curEgg) return;
   const ev = curEgg, text = eggText(ev);
@@ -7419,9 +7419,9 @@ addEventListener('storage', e => {
   else if (e.key === VM_KEYS.simple || e.key === VM_KEYS.a11y) { vmApply(); stickyCheck(); renderScan(); renderExtra(); }
 });
 addEventListener('wexav', e => { const d = e.detail || {}; if (!S.user || d.uid !== S.user.uid) return; setAvatarCache(d.uid, d.v); renderMe(); avatarsChanged(); });
-window.wexOutWarn = () => S.user && S.pending ? S.pending + ' Buchungen in der Strichliste sind noch nicht gesendet und gehen beim Abmelden verloren.' : '';
+window.wexOutWarn = () => S.user && S.pending ? S.pending + ' Buchungen in der Getränke-App sind noch nicht gesendet und gehen beim Abmelden verloren.' : '';
 window.wexOut = () => pushUnregister();
-const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Strichliste, WexStunden und Verwaltung.</div>';
+const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Getränke-App, WexStunden und Verwaltung.</div>';
 const SB_ICON = {
   home: "<path d='M5 5v14M9.5 5v14M14 5v14M18.5 5v14M3 16L21 8'/>",
   disc: "<path d='M8 4h8v6a4 4 0 01-8 0zM8 6H5v1a3 3 0 003 3M16 6h3v1a3 3 0 01-3 3M12 14v4M9 20h6'/>",
@@ -7429,7 +7429,7 @@ const SB_ICON = {
   konto: "<circle cx='12' cy='8' r='4'/><path d='M4 21c0-4 3.6-6 8-6s8 2 8 6'/>",
   admin: "<path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/>"
 };
-const SB_LBL = { home: 'Strichliste', disc: 'Entdecken', kasse: 'Kasse', admin: 'Admin', konto: 'Konto' };   // Profil ganz rechts
+const SB_LBL = { home: 'Getränke', disc: 'Entdecken', kasse: 'Kasse', admin: 'Admin', konto: 'Konto' };   // Profil ganz rechts
 const SB_DISC = ['best', 'album', 'wrap'];
 let sbLastDisc = '';
 function sbFire(x) { const t = $('extraTabs').querySelector('[data-x=' + x + ']'); if (t && !t.hidden) t.click(); }
@@ -7775,14 +7775,14 @@ if (window.__DEMO) import('./demo/guide.js').then(m => m.startGuide(window.__DEM
 // Hilfe für alle (ohne Easter Eggs)
 $('helpBtn').addEventListener('click', () => {
   const c = S.contact || {}, uc = undoCfg();
-  openModal('<h2>So funktioniert die Strichliste</h2>' +
-    '<p>Die <b>Wexhainis Getränke-Strichliste</b> ersetzt die Strichliste auf Papier. Wenn wir mit dem Verein unterwegs sind, buchst du jedes Getränk, das du dir nimmst, mit deinem Handy. So weiß der Verein am Ende, wer was getrunken hat, und ob alles, was mitgenommen wurde, auch gebucht ist.</p>' +
+  openModal('<h2>So funktioniert die Getränke-App</h2>' +
+    '<p>Die <b>Wexhainis Getränke-App</b> ersetzt die Strichliste auf Papier. Wenn wir mit dem Verein unterwegs sind, buchst du jedes Getränk, das du dir nimmst, mit deinem Handy. So weiß der Verein am Ende, wer was getrunken hat, und ob alles, was mitgenommen wurde, auch gebucht ist.</p>' +
     '<div class="note ok demonote" style="margin:10px 0"><b>🎓 Erst mal ausprobieren?</b> Im Übungsmodus spielst du alles an einem Beispiel durch – ohne dass etwas gespeichert wird.<div class="row" style="margin-top:8px"><button class="b sm go" data-tutor="pick">Übungsmodus starten</button></div></div>' +
     '<h3 class="sub3">1. Einmal anmelden</h3><p>Mit <b>Registrieren</b> legst du ein Konto mit deinem Vor- und Nachnamen, deiner E-Mail und einem Passwort an. Dein Name lässt sich danach nicht mehr ändern. Bevor du buchen kannst, muss ' + esc(contactName()) + ' dein Konto <b>freischalten</b>.</p>' +
     '<h3 class="sub3">2. Getränk buchen</h3><ul><li><b>Kamera starten</b> und den Barcode der Flasche in den gelben Rahmen halten – fertig.</li><li>Kein Barcode lesbar? In der Liste „Deine Getränke heute“ beim Getränk auf <b>+1</b> tippen.</li>' + (uc.on ? '<li>Vertippt? Die Meldung „… gebucht“ bleibt ' + uc.secs + ' Sekunden stehen (die Restzeit steht daneben) – dort auf <b>Rückgängig</b> tippen.</li><li>Dasselbe Getränk lässt sich erst wieder buchen, wenn diese Zeit abgelaufen ist (oder du Rückgängig getippt hast). Andere Getränke kannst du sofort buchen.</li>' : '<li>Vertippt? Über <b>„Korrektur beantragen“</b> stornieren lassen.</li><li>Dasselbe Getränk lässt sich erst nach ' + cooldownSecs() + ' Sekunden wieder buchen. Andere Getränke kannst du sofort buchen.</li>') + '</ul>' +
     '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>Mein Konto</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Mitglieder</b>: Über den Personen-Knopf oben suchst du andere Mitglieder, siehst ihr Bild und schreibst ihnen, wenn ihr beide den Chat habt. Ganz unten im Fenster kannst du dich selbst ausblenden.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
     '<h3 class="sub3">Ohne Netz?</h3><p>Kein Problem. Buchungen werden auf dem Handy gespeichert und gesendet, sobald wieder Netz da ist („offline · 3 warten“ oben). Dabei nicht abmelden.</p>' +
-    '<h3 class="sub3">Als App installieren</h3><p>' + (window.__isStandalone ? 'Du nutzt die Strichliste schon als App. 👍' : 'Am bequemsten startest du die Strichliste wie eine App vom Startbildschirm. <button class="linkbtn" id="installHelp" style="font-size:inherit">So geht’s</button>') + '</p>' +
+    '<h3 class="sub3">Als App installieren</h3><p>' + (window.__isStandalone ? 'Die Getränke-App ist auf diesem Gerät schon installiert. 👍' : 'Am bequemsten startest du die Getränke-App wie eine App vom Startbildschirm. <button class="linkbtn" id="installHelp" style="font-size:inherit">So geht’s</button>') + '</p>' +
     '<h3 class="sub3">Tipps</h3><ul><li>Passwort vergessen? Beim Anmelden „Passwort vergessen?“ tippen.</li><li>Neues Handy? Einfach mit derselben E-Mail anmelden – alles ist wieder da.</li></ul>' +
     '<p><button class="linkbtn" style="font-size:inherit" onclick="document.getElementById(\'dsLink\').click()">Datenschutzhinweis lesen</button></p>' +
     '<h3 class="sub3">Fragen, Fehler, Ideen?</h3><p>Schreib ' + esc(contactName(1) === 'den Vorstand' ? 'dem Vorstand' : contactName(1)) + ' direkt hier in der App – die Antwort kommt auch hier.</p>' +
@@ -7893,7 +7893,7 @@ function listenFam() {
     const sig = L => L.map(p => p.id + (p.storno ? 's' : '')).sort().join(), n = S.famPays && sig(S.famPays); S.famPays = s.docs.map(d => Object.assign({ id: d.id }, d.data())); if (n != null && n !== sig(S.famPays)) famLoad(true); upd();
   }, e => { console.warn('famPays', e); S.famPays = []; });
 }
-const famTell = err => { console.error('Familie', err); toast(err && err.code === 'permission-denied' ? 'Das geht bei dieser Person nicht (schon in einer Familie, eingeladen oder ohne Zugang zur Strichliste)' : 'Nicht gespeichert – dafür wird Internet benötigt'); };
+const famTell = err => { console.error('Familie', err); toast(err && err.code === 'permission-denied' ? 'Das geht bei dieser Person nicht (schon in einer Familie, eingeladen oder ohne Zugang zur Getränke-App)' : 'Nicht gespeichert – dafür wird Internet benötigt'); };
 async function famAct(a, id, el) {
   const uid = S.user.uid, me = S.famMe;
   if (a === 'famAdd') {
@@ -8230,7 +8230,7 @@ function kontoHub() {
   const c = pushChk, st = !c || c.busy ? '' : c.ok === true ? '<span class="kst ok">aktiv</span>' : c.ok === false ? '<span class="kst bad">aus</span>' : '';
   const grp = typeof gname === 'function' ? gname(myGroup()) : '';
   if (wexOneAcct()) return bcKontoHTML() + wexAcctCard() +   // in WexApps: nur, was zur Strichliste gehört
-    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Strichliste', st)) + '</div>' +
+    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Getränke-App', st)) + '</div>' +
     '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
     kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
@@ -9007,10 +9007,10 @@ async function kasseMailAll() {
   if (!withMail.length) { toast(all.length ? 'Bei niemandem ist eine E-Mail-Adresse bekannt' : 'Niemand hat etwas offen'); return; }
   const ch = await dlgShow({ title: 'Sammelmail an alle Offenen', msg: withMail.length + ' Person' + (withMail.length === 1 ? '' : 'en') + ' mit offenem Betrag bekommen die Mail (alle im BCC, niemand sieht die anderen). Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''), list: withMail.map(r => [r.name, money(r.open), (K[r.uid] || {}).email]), ok: 'Mail öffnen' });
   if (!ch) return;
-  const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke aus der Strichliste offen. Deinen persönlichen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
+  const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke offen. Deinen persönlichen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
   if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke und viele Grüße', S.me || '');
-  location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Strichliste') + '&body=' + encodeURIComponent(L.join('\n'));
+  location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Wexhainer') + '&body=' + encodeURIComponent(L.join('\n'));
   logEv('buchung', 'Sammelmail an ' + withMail.length + ' Personen vorbereitet');
 }
 // Text für die WhatsApp-Gruppe: allgemeiner Hinweis ohne Namen und ohne Einzelbeträge
@@ -9018,7 +9018,7 @@ async function kasseWaAll() {
   if (!kasseCanPay()) return;
   const all = kasseRows().filter(r => r.open > 0.004), sum = all.reduce((a, r) => a + r.open, 0);
   if (!all.length) { toast('Niemand hat etwas offen'); return; }
-  const c = S.kasseCfg || {}, L = ['🍺 Getränke-Strichliste', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
+  const c = S.kasseCfg || {}, L = ['🍺 Getränke-App', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
   if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke! 🙏');
   const t = L.join('\n');
@@ -9152,7 +9152,7 @@ const TITLE_CONDS = [
   ['none', 'keine Buchung in der Saison', ''], ['drinks', 'Getränke mindestens', ''], ['drinksmax', 'Getränke höchstens', ''],
   ['days', 'Tage dabei mindestens', ''], ['share_na', 'Anteil alkoholfrei mindestens', '%'], ['beer', 'Bier mindestens', ''],
   ['cat', 'Getränke einer Sorte mindestens', ''], ['favcat', 'Lieblingssorte ist', ''], ['topday', 'am stärksten Tag mindestens', 'Getränke'],
-  ['eggs', 'Easter Eggs gesammelt mindestens', ''], ['grouprank', 'Gruppe in der Gesamtwertung Platz höchstens', ''], ['cost', 'Strichliste mindestens', '€'],
+  ['eggs', 'Easter Eggs gesammelt mindestens', ''], ['grouprank', 'Gruppe in der Gesamtwertung Platz höchstens', ''], ['cost', 'Getränkekosten mindestens', '€'],
   ['always', 'immer (Auffang-Titel)', '']
 ];
 const TITLE_NONUM = ['none', 'always', 'favcat'];
@@ -9277,7 +9277,7 @@ function renderWrap() {
     '<div class="wstats">' + stat(W.L.length, 'Getränke') + stat(W.days, W.days === 1 ? 'Tag dabei' : 'Tage dabei') +
     stat(W.fav ? esc(pname(W.fav)).slice(0, 18) : '–', 'Lieblingsgetränk' + (W.fav ? ' (' + W.favN + '×)' : '')) + stat(Math.round(W.share * 100) + ' %', 'alkoholfrei') +
     stat(W.topDay ? W.topN : '–', 'am stärksten Tag' + (di.date ? ': ' + fmtDate(di.date).replace(/^\w+\., /, '') : '')) + stat(W.eggs, 'Easter Eggs gesammelt') +
-    (W.rank ? stat(W.rank + '.', 'Platz deiner Gruppe') : '') + stat(money(W.cost), 'Strichliste') + '</div>' +
+    (W.rank ? stat(W.rank + '.', 'Platz deiner Gruppe') : '') + stat(money(W.cost), 'Getränkekosten') + '</div>' +
     '<div class="wtitle"><small>Dein Fasnets-Titel</small><b>' + esc(W.title) + '</b>' + (W.titleWhy ? '<small style="margin-top:4px">' + esc(W.titleWhy) + '</small>' : '') + '<button class="wtall" data-xa="wTitles">Alle Titel ansehen <span aria-hidden="true">›</span></button></div></div>' +
     '<div class="row"><button class="b pri" data-xa="wShare">Als Bild teilen</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Saison ' + fmtDate(W.se.from) + ' bis Aschermittwoch ' + fmtDate(W.se.to) + '.</div>';
 }
@@ -9553,7 +9553,7 @@ function renderScan0() {
   if (S.meDoc && (S.meDoc.deleted || S.meDoc.blocked || S.meDoc.slBlock)) {
     if (cam.box === boxMain) camStop();
     $('nameSec').hidden = true; $('scanSec').hidden = true; $('listSec').hidden = true; $('last').hidden = true;
-    info.innerHTML = '<div class="note bad"><b>' + (S.meDoc.deleted ? 'Dieses Konto wurde entfernt.' : S.meDoc.slGone ? 'Dein Konto wurde aus der Strichliste entfernt.' : S.meDoc.blocked ? 'Dein Konto ist gesperrt.' : 'Dein Konto ist für die Strichliste gesperrt.') + '</b> Bitte wende dich an ' + esc(contactName(1)) + '.</div>' + contactHTML() + '<div class="row"><button class="b" data-logout="1">Abmelden</button></div>';
+    info.innerHTML = '<div class="note bad"><b>' + (S.meDoc.deleted ? 'Dieses Konto wurde entfernt.' : S.meDoc.slGone ? 'Dein Konto wurde aus der Getränke-App entfernt.' : S.meDoc.blocked ? 'Dein Konto ist gesperrt.' : 'Dein Konto ist für die Getränke-App gesperrt.') + '</b> Bitte wende dich an ' + esc(contactName(1)) + '.</div>' + contactHTML() + '<div class="row"><button class="b" data-logout="1">Abmelden</button></div>';
     return;
   }
   if (isPending()) {
@@ -9987,7 +9987,7 @@ async function busGeoCheckin() {
   busGeoBusy = false; renderBusBox();
   if (!ok && S.myBus) return;
   if (ok) { showLast('last', '<div><b>🚌 Eingecheckt: ' + esc(ok.name) + '</b><span>Schön, dass du dabei bist!</span></div><small class="last-cd"></small>', 5); buzz && buzz(80); logEv('person', 'checkt per Standort in ' + ok.name + ' ein', d.id); }
-  else showLast('last unk', '<div><b>Kein Bus-Leiter in deiner Nähe gefunden</b><span>3 Versuche, dein Standort ±' + Math.round(c.accuracy) + ' m. Ist die Strichliste beim Bus-Leiter offen und der Bildschirm an? Sonst „Code eingeben“ bzw. QR-Code scannen oder dich vom Bus-Leiter eintragen lassen.</span></div><small class="last-cd"></small>', 12);
+  else showLast('last unk', '<div><b>Kein Bus-Leiter in deiner Nähe gefunden</b><span>3 Versuche, dein Standort ±' + Math.round(c.accuracy) + ' m. Ist die Getränke-App beim Bus-Leiter offen und der Bildschirm an? Sonst „Code eingeben“ bzw. QR-Code scannen oder dich vom Bus-Leiter eintragen lassen.</span></div><small class="last-cd"></small>', 12);
 }
 // Bus-Leiter: Standort regelmäßig teilen, solange die App offen ist
 const busLead = { day: null, bus: null, watch: null, timer: null, last: null, err: '', pos: null };
@@ -10068,7 +10068,7 @@ function busSection(day) {
     (buses.length > 1 ? '<select id="busAddBus" style="margin-left:6px">' + buses.map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') + '</select>' : '') + busPickHTML('ab') + '</div>';
   return h + '</section>';
 }
-function busQrHTML() { return '<h2>🚌 Bus-Check-in</h2><div id="busQr" class="busqr"></div><div class="buscode"><small>Keine Kamera? Code eingeben:</small><b id="busCodeTxt">…</b></div><div id="busInfo" class="businfo"></div><p style="font-size:.85rem;color:var(--mu);text-align:center">Wer keinen Standort teilen kann, öffnet die Strichliste und tippt auf „QR-Code scannen“ oder „Code eingeben“. Bildschirm anlassen – der Code wechselt alle 20 Sekunden. Solange dieses Fenster zu ist, geht per QR-Code nichts.</p><div class="row" style="justify-content:center"><button class="b" data-busclose>Pause – später „QR-Code zeigen“</button></div>'; }
+function busQrHTML() { return '<h2>🚌 Bus-Check-in</h2><div id="busQr" class="busqr"></div><div class="buscode"><small>Keine Kamera? Code eingeben:</small><b id="busCodeTxt">…</b></div><div id="busInfo" class="businfo"></div><p style="font-size:.85rem;color:var(--mu);text-align:center">Wer keinen Standort teilen kann, öffnet die Getränke-App und tippt auf „QR-Code scannen“ oder „Code eingeben“. Bildschirm anlassen – der Code wechselt alle 20 Sekunden. Solange dieses Fenster zu ist, geht per QR-Code nichts.</p><div class="row" style="justify-content:center"><button class="b" data-busclose>Pause – später „QR-Code zeigen“</button></div>'; }
 function busQrInfo() { const day = S.days.find(d => d.id === busCode.day), n = (S.dayBus || []).length; if ($('busInfo')) $('busInfo').innerHTML = '<b>' + n + '</b> eingecheckt' + (day && day.bus ? ' · bis ' + fmtTime(day.bus.until) + ' Uhr' : '') + '<i id="busBar"></i>'; }
 async function busRotate(dayId, until) {
   const prev = busCode && busCode.day === dayId ? busCode.code : '';
@@ -10175,7 +10175,7 @@ async function buildBusReport() {
   const H = t => ({ v: t, s: 1 }), D = iso => ({ v: XL.date(iso), s: 5 });
   const bc = [[H('Datum'), H('Ziel'), H('Bus'), H('Name'), H('Uhrzeit'), H('Art'), H('Hat gebucht')]];
   anw.rows.forEach(r => { const booked = new Set((anw.scansByDay[r.d.id] || []).map(s => s.uid)); anw.busByDay[r.d.id].forEach(x => bc.push([D(r.d.date), r.d.place || '', x.bus ? busName(r.d, x.bus) : '', x.name || uname(x.uid), { v: XL.time(x.t), s: 6 }, howTxt(x), booked.has(x.uid) ? 'ja' : 'nein'])); });
-  const ov = [[{ v: 'Wexhainis Getränke-Strichliste – Anwesenheit (Bus-Check-in)', s: 3 }], [], ['Zeitraum', anwPer === 'all' ? 'alles' : season().label], ['Erstellt am', D(todayISO())], ['Erstellt von', S.me || ''], [],
+  const ov = [[{ v: 'Wexhainis Getränke-App – Anwesenheit (Bus-Check-in)', s: 3 }], [], ['Zeitraum', anwPer === 'all' ? 'alles' : season().label], ['Erstellt am', D(todayISO())], ['Erstellt von', S.me || ''], [],
     ['Ausfahrten mit Check-in', anw.rows.length], ['Personen eingecheckt', anw.people.filter(x => x.in.length).length], ['Check-ins gesamt', anw.rows.reduce((a, r) => a + r.n, 0)]];
   return XL.build([{ name: 'Übersicht', rows: ov, widths: [32, 22] }].concat(anwSheets(anw, H, D), [{ name: 'Alle Check-ins', rows: bc, widths: [12, 22, 12, 24, 9, 26, 12], freeze: 1, filter: 1 }]));
 }
@@ -10914,7 +10914,7 @@ function renderAdmin() {
         const me = u.uid === S.user.uid;
         const badges = (mnrN(u) ? '<span class="tag cls">Nr. ' + mnrN(u) + '</span>' : '') + (RO ? '' : me && S.isSuper ? '<span class="tag act">Super-Admin</span>' : u.role === 'admin' ? '<span class="tag act">Getränke-Admin</span>' : u.role === 'vorstand' ? '<span class="tag act">Vorstand</span>' : u.role === 'kasse' ? '<span class="tag act">Kassenwart</span>' : '') +
           (u.pending ? '<span class="tag" style="color:var(--amb)">wartet</span>' : '') + (u.minor ? '<span class="tag" style="color:var(--pet)">U18</span>' : '') + (u.grp && gname(u.grp) ? '<span class="tag cls">' + esc(gname(u.grp)) + '</span>' : '') +
-          (u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Strichliste gesperrt</span>' : '') + (u.delreq && !RO ? '<span class="tag" style="color:var(--pen)">Löschung beantragt</span>' : '') +
+          (u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Getränke-App gesperrt</span>' : '') + (u.delreq && !RO ? '<span class="tag" style="color:var(--pen)">Löschung beantragt</span>' : '') +
           (counts[u.name.toLowerCase()] > 1 ? '<span class="tag" style="color:var(--amb)">doppelt</span>' : '') + (me ? '<span class="tag cls">du</span>' : '');
         let inner = '<label class="f full">Name<input data-u="' + u.uid + '" value="' + esc(u.name) + '"></label>' +
           '<label class="f">Narrenfigur / Gruppe<select data-grp="' + u.uid + '"><option value="">keine</option>' + groupsAll().map(g => '<option value="' + esc(g.id) + '"' + (u.grp === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select></label>' +
@@ -10925,9 +10925,9 @@ function renderAdmin() {
           inner += '<label class="f">Rolle<select data-role="' + u.uid + '"><option value=""' + (!u.role ? ' selected' : '') + '>Mitglied</option><option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>Getränke-Admin</option><option value="vorstand"' + (u.role === 'vorstand' ? ' selected' : '') + '>Vorstand (nur lesen)</option><option value="kasse"' + (u.role === 'kasse' ? ' selected' : '') + '>Kassenwart (Zahlungen)</option></select></label><div></div>' +
             '<div class="full row" style="margin-top:0">' +
             (u.blocked ? '<span style="font-size:.8rem;color:var(--mu);align-self:center">In allen Apps gesperrt – nur in WexSuperAdmin änderbar</span>'
-              : u.slBlock ? '<button class="b sm" data-act="unblock" data-id="' + u.uid + '">Für Strichliste entsperren</button>' : '<button class="b sm" data-act="block" data-id="' + u.uid + '">Für Strichliste sperren</button>') +
+              : u.slBlock ? '<button class="b sm" data-act="unblock" data-id="' + u.uid + '">Für Getränke-App entsperren</button>' : '<button class="b sm" data-act="block" data-id="' + u.uid + '">Für Getränke-App sperren</button>') +
             (u.email ? '<button class="b sm" data-act="resetPw" data-id="' + u.uid + '">Passwort-Mail senden</button>' : '') +
-            '<button class="b sm dng" data-act="removeUser" data-id="' + u.uid + '">Aus Strichliste entfernen</button></div>';
+            '<button class="b sm dng" data-act="removeUser" data-id="' + u.uid + '">Aus Getränke-App entfernen</button></div>';
         }
         if (S.isSuper) inner += '<div class="full row" style="margin-top:0"><button class="b sm" data-act="dsExport" data-id="' + u.uid + '">📄 Datenauskunft (ZIP)</button><small style="color:var(--mu);align-self:center">alle gespeicherten Daten dieser Person</small></div>';
         if (AV[u.uid] && AV[u.uid].img) inner += '<div class="full row" style="margin-top:0;align-items:center">' + avatarHTML(u.uid, u.name, 64) + '<button class="b sm dng" data-act="delAv" data-id="' + u.uid + '">Profilbild entfernen</button></div>';
@@ -10935,7 +10935,7 @@ function renderAdmin() {
       }).join('') +
       (S.isSuper && gone.length ? '<details class="pc" data-k="gone"><summary><b>Entfernte Konten (' + gone.length + ')</b><small>wiederherstellen</small></summary>' +
         gone.map(u => '<div class="rw"><span></span><span>' + esc(u.name) + '<br><small>' + esc(u.email) + '</small></span>' + (u.deleted ? '<small>in WexSuperAdmin gelöscht</small>' : '<button class="b sm" data-act="restoreUser" data-id="' + u.uid + '">Wiederherstellen</button>') + '<button class="b sm" data-act="dsExport" data-id="' + u.uid + '" aria-label="Datenauskunft">📄</button>' + '</div>').join('') + '</details>' : '') +
-      (S.isSuper ? '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">„Aus Strichliste entfernen“ wirkt nur hier: Die Person kann nicht mehr buchen und verschwindet aus den Listen; der Stundentracker bleibt nutzbar. Konten löschen geht nur in WexSuperAdmin.</div>' : '') +
+      (S.isSuper ? '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">„Aus Getränke-App entfernen“ wirkt nur hier: Die Person kann nicht mehr buchen und verschwindet aus den Listen; der Stundentracker bleibt nutzbar. Konten löschen geht nur in WexSuperAdmin.</div>' : '') +
       '</section>';
   }
   if (permAny()) h = '<div class="note">🔒 Der Super-Admin hat für Getränke-Admins eingeschränkt: ' + esc(PERM_AREAS.filter(a => !adminCanA(a.k)).map(a => a.t + (permLevel('admin', a.k) === 'hide' ? ' (ausgeblendet)' : ' (nur ansehen)')).join(', ')) + '.</div>' + h;
@@ -10960,7 +10960,7 @@ function renderAdmin() {
     backupBox() +
     (S.isSuper ? '<div class="danger"><b>⚠️ Vorsicht – kann nicht rückgängig gemacht werden</b><div class="row" style="margin-top:6px"><button class="b sm" data-act="restore">Backup importieren</button>' +
       (day ? '<button class="b sm dng" data-act="resetDay">Diesen Tag zurücksetzen</button><button class="b sm dng" data-act="delDay">Diesen Tag löschen</button>' : '') +
-      '<button type="button" class="b sm" data-wexadm="reset:sl">Strichliste zurücksetzen (WexSuperAdmin)</button></div>' : '') +
+      '<button type="button" class="b sm" data-wexadm="reset:sl">Getränke-App zurücksetzen (WexSuperAdmin)</button></div>' : '') +
     (S.isSuper ? '</div>' : '') +
     '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">Angemeldet als ' + esc(S.user.email) + ' (Abmelden über „Scannen“). „Backup importieren“ liest auch ältere Backups und Daten aus der Offline-Version.</div></section>';
   const navX = el.querySelector('.admnav-in') ? el.querySelector('.admnav-in').scrollLeft : 0;
@@ -11235,7 +11235,7 @@ const RIGHTS = [
     ['Neue Anmeldungen freischalten oder ablehnen', '-', '-', 'w', 'w', '', 'people'],
     ['Name korrigieren, Gruppe, „minderjährig (U18)“', '-', '-', 'w', 'w', '', 'people'],
     ['Rollen vergeben (Getränke-Admin, Vorstand)', '-', '-', '-', 'w', ''],
-    ['Für die Strichliste sperren, entfernen, wiederherstellen; Passwort-Mail', '-', '-', '-', 'w', 'Sperre für alle Apps nur in WexSuperAdmin'],
+    ['Für die Getränke-App sperren, entfernen, wiederherstellen; Passwort-Mail', '-', '-', '-', 'w', 'Sperre für alle Apps nur in WexSuperAdmin'],
     ['Profilbild anderer entfernen', 'own', '-', 'w', 'w', 'Mitglieder: eigenes Bild setzen und löschen', 'people'],
     ['Online-Status und „zuletzt aktiv“ sehen', '-', '-', 'r', 'r', ''],
     ['Neu registriert, Löschanträge', '-', '-', '-', 'w', ''],
@@ -11316,7 +11316,7 @@ function rightsSection() {
         const va = ar && la === 'hide' && r[3] !== '-' ? '-' : ar && la === 'read' && r[3] === 'w' ? 'r' : r[3], vb = ar && lb === 'hide' && r[2] === 'r' ? '-' : r[2];
         return '<tr><td>' + esc(r[0]) + (r[5] ? '<small>' + esc(r[5]) + '</small>' : '') + (ar ? '<small class="rt-area">Bereich: ' + esc((PERM_AREAS.find(a => a.k === ar) || {}).t || ar) + '</small>' : '') + '</td>' + cell(r[1]) + cell(vb, vb !== r[2]) + cell(va, va !== r[3]) + cell(r[4]) + '</tr>'; }).join('') + '</tbody></table></div></details>';
   });
-  h += '<div style="font-size:.8rem;color:var(--mu);margin-top:8px">Gesperrte Personen (Strichliste oder alle Apps) und noch nicht freigeschaltete dürfen nichts buchen. Im TooDruck-Modus ist der Admin-Bereich für die Person nur zum Ansehen (Sperre in der App). Stundentracker-Rechte (Stunden-Admin) stehen in der Stundentracker-App.</div></section>';
+  h += '<div style="font-size:.8rem;color:var(--mu);margin-top:8px">Gesperrte Personen (Getränke oder alle Apps) und noch nicht freigeschaltete dürfen nichts buchen. Im TooDruck-Modus ist der Admin-Bereich für die Person nur zum Ansehen (Sperre in der App). Stundentracker-Rechte (Stunden-Admin) stehen in der Stundentracker-App.</div></section>';
   return h;
 }
 // Super-Admin: neu registrierte Mitglieder
@@ -11325,7 +11325,7 @@ function newRegsSection() {
   const L = Object.keys(S.users).map(uid => Object.assign({ uid }, S.users[uid])).filter(u => u.t && uid_ok(u)).sort((a, b) => b.t - a.t).slice(0, 25);
   function uid_ok(u) { return u.uid !== (S.user && S.user.uid); }
   if (!L.length) return '';
-  const st = u => goneSL(u) ? (u.pending ? '<span class="tag" style="color:var(--pen)">abgelehnt</span>' : '<span class="tag cls">entfernt</span>') : u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Strichliste gesperrt</span>' : u.pending ? '<span class="tag" style="color:var(--amb)">wartet</span>' : '<span class="tag act">aktiv</span>';
+  const st = u => goneSL(u) ? (u.pending ? '<span class="tag" style="color:var(--pen)">abgelehnt</span>' : '<span class="tag cls">entfernt</span>') : u.blocked ? '<span class="tag" style="color:var(--pen)">gesperrt</span>' : u.slBlock ? '<span class="tag" style="color:var(--pen)">Getränke-App gesperrt</span>' : u.pending ? '<span class="tag" style="color:var(--amb)">wartet</span>' : '<span class="tag act">aktiv</span>';
   const nNew = L.filter(u => u.t > seen).length;
   return '<section><h2>Neu registriert (' + nNew + ')</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Die letzten 25 Registrierungen, neueste zuerst. Seit deinem letzten „Gesehen“ neu: <b>' + nNew + '</b>.</div>' +
     L.map(u => '<div class="rw"><span style="display:flex;align-items:center">' + avatarHTML(u.uid, u.name, 30) + '</span><span>' + (u.t > seen ? '<b>' + esc(u.name || '') + '</b> <span class="tag" style="color:var(--amb)">neu</span>' : esc(u.name || '')) + '<br><small>' + esc(u.email || '') + ' · ' + new Date(u.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</small></span>' + st(u) + '</div>').join('') +
@@ -14262,10 +14262,10 @@ const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' 
 const isIOSSafari = isIOS && /Safari/.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(UA);
 const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/.test(UA);
 function installHelpHTML() {
-  if (window.__isStandalone) return '<h2>App installiert</h2><p>Du nutzt die Strichliste schon als App. 👍</p>';
-  let h = '<h2>Als App installieren</h2><p>Dann startet die Strichliste wie eine normale App vom Startbildschirm – im Vollbild, schneller und auch offline.</p>';
+  if (window.__isStandalone) return '<h2>App installiert</h2><p>Die Getränke-App ist auf diesem Gerät schon installiert. 👍</p>';
+  let h = '<h2>Als App installieren</h2><p>Dann startet die Getränke-App wie eine normale App vom Startbildschirm – im Vollbild, schneller und auch offline.</p>';
   if (isInApp) h += '<div class="note">Du bist gerade in einem App-internen Browser (z. B. aus WhatsApp). Öffne den Link zuerst im richtigen Browser: Menü <b>⋮</b> bzw. <b>…</b> → „Im Browser öffnen“' + (isIOS ? ' (Safari)' : ' (Chrome)') + '.</div>';
-  if (isIOS) h += '<ol class="steps"><li>Seite in <b>Safari</b> öffnen' + (isIOSSafari ? ' ✓' : ' (oder Chrome ab iOS 16.4)') + '.</li><li>Unten (bzw. oben rechts) auf <b>Teilen</b> tippen <span class="ico">' + SHARE_ICO + '</span>.</li><li>Nach unten scrollen: <b>„Zum Home-Bildschirm“</b>.</li><li>Oben rechts <b>„Hinzufügen“</b>.</li></ol><p style="font-size:.84rem;color:var(--mu)">Danach die Strichliste nur noch über das Wespen-Symbol starten. Anmelden musst du dich in der App einmal neu.</p>';
+  if (isIOS) h += '<ol class="steps"><li>Seite in <b>Safari</b> öffnen' + (isIOSSafari ? ' ✓' : ' (oder Chrome ab iOS 16.4)') + '.</li><li>Unten (bzw. oben rechts) auf <b>Teilen</b> tippen <span class="ico">' + SHARE_ICO + '</span>.</li><li>Nach unten scrollen: <b>„Zum Home-Bildschirm“</b>.</li><li>Oben rechts <b>„Hinzufügen“</b>.</li></ol><p style="font-size:.84rem;color:var(--mu)">Danach die Getränke-App nur noch über das Wespen-Symbol starten. Anmelden musst du dich in der App einmal neu.</p>';
   else h += (window.__installEvt ? '<div class="row"><button class="b pri" id="installGo">Jetzt installieren</button></div>' : '') +
     '<ol class="steps"><li>In <b>Chrome</b> oben rechts auf <b>⋮</b> tippen.</li><li><b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b> wählen.</li><li>Mit <b>„Installieren“</b> bestätigen.</li></ol><p style="font-size:.84rem;color:var(--mu)">Samsung Internet: Menü ☰ → „Seite hinzufügen zu“ → „Startbildschirm“.</p>';
   return h;
@@ -15095,7 +15095,7 @@ async function buildReport(from, to) {
   // Übersicht
   const sum = plist.reduce((a, x) => a + x.cost, 0), beer = all.filter(s => catOf(P(s.p)) === 'bier').length;
   const ov = [
-    [{ v: 'Wexhainis Getränke-Strichliste – Auswertung', s: 3 }],
+    [{ v: 'Wexhainis Getränke-App – Auswertung', s: 3 }],
     [],
     ['Zeitraum', D(from), D(to)],
     ['Erstellt am', D(todayISO()), new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })],
@@ -15157,10 +15157,10 @@ async function dsExport(uid) {
     const dayOf = id => { const d = S.days.find(x => x.id === id); return d ? fmtDate(d.date) + (d.place ? ' – ' + d.place : '') : id || ''; };
     const yn = v => v ? 'ja' : 'nein', ms = x => x && x.toMillis ? x.toMillis() : x;
     const U = user || u, sum = scans.reduce((a, x) => a + spr(x), 0);
-    const ov = [[{ v: 'Datenauskunft – Wexhainis Getränke-Strichliste', s: 3 }], [], ['Erstellt am', dt(Date.now())], ['Erstellt von', (S.me || '') + ' (Super-Admin)'], [],
+    const ov = [[{ v: 'Datenauskunft – Wexhainis Getränke-App', s: 3 }], [], ['Erstellt am', dt(Date.now())], ['Erstellt von', (S.me || '') + ' (Super-Admin)'], [],
       [H('Stammdaten'), H('')], ['Name', U.name || ''], ['E-Mail', U.email || ''], ['Benutzer-ID', uid], ['Registriert seit', dt(U.t)], ['Narrenfigur / Gruppe', U.grp ? (gname(U.grp) || U.grp) : 'keine'],
-      ['Rolle in der Strichliste', U.role === 'admin' ? 'Getränke-Admin' : U.role === 'vorstand' ? 'Vorstand' : U.role === 'kasse' ? 'Kassenwart' : uid === S.user.uid ? 'Super-Admin' : 'Mitglied'], ['Als minderjährig markiert', yn(U.minor)],
-      ['Freischaltung', U.pending ? 'wartet' : 'freigeschaltet'], ['Gesperrt (alle Apps)', yn(U.blocked)], ['Gesperrt (Strichliste)', yn(U.slBlock)], ['Aus der Strichliste entfernt', yn(U.slGone)],
+      ['Rolle in der Getränke-App', U.role === 'admin' ? 'Getränke-Admin' : U.role === 'vorstand' ? 'Vorstand' : U.role === 'kasse' ? 'Kassenwart' : uid === S.user.uid ? 'Super-Admin' : 'Mitglied'], ['Als minderjährig markiert', yn(U.minor)],
+      ['Freischaltung', U.pending ? 'wartet' : 'freigeschaltet'], ['Gesperrt (alle Apps)', yn(U.blocked)], ['Gesperrt (Getränke)', yn(U.slBlock)], ['Aus der Getränke-App entfernt', yn(U.slGone)],
       ['Datenschutzhinweis bestätigt', U.dsgvo ? dt(U.dsgvo) : 'nein'], ['Löschung beantragt', U.delreq ? dt(U.delreq) : 'nein'], ['Easter Eggs für sich ausgeschaltet', yn(U.eggoff)],
       ['Stundentracker freigegeben', yn(U.std)], [],
       [H('Nutzung'), H('')], ['App zuletzt geöffnet', seen ? dt(ms(seen.open)) : 'nicht erfasst'], ['Letzte Anmeldung', seen && seen.login ? dt(seen.login) : 'nicht erfasst'], ['App-Version zuletzt', seen ? seen.v || '' : ''],
@@ -15187,7 +15187,7 @@ async function dsExport(uid) {
       profilbild: avatar && avatar.img ? 'profilbild.jpg' : null };
     const files = [{ name: 'Datenauskunft.xlsx', data: xlsx }, { name: 'daten.json', data: JSON.stringify(raw, (k, v) => v && typeof v === 'object' && typeof v.toMillis === 'function' ? new Date(v.toMillis()).toISOString() : v, 2) }];
     if (avatar && avatar.img && /^data:image\/\w+;base64,/.test(avatar.img)) { const b = atob(avatar.img.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); files.push({ name: 'profilbild.jpg', data: a }); }
-    files.push({ name: 'LIESMICH.txt', data: 'Datenauskunft für ' + name + '\r\nErstellt am ' + new Date().toLocaleString('de-DE') + ' von ' + (S.me || '') + ' (Super-Admin), Wexhainis Getränke-Strichliste.\r\n\r\nDatenauskunft.xlsx – alle gespeicherten Daten, ein Blatt pro Bereich\r\ndaten.json – dieselben Daten vollständig und maschinenlesbar\r\n' + (avatar && avatar.img ? 'profilbild.jpg – das hinterlegte Profilbild\r\n' : '') + '\r\nAnmeldedaten (E-Mail, Passwort) liegen bei Firebase Authentication; das Passwort ist dort verschlüsselt gespeichert und für niemanden lesbar.\r\n' });
+    files.push({ name: 'LIESMICH.txt', data: 'Datenauskunft für ' + name + '\r\nErstellt am ' + new Date().toLocaleString('de-DE') + ' von ' + (S.me || '') + ' (Super-Admin), Wexhainis Getränke-App.\r\n\r\nDatenauskunft.xlsx – alle gespeicherten Daten, ein Blatt pro Bereich\r\ndaten.json – dieselben Daten vollständig und maschinenlesbar\r\n' + (avatar && avatar.img ? 'profilbild.jpg – das hinterlegte Profilbild\r\n' : '') + '\r\nAnmeldedaten (E-Mail, Passwort) liegen bei Firebase Authentication; das Passwort ist dort verschlüsselt gespeichert und für niemanden lesbar.\r\n' });
     const zip = new Blob([XL.zip(files)], { type: 'application/zip' });
     downloadBlob('Datenauskunft_' + name.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '_' + todayISO() + '.zip', zip);
     logEv('person', 'erstellt eine Datenauskunft für ' + name);
@@ -15505,10 +15505,10 @@ adminBody.addEventListener('click', async e => {
     const u = S.users[id]; if (!u) return;
     if (u.blocked) { toast('In allen Apps gesperrt – das geht nur in WexSuperAdmin'); return; }
     // nur für die Strichliste (slBlock) – andere Apps wie der Stundentracker bleiben unberührt
-    if (a === 'block' && !await ask('„' + u.name + '“ für die Strichliste sperren? Die Person kann dann hier nichts mehr buchen. Andere Apps (z. B. Stundentracker) bleiben nutzbar.', { ok: 'Sperren', danger: true })) return;
+    if (a === 'block' && !await ask('„' + u.name + '“ für die Getränke-App sperren? Die Person kann dann hier nichts mehr buchen. Andere Apps (z. B. Stundentracker) bleiben nutzbar.', { ok: 'Sperren', danger: true })) return;
     fire(F.updateDoc(dref('users', id), { slBlock: a === 'block' }), a === 'block' ? 'Sperren' : 'Entsperren');
-    logEv('person', (a === 'block' ? 'sperrt ' : 'entsperrt ') + u.name + ' für die Strichliste');
-    toast(a === 'block' ? u.name + ' für die Strichliste gesperrt' : u.name + ' entsperrt');
+    logEv('person', (a === 'block' ? 'sperrt ' : 'entsperrt ') + u.name + ' für die Getränke-App');
+    toast(a === 'block' ? u.name + ' für die Getränke-App gesperrt' : u.name + ' entsperrt');
   }
   else if (a === 'dsExport' && S.isSuper) dsExport(id);
   else if (a === 'resetPw') {
@@ -15518,7 +15518,7 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'removeUser') {
     const u = S.users[id]; if (!u) return;
-    if (!await ask('„' + u.name + '“ aus der Strichliste entfernen? Die Person kann hier nichts mehr buchen und verschwindet aus den Listen. Das Konto selbst und andere Apps bleiben unberührt (löschen nur in WexSuperAdmin).', { ok: 'Entfernen', danger: true })) return;
+    if (!await ask('„' + u.name + '“ aus der Getränke-App entfernen? Die Person kann hier nichts mehr buchen und verschwindet aus den Listen. Das Konto selbst und andere Apps bleiben unberührt (löschen nur in WexSuperAdmin).', { ok: 'Entfernen', danger: true })) return;
     let list = [];
     try { list = (await F.getDocs(F.query(col('scans'), F.where('uid', '==', id)))).docs; } catch (err) { toast('Buchungen konnten nicht geladen werden – Internet nötig'); return; }
     const delScans = list.length > 0 && await ask('Auch alle ' + list.length + ' Buchungen von „' + u.name + '“ löschen?', { ok: 'Buchungen löschen', cancel: 'Buchungen behalten', danger: true, note: 'Behalten ist sinnvoll, solange noch abgerechnet werden muss.' });
@@ -15679,15 +15679,15 @@ adminBody.addEventListener('click', async e => {
     b.disabled = true; b.textContent = 'Erstelle …';
     try {
       const blob = await buildReport(from, to);
-      downloadBlob('Wexhainis-Strichliste_' + from + (from === to ? '' : '_bis_' + to) + '.xlsx', blob);
+      downloadBlob('Wexhainis-Getraenke_' + from + (from === to ? '' : '_bis_' + to) + '.xlsx', blob);
       toast('Excel erstellt'); logEv('system', 'erstellt Excel-Auswertung ' + fmtDate(from) + (from === to ? '' : ' bis ' + fmtDate(to)));
     } catch (err) { console.error(err); toast(err.message || 'Excel konnte nicht erstellt werden'); }
     b.disabled = false; b.textContent = 'Excel erstellen';
   }
   else if (a === 'approve') { const u = S.users[id]; if (!u) return; fire(F.updateDoc(dref('users', id), { pending: false }), 'Freischalten'); toast(u.name + ' freigeschaltet'); logEv('person', 'schaltet ' + u.name + ' frei'); }
   else if (a === 'reject') {
-    const u = S.users[id]; if (!u || !await ask('Anmeldung von „' + u.name + '“ (' + (u.email || '') + ') für die Strichliste ablehnen? Das Konto selbst bleibt bestehen (löschen nur in WexSuperAdmin).')) return;
-    fire(F.updateDoc(dref('users', id), { slGone: true, slBlock: true }), 'Ablehnen'); toast('Anmeldung für die Strichliste abgelehnt'); logEv('person', 'lehnt die Anmeldung von ' + u.name + ' ab');
+    const u = S.users[id]; if (!u || !await ask('Anmeldung von „' + u.name + '“ (' + (u.email || '') + ') für die Getränke-App ablehnen? Das Konto selbst bleibt bestehen (löschen nur in WexSuperAdmin).')) return;
+    fire(F.updateDoc(dref('users', id), { slGone: true, slBlock: true }), 'Ablehnen'); toast('Anmeldung für die Getränke-App abgelehnt'); logEv('person', 'lehnt die Anmeldung von ' + u.name + ' ab');
   }
   else if (a === 'erTest') {
     const r = allRules().find(x => x.id === id); if (!r) return;
@@ -15941,7 +15941,7 @@ function bcSection() {
       (unread.length ? '<div style="font-size:.82rem;color:var(--mu)">Noch nicht gelesen: ' + unread.map(u => esc(uname(u))).join(', ') + '</div>' : '') +
       '<div class="row"><button class="b sm" data-act="bcPreview" data-id="' + esc(b.id) + '">Vorschau</button><button class="b sm dng" data-act="bcStop" data-id="' + esc(b.id) + '">Zurückziehen</button></div></details>';
   }).join('') + '<h3 class="sub3" style="margin-top:12px">Neue Nachricht</h3>';
-  else h += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei den Empfängern groß im Vordergrund, sobald sie die Strichliste öffnen – bis sie „Gelesen“ tippen. Du siehst, wer gelesen hat.</div>';
+  else h += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei den Empfängern groß im Vordergrund, sobald sie die Getränke-App öffnen – bis sie „Gelesen“ tippen. Du siehst, wer gelesen hat.</div>';
   const to = bcDraft.to;
   h += '<div class="grid2"><label class="f full">An<select id="bcTo"><option value="all"' + (to === 'all' ? ' selected' : '') + '>alle Mitglieder</option><option value="staff"' + (to === 'staff' ? ' selected' : '') + '>nur Admins und Vorstand</option><option value="list"' + (to === 'list' ? ' selected' : '') + '>einzelne Mitglieder …</option></select></label>' +
     (to === 'list' ? '<div class="full"><div class="bcchips">' + (bcDraft.uids.length ? bcDraft.uids.map(u => '<button type="button" class="chip" data-bcrm="' + esc(u) + '" aria-label="' + esc(uname(u)) + ' entfernen">' + avatarHTML(u, uname(u), 20) + esc(uname(u)) + ' ✕</button>').join('') : '<small style="color:var(--mu)">Noch niemand gewählt.</small>') + '</div>' +
@@ -16219,6 +16219,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.2', d: '2026-12-26', i: [['m', 'Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps. „Meine Strichliste“ heißt weiter so.']] },
   { v: '2.176.1', d: '2026-12-25', i: [['m', 'Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.'], ['m', 'Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App.'], ['s', 'Suchmaschinen wie Google werden gebeten, die App nicht anzuzeigen.'], ['m', 'Behoben: Nach einem falschen Link konnte die App ohne Netz eine Fehlerseite zeigen.']] },
   { v: '2.176.0', d: '2026-12-25', i: [['s', 'Widget-Link ist umgezogen: WexSuperAdmin → Mehr → Einstellungen. Vorhandene Links gelten weiter.']] },
   { v: '2.175.0', d: '2026-12-25', i: [['a', 'Jede Zahlungsaufforderung hat jetzt eine eigene Nummer im Verwendungszweck (Z-2026-0001). Die Kasse gibt sie in die Suche ein und findet sofort die Person.'], ['a', 'Überweisen: IBAN, Betrag und Verwendungszweck lassen sich einzeln kopieren. Dazu gibt es einen QR-Code für die Banking-App, den du auch als Bild teilen kannst. Alles steht auch unter „Konto“.']] },
