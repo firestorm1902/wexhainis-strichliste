@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11495,7 +11495,18 @@ function renderReqBox() {
   el.innerHTML = '<span data-tx="reqQ">' + esc(tx('reqQ')) + '</span><button class="b sm" data-req="new" data-tx="reqBtn">' + esc(tx('reqBtn')) + '</button>' +
     ((S.myReqs || []).length ? '<button class="linkbtn" data-req="mine">Meine Anträge' + (open ? ' (' + open + ' offen)' : '') + (fresh ? ' · ' + fresh + ' neu entschieden' : '') + '</button>' : '');
 }
+// Hinweis zum Bezahlen: nennt „Begleichung beantragen“ nur, wenn der Knopf dort auch zu sehen ist (gleiche Bedingungen wie myPrHTML)
+function rqPayTx() {
+  const B = '„Begleichung beantragen“ unter „Kosten und Buchungen“';
+  if (famPayer()) return ' ' + esc(famNm(famPayer())) + ' bezahlt für dich.';
+  const op = (S.myPayReqs || []).find(x => x.status === 'open'); if (op) return ' Deine Begleichung über ' + money(op.amt) + ' ist schon beantragt, der Kassenwart prüft sie.';
+  const o = Array.isArray(S.myPays) ? owe() : null;
+  if (o && !o.wait && o.open <= 0.004) return ' Bei dir ist gerade nichts offen.';
+  if (!prOn()) return ' Wende dich dafür an den Kassenwart.';
+  return o && !o.wait ? ' Dafür gibt es ' + B + '.' : ' Ist ein Betrag offen, gibt es dafür ' + B + '.';
+}
 async function reqForm() {
+  listenPay(); myPaysLoad();
   // bei jedem Öffnen neu laden (sonst bleibt eine leere Liste hängen, wenn es beim ersten Mal noch keinen Tag gab)
   let list = [];
   // Tage bis heute, der freigegebene Tag und alle Tage, an denen man selbst gebucht hat – unabhängig davon, ob gerade ein Tag freigegeben ist
@@ -11507,7 +11518,7 @@ async function reqForm() {
   if (!reqDays.length) { toast(navigator.onLine ? 'Noch keine Tage vorhanden' : 'Keine Verbindung – bitte mit Internet nochmal versuchen'); return; }
   const minor = isMinor(), prods = S.products.filter(p => !(minor && u18Blocked(p)));
   openModal('<h2>Korrektur beantragen</h2><p style="font-size:.88rem;color:var(--mu)">Ein Admin prüft deinen Antrag und genehmigt oder lehnt ihn ab. Du bekommst Bescheid.</p>' +
-    '<p class="note" id="rqHint" style="margin:0 0 12px;font-size:.86rem"><b>Nur für falsche oder fehlende Buchungen</b>, nicht zum Bezahlen.' + (prOn() ? ' Dafür gibt es „Begleichung beantragen“ unter „Kosten und Buchungen“.' : '') + '</p><div class="grid2">' +
+    '<p class="note" id="rqHint" style="margin:0 0 12px;font-size:.86rem"><b>Nur für falsche oder fehlende Buchungen</b>, nicht zum Bezahlen.' + rqPayTx() + '</p><div class="grid2">' +
     '<div class="mode full" id="rqType" style="display:flex"><button data-rt="add" class="on" style="flex:1">Nachbuchen</button><button data-rt="del" style="flex:1">Stornieren</button></div>' +
     '<label class="f full">Tag<select id="rqDay">' + reqDays.map(d => '<option value="' + d.id + '"' + (d.id === (S.active || (reqDays.find(x => myDays.has(x.id)) || reqDays[0]).id) ? ' selected' : '') + '>' + esc(fmtDate(d.date) + (d.place ? ' – ' + d.place : '')) + '</option>').join('') + '</select></label>' +
     '<label class="f">Getränk<select id="rqP"><option value="">Wählen …</option>' + prods.map(p => '<option value="' + p.id + '">' + esc(p.name + offTag(p)) + '</option>').join('') + '</select></label>' +
@@ -16220,6 +16231,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.4', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Der Hinweis zum Bezahlen passt sich an, z. B. wenn nichts offen ist oder deine Begleichung schon beantragt ist.']] },
   { v: '2.176.3', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Ein Hinweis erklärt, dass der Antrag nur für falsche oder fehlende Buchungen gedacht ist, nicht zum Bezahlen.']] },
   { v: '2.176.2', d: '2026-12-26', i: [['m', 'Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps. „Meine Strichliste“ heißt weiter so.']] },
   { v: '2.176.1', d: '2026-12-25', i: [['m', 'Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.'], ['m', 'Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App.'], ['s', 'Suchmaschinen wie Google werden gebeten, die App nicht anzuzeigen.'], ['m', 'Behoben: Nach einem falschen Link konnte die App ohne Netz eine Fehlerseite zeigen.']] },
