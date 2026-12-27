@@ -7,7 +7,7 @@
                 und Familienmitglieder, für die man bezahlt (fam mit st ok). Was jemand selbst gewählt hat, ändert die Familie nie.
      op wait / unwait: { eid, who: 'me' | uid | 'kid:Name' } Warteliste (warteliste.js): anstellen (ist doch ein Platz frei, gibt es ihn sofort) und austragen.
                 Austragen dürfen auch Umzug-Admins (who = uid aus der Liste). Antwort wait: { pos } oder { bus: true }.
-     op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto. */
+     op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto; { g, par, kid } an ein Kind ohne Konto (famkids) von par, nur Super-Admin. */
 const { onRequest } = require('firebase-functions/v2/https');
 const crypto = require('crypto');
 const { untilOf } = require('./warteliste');
@@ -98,18 +98,20 @@ async function unwait(db, W, me, eid, who, adm) {
   await W.go(eid, { minus: uid, inTx: async (tx, { L }) => { const x = L.find(y => y.uid === uid); if (x && !adm && uid !== me && x.par !== me && x.by !== me) throw bad('Nur für Umzug-Admins', 403); } });
   return { ok: 1 };
 }
-async function assign(db, g, uid) {
-  if (!/^g_[0-9a-f]{16}$/.test(g || '') || typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid) || /^[gk]_/.test(uid)) throw bad('Ungültige Zuordnung');
+async function assign(db, g, uid, par, kid) {
+  if (kid) { if (typeof kid !== 'string' || typeof par !== 'string' || !/^[\w-]{1,128}$/.test(par) || /^[gk]_/.test(par)) throw bad('Ungültige Zuordnung'); uid = kidId(par, kid); }
+  if (!/^g_[0-9a-f]{16}$/.test(g || '') || typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid) || (!kid && /^[gk]_/.test(uid))) throw bad('Ungültige Zuordnung');
   const col = c => db.collection(c);
   return db.runTransaction(async tx => {
-    const q = (c, u) => tx.get(col(c).where('uid', '==', u)), [u, seats, selfs, mSeat, mSelf, mNo] = await Promise.all([tx.get(col('users').doc(uid)), q('umzSeat', g), q('umzSelf', g), q('umzSeat', uid), q('umzSelf', uid), q('umzNo', uid)]);
+    const q = (c, u) => tx.get(col(c).where('uid', '==', u)), [u, fk, seats, selfs, mSeat, mSelf, mNo] = await Promise.all([tx.get(col('users').doc(kid ? par : uid)), kid ? tx.get(col('famkids').doc(par)) : null, q('umzSeat', g), q('umzSelf', g), q('umzSeat', uid), q('umzSelf', uid), q('umzNo', uid)]);
     if (!there(u.data())) throw bad('Das Konto gibt es nicht mehr', 404);
-    const name = u.data().name, bus = new Set(mSeat.docs.map(d => d.data().eid)), self = {}, no = new Set(mNo.docs.map(d => d.data().eid)); mSelf.docs.forEach(d => { self[d.data().eid] = d.data(); }); let n = 0;
+    if (kid && !((fk.data() || {}).k || []).includes(kid)) throw bad('Das Kind steht nicht in der Familie');
+    const name = kid || u.data().name, who = kid ? { uid, name, by: par, par, pn: u.data().name } : { uid, name }, bus = new Set(mSeat.docs.map(d => d.data().eid)), self = {}, no = new Set(mNo.docs.map(d => d.data().eid)); mSelf.docs.forEach(d => { self[d.data().eid] = d.data(); }); let n = 0;
     const free = eid => { if (no.has(eid)) tx.delete(col('umzNo').doc(eid + '_' + uid)); };
     seats.docs.forEach(d => { const x = d.data(), s = self[x.eid]; tx.delete(col('umzBus').doc(x.eid + '_' + g)); n++;
       if (bus.has(x.eid) || (s && !s.open)) { tx.delete(d.ref); return; }   // hat sich schon selbst angemeldet: das gilt
-      tx.update(d.ref, { uid, name }); tx.set(col('umzBus').doc(x.eid + '_' + uid), { eid: x.eid, uid, n: x.n }); if (s) tx.delete(col('umzSelf').doc(x.eid + '_' + uid)); free(x.eid); });
-    selfs.docs.forEach(d => { const x = d.data(); tx.delete(d.ref); n++; if (bus.has(x.eid) || self[x.eid]) return; tx.set(col('umzSelf').doc(x.eid + '_' + uid), Object.assign({}, x, { uid, name })); free(x.eid); });
+      tx.update(d.ref, who); tx.set(col('umzBus').doc(x.eid + '_' + uid), { eid: x.eid, uid, n: x.n }); if (s) tx.delete(col('umzSelf').doc(x.eid + '_' + uid)); free(x.eid); });
+    selfs.docs.forEach(d => { const x = d.data(); tx.delete(d.ref); n++; if (bus.has(x.eid) || self[x.eid]) return; tx.set(col('umzSelf').doc(x.eid + '_' + uid), Object.assign({}, x, who)); free(x.eid); });
     return { n };
   });
 }
@@ -132,7 +134,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, W }) => ({
       if (b.op === 'unwait') return res.json(await unwait(db, W, tok.uid, b.eid, b.who, adm));
       if (b.op === 'names') { const o = {}; (await db.collection('users').select('name', 'pending', 'deleted').get()).docs.forEach(d => { if (there(d.data())) o[d.id] = d.data().name; }); return res.json({ names: o }); }
       if (b.op === 'add') return res.json(await add(db, tok.uid, b.eid, b.list));
-      if (b.op === 'assign') return res.json(await assign(db, b.g, b.uid));
+      if (b.op === 'assign') { if (b.kid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' }); return res.json(await assign(db, b.g, b.uid, b.par, b.kid)); }
       res.status(400).json({ error: 'Unbekannte Aktion' });
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('umzListe', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   })
