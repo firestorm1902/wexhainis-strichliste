@@ -44,7 +44,7 @@ async function add(db, by, eid, list) {
     return out;
   });
 }
-async function fam(db, me, eid, who, k) {
+async function fam(db, me, eid, who, k, stop) {
   if (typeof eid !== 'string' || !/^[\w-]{1,80}$/.test(eid) || typeof who !== 'string' || !['bus', 'self', 'out', 'offer', 'unoffer'].includes(k)) throw bad('Ungültige Anfrage');
   const col = c => db.collection(c), kid = who.startsWith('kid:') ? who.slice(4).trim() : '', uid = kid ? kidId(me, kid) : who; if (!kid && (!/^[\w-]{1,128}$/.test(uid) || uid === me)) throw bad('Ungültige Person');
   return db.runTransaction(async tx => {
@@ -68,7 +68,7 @@ async function fam(db, me, eid, who, k) {
     if (e.bus !== true) throw bad('Für diesen Termin fährt kein Bus'); if (st) return { ok: 1 };
     let n = g ? g.n : 1; if (!g) { if (wl.exists && (wl.data().l || []).length && t < untilOf(e.date)) throw bad('Es gibt eine Warteliste. Bitte dort eintragen'); const taken = new Set(S.map(s => s.n)); while (taken.has(n)) n++; if (n > (e.cap || 0)) throw bad('Der Bus ist voll'); }
     if (g) tx.delete(col('umzBus').doc(eid + '_' + g.uid));
-    tx.set(col('umzSeat').doc(eid + '_' + n), Object.assign({ n, offer: false }, base)); tx.set(busRef, { eid, uid, n }); if (se) tx.delete(selfRef);
+    tx.set(col('umzSeat').doc(eid + '_' + n), Object.assign({ n, offer: false }, base, typeof stop === 'string' && (e.stops || []).includes(stop) ? { stop } : {})); tx.set(busRef, { eid, uid, n }); if (se) tx.delete(selfRef);
     return { ok: 1 };
   });
 }
@@ -155,7 +155,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
         if (kidOp && x.minor) return res.status(403).json({ error: 'Kinder ohne Konto tragen nur Erwachsene ein' });
         adm = !!c && ((c.data() || {}).admins || []).includes(tok.uid); if (!all && !adm) return res.status(403).json({ error: 'Nur für Umzug-Admins' });
       }
-      if (b.op === 'fam') { const r = await fam(db, tok.uid, b.eid, b.who, b.k); if (b.k === 'out' && !(await db.collection('umzWait').doc(b.eid).get().then(x => !x.exists))) await unwait(db, W, tok.uid, b.eid, b.who, false).catch(e => { if (!e.http) throw e; }); return res.json(r); }
+      if (b.op === 'fam') { const r = await fam(db, tok.uid, b.eid, b.who, b.k, b.stop); if (b.k === 'out' && !(await db.collection('umzWait').doc(b.eid).get().then(x => !x.exists))) await unwait(db, W, tok.uid, b.eid, b.who, false).catch(e => { if (!e.http) throw e; }); return res.json(r); }
       if (b.op === 'wait') return res.json(await wait(db, W, tok.uid, b.eid, b.who));
       if (b.op === 'unwait') return res.json(await unwait(db, W, tok.uid, b.eid, b.who, adm));
       if (b.op === 'names') { const o = {}; (await db.collection('users').select('name', 'pending', 'deleted').get()).docs.forEach(d => { if (there(d.data())) o[d.id] = d.data().name; }); return res.json({ names: o }); }

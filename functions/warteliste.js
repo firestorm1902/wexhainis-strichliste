@@ -55,19 +55,19 @@ async function fill(db, eid, { plus, minus, superUids = [], now = Date.now(), in
     if (noPlus) tx.delete(noPlus);
     const at = plus ? L.filter(x => !drop.has(x.uid)).findIndex(x => x.uid === plus.uid) + 1 : 0; L = L.filter(x => !drop.has(x.uid));
     if (!L.length) { if (w.exists) tx.delete(wRef); } else if (JSON.stringify(L) !== was || (w.data() || {}).until !== until) tx.set(wRef, packed(eid, until, L));
-    return { moved, pos: at, e: { title: e.title, date: e.date } };
+    return { moved, pos: at, e: { title: e.title, date: e.date, wahl: (e.stops || []).length > 1 } };
   });
 }
 module.exports = ({ db, REGION, SUPER_UIDS, pushTo, names: nm }) => {
   const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'long', day: 'numeric', month: 'long' });
   // Wer nachgerückt ist und wer seinen Platz abgegeben hat, bekommt eine Nachricht (Kinder ohne Konto: der Elternteil). Personen ohne App (g_…) nie.
   async function tell(eid, r) {
-    const real = u => u && !/^[gk]_/.test(u), go = 'um:ev:' + eid, at = '„' + String((r.e || {}).title || 'Umzug').slice(0, 60) + '“ am ' + day((r.e || {}).date);
+    const real = u => u && !/^[gk]_/.test(u), go = 'um:ev:' + eid, at = '„' + String((r.e || {}).title || 'Umzug').slice(0, 60) + '“ am ' + day((r.e || {}).date), wo = (r.e || {}).wahl ? ' Bitte wähle noch den Zustieg.' : '';
     for (const m of r.moved || []) {
       const send = (u, title, body, tag) => real(u) ? pushTo([u], { a: 'um', title, body, go, tag: tag + eid + ':' + m.uid }).catch(e => console.warn('Warteliste Push', e)) : null, kid = !!m.par;
       const who = kid ? m.name : await nm.pub(m.uid, m.name) || 'Jemand';
-      if (!kid) await send(m.uid, '🚌 Du fährst mit!', 'Bei ' + at + ' ist ein Busplatz frei geworden. Er ist fest für dich gebucht.', 'umzw:');
-      const p = kid ? m.par : m.by; if (p && p !== m.uid) await send(p, '🚌 ' + who + ' fährt mit!', 'Bei ' + at + ' ist ein Busplatz frei geworden. Er ist fest gebucht.', 'umzw:');
+      if (!kid) await send(m.uid, '🚌 Du fährst mit!', 'Bei ' + at + ' ist ein Busplatz frei geworden. Er ist fest für dich gebucht.' + wo, 'umzw:');
+      const p = kid ? m.par : m.by; if (p && p !== m.uid) await send(p, '🚌 ' + who + ' fährt mit!', 'Bei ' + at + ' ist ein Busplatz frei geworden. Er ist fest gebucht.' + wo, 'umzw:');
       if (m.from) await send(m.from.par || m.from.uid, '🚌 Busplatz übernommen', who + ' übernimmt ' + (m.from.par ? 'den Platz von ' + m.from.name : 'deinen Platz') + ' bei ' + at + '. ' + (m.from.par ? m.from.name + ' ist' : 'Du bist') + ' dafür abgemeldet.', 'umzg:');
     }
   }

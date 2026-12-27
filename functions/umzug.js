@@ -61,8 +61,8 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
       db.collection('umzSeat').where('uid', '==', uid).get(),
       db.collection('umzSelf').where('uid', '==', uid).get()
     ]);
-    const st = {};
-    seats.docs.forEach(d => { const x = d.data(); st[x.eid] = x.offer ? 'Bus, Platz in der Tauschbörse' : 'mit dem Bus'; });
+    const st = {}, stop = (id, s) => { const L = ((ev.docs.find(d => d.id === id) || { data: () => ({}) }).data().stops) || [], x = L.length === 1 ? L[0] : L.includes(s) ? s : ''; return x ? ', Zustieg: ' + x : L.length ? ', Zustieg noch wählen' : ''; };
+    seats.docs.forEach(d => { const x = d.data(); st[x.eid] = x.offer ? 'Bus, Platz in der Tauschbörse' : 'mit dem Bus' + stop(x.eid, x.stop); });
     selfs.docs.forEach(d => { const x = d.data(); if (!st[x.eid]) st[x.eid] = x.open ? 'Anreise noch wählen' : 'fahre selber'; });
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const list = ev.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && (!mine || st[e.id])).sort((a, b) => a.date.localeCompare(b.date));
