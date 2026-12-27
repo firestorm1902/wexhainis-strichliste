@@ -4786,7 +4786,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.182.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.183.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9148,7 +9148,7 @@ function kasseSheets() {
 }
 function kasseExcel() {
   if (!S.kasse) return;
-  downloadBlob('Kassenliste_' + todayISO() + '.xlsx', XL.build(kasseSheets()));
+  return xlsW(async bereit => { const x = XL.build(kasseSheets()); await bereit(); downloadBlob('Kassenliste_' + todayISO() + '.xlsx', x); }).catch(xlsErr);
 }
 /* Eigene Bus-Check-ins (für „Mein Konto“) */
 
@@ -9171,7 +9171,7 @@ function myChecksHTML() {
     return '<div class="rw"><span></span><span><b>' + esc(fmtDate(date)) + '</b>' + (place ? '<br><small>' + esc(place) + '</small>' : '') + '</span><small>' + fmtTime(x.t) + ' Uhr' + (bn ? ' · ' + esc(bn) : '') + '<br>' + esc(howTxt(x)) + '</small></div>';
   }).join('');
 }
-function kontoExcel() {
+function kontoExcel() { return xlsW(async bereit => {
   const K = kontoData(kontoPeriod), se = season(), H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 });
   const D = iso => iso ? { v: XL.date(iso), s: 5 } : '';
   const ov = [[{ v: 'Mein Konto – ' + S.me, s: 3 }], [], ['Zeitraum', kontoPeriod === 'all' ? 'alles' : se.label], ['Getränke', K.L.length], ['Kosten', E(K.cost)], ...(myOpen() ? [['Bezahlt (gesamt)', E(myOpen().paid)], ['Noch offen (gesamt, alle Tage)', E(myOpen().open)]] : []), ...(famPayer() ? [['Bezahlt wird von', famNm(famPayer())]] : famMem().length && owe() && !owe().wait ? [['Familie zusammen offen', E(owe().open)]] : []), [], [H('Getränk'), H('Anzahl'), H('Preis'), H('Summe')]];
@@ -9181,12 +9181,13 @@ function kontoExcel() {
     Object.keys(m).forEach(p => { const i = pd.length + 1; pd.push([D(di.date), di.place || '', pname(p), m[p], E(K.price(p)), { v: Math.round(m[p] * K.price(p) * 100) / 100, s: 2, f: 'D' + i + '*E' + i }]); }); });
   const bk = [[H('Datum'), H('Uhrzeit'), H('Ziel'), H('Getränk'), H('Preis')]];
   K.L.forEach(s => { const di = (S.dayInfo || {})[s.day] || {}; bk.push([D(di.date), { v: XL.time(s.t), s: 6 }, di.place || '', pname(s.p), E(spr(s))]); });
-  downloadBlob('Mein-Konto_' + S.me.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.xlsx', XL.build([
+  const x = XL.build([
     { name: 'Übersicht', rows: ov, widths: [26, 16, 10, 12] },
     { name: 'Pro Tag', rows: pd, widths: [12, 22, 24, 9, 10, 11], freeze: 1, filter: 1 },
     { name: 'Buchungen', rows: bk, widths: [12, 9, 22, 24, 10], freeze: 1, filter: 1 }
-  ]));
-}
+  ]);
+  await bereit(); downloadBlob('Mein-Konto_' + S.me.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.xlsx', x);
+}).catch(xlsErr); }
 
 /* ---------- Fasnets-Titel im Rückblick ----------
    Liste von Titeln mit je einer Bedingung; von oben nach unten gilt der erste, der passt.
@@ -15266,6 +15267,8 @@ async function dsExport(uid) {
     prog.done('Datenauskunft gespeichert (Download-Ordner): ' + scans.length + ' Buchungen, ' + logs.length + ' Historie-Einträge' + (avatar && avatar.img ? ', Profilbild' : '') + '.');
   } catch (e) { console.error(e); prog.done('Fehler: ' + (e && e.message || e), false); }
 }
+const xlsW = (fn, text) => window.wexXls ? wexXls(fn, text) : fn(async () => {});   // Lade-Wespe bei jedem Excel-Export (Kern)
+const xlsErr = e => { console.error('Excel', e); toast((e && e.message) || 'Excel konnte nicht erstellt werden'); };
 function downloadBlob(name, blob) {
   const a = document.createElement('a'), url = URL.createObjectURL(blob);
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -15416,7 +15419,7 @@ adminBody.addEventListener('click', async e => {
   else if (a === 'anwXl') {
     if (!navigator.onLine) { toast('Für die Auswertung wird Internet benötigt'); return; }
     b.disabled = true; b.textContent = 'Erstelle …';
-    try { const blob = await buildBusReport(); downloadBlob('Wexhainis-Anwesenheit_' + (anwPer === 'all' ? 'alles' : season().label.replace(/[^\w]+/g, '-')) + '.xlsx', blob); toast('Excel erstellt'); logEv('system', 'erstellt Excel-Auswertung Anwesenheit'); }
+    try { await xlsW(async bereit => { const blob = await buildBusReport(); await bereit(); downloadBlob('Wexhainis-Anwesenheit_' + (anwPer === 'all' ? 'alles' : season().label.replace(/[^\w]+/g, '-')) + '.xlsx', blob); toast('Excel erstellt'); logEv('system', 'erstellt Excel-Auswertung Anwesenheit'); }); }
     catch (err) { toast(err.message || 'Excel konnte nicht erstellt werden'); }
     b.disabled = false; b.textContent = '📄 Excel: nur Anwesenheit';
   }
@@ -15516,12 +15519,12 @@ adminBody.addEventListener('click', async e => {
     const upd = {}; dayRows(day, S.dayScans).forEach(r => { if (r.c == null) upd['count.' + r.p.id] = 0; });
     if (Object.keys(upd).length) { fire(F.updateDoc(dref('days', day.id), upd), 'Zählung speichern'); logEv('einladen', 'setzt leere „Übrig“-Felder auf 0 (' + Object.keys(upd).length + ' Getränke)', day.id); }
   }
-  else if (a === 'csvDay' && day) download('getraenke-' + day.date + (day.place ? '-' + day.place.replace(/[^\wäöüÄÖÜß-]+/g, '_') : '') + '.csv', csvFor([day], { [day.id]: S.dayScans }), 'text/csv;charset=utf-8');
+  else if (a === 'csvDay' && day) xlsW(async bereit => { await bereit(); download('getraenke-' + day.date + (day.place ? '-' + day.place.replace(/[^\wäöüÄÖÜß-]+/g, '_') : '') + '.csv', csvFor([day], { [day.id]: S.dayScans }), 'text/csv;charset=utf-8'); }, 'CSV wird erstellt …').catch(xlsErr);
   else if (a === 'csvPers' && day) {
     const rows = [['Datum', 'Ziel', 'Name', 'Getränk', 'Anzahl', 'Preis', 'Summe']], m = {};
     S.dayScans.forEach(s => { const k = nameOf(s) + '\u0000' + pkOf(s); m[k] = (m[k] || 0) + 1; });
     Object.keys(m).sort((x, y) => x.localeCompare(y, 'de')).forEach(k => { const [n, pid] = k.split('\u0000'), p = P(pkId(pid)) || { name: '(gelöscht)', price: 0 }, pr = pkPrice(pid); rows.push([day.date, csvEsc(day.place), csvEsc(n), csvEsc(p.name), m[k], dec(pr), dec(m[k] * pr)]); });
-    download('personen-' + day.date + '.csv', '\uFEFF' + rows.map(r => r.join(';')).join('\n'), 'text/csv;charset=utf-8');
+    xlsW(async bereit => { await bereit(); download('personen-' + day.date + '.csv', '\uFEFF' + rows.map(r => r.join(';')).join('\n'), 'text/csv;charset=utf-8'); }, 'CSV wird erstellt …').catch(xlsErr);
   }
   else if (a === 'notifyPerm') {
     try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Warnungen werden auch angezeigt, wenn die App im Hintergrund ist' : 'Nicht erlaubt – Warnungen erscheinen nur in der App'); if (r === 'granted') pushRegister(true); } catch (e) { toast('Dieses Handy unterstützt das nicht'); }
@@ -15547,7 +15550,7 @@ adminBody.addEventListener('click', async e => {
   }
   else if (a === 'goKasse') { if (!kasseSee()) return; extraTab = 'kasse'; setView('scan'); kasseLoad(); renderExtra(); setTimeout(() => { const e = $('extraSec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
   else if (a === 'csvAll') {
-    try { const all = await allScans(); download('getraenke-alle-tage-' + todayISO() + '.csv', csvFor(S.days.slice().reverse(), groupByDay(all)), 'text/csv;charset=utf-8'); }
+    try { await xlsW(async bereit => { const all = await allScans(); await bereit(); download('getraenke-alle-tage-' + todayISO() + '.csv', csvFor(S.days.slice().reverse(), groupByDay(all)), 'text/csv;charset=utf-8'); }, 'CSV wird erstellt …'); }
     catch (err) { toast('Export fehlgeschlagen – Internet nötig'); }
   }
   else if (a === 'overview') {
@@ -15757,9 +15760,9 @@ adminBody.addEventListener('click', async e => {
     if (!navigator.onLine) { toast('Für die Auswertung wird Internet benötigt'); return; }
     b.disabled = true; b.textContent = 'Erstelle …';
     try {
-      const blob = await buildReport(from, to);
+      await xlsW(async bereit => { const blob = await buildReport(from, to); await bereit();
       downloadBlob('Wexhainis-Getraenke_' + from + (from === to ? '' : '_bis_' + to) + '.xlsx', blob);
-      toast('Excel erstellt'); logEv('system', 'erstellt Excel-Auswertung ' + fmtDate(from) + (from === to ? '' : ' bis ' + fmtDate(to)));
+      toast('Excel erstellt'); logEv('system', 'erstellt Excel-Auswertung ' + fmtDate(from) + (from === to ? '' : ' bis ' + fmtDate(to))); });
     } catch (err) { console.error(err); toast(err.message || 'Excel konnte nicht erstellt werden'); }
     b.disabled = false; b.textContent = 'Excel erstellen';
   }
@@ -16238,6 +16241,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.183.0', d: '2026-12-27', i: [['m', 'Bei jedem Excel-Export füllt jetzt eine Wespe die Tabelle, bis die Datei fertig ist.']] },
   { v: '2.182.0', d: '2026-12-27', i: [['a', 'Neuer Tag: Datum und Ziel lassen sich aus einem Termin in WexUmzug übernehmen.'], ['m', 'Musikwünsche stehen für Mitglieder ohne WexApps jetzt direkt auf der Hauptseite.']] },
   { v: '2.181.0', d: '2026-12-27', i: [['a', 'Musikwünsche: Wer WexApps nicht hat, wünscht sich jetzt unter „Mein Konto“ Lieder und stimmt für andere ab. Sichtbar, solange der Verein die Wünsche eingeschaltet hat.']] },
   { v: '2.180.0', d: '2026-12-27', i: [['a', '„Buchung nachtragen“ geht jetzt auch für Personen ohne Konto. Bei Kindern ohne Konto läuft es wie gewohnt auf das Elternkonto (kein Alkohol). Bei Namen aus Umzugslisten steht der Betrag in der Kasse unter dem Namen, bis er bezahlt ist oder die Person ein Konto bekommt.'], ['f', 'Am laufenden Tag zählten Buchungen für Kinder beim automatischen Prüfen in der Bestenliste mit.']] },
