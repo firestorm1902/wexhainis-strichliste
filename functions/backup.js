@@ -20,6 +20,7 @@ const { Timestamp, FieldValue } = require('firebase-admin/firestore');
 
 const APPS = {
   umzug: { n: 'WexUmzug', pre: 'wexumzug', unit: 'Einträge', cols: ['umzuege', 'umzBus', 'umzSeat', 'umzSelf', 'umzNo', 'umzWait', 'umzcfg'], cfg: /^umz/ },
+  shop: { n: 'WexShop', pre: 'wexshop', unit: 'Einträge', cols: ['shopItems', 'shopImg', 'shopStock', 'shopOrders', 'shopPays', 'shopInv', 'shopNotes', 'shopNr', 'shopcfg'], cfg: /^shop/ },
   chat: { n: 'We(x) Chat', pre: 'wexchat', unit: 'Einträge', cols: ['chatcfg'], cfg: /^chat/, chats: true },
   apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], extra: ['avatars', 'msgs'], cfg: /^(apps|applinks|intro)/ },
   rest: { n: 'Weitere', pre: 'wexweitere', unit: 'Einträge', cols: null }
@@ -28,7 +29,7 @@ const APPS = {
 const OLD = {
   sl: { n: 'Getränke', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
     cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
-    cfg: id => !/^(std|umz|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
+    cfg: id => !/^(std|umz|shop|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
   std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
     cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
 };
@@ -38,7 +39,7 @@ const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cash
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
   'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait msgShots pubnames ' +
-  'tfShare').split(' '));
+  'shopItems shopImg shopStock shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 
 const out = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(out) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, out(x)]))) : v;

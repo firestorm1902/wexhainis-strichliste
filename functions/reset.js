@@ -59,6 +59,14 @@ const RESET = {
     { t: 'Vergangene Umzüge', d: 'Alle Umzüge vor heute samt Anmeldungen. Kommende bleiben.', parts: ['umz'], before: 'today' },
     { t: 'Neue Saison', d: 'Alle Umzüge und Anmeldungen weg, die Umzug-Admins bleiben.', parts: ['umz'] }
   ] },
+  shop: { n: 'WexShop', parts: [
+    { k: 'best', t: 'Bestellungen und Shop-Kasse', d: 'Bestellungen, Zahlungen, Rechnungen und interne Kommentare. Die Nummern laufen danach weiter, Artikel und Bestand bleiben.', cols: ['shopNotes', 'shopPays', 'shopInv', 'shopOrders'], old: { shopNotes: 'in:shopOrders:id', shopPays: 'in:shopOrders:nr', shopInv: 'in:shopOrders:ord', shopOrders: 'y:year' } },
+    { k: 'items', t: 'Artikel', d: 'alle Artikel mit Bildern und Bestand. Bestellungen bleiben.', cols: ['shopItems', 'shopImg', 'shopStock'] },
+    { k: 'cfg', t: 'Einstellungen', d: 'Abholorte, Bankverbindung, Rechnungsangaben und Texte', del: ['shopcfg/shop'] },
+    { k: 'adm', t: 'Shop-Admins', d: 'Danach verwaltest nur noch du den Shop.', empty: ['shopcfg/main'] }
+  ], sets: [
+    { t: 'Vorjahre aufräumen', d: 'Bestellungen, Zahlungen und Rechnungen aus vergangenen Jahren. Prüfe vorher, ob noch etwas offen ist und wie lange ihr Rechnungen aufbewahren müsst.', parts: ['best'], before: 'year' }
+  ] },
   chat: { n: 'We(x) Chat', note: 'Private Nachrichten, Fotos und Sprachnachrichten stehen in keinem Backup und sind danach endgültig weg.', parts: [
     { k: 'dmc', t: 'Einzelchats leeren', d: 'Alle Nachrichten weg, die Chats bleiben.', chat: ['dm', 'clear'], nobk: 1 },
     { k: 'dm', t: 'Einzelchats ganz löschen', d: 'Die Chats verschwinden auch aus der Liste.', chat: ['dm', 'delete'], needs: ['dmc'], nobk: 1 },
@@ -77,7 +85,7 @@ const RESET = {
     { k: 'inbox', t: 'Posteingang (Kontakt & Feedback)', d: 'Nachrichten, Ideen und Fehlermeldungen aus allen Apps samt Antworten. Screenshots stehen nicht im Backup.', cols: ['msgs', 'msgShots'], extra: ['msgs'], old: { msgShots: 'in:msgs:id', msgs: 't' } },
     { k: 'av', t: 'Profilbilder', d: 'Alle Profilbilder in allen Apps.', cols: ['avatars'], extra: ['avatars'] },
     { k: 'push', t: 'Push-Verlauf', d: 'Liste der verschickten Benachrichtigungen. Die Geräte bleiben angemeldet.', cols: ['pushLog'], nobk: 1 },
-    { k: 'seen', t: 'Zuletzt online und Versionen', d: 'Füllt sich von selbst wieder, sobald jemand eine App öffnet.', cols: ['appsseen', 'slseen', 'stdseen', 'umzseen', 'chatseen'], nobk: 1 }
+    { k: 'seen', t: 'Zuletzt online und Versionen', d: 'Füllt sich von selbst wieder, sobald jemand eine App öffnet.', cols: ['appsseen', 'slseen', 'stdseen', 'umzseen', 'chatseen', 'shopseen'], nobk: 1 }
   ], sets: [
     { t: 'Altes aufräumen', d: 'Posteingang, soweit älter als ein Jahr.', parts: ['inbox'], before: 'y1' }
   ] }

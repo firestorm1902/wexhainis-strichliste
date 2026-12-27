@@ -20,7 +20,7 @@ const { execFile } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 
 const OWNER = 'firestorm1902';
-const REPOS = ['wexhainis-strichliste', 'wexhainis-stundentracker', 'wexhainis-umzug', 'wexhainis-chat', 'wexhainis-apps', 'wexhainis-admin'];
+const REPOS = ['wexhainis-strichliste', 'wexhainis-stundentracker', 'wexhainis-umzug', 'wexhainis-chat', 'wexhainis-shop', 'wexhainis-apps', 'wexhainis-admin'];
 const quote = t => String(t || '').replace(/\r/g, '').split('\n').map(l => '> ' + l.replace(/@/g, '@\u200b')).join('\n');   // @ entschärft: Mitgliedertext löst nichts aus
 
 // So stellt Claude Rückfragen, damit die Admin-App jede einzeln beantworten lassen kann (clQs in wexhainis-admin/index.html)
@@ -50,7 +50,7 @@ function issueBody(m, c) {
   ].filter(x => x != null).join('\n');
 }
 
-const LABEL = { 'wexhainis-strichliste': 'Getränke', 'wexhainis-stundentracker': 'Stundentracker', 'wexhainis-umzug': 'WexUmzug', 'wexhainis-chat': 'We(x) Chat', 'wexhainis-apps': 'WexApps', 'wexhainis-admin': 'Admin' };
+const LABEL = { 'wexhainis-strichliste': 'Getränke', 'wexhainis-stundentracker': 'Stundentracker', 'wexhainis-umzug': 'WexUmzug', 'wexhainis-chat': 'We(x) Chat', 'wexhainis-shop': 'WexShop', 'wexhainis-apps': 'WexApps', 'wexhainis-admin': 'Admin' };
 const BOT = 'claude[bot]', MAX_WAIT = 45 * 60e3, WATCH = 14 * 86400e3;
 async function gh(tok, method, path, body) {
   const r = await fetch('https://api.github.com/repos/' + OWNER + '/' + path, {

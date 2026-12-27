@@ -56,6 +56,8 @@ Object.assign(exports, umzW.ex);
 Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS, W: umzW }));
 // Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
 Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
+// WexShop: Bestellungen, Shop-Kasse, Rechnungen (shopApi, eigene Datei)
+Object.assign(exports, require('./shop')({ db, REGION, SUPER_UIDS, pushTo: (...a) => pushTo(...a) }).ex);
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
 Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
