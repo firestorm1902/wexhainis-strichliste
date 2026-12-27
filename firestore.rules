@@ -786,18 +786,28 @@ service cloud.firestore {
         && d.n is string && d.n.size() <= 40 && d.pn == profile().get('name', '')
         && profile().get('minor', false) != true && !famIn(request.auth.uid) && famUser(id);
     }
+    // Der Super-Admin ordnet direkt zu (WexSuperAdmin → Familien): gleich „ok“, mit by = wer es eingetragen hat. show (einzelne Getränke) bleibt allein beim Mitglied.
+    function famSupOk(d, id) {
+      return d.keys().hasOnly(['payer', 'st', 't', 'at', 'n', 'pn', 'lim', 'by']) && d.st == 'ok' && d.by == request.auth.uid && d.t is number && d.at is number
+        && d.payer is string && d.payer != id && d.n is string && d.n.size() <= 40 && d.pn is string && d.pn.size() <= 40 && famLimOk(d)
+        && famUser(id) && famUser(d.payer) && !famIn(d.payer)
+        && get(/databases/$(database)/documents/users/$(d.payer)).data.get('minor', false) != true;
+    }
+    function famLimOk(d) { return !('lim' in d) || (d.lim is number && d.lim >= 1 && d.lim <= 1000); }
     match /fam/{id} {
       allow read: if isSuper() || isBoard() || isCash() || (signedIn() && (id == request.auth.uid || resource.data.payer == request.auth.uid));
-      allow create: if slActive() && famInvOk(request.resource.data, id);
-      allow update: if slActive() && ((resource.data.st in ['no', 'out'] && famInvOk(request.resource.data, id))
+      allow create: if (slActive() && famInvOk(request.resource.data, id)) || (isSuper() && famSupOk(request.resource.data, id));
+      allow update: if (isSuper() && ((resource.data.st != 'ok' && famSupOk(request.resource.data, id))
+          || (resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lim']) && famLimOk(request.resource.data))))
+        || (slActive() && ((resource.data.st in ['no', 'out'] && famInvOk(request.resource.data, id))
         // lim = Limit je Monat in Euro (setzt der Zahler), show = der Zahler darf die einzelnen Getränke sehen (setzt nur das Mitglied)
         || (resource.data.payer == request.auth.uid && resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lim'])
-          && (!('lim' in request.resource.data) || (request.resource.data.lim is number && request.resource.data.lim >= 1 && request.resource.data.lim <= 1000)))
+          && famLimOk(request.resource.data))
         || (id == request.auth.uid && resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['show']) && request.resource.data.show is bool)
         || (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'at']) && request.resource.data.at is number
           && ((resource.data.st == 'open' && request.resource.data.st == 'no')
             || (resource.data.st == 'ok' && request.resource.data.st == 'out')
-            || (resource.data.st == 'open' && request.resource.data.st == 'ok' && !famIn(resource.data.payer) && famUser(resource.data.payer)))));
+            || (resource.data.st == 'open' && request.resource.data.st == 'ok' && !famIn(resource.data.payer) && famUser(resource.data.payer))))));
       allow delete: if isSuper() || isCash() || (signedIn() && resource.data.payer == request.auth.uid);
     }
 

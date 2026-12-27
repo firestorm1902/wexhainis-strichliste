@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.177.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5783,6 +5783,7 @@ function memGoto(go) {
   setTimeout(() => {
     if (go === 'req') reqMine();
     else if (go === 'msg') msgMine();
+    else if (go === 'fam' && wexOneAcct()) wexAcctGo('fam');   // Familie wird in WexApps auf der Startseite verwaltet
     else if (go === 'fam') { extraTab = 'konto'; kontoSub = 'fam'; loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }
     else if (go === 'konto' || go === 'kasse') { extraTab = go; if (go === 'konto') kontoSub = 'costs'; if (go === 'kasse') kasseLoad(); else loadMine(); renderExtra(); setTimeout(() => $('extraSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }
     else if (go === 'ask') { const el = $('askBox'); if (el && !el.hidden) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else toast('Diese Rückfrage ist nicht mehr offen'); }
@@ -8223,7 +8224,7 @@ $('modalBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.tar
     asked = true; clearInterval(iv); mnrDialog(true);
   }, 1500);
 })();
-const famHubRow = () => { const p = famPayer(), n = famMem().length, inv = S.famMe && S.famMe.st === 'open'; return kRow('kFam', 'fam', 'Familie', p ? esc(famNm(p)) + ' bezahlt für dich' : n ? 'Du bezahlst für ' + n + (n === 1 ? ' Person' : ' Personen') + ' mit' : 'Zusammen bezahlen', inv ? '<span class="kst bad">Einladung</span>' : ''); };
+const famHubRow = () => { if (wexOneAcct()) return ''; const p = famPayer(), n = famMem().length, inv = S.famMe && S.famMe.st === 'open'; return kRow('kFam', 'fam', 'Familie', p ? esc(famNm(p)) + ' bezahlt für dich' : n ? 'Du bezahlst für ' + n + (n === 1 ? ' Person' : ' Personen') + ' mit' : 'Zusammen bezahlen', inv ? '<span class="kst bad">Einladung</span>' : ''); };
 function kontoHub() {
   const nm = S.me || (S.meDoc && S.meDoc.name) || (S.user && (S.user.email || '').split('@')[0]) || '', uid = S.user ? S.user.uid : '';
   if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck();
@@ -8256,7 +8257,7 @@ function kontoLook() {
     '<div style="font-size:.78rem;color:var(--mu)">Diese Einstellungen gelten nur für dieses Handy.</div>';
 }
 function renderKonto() {
-  if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
+  if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'fam' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
   if (kontoSub === 'fam') return kontoFam();
   if (kontoSub === 'look') return kontoLook();
@@ -16231,6 +16232,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.177.0', d: '2026-12-27', i: [['m', 'Wer WexApps nutzt, verwaltet seine Familie jetzt dort auf der Startseite. In Getränke fällt der Punkt „Familie“ dann weg. Ohne WexApps bleibt er hier unter „Konto“.'], ['a', 'Der Verein kann Personen direkt einer Familie zuordnen. Beide bekommen dann eine Nachricht.']] },
   { v: '2.176.5', d: '2026-12-27', i: [['m', 'Nachrichten vom neuen Vereinsshop (WexShop) öffnen beim Antippen direkt die passende Bestellung.']] },
   { v: '2.176.4', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Der Hinweis zum Bezahlen passt sich an, z. B. wenn nichts offen ist oder deine Begleichung schon beantragt ist.']] },
   { v: '2.176.3', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Ein Hinweis erklärt, dass der Antrag nur für falsche oder fehlende Buchungen gedacht ist, nicht zum Bezahlen.']] },

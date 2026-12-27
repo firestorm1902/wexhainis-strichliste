@@ -59,6 +59,10 @@ module.exports = ({ db, REGION, names, activeUids, pushTo }) => ({
     const nm = async (u, n) => await names.pub(u, n) || 'Jemand', send = (u, title, body) => pushTo([u], { title, body, go: 'fam', tag: 'fam:' + uid });
     if (!a) { if (b && b.st === 'ok') await send(uid, '👪 Familie beendet', await nm(b.payer, b.pn) + ' bezahlt deine Getränke nicht mehr mit.'); return; }
     if (a.st === 'open') return send(uid, '👪 Einladung zur Familie', await nm(a.payer, a.pn) + ' möchte deine Getränke mitbezahlen. Tippe, um zu antworten.');
+    if (a.st === 'ok' && a.by) {   // vom Super-Admin zugeordnet (WexSuperAdmin → Familien): beide Seiten erfahren es
+      await send(uid, '👪 Familie', await nm(a.payer, a.pn) + ' bezahlt ab jetzt deine Getränke mit. Das hat der Verein eingetragen.');
+      return send(a.payer, '👪 Familie', await nm(uid, a.n) + ' ist jetzt in deiner Familie. Das hat der Verein eingetragen.');
+    }
     const t = { ok: ' ist jetzt in deiner Familie.', no: ' hat deine Einladung abgelehnt.', out: ' hat deine Familie verlassen.' }[a.st];
     if (t) await send(a.payer, '👪 Familie', await nm(uid, a.n) + t);
   }),

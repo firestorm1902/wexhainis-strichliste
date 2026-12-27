@@ -105,6 +105,7 @@ Für Mitglieder heißt sie „Getränke“ (Listen, Kacheln, Spalten) bzw. „Ge
 - Überweisungsdaten nur über `payBox()`, Verwendungszweck nur über `payZweck()`, GiroCode nur über `payEpc()` (Umlaute umgeschrieben). Mitglieder lesen `zahlnr` nie, ihre Nummer steht in `payask.nr`.
 
 ## Familie (`fam/{Mitglied}`)
+Verwaltet wird die Familie in WexApps auf der Startseite (`famHome`/`famAct`); in Getränke und WexUmzug gibt es die Verwaltung nur ohne WexApps (`wexOneAcct()`). Änderungen an Texten oder Abläufen deshalb an beiden Stellen. Der Super-Admin ordnet in WexSuperAdmin → Familien direkt zu (`st: ok`, `by`; Regel `famSupOk`), nie `show`.
 `{ payer, st: open|ok|no|out, t, at, n, pn, lim?, show? }`. Jede Person bucht selbst, bezahlt wird vom Zahler (`payer`). Nur eine Ebene; wer mitbezahlt wird, zahlt nicht für andere.
 - **Der Zahler sieht nur Beträge**, nie was und wann die anderen getrunken haben: Summen nur über die Server-Funktion `strichlisteFamilie`. Ausnahme: Das Mitglied gibt seine Getränke selbst frei (`show`). Auch Rechnung und Beleg zeigen je Mitglied nur die Summe. Regeln für `scans`/`buscosts` nicht für den Zahler öffnen.
 - Offener Betrag eines Mitglieds immer mit `owe()` (nicht `myOpen()`), in der Kasse immer über `kasseRows()`/`kaRow(uid)`/`kaPays(r)`: eine Zeile je Familie.
