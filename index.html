@@ -1531,6 +1531,7 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
       <div class="mode" id="histTabs" style="display:inline-flex;margin-bottom:8px"><button data-h="all" class="on">Für alle</button><button data-h="mine">Deine</button></div>
       <div id="hist"></div>
     </section>
+    <section id="musSec" hidden></section>
     <section id="tallySec" hidden><h2 id="tallyH" role="button" tabindex="0">Meine Strichliste<small>Kosten &amp; Buchungen ›</small></h2><div id="tally"></div></section>
     <div id="appLinksM" class="applinks" hidden></div>
   </main>
@@ -4785,7 +4786,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.181.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.182.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5068,7 +5069,7 @@ function startUserListeners() {
   stop('cfgCats'); unsub.cfgCats = F.onSnapshot(dref('config', 'eggcats'), snap => { S.eggCats = snap.exists() ? (snap.data().c || {}) : {}; renderAdmin(); if (extraTab === 'album') renderExtra(); }, err => console.warn('eggcats', err));
   stop('cfgTexts'); unsub.cfgTexts = F.onSnapshot(dref('config', 'texts'), snap => (pubCachePut('texts', snap.exists() ? snap.data() : null), setTexts(snap.exists() ? (snap.data().t || {}) : {}, snap.exists() ? (snap.data().g || []) : [])), err => console.warn('texts', err));
   bcListen();
-  stop('cfgMus'); S.musOn = false; unsub.cfgMus = F.onSnapshot(dref('config', 'appsmusik'), snap => { const on = snap.exists() && snap.data().wish === true; if (on === S.musOn) return; S.musOn = on; if (extraTab === 'konto') renderExtra(); }, err => console.warn('appsmusik', err));
+  stop('cfgMus'); S.musOn = false; unsub.cfgMus = F.onSnapshot(dref('config', 'appsmusik'), snap => { const on = snap.exists() && snap.data().wish === true; if (on === S.musOn) return; S.musOn = on; musHome(); if (extraTab === 'konto') renderExtra(); }, err => console.warn('appsmusik', err));
   stop('cfgApps'); unsub.cfgApps = F.onSnapshot(dref('config', 'applinks'), snap => { pubCachePut('applinks', snap.exists() ? snap.data() : null); S.appLinks = snap.exists() ? snap.data() : null; renderAppLinks(); if (S.isSuper) renderAdmin(); }, err => console.warn('applinks', err));
   stop('cfgDemo'); unsub.cfgDemo = F.onSnapshot(dref('config', 'demo'), snap => { pubCachePut('demo', snap.exists() ? snap.data() : null); S.demoCfg = snap.exists() ? snap.data() : null; demoApply(); if (S.isSuper) renderAdmin(); }, err => console.warn('demo', err));
   stop('cfgGT'); unsub.cfgGT = F.onSnapshot(dref('config', 'gametexts'), snap => { S.gameTexts = snap.exists() ? snap.data() : {}; applyGameTexts(S.gameTexts); if (MN) miniRender(); }, err => console.warn('gametexts', err));
@@ -7648,7 +7649,7 @@ function renderTally() {
 }
 document.addEventListener('click', e => { if (e.target.closest('#tallyH, #tallySec .tltot')) memGoto('konto'); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#tallyH, #tallySec .tltot')) { e.preventDefault(); memGoto('konto'); } });
-function renderExtra() { if (musListen.u && window.wexWish) musListen(); keepUI(() => { renderExtra0(); sbarSync(); renderTally(); }); }
+function renderExtra() { if (S.user || musListen.u) musHome(); keepUI(() => { renderExtra0(); sbarSync(); renderTally(); }); }
 let lastXSig = '';
 function renderExtra0() {
   const sec = $('extraSec');
@@ -8240,14 +8241,21 @@ $('modalBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.tar
     asked = true; clearInterval(iv); mnrDialog(true);
   }, 1500);
 })();
-/* Musikwünsche für Mitglieder, die nur die Getränke-App haben (sonst: Startseite von WexApps). Gemeinsamer Teil: wexWish im Kern. Die Wünsche werden nur geladen, solange die Seite offen ist. */
+/* Musikwünsche für Mitglieder, die nur die Getränke-App haben (sonst: Startseite von WexApps). Gemeinsamer Teil: wexWish im Kern. Auf der Hauptseite als Karte (#musSec, beliebteste 3), alle unter „Mein Konto“. */
 const musCan = () => !!(S.user && S.musOn && window.wexWish && S.meDoc && !S.isSuper && !wexOneAcct() && !(S.meDoc.apps === true && S.meDoc.appsBlock !== true));
 const musCtx = () => ({ F, db, uid: S.user.uid, name: S.meDoc.name || S.me || '', W: S.musW || [], on: true, toast, err: e => (e && (e.code || e.message)) || 'unbekannt', nm: (u, n) => wexNkT(u, wexNm(u, n)) || n || 'Jemand', ask: (t, x, ok, danger) => ask(x, { title: t, ok, danger }), b: { ok: 'b pri', sec: 'b', sm: 'b sm', dng: 'b dng sm' }, show: (t, h) => openModal('<h2 style="margin-top:0">' + esc(t) + '</h2>' + h), hide: closeModal });
 const musHubRow = () => musCan() ? kRow('kMus', 'music', 'Musikwünsche', 'Lieder wünschen und abstimmen') : '';
 function musListen() {
-  const u = musCan() && kontoSub === 'mus' && extraTab === 'konto' ? S.user.uid : ''; if (u === (musListen.u || '')) return; musListen.u = u; stop('musW'); S.musW = null;
-  if (u) unsub.musW = F.onSnapshot(col('musicWish'), s => { S.musW = s.docs.map(d => Object.assign({ id: d.id }, d.data())); if (extraTab === 'konto' && kontoSub === 'mus') renderExtra(); }, e => { console.warn('Musikwünsche', e.code || e); S.musW = S.musW || []; if (extraTab === 'konto' && kontoSub === 'mus') renderExtra(); });
+  const u = musCan() ? S.user.uid : ''; if (u === (musListen.u || '')) return; musListen.u = u; stop('musW'); S.musW = null;
+  if (u) unsub.musW = F.onSnapshot(col('musicWish'), s => { S.musW = s.docs.map(d => Object.assign({ id: d.id }, d.data())); musHome(); if (extraTab === 'konto' && kontoSub === 'mus') renderExtra(); }, e => { console.warn('Musikwünsche', e.code || e); S.musW = S.musW || []; musHome(); if (extraTab === 'konto' && kontoSub === 'mus') renderExtra(); });
 }
+function musHome() {
+  const sec = $('musSec'); if (!sec) return; const on = musCan() && S.authReady; if (window.wexWish) musListen(); sec.hidden = !on || document.documentElement.classList.contains('simple'); if (!on) { sec.innerHTML = ''; sec._h = ''; return; }
+  const x = musCtx(), L = wexWish.open(x.W), h = '<h2>Musikwünsche</h2>' + (!S.musW ? '<div class="empty">Lädt …</div>' : L.length ? L.slice(0, 3).map(w => wexWish.row(w, x)).join('') : '<p style="margin:0 0 4px;color:var(--mu)">Noch keine Wünsche. Schlag das erste Lied vor.</p>') +
+    '<div class="row" style="margin-top:8px"><button type="button" class="b pri" data-mu="wish">+ Lied wünschen</button>' + (L.length > 3 || x.W.length > L.length ? '<button type="button" class="b" data-musall>Alle ansehen (' + x.W.length + ')</button>' : '') + '</div>';
+  if (sec._h !== h) { sec.innerHTML = h; sec._h = h; }
+}
+document.addEventListener('click', e => { if (!e.target.closest('[data-musall]')) return; extraTab = 'konto'; kontoSub = 'mus'; renderExtra(); window.scrollTo(0, 0); });
 function kontoMus() {
   const x = musCtx(), L = wexWish.open(x.W), D = x.W.filter(w => w.st === 'done').sort((a, b) => (b.dt || 0) - (a.dt || 0));
   return kBack('Musikwünsche') + '<div class="row" style="margin:0 0 10px"><button type="button" class="b pri" data-mu="wish">+ Lied wünschen</button></div>' + (!S.musW ? '<div class="empty">Lädt …</div>' : L.length ? L.map(w => wexWish.row(w, x)).join('') : '<div class="empty">Noch keine Wünsche. Schlag das erste Lied vor.</div>') +
@@ -8289,7 +8297,7 @@ function kontoLook() {
 function renderKonto() {
   if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'fam' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
-  if (kontoSub === 'mus' && !musCan()) kontoSub = ''; if (window.wexWish) musListen();
+  if (kontoSub === 'mus' && !musCan()) kontoSub = '';
   if (kontoSub === 'mus') return kontoMus();
   if (kontoSub === 'fam') return kontoFam();
   if (kontoSub === 'look') return kontoLook();
@@ -10310,7 +10318,7 @@ function renderWizard(el) {
   h += '<div class="wzcard">';
   if (st === 0) {
     const pv = S.days.find(x => x.date <= todayISO());
-    h += '<h3>1 · Tag anlegen</h3><div class="wzsub">Datum und Ziel eintragen.</div><div class="grid2"><label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
+    h += '<h3>1 · Tag anlegen</h3><div class="wzsub">Datum und Ziel eintragen.</div><div class="grid2">' + (window.wexTermin ? '<div class="full row" style="margin:0"><button type="button" class="b" data-act="umzTermin">Termin aus WexUmzug übernehmen</button></div>' : '') + '<label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
       '<label class="f">Ziel / Ort<input id="ndPlace" placeholder="z. B. Umzug Rottenburg"></label>' +
       '<label class="f full">Bis (nur bei mehreren Tagen)<input type="date" id="ndEnd"></label>' +
       (pv ? '<label class="chk full"><input type="checkbox" id="ndCarry"> Rest vom ' + esc(dayLabel(pv)) + ' als mitgenommen übernehmen</label>' : '') + '</div>' + big('createDay', 'Tag anlegen');
@@ -10838,7 +10846,7 @@ function renderAdmin() {
   }
   if ((showNewDay || !S.days.length) && !RO) {
     const pv = S.days.find(d => d.date <= todayISO());
-    h += '<div class="grid2" style="margin-top:10px"><label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
+    h += '<div class="grid2" style="margin-top:10px">' + (window.wexTermin ? '<div class="full row" style="margin:0"><button type="button" class="b" data-act="umzTermin">Termin aus WexUmzug übernehmen</button></div>' : '') + '<label class="f">Datum<input type="date" id="ndDate" value="' + todayISO() + '"></label>' +
       '<label class="f">Ziel / Ort<input id="ndPlace" placeholder="z. B. Turnier Rottenburg"></label>' +
       '<label class="f full">Bis (nur bei mehreren Tagen, z. B. Wochenende)<input type="date" id="ndEnd"></label>' +
       (pv ? '<label class="chk full"><input type="checkbox" id="ndCarry"> Rest vom ' + esc(dayLabel(pv)) + ' als mitgenommen übernehmen</label>' : '') +
@@ -15379,6 +15387,10 @@ adminBody.addEventListener('click', async e => {
   if (a === 'logout') logoutAsk();
   else if (a === 'clearEnd') { const d = S.days.find(x => x.id === S.selDay); if (d) { fire(F.updateDoc(dref('days', d.id), { dateEnd: '' }), 'Tag speichern'); logEv('tag', dayLabel(d) + ': Bis entfernt', d.id); } }
   else if (a === 'toggleNewDay') { showNewDay = !showNewDay; renderAdmin(); }
+  else if (a === 'umzTermin') {
+    const x = await wexTermin({ F, db, used: dt => S.days.some(d => d.date === dt) ? 'Tag ist schon angelegt' : '' }); if (!x || !$('ndDate')) return;
+    const nm = x.place && !x.title.toLowerCase().includes(x.place.toLowerCase()) ? x.title + ', ' + x.place : x.title; $('ndDate').value = x.date; $('ndPlace').value = nm; if ($('ndEnd') && $('ndEnd').value < x.date) $('ndEnd').value = ''; toast('Termin übernommen');
+  }
   else if (a === 'createDay') {
     const date = $('ndDate').value || todayISO(), place = $('ndPlace').value.trim(), endV = $('ndEnd') ? $('ndEnd').value : '';
     if (endV && endV < date) { toast('„Bis“ liegt vor dem Datum'); return; }
@@ -16226,6 +16238,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.182.0', d: '2026-12-27', i: [['a', 'Neuer Tag: Datum und Ziel lassen sich aus einem Termin in WexUmzug übernehmen.'], ['m', 'Musikwünsche stehen für Mitglieder ohne WexApps jetzt direkt auf der Hauptseite.']] },
   { v: '2.181.0', d: '2026-12-27', i: [['a', 'Musikwünsche: Wer WexApps nicht hat, wünscht sich jetzt unter „Mein Konto“ Lieder und stimmt für andere ab. Sichtbar, solange der Verein die Wünsche eingeschaltet hat.']] },
   { v: '2.180.0', d: '2026-12-27', i: [['a', '„Buchung nachtragen“ geht jetzt auch für Personen ohne Konto. Bei Kindern ohne Konto läuft es wie gewohnt auf das Elternkonto (kein Alkohol). Bei Namen aus Umzugslisten steht der Betrag in der Kasse unter dem Namen, bis er bezahlt ist oder die Person ein Konto bekommt.'], ['f', 'Am laufenden Tag zählten Buchungen für Kinder beim automatischen Prüfen in der Bestenliste mit.']] },
   { v: '2.179.0', d: '2026-12-27', i: [['a', 'Bus-Check-in: Die Suche zeigt jetzt auch Personen ohne Konto: Namen aus eingelesenen Umzugslisten und Kinder ohne Konto. Buskosten werden für sie nicht gebucht.'], ['s', '„Nachricht an alle“ sendest und verwaltest du jetzt auf der Startseite von WexApps.']] },

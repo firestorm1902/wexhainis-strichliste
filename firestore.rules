@@ -1230,7 +1230,8 @@ service cloud.firestore {
         && request.resource.data.t is number;
     }
     match /umzuege/{eid} {
-      allow read: if isSuper() || umzActive();
+      // Getränke-Admins und Einsatzplaner übernehmen Termine (wexTermin), auch ohne Zugang zu WexUmzug
+      allow read: if isSuper() || umzActive() || isAdmin() || einsStaff();
       allow create, update: if umzAdmin() && umzEvOk(request.resource.data);
       allow delete: if umzAdmin();
     }
