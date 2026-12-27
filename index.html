@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -11506,7 +11506,8 @@ async function reqForm() {
   reqDays = list;
   if (!reqDays.length) { toast(navigator.onLine ? 'Noch keine Tage vorhanden' : 'Keine Verbindung – bitte mit Internet nochmal versuchen'); return; }
   const minor = isMinor(), prods = S.products.filter(p => !(minor && u18Blocked(p)));
-  openModal('<h2>Korrektur beantragen</h2><p style="font-size:.88rem;color:var(--mu)">Ein Admin prüft deinen Antrag und genehmigt oder lehnt ihn ab. Du bekommst Bescheid.</p><div class="grid2">' +
+  openModal('<h2>Korrektur beantragen</h2><p style="font-size:.88rem;color:var(--mu)">Ein Admin prüft deinen Antrag und genehmigt oder lehnt ihn ab. Du bekommst Bescheid.</p>' +
+    '<p class="note" id="rqHint" style="margin:0 0 12px;font-size:.86rem"><b>Nur für falsche oder fehlende Buchungen</b>, nicht zum Bezahlen.' + (prOn() ? ' Dafür gibt es „Begleichung beantragen“ unter „Kosten und Buchungen“.' : '') + '</p><div class="grid2">' +
     '<div class="mode full" id="rqType" style="display:flex"><button data-rt="add" class="on" style="flex:1">Nachbuchen</button><button data-rt="del" style="flex:1">Stornieren</button></div>' +
     '<label class="f full">Tag<select id="rqDay">' + reqDays.map(d => '<option value="' + d.id + '"' + (d.id === (S.active || (reqDays.find(x => myDays.has(x.id)) || reqDays[0]).id) ? ' selected' : '') + '>' + esc(fmtDate(d.date) + (d.place ? ' – ' + d.place : '')) + '</option>').join('') + '</select></label>' +
     '<label class="f">Getränk<select id="rqP"><option value="">Wählen …</option>' + prods.map(p => '<option value="' + p.id + '">' + esc(p.name + offTag(p)) + '</option>').join('') + '</select></label>' +
@@ -16219,6 +16220,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.3', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Ein Hinweis erklärt, dass der Antrag nur für falsche oder fehlende Buchungen gedacht ist, nicht zum Bezahlen.']] },
   { v: '2.176.2', d: '2026-12-26', i: [['m', 'Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps. „Meine Strichliste“ heißt weiter so.']] },
   { v: '2.176.1', d: '2026-12-25', i: [['m', 'Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.'], ['m', 'Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App.'], ['s', 'Suchmaschinen wie Google werden gebeten, die App nicht anzuzeigen.'], ['m', 'Behoben: Nach einem falschen Link konnte die App ohne Netz eine Fehlerseite zeigen.']] },
   { v: '2.176.0', d: '2026-12-25', i: [['s', 'Widget-Link ist umgezogen: WexSuperAdmin → Mehr → Einstellungen. Vorhandene Links gelten weiter.']] },
