@@ -5,7 +5,7 @@
    shopItems/{id} { name, desc, cat, price, vl, vars [{ k, n, p? }], img, on, until, sort, t }   shopImg/{id} große Bilder
    shopStock/{id} { s: { Variante: Anzahl } }  Variante „_“ = ohne Auswahl; fehlt der Eintrag = auf Bestellung (kein Limit)
    shopOrders/{S-JJJJ-0001}  st: neu → ok → ready → done, x = storniert. sum, paid, due (= es ist noch Geld offen), h = Verlauf
-   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, unveränderlich
+   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
    shopNr/main    laufende Nummern { o: { Jahr: n }, r: { Jahr: n } }                   shopNotes/{Nr.}  interner Kommentar (nie an Mitglieder)
    Push-Ziele (go): sh:o:Nr. (Mitglied), sh:adm:Nr. (Shop-Admin) */
 const { onRequest } = require('firebase-functions/v2/https');
@@ -121,6 +121,16 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     const now = Date.now(), nr = await nextNr(tx, 'r', 'SR', 'shopInv', now); nr.save(); tx.create(nr.ref, invRec(c, o, who, now, nr)); tx.update(ref, { inv: nr.nr }); return { nr: o.nr, o, inv: nr.nr };
   });
 
+  // Rechnung entfernen (nur Super-Admin): eine Stornorechnung dazu geht mit. Die Nummer wird nicht neu vergeben, an der Bestellung bleibt stehen, wer es wann war
+  const invDel = (who, b) => db.runTransaction(async tx => {
+    const id = str(b.id, 20); if (!/^SR-\d{4}-\d{4,}$/.test(id)) throw err(400, 'Rechnung fehlt');
+    const ir = col('shopInv').doc(id), s = await tx.get(ir); if (!s.exists) throw err(404, 'Die Rechnung gibt es nicht mehr.');
+    const x = s.data(), more = x.kind === 'x' ? [] : (await tx.get(col('shopInv').where('ord', '==', x.ord))).docs.filter(d => d.id !== id && d.data().ref === id), oref = col('shopOrders').doc(okNr(x.ord)), os = await tx.get(oref);
+    const weg = [id].concat(more.map(d => d.id)); tx.delete(ir); more.forEach(d => tx.delete(d.ref));
+    if (os.exists) { const o = os.data(), up = { invd: (o.invd || []).concat(weg.map(nr => ({ nr, t: Date.now(), by: who.uid, n: who.name }))).slice(-20) }; if (weg.includes(o.inv)) up.inv = ''; if (weg.includes(o.invx)) up.invx = ''; tx.update(oref, up); }
+    return { nr: x.ord, inv: weg.join(', ') };
+  });
+
   // Nachrichten: an das Mitglied (o) bzw. an die Shop-Admins und den Super-Admin; nie an die Person, die es gerade ausgelöst hat
   async function send(uids, who, title, body, go, tag) { const L = [...new Set(uids)].filter(u => u && u !== who.uid); if (L.length) await pushTo(L, { a: 'sh', title, body, go: 'sh:' + go, tag: 'shop:' + tag }).catch(e => console.warn('Shop-Push', e)); }
   const admins = async () => { const s = await col('shopcfg').doc('main').get(); return ((s.exists && s.data().admins) || []).concat(SUPER_UIDS); };
@@ -137,12 +147,12 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     if (op === 'invoice') return M('🧾 Rechnung ' + r.inv, 'Die Rechnung zu deiner Bestellung ' + nr + ' ist da.');
   }
 
-  const OPS = { order: [order], cancel: [cancel], told: [told], status: [status, 1], pay: [pay, 1], void: [undo, 1], invoice: [invoice, 1] };
+  const OPS = { order: [order], cancel: [cancel], told: [told], status: [status, 1], pay: [pay, 1], void: [undo, 1], invoice: [invoice, 1], invDel: [invDel, 2] };
   async function run(uid, b) {
     const f = OPS[b && b.op]; if (!f) throw err(400, 'Unbekannte Aktion');
     const [u, c] = await Promise.all([col('users').doc(uid).get(), col('shopcfg').doc('main').get()]), x = u.exists ? u.data() : null, sup = SUPER_UIDS.includes(uid);
     if (!sup && (!there(x) || x.shop !== true)) throw err(403, 'Kein Zugang zum Shop');
-    const who = { uid, name: str((x && x.name) || 'Super-Admin', 60), adm: sup || ((c.exists && c.data().admins) || []).includes(uid) }; if (f[1] && !who.adm) throw err(403, 'Nur für Shop-Admins');
+    const who = { uid, name: str((x && x.name) || 'Super-Admin', 60), adm: sup || ((c.exists && c.data().admins) || []).includes(uid) }; if (f[1] && !who.adm) throw err(403, 'Nur für Shop-Admins'); if (f[1] === 2 && !sup) throw err(403, 'Das kann nur der Super-Admin.');
     const r = await f[0](who, b); await tell(b.op, r, who); return { ok: true, nr: r.nr, inv: r.inv || '', dup: !!r.dup };
   }
   const ex = {};   // Schreibweise „ex.name = …“: nur so erkennt tools/geaendert.js die Funktion
