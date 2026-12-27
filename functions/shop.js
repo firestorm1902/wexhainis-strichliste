@@ -5,8 +5,8 @@
    shopItems/{id} { name, desc, cat, price, vl, vars [{ k, n, p? }], img, on, until, sort, t }   shopImg/{id} große Bilder
    shopStock/{id} { s: { Variante: Anzahl } }  Variante „_“ = ohne Auswahl; fehlt der Eintrag = auf Bestellung (kein Limit)
    shopOrders/{S-JJJJ-0001}  st: neu → ok → ready → done, x = storniert. sum, paid, due (= es ist noch Geld offen), h = Verlauf
-   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, entsteht beim Bestätigen, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
-   shopNr/main    laufende Nummern { o: { Jahr: n }, r: { Jahr: n } }                   shopNotes/{Nr.}  interner Kommentar (nie an Mitglieder)
+   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung (Nummer wie die Bestellung, Storno mit -S), entsteht beim Bestätigen, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
+   shopNr/main    laufende Nummern { o: { Jahr: n } } (r = alter Rechnungszähler)                   shopNotes/{Nr.}  interner Kommentar (nie an Mitglieder)
    shopWant/{uid_Artikel_Variante} { uid, i, v, t }  „Bescheid geben, wenn wieder da“: legt das Mitglied an (nur bei Bestand 0), der Server löscht sie beim Benachrichtigen
    Push-Ziele (go): sh:o:Nr. (Mitglied), sh:adm:Nr. (Shop-Admin), sh:i:Artikel (Artikel öffnen) */
 const { onRequest } = require('firebase-functions/v2/https');
@@ -30,6 +30,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     for (let i = 0; i < 200; i++, n++) { const nr = pre + '-' + y + '-' + String(n).padStart(4, '0'), r = col(coll).doc(nr); if (!(await tx.get(r)).exists) return { nr, year: +y, seq: n, ref: r, save: () => tx.set(ref, { [kind]: { [y]: n } }, { merge: true }) }; }
     throw err(500, 'Keine freie Nummer');
   }
+  // Rechnungsnummer = Bestellnummer mit SR (S-2026-0005 → SR-2026-0005), Stornorechnung mit -S. Entfernte oder (aus der Zeit mit eigenem Zähler) schon vergebene Nummern bekommen -2, -3 …
+  async function invNr(tx, base, o, now) {
+    const weg = (o.invd || []).map(x => x.nr);
+    for (let i = 1; i < 60; i++) { const nr = base + (i > 1 ? '-' + i : ''), r = col('shopInv').doc(nr); if (!weg.includes(nr) && !(await tx.get(r)).exists) return { nr, year: +dayOf(now).slice(0, 4), seq: o.seq || 0, ref: r }; }
+    throw err(500, 'Keine freie Nummer');
+  }
+  const srOf = o => 'SR-' + String(o.nr).slice(2);
   const need = async (tx, nr) => { const ref = col('shopOrders').doc(okNr(nr)), s = await tx.get(ref); if (!s.exists) throw err(404, 'Die Bestellung gibt es nicht mehr.'); return { ref, o: s.data() }; };
   const hist = (o, s, who, x) => (o.h || []).concat([Object.assign({ s, t: Date.now(), by: who.uid, n: who.name }, x)]).slice(-60);
 
@@ -77,9 +84,9 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
       if (who.adm && !mine && why.length < 3) throw err(400, 'Bitte gib einen Grund an.');
       const now = Date.now(), back = {}; let inv = null, old = null;
       if (b.restock !== false) for (const x of o.items.filter(x => x.st)) { const k = x.id; if (!back[k]) { const [s, i] = [await tx.get(col('shopStock').doc(k)), await tx.get(col('shopItems').doc(k))]; back[k] = { ok: i.exists, s: Object.assign({}, (s.exists && s.data().s) || {}) }; } if (typeof back[k].s[x.v] === 'number') back[k].s[x.v] += x.q; }
-      if (o.inv) { old = await tx.get(col('shopInv').doc(o.inv)); if (old.exists) inv = await nextNr(tx, 'r', 'SR', 'shopInv', now); }
+      if (o.inv) { old = await tx.get(col('shopInv').doc(o.inv)); if (old.exists) inv = await invNr(tx, o.inv + '-S', o, now); }
       const n = withDue(Object.assign({}, o, { st: 'x' })), up = { st: 'x', due: n.due, xt: now, xr: why, xa: !mine, told: null, h: hist(o, 'x', who, why ? { x: why } : {}) };
-      if (inv) { const p = old.data(); inv.save(); tx.create(inv.ref, Object.assign({}, p, { nr: inv.nr, year: inv.year, seq: inv.seq, kind: 'x', ref: p.nr, sum: -p.sum, due: '', t: now, by: who.uid, byName: who.name })); up.invx = inv.nr; }
+      if (inv) { const p = old.data(); tx.create(inv.ref, Object.assign({}, p, { nr: inv.nr, year: inv.year, seq: inv.seq, kind: 'x', ref: p.nr, sum: -p.sum, due: '', t: now, by: who.uid, byName: who.name })); up.invx = inv.nr; }
       tx.update(ref, up); Object.keys(back).filter(k => back[k].ok).forEach(k => tx.set(col('shopStock').doc(k), { s: back[k].s }, { merge: true }));
       return { nr: o.nr, o: Object.assign({}, o, up), mine };
     });
@@ -91,12 +98,12 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     const txt = str(b.txt, 200), same = o.st === b.st; if (same && !txt) return { nr: o.nr, o, same: true };
     const up = { st: b.st, h: hist(o, b.st, who, txt ? { x: txt } : {}) }; if (b.st === 'ready') up.rdy = txt;
     // Bestätigen erstellt die Rechnung gleich mit. Fehlen Name und Anschrift, wird trotzdem bestätigt (noinv) und die Rechnung später von Hand erstellt
-    let inv = '', noinv = false;
+    let inv = '', noinv = false, bank = false;
     if (o.st === 'neu' && b.st !== 'neu' && !o.inv && ct(o.sum) > 0) {
       const cs = await tx.get(cfgRef()), c = cs.exists ? cs.data() : {};
-      if (str(c.name, 80) && str(c.addr, 300)) { const now = Date.now(), nr = await nextNr(tx, 'r', 'SR', 'shopInv', now); nr.save(); tx.create(nr.ref, invRec(c, o, who, now, nr)); inv = up.inv = nr.nr; } else noinv = true;
+      if (str(c.name, 80) && str(c.addr, 300)) { const now = Date.now(), nr = await invNr(tx, srOf(o), o, now); tx.create(nr.ref, invRec(c, o, who, now, nr)); inv = up.inv = nr.nr; bank = !!str(c.iban, 40); } else noinv = true;
     }
-    tx.update(ref, up); return { nr: o.nr, o: Object.assign({}, o, up), inv, noinv };
+    tx.update(ref, up); return { nr: o.nr, o: Object.assign({}, o, up), inv, noinv, bank };
   });
 
   const pay = (who, b) => db.runTransaction(async tx => {
@@ -127,12 +134,12 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     const { ref, o } = await need(tx, b.nr); if (o.inv) return { nr: o.nr, o, inv: o.inv, dup: true };
     if (o.st === 'x') throw err(409, 'Die Bestellung ist storniert.'); if (o.st === 'neu') throw err(409, 'Bitte bestätige die Bestellung zuerst.');
     const cs = await tx.get(cfgRef()), c = cs.exists ? cs.data() : {}; if (!str(c.name, 80) || !str(c.addr, 300)) throw err(409, 'Bitte trage zuerst Name und Anschrift für Rechnungen ein (Verwaltung → Einstellungen).');
-    const now = Date.now(), nr = await nextNr(tx, 'r', 'SR', 'shopInv', now); nr.save(); tx.create(nr.ref, invRec(c, o, who, now, nr)); tx.update(ref, { inv: nr.nr }); return { nr: o.nr, o, inv: nr.nr };
+    const now = Date.now(), nr = await invNr(tx, srOf(o), o, now); tx.create(nr.ref, invRec(c, o, who, now, nr)); tx.update(ref, { inv: nr.nr }); return { nr: o.nr, o, inv: nr.nr };
   });
 
   // Rechnung entfernen (nur Super-Admin): eine Stornorechnung dazu geht mit. Die Nummer wird nicht neu vergeben, an der Bestellung bleibt stehen, wer es wann war
   const invDel = (who, b) => db.runTransaction(async tx => {
-    const id = str(b.id, 20); if (!/^SR-\d{4}-\d{4,}$/.test(id)) throw err(400, 'Rechnung fehlt');
+    const id = str(b.id, 40); if (!/^SR-\d{4}-\d{4,}(-\d+)?(-S(-\d+)?)?$/.test(id)) throw err(400, 'Rechnung fehlt');
     const ir = col('shopInv').doc(id), s = await tx.get(ir); if (!s.exists) throw err(404, 'Die Rechnung gibt es nicht mehr.');
     const x = s.data(), more = x.kind === 'x' ? [] : (await tx.get(col('shopInv').where('ord', '==', x.ord))).docs.filter(d => d.id !== id && d.data().ref === id), oref = col('shopOrders').doc(okNr(x.ord)), os = await tx.get(oref);
     const weg = [id].concat(more.map(d => d.id)); tx.delete(ir); more.forEach(d => tx.delete(d.ref));
@@ -149,7 +156,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     if (r.dup || r.same || !o) return;
     if (op === 'order') return A('🛍️ Neue Bestellung', o.name + ' · ' + cnt(o) + ' · ' + fmt(o.sum) + ' (' + nr + ')');
     if (op === 'cancel') return r.mine ? A('🛍️ Bestellung storniert', o.name + ' hat ' + nr + ' storniert.' + (o.paid > 0 ? ' Rückzahlung: ' + fmt(o.paid) : '')) : M('🛍️ Bestellung storniert', nr + ': ' + String(o.xr || '').replace(/[.\s]*$/, '.') + (o.paid > 0 ? ' Du bekommst ' + fmt(o.paid) + ' zurück.' : ''));
-    if (op === 'status') { if (o.st === 'ok') return M('🛍️ Bestellung bestätigt', nr + ' ist bestätigt.' + (r.inv ? ' Deine Rechnung ' + r.inv + ' über ' + fmt(o.sum) + ' ist da.' : '') + ' Du bekommst eine Nachricht, sobald du sie abholen kannst.'); if (o.st === 'ready') return M('📦 Abholbereit', nr + ': ' + (o.rdy || o.place || 'Deine Bestellung liegt bereit.')); return; }
+    if (op === 'status') { if (o.st === 'ok') return M('🛍️ Bestellung bestätigt', nr + ' ist bestätigt.' + (r.inv ? ' Deine Rechnung ' + r.inv + ' über ' + fmt(o.sum) + ' ist da' + (r.bank && openCt(o) > 0 ? ', mit Bankdaten und QR-Code zum Überweisen.' : '.') : '') + ' Du bekommst eine Nachricht, sobald du sie abholen kannst.'); if (o.st === 'ready') return M('📦 Abholbereit', nr + ': ' + (o.rdy || o.place || 'Deine Bestellung liegt bereit.')); return; }
     if (op === 'pay' && r.how === 'bank') return r.amt > 0 ? M('💶 Zahlung angekommen', fmt(r.amt) + ' für ' + nr + (openCt(o) > 0 ? '. Noch offen: ' + fmt(eu(openCt(o))) : '. Alles bezahlt, danke!')) : M('💶 Rückzahlung', fmt(-r.amt) + ' für ' + nr + ' wurden an dich überwiesen.');
     if (op === 'void') return M('💶 Zahlung storniert', fmt(r.amt) + ' für ' + nr + ': ' + r.why);
     if (op === 'told' && r.fresh) return A('💶 Überweisung gemeldet', o.name + ' · ' + fmt(eu(openCt(o))) + ' für ' + nr);
