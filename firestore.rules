@@ -332,7 +332,7 @@ service cloud.firestore {
 
     // Musik in WexApps: Fernbedienung und Musikwünsche. config/appsmusik = { cid, u: [bis zu 5], wish }; cid und u nur Super-Admin
     function musCfg() { return get(/databases/$(database)/documents/config/appsmusik).data; }
-    function musOn()  { return isSuper() || (isActive() && profile().get('appsBlock', false) != true); }
+    function musOn()  { return isSuper() || (isActive() && (profile().get('appsBlock', false) != true || slActive())); }   // auch in der Getränke-App, wenn WexApps nicht freigegeben ist
     function musMgr() { return isSuper() || (isActive() && profile().get('minor', false) != true && request.auth.uid in musCfg().get('u', [])); }
     function musNew(id) {
       let d = request.resource.data;
