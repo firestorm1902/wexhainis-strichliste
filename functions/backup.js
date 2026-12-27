@@ -38,7 +38,7 @@ const OLD = {
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
-  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait msgShots pubnames ' +
+  'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait umzUndo msgShots pubnames ' +
   'shopItems shopImg shopStock shopWant shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen musicWish musPriv tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 
@@ -154,7 +154,9 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
   const rs = require('./reset')({ db, REGION, SUPER_UIDS, bkLog, save, saveOld, still, stamp });
   const opt = { region: REGION, memory: '512MiB', timeoutSeconds: 540 };
   return {
-    wexAutoBackup: onSchedule({ ...opt, schedule: 'every day 03:45', timeZone: 'Europe/Berlin' }, async () => { await saveAll(new Date().toISOString().slice(0, 10)); }),
+    wexAutoBackup: onSchedule({ ...opt, schedule: 'every day 03:45', timeZone: 'Europe/Berlin' }, async () => { await saveAll(new Date().toISOString().slice(0, 10));
+      const alt = await db.collection('umzUndo').where('t', '<', Date.now() - 30 * 864e5).limit(200).get(); await Promise.all(alt.docs.map(d => d.ref.delete()));   // „Rückgängig“ gilt 30 Tage (umzliste.js)
+    }),
     wexServerBackup: onRequest({ ...opt, cors: true, invoker: 'public', maxInstances: 2 }, async (req, res) => {
       try {
         if (req.method !== 'POST') return res.status(405).json({ error: 'POST erforderlich' });

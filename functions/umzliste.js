@@ -9,8 +9,12 @@
                 Austragen dürfen auch Umzug-Admins (who = uid aus der Liste). Antwort wait: { pos } oder { bus: true }.
      op guests: Namen ohne Konto von eingelesenen Listen → { l: [{ uid, name, eid }] } für „Kind ohne Konto“. Wie das Zuordnen fürs eigene Kind
                 auch für Erwachsene nur mit Getränke-Zugang (ohne WexUmzug), damit später alles schon passt.
-     op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto; { g, par, kid } an ein Kind ohne Konto (famkids) von par. Mitglieder nur für die eigene Familie, der Super-Admin für alle. */
+     op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto; { g, par, kid } an ein Kind ohne Konto (famkids) von par. Mitglieder nur für die eigene Familie, der Super-Admin für alle.
+                neu: true = das Kind wurde gerade erst eingetragen (geht beim Rückgängigmachen wieder aus der Familie).
+     op undo:   { id } macht eine Zuordnung rückgängig (nur Super-Admin). Grundlage: umzUndo/{id} = { g, was, uid (neue Kennung), acc (Konto), pn, par?, kid?, neu?, t, by,
+                ev: [Einträge je Umzug], ck: [Check-ins], sc, pa: JSON [[id, Name]] }, bleibt 30 Tage (UNDO_DAYS, aufgeräumt in backup.js). Was sich seitdem geändert hat, bleibt und steht in miss. */
 const { onRequest } = require('firebase-functions/v2/https');
+const { FieldValue: LEER } = require('firebase-admin/firestore');
 const crypto = require('crypto');
 const { untilOf } = require('./warteliste');
 const norm = n => String(n || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
@@ -108,36 +112,88 @@ async function busPers(db) {
   par.forEach((d, i) => { const u = us[i].data(); if (there(u)) d.data().k.forEach(n => { const id = kidId(d.id, n); o[id] = { uid: id, name: n, par: d.id, pn: String(u.name || '') }; }); });
   return Object.values(o).filter(x => x.name);
 }
-async function assign(db, g, uid, par, kid) {
+async function gZuordnen(db, g, uid, par, kid, by = '', neu = false) {
   if (kid) { if (typeof kid !== 'string' || typeof par !== 'string' || !/^[\w-]{1,128}$/.test(par) || /^[gk]_/.test(par)) throw bad('Ungültige Zuordnung'); uid = kidId(par, kid); }
   if (!/^g_[0-9a-f]{16}$/.test(g || '') || typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid) || (!kid && /^[gk]_/.test(uid))) throw bad('Ungültige Zuordnung');
-  const col = c => db.collection(c);
+  const col = c => db.collection(c), uRef = col('umzUndo').doc();
   return db.runTransaction(async tx => {
     const q = (c, u) => tx.get(col(c).where('uid', '==', u)), [u, fk, seats, selfs, mSeat, mSelf, mNo] = await Promise.all([tx.get(col('users').doc(kid ? par : uid)), kid ? tx.get(col('famkids').doc(par)) : null, q('umzSeat', g), q('umzSelf', g), q('umzSeat', uid), q('umzSelf', uid), q('umzNo', uid)]);
     if (!there(u.data())) throw bad('Das Konto gibt es nicht mehr', 404);
     if (kid && u.data().minor) throw bad('Kinder ohne Konto tragen nur Erwachsene ein', 403);
     if (kid && !((fk.data() || {}).k || []).includes(kid)) throw bad('Das Kind steht nicht in der Familie');
     const name = kid || u.data().name, who = kid ? { uid, name, by: par, par, pn: u.data().name } : { uid, name }, bus = new Set(mSeat.docs.map(d => d.data().eid)), self = {}, no = new Set(mNo.docs.map(d => d.data().eid)); mSelf.docs.forEach(d => { self[d.data().eid] = d.data(); }); let n = 0;
+    const ev = [], noOf = eid => { const d = mNo.docs.find(x => x.data().eid === eid); return d ? d.data() : null; };
     const free = eid => { if (no.has(eid)) tx.delete(col('umzNo').doc(eid + '_' + uid)); };
     seats.docs.forEach(d => { const x = d.data(), s = self[x.eid]; tx.delete(col('umzBus').doc(x.eid + '_' + g)); n++;
-      if (bus.has(x.eid) || (s && !s.open)) { tx.delete(d.ref); return; }   // hat sich schon selbst angemeldet: das gilt
+      if (bus.has(x.eid) || (s && !s.open)) { tx.delete(d.ref); ev.push({ eid: x.eid, b: x, del: true }); return; }   // hat sich schon selbst angemeldet: das gilt
+      ev.push({ eid: x.eid, b: x, self: s || null, no: noOf(x.eid) });
       tx.update(d.ref, who); tx.set(col('umzBus').doc(x.eid + '_' + uid), { eid: x.eid, uid, n: x.n }); if (s) tx.delete(col('umzSelf').doc(x.eid + '_' + uid)); free(x.eid); });
-    selfs.docs.forEach(d => { const x = d.data(); tx.delete(d.ref); n++; if (bus.has(x.eid) || self[x.eid]) return; tx.set(col('umzSelf').doc(x.eid + '_' + uid), Object.assign({}, x, who)); free(x.eid); });
-    const x = (seats.docs[0] || selfs.docs[0]); return { n, was: x ? String(x.data().name || '') : '', pn: u.data().name };
+    selfs.docs.forEach(d => { const x = d.data(); tx.delete(d.ref); n++; if (bus.has(x.eid) || self[x.eid]) { ev.push({ eid: x.eid, b: x, del: true }); return; } ev.push({ eid: x.eid, b: x, self: null, no: noOf(x.eid) }); tx.set(col('umzSelf').doc(x.eid + '_' + uid), Object.assign({}, x, who)); free(x.eid); });
+    const x = (seats.docs[0] || selfs.docs[0]), was = x ? String(x.data().name || '') : '';
+    tx.set(uRef, Object.assign({ g, was, uid, acc: kid ? par : uid, pn: String(u.data().name || ''), t: Date.now(), by, ev, ck: [], sc: '[]', pa: '[]' }, kid ? { par, kid, neu: neu === true } : {}));
+    return { n, was, pn: u.data().name, undo: uRef };
   });
 }
 // Bus-Check-ins ziehen mit um, wenn aus einem Namen ohne Konto ein Konto oder Kind wird
-async function busUmzug(db, g, uid, name) {
+async function busUmzug(db, g, uid, name, undo) {
   const C = db.collection('checkins'), [x, y] = await Promise.all([C.where('uid', '==', g).get(), C.where('uid', '==', uid).get()]), da = y.docs.map(d => d.data().day), wb = db.batch();
+  if (x.size && undo) wb.update(undo, { ck: x.docs.map(d => ({ b: d.data(), del: da.includes(d.data().day) })) });
   x.docs.forEach(d => { const v = d.data(); wb.delete(d.ref); if (!da.includes(v.day)) wb.set(C.doc(v.day + '_' + uid), { ...v, uid, name }); }); if (x.size) await wb.commit();
 }
 // Nachgetragene Getränke und Zahlungen ziehen ebenso um (Kind: auf das Elternkonto). Die Tage werden neu gezählt, weil Buchungen ohne Konto nicht in der Bestenliste stehen
-async function geldUmzug(db, g, uid, name, kid) {
-  const q = c => db.collection(c).where('uid', '==', g).get(), [s, p] = await Promise.all([q('scans'), q('pays')]), nm = String(name || '').slice(0, 40), w = db.bulkWriter(), dirty = {};
+async function geldUmzug(db, g, uid, name, kid, undo) {
+  const q = c => db.collection(c).where('uid', '==', g).get(), [s, p] = await Promise.all([q('scans'), q('pays')]), nm = String(name || '').slice(0, 40), dirty = {};
+  if (undo && (s.size || p.size)) await undo.update({ sc: JSON.stringify(s.docs.map(d => [d.id, d.data().who || ''])), pa: JSON.stringify(p.docs.map(d => [d.id, d.data().name || ''])) });   // vor dem Umhängen merken
+  const w = db.bulkWriter();
   s.docs.forEach(d => { dirty[d.data().day] = Date.now(); w.update(d.ref, Object.assign({ uid, who: nm }, kid ? { kid } : {})); });
   p.docs.forEach(d => w.update(d.ref, { uid, name: nm }));
   if (s.size) w.set(db.collection('meta').doc('state'), { dirty }, { merge: true });
   await w.close();
+}
+// Zuordnung rückgängig machen. Je Umzug eine Transaktion; mehrmals aufrufen schadet nicht (was schon zurück ist, bleibt)
+const UNDO_DAYS = 30;
+async function undo(db, id) {
+  if (typeof id !== 'string' || !/^[\w-]{1,60}$/.test(id)) throw bad('Ungültige Anfrage');
+  const col = c => db.collection(c), ref = col('umzUndo').doc(id);
+  const r = await db.runTransaction(async tx => { const d = await tx.get(ref), x = d.data(); if (!x || Date.now() - x.t > UNDO_DAYS * 864e5) throw bad('Diese Zuordnung lässt sich nicht mehr rückgängig machen', 404); if (x.run && Date.now() - x.run < 120e3) throw bad('Läuft schon', 409); tx.update(ref, { run: Date.now() }); return x; });
+  const g = r.g, uid = r.uid, miss = []; let n = 0;
+  for (const o of r.ev || []) {
+    const m = await db.runTransaction(async tx => {
+      const eid = o.eid, q = c => tx.get(col(c).where('eid', '==', eid)), one = (c, u) => col(c).doc(eid + '_' + u), sG = one('umzSelf', g), sU = one('umzSelf', uid), nU = one('umzNo', uid);
+      const [e, seats, a, b] = await Promise.all([tx.get(col('umzuege').doc(eid)), q('umzSeat'), tx.get(sG), tx.get(sU)]); if (!e.exists) return '';
+      const E = e.data(), S = seats.docs, my = S.find(d => d.data().uid === uid); if (a.exists || S.some(d => d.data().uid === g)) return '';   // steht schon wieder da
+      const back = x => { const y = Object.assign({}, x, { uid: g, name: o.b.name }); ['by', 'par', 'pn'].forEach(k => { if (o.b[k] === undefined) delete y[k]; else y[k] = o.b[k]; }); return y; };
+      if (!o.del) {
+        if (!my && !b.exists) return 'abgemeldet';
+        if (my) { const x = back(my.data()); x.offer = false; delete x.offT; tx.set(my.ref, x); tx.delete(one('umzBus', uid)); tx.set(one('umzBus', g), { eid, uid: g, n: x.n }); if (o.self) tx.set(sU, o.self); }
+        else { tx.set(sG, back(b.data())); tx.delete(sU); }
+        if (o.no && !o.self) tx.set(nU, o.no); return '';
+      }
+      if (o.b.n === undefined) { tx.set(sG, o.b); return ''; }
+      if (E.bus === true && o.b.n <= (E.cap || 0) && !S.some(d => d.data().n === o.b.n)) { tx.set(col('umzSeat').doc(eid + '_' + o.b.n), o.b); tx.set(one('umzBus', g), { eid, uid: g, n: o.b.n }); return ''; }
+      tx.set(sG, Object.assign({ eid, uid: g, name: o.b.name, t: o.b.t || Date.now(), open: true }, o.b.by ? { by: o.b.by } : {})); return 'platz';
+    }); n++;
+    if (m) { const e = (await col('umzuege').doc(o.eid).get()).data() || {}; miss.push((e.title || 'Umzug') + (m === 'platz' ? ': Der Busplatz ist inzwischen vergeben, die Anreise ist jetzt offen' : ': inzwischen abgemeldet')); }
+  }
+  let cm = 0; const C = col('checkins');
+  for (const o of r.ck || []) await db.runTransaction(async tx => {
+    const G = C.doc(o.b.day + '_' + g), M = C.doc(o.b.day + '_' + uid), [a, b] = await Promise.all([tx.get(G), tx.get(M)]); if (a.exists) return;
+    if (o.del) tx.set(G, o.b); else if (b.exists) { tx.set(G, Object.assign({}, b.data(), { uid: g, name: o.b.name })); tx.delete(M); } else cm++;
+  });
+  if (cm) miss.push(cm + (cm === 1 ? ' Check-in ist' : ' Check-ins sind') + ' inzwischen gelöscht');
+  const dirty = {}; let gm = 0;
+  for (const [c, L, nk] of [['scans', JSON.parse(r.sc || '[]'), 'who'], ['pays', JSON.parse(r.pa || '[]'), 'name']]) for (let i = 0; i < L.length; i += 200) {
+    const T = L.slice(i, i + 200); await db.runTransaction(async tx => {
+      const D = await tx.getAll(...T.map(x => col(c).doc(x[0]))); let f = 0; const days = [];
+      D.forEach((d, j) => { const v = d.data(); if (v && v.uid === g) return; if (!v || v.uid !== r.acc || (r.kid && c === 'scans' && v.kid !== r.kid)) { f++; return; }
+        tx.update(d.ref, Object.assign({ uid: g, [nk]: T[j][1] }, r.kid && c === 'scans' ? { kid: LEER.delete() } : {})); if (v.day) days.push(v.day); });
+      return { f, days };
+    }).then(x => { gm += x.f; x.days.forEach(d => { dirty[d] = Date.now(); }); });
+  }
+  if (gm) miss.push(gm + (gm === 1 ? ' Buchung ist' : ' Buchungen sind') + ' inzwischen gelöscht oder geändert');
+  if (Object.keys(dirty).length) await col('meta').doc('state').set({ dirty }, { merge: true });
+  if (r.kid && r.neu) await db.runTransaction(async tx => { const k = col('famkids').doc(r.par), d = await tx.get(k), L = (d.data() || {}).k || []; if (L.includes(r.kid)) tx.update(k, { k: L.filter(x => x !== r.kid), t: Date.now() }); });
+  await ref.delete(); return { n, miss };
 }
 module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
   umzListe: onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 3 }, async (req, res) => {
@@ -160,11 +216,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
       if (b.op === 'unwait') return res.json(await unwait(db, W, tok.uid, b.eid, b.who, adm));
       if (b.op === 'names') { const o = {}; (await db.collection('users').select('name', 'pending', 'deleted').get()).docs.forEach(d => { if (there(d.data())) o[d.id] = d.data().name; }); return res.json({ names: o }); }
       if (b.op === 'guests') { const q = c => db.collection(c).where('uid', '>=', 'g_').where('uid', '<', 'g`').select('uid', 'name', 'eid').get(); return res.json({ l: (await Promise.all([q('umzSeat'), q('umzSelf')])).flatMap(s => s.docs.map(d => d.data())) }); }
+      if (b.op === 'undo') { if (!SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für den Super-Admin' }); return res.json(await undo(db, b.id)); }
       if (busOp) return res.json({ l: await busPers(db) });
       if (b.op === 'add') return res.json(await add(db, tok.uid, b.eid, b.list));
-      if (b.op === 'assign') { if (own && b.par !== tok.uid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für deine eigene Familie' }); const r = await assign(db, b.g, b.uid, b.par, b.kid);
-        await busUmzug(db, b.g, b.kid ? kidId(b.par, b.kid) : b.uid, b.kid ? b.kid + ' (Kind von ' + r.pn + ')' : r.pn).catch(e => console.warn('Check-in-Umzug', e));
-        await geldUmzug(db, b.g, b.kid ? b.par : b.uid, r.pn, b.kid || '');
+      if (b.op === 'assign') { if (own && b.par !== tok.uid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für deine eigene Familie' }); const r = await gZuordnen(db, b.g, b.uid, b.par, b.kid, tok.uid, b.neu === true);
+        await busUmzug(db, b.g, b.kid ? kidId(b.par, b.kid) : b.uid, b.kid ? b.kid + ' (Kind von ' + r.pn + ')' : r.pn, r.undo).catch(e => console.warn('Check-in-Umzug', e));
+        await geldUmzug(db, b.g, b.kid ? b.par : b.uid, r.pn, b.kid || '', r.undo);
+        { const u = (await r.undo.get()).data(), S = u && JSON.parse(u.sc), P = u && JSON.parse(u.pa); if (u && !u.ev.length && !u.ck.length && !S.length && !P.length) await r.undo.delete(); else if (u && !u.was) await r.undo.update({ was: String((S[0] || P[0] || [])[1] || (u.ck[0] || { b: {} }).b.name || '') }); }
         // Mitglied übernimmt jemanden von einer Liste: Der Super-Admin schaut, ob es stimmt
         if (own && r.n && !SUPER_UIDS.includes(tok.uid)) await push(SUPER_UIDS, { title: '👪 Kind von Umzugsliste übernommen', body: r.pn + ' hat „' + r.was + '“ als Kind „' + b.kid + '“ eingetragen (' + r.n + (r.n === 1 ? ' Termin' : ' Termine') + '). Stimmt das?', go: 'admin:fam:' + tok.uid, tag: 'kid:' + b.g }).catch(e => console.warn('Kind-Push', e));
         return res.json({ n: r.n }); }
@@ -172,4 +230,4 @@ module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('umzListe', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   })
 });
-module.exports._test = { add, assign, fam, wait, unwait, guestId, kidId, norm };
+module.exports._test = { add, assign: gZuordnen, undo, fam, wait, unwait, guestId, kidId, norm };

@@ -1286,6 +1286,11 @@ service cloud.firestore {
       allow read: if isSuper() || umzActive();
       allow write: if false;
     }
+    // umzUndo/{id}: was beim Zuordnen einer Person ohne Konto umgehängt wurde (30 Tage, für „Rückgängig“). Nur der Server schreibt (umzListe)
+    match /umzUndo/{id} {
+      allow read: if isSuper();
+      allow write: if false;
+    }
     match /umzBus/{id} {
       allow read: if isSuper() || umzActive();
       allow create: if umzActive()
