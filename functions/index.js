@@ -53,7 +53,7 @@ Object.assign(exports, require('./umzug')({ db, REGION, SUPER_UIDS }));
 // Warteliste für den Bus (warteliste.js): rückt automatisch nach und verschickt die Nachrichten dazu
 const umzW = require('./warteliste')({ db, REGION, SUPER_UIDS, names, pushTo: (...a) => pushTo(...a) });
 Object.assign(exports, umzW.ex);
-Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS, W: umzW }));
+Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS, W: umzW, push: (...a) => pushSuper(...a) }));
 // Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
 Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
 // WexShop: Bestellungen, Shop-Kasse, Rechnungen (shopApi, eigene Datei)
@@ -180,7 +180,7 @@ hooks.plogWrite = plogWrite;
 // Ziele (go) beim Antippen – die Strichliste wertet sie in pushGo() aus, die Admin-App in ihrem pushGo(), WexApps verteilt (wexhainis-apps/sw.js und hubRoute):
 //   konto, kasse, myreq, mymsg (mymsg:hub = aus WexUmzug/WexApps/Chat geschrieben), myask, '' = nur öffnen
 //   admin:<Bereich>[:ID] – req, ask:Tag, reg:Person bleiben in der Strichliste (reg beim Super-Admin → Admin-App);
-//   inbox:Nachricht, user:Person, backup, log, push, home gehen nur an den Super-Admin → in WexApps immer die Admin-App
+//   inbox:Nachricht, user:Person, fam:Mitglied, backup, log, push, home gehen nur an den Super-Admin → in WexApps immer die Admin-App
 async function pushTo(uids, p) {
   if (!p.rid && !p.noLog) p = Object.assign({}, p, { rid: newRid(), ts: Date.now(), plog: true });
   const list = [...new Set(uids)].filter(Boolean);

@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.177.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.178.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7923,6 +7923,15 @@ async function famAct(a, id, el) {
   }
   if (a === 'famKidAdd') {
     if (isMinor()) return; const L = kids(); if (L.length >= 10) { toast('Höchstens 10 Kinder'); return; }
+    if (window.wexKidPick) {   // mit Suche über die Namen ohne Konto aus eingelesenen Umzugslisten, auch ohne Zugang zu WexUmzug
+      const fn = async b => { const r = await fetch(FAM_URL.replace('strichlisteFamilie', 'umzListe'), { method: 'POST', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; };
+      const r = await wexKidPick({ kids: L, um: !!(S.meDoc && S.meDoc.umz === true), ask: (t, x, ok) => ask(x, { title: t, ok }), guests: async () => window.__DEMO ? [] : (await fn({ op: 'guests' })).l,
+        dlg: { show: h => openModal('<h2>Kind ohne Handy</h2><p style="font-size:.9rem;color:var(--mu)">Du buchst für das Kind auf dein Konto: beim Buchen oben den Namen antippen. Alkohol geht dabei nicht.</p>' + h), hide: closeModal, ok: 'b pri', sec: 'b' } });
+      if (!r) return; if (r.err) { toast(r.err); return; }
+      try { if (r.add) await F.setDoc(dref('famkids', uid), { k: L.concat(r.n), t: Date.now() }); } catch (err) { famTell(err); return; }
+      if (r.g) try { await fn({ op: 'assign', g: r.g, par: uid, kid: r.n }); } catch (err) { console.error('Kind zuordnen', err); toast('Fehler: ' + (r.add ? r.n + ' ist eingetragen, aber die' : 'Die') + ' Umzug-Anmeldungen wurden nicht übernommen. Wähle den Namen später noch einmal aus.'); return; }
+      toast(r.n + (r.add ? ' hinzugefügt' : ' zugeordnet')); return;
+    }
     const v = await askText('Vorname des Kindes:', '', { title: 'Kind ohne Handy', ph: 'Vorname', note: 'Du buchst für das Kind auf dein Konto: beim Buchen oben den Namen antippen. Alkohol geht dabei nicht.', ok: 'Hinzufügen' });
     if (typeof v !== 'string') return; const n = v.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim(); if (!n) return;
     if (L.some(x => x.toLowerCase() === n.toLowerCase())) { toast(n + ' gibt es schon'); return; }
@@ -16232,6 +16241,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.178.0', d: '2026-12-27', i: [['m', 'Kind ohne Handy: Steht dein Kind schon auf einer Umzugsliste des Vereins, findest du es über die Suche. Seine Anmeldungen gehören dann schon zu deiner Familie.']] },
   { v: '2.177.0', d: '2026-12-27', i: [['m', 'Wer WexApps nutzt, verwaltet seine Familie jetzt dort auf der Startseite. In Getränke fällt der Punkt „Familie“ dann weg. Ohne WexApps bleibt er hier unter „Konto“.'], ['a', 'Der Verein kann Personen direkt einer Familie zuordnen. Beide bekommen dann eine Nachricht.']] },
   { v: '2.176.5', d: '2026-12-27', i: [['m', 'Nachrichten vom neuen Vereinsshop (WexShop) öffnen beim Antippen direkt die passende Bestellung.']] },
   { v: '2.176.4', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Der Hinweis zum Bezahlen passt sich an, z. B. wenn nichts offen ist oder deine Begleichung schon beantragt ist.']] },

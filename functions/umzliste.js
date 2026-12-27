@@ -7,6 +7,8 @@
                 und Familienmitglieder, für die man bezahlt (fam mit st ok). Was jemand selbst gewählt hat, ändert die Familie nie.
      op wait / unwait: { eid, who: 'me' | uid | 'kid:Name' } Warteliste (warteliste.js): anstellen (ist doch ein Platz frei, gibt es ihn sofort) und austragen.
                 Austragen dürfen auch Umzug-Admins (who = uid aus der Liste). Antwort wait: { pos } oder { bus: true }.
+     op guests: Namen ohne Konto von eingelesenen Listen → { l: [{ uid, name, eid }] } für „Kind ohne Konto“. Wie das Zuordnen fürs eigene Kind
+                auch für Erwachsene nur mit Getränke-Zugang (ohne WexUmzug), damit später alles schon passt.
      op assign: { g, uid } hängt alle Einträge einer Person ohne Konto an ihr Konto; { g, par, kid } an ein Kind ohne Konto (famkids) von par. Mitglieder nur für die eigene Familie, der Super-Admin für alle. */
 const { onRequest } = require('firebase-functions/v2/https');
 const crypto = require('crypto');
@@ -113,10 +115,10 @@ async function assign(db, g, uid, par, kid) {
       if (bus.has(x.eid) || (s && !s.open)) { tx.delete(d.ref); return; }   // hat sich schon selbst angemeldet: das gilt
       tx.update(d.ref, who); tx.set(col('umzBus').doc(x.eid + '_' + uid), { eid: x.eid, uid, n: x.n }); if (s) tx.delete(col('umzSelf').doc(x.eid + '_' + uid)); free(x.eid); });
     selfs.docs.forEach(d => { const x = d.data(); tx.delete(d.ref); n++; if (bus.has(x.eid) || self[x.eid]) return; tx.set(col('umzSelf').doc(x.eid + '_' + uid), Object.assign({}, x, who)); free(x.eid); });
-    return { n };
+    const x = (seats.docs[0] || selfs.docs[0]); return { n, was: x ? String(x.data().name || '') : '', pn: u.data().name };
   });
 }
-module.exports = ({ db, REGION, SUPER_UIDS, W }) => ({
+module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
   umzListe: onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 3 }, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
@@ -124,18 +126,23 @@ module.exports = ({ db, REGION, SUPER_UIDS, W }) => ({
       const m = /^Bearer (.+)$/.exec(req.get('Authorization') || ''), tok = m ? await require('firebase-admin/auth').getAuth().verifyIdToken(m[1]).catch(() => null) : null;
       if (!tok) return res.status(401).json({ error: 'Nicht angemeldet' });
       const b = req.body && typeof req.body === 'object' ? req.body : {};
-      const own = b.op === 'assign' && !!b.kid, all = own || ['fam', 'wait', 'unwait'].includes(b.op); let adm = SUPER_UIDS.includes(tok.uid);
+      const own = b.op === 'assign' && !!b.kid, kidOp = own || b.op === 'guests', all = kidOp || ['fam', 'wait', 'unwait'].includes(b.op); let adm = SUPER_UIDS.includes(tok.uid);
       if (!adm) {
         const [u, c] = await Promise.all([db.collection('users').doc(tok.uid).get(), all && b.op !== 'unwait' ? null : db.collection('umzcfg').doc('main').get()]), x = u.data();
-        if (!there(x) || x.blocked || x.umz !== true) return res.status(403).json({ error: 'Kein Zugang zu WexUmzug' });
+        if (!there(x) || x.blocked || (x.umz !== true && !(kidOp && !x.slBlock && !x.slGone))) return res.status(403).json({ error: 'Kein Zugang zu WexUmzug' });
+        if (kidOp && x.minor) return res.status(403).json({ error: 'Kinder ohne Konto tragen nur Erwachsene ein' });
         adm = !!c && ((c.data() || {}).admins || []).includes(tok.uid); if (!all && !adm) return res.status(403).json({ error: 'Nur für Umzug-Admins' });
       }
       if (b.op === 'fam') { const r = await fam(db, tok.uid, b.eid, b.who, b.k); if (b.k === 'out' && !(await db.collection('umzWait').doc(b.eid).get().then(x => !x.exists))) await unwait(db, W, tok.uid, b.eid, b.who, false).catch(e => { if (!e.http) throw e; }); return res.json(r); }
       if (b.op === 'wait') return res.json(await wait(db, W, tok.uid, b.eid, b.who));
       if (b.op === 'unwait') return res.json(await unwait(db, W, tok.uid, b.eid, b.who, adm));
       if (b.op === 'names') { const o = {}; (await db.collection('users').select('name', 'pending', 'deleted').get()).docs.forEach(d => { if (there(d.data())) o[d.id] = d.data().name; }); return res.json({ names: o }); }
+      if (b.op === 'guests') { const q = c => db.collection(c).where('uid', '>=', 'g_').where('uid', '<', 'g`').select('uid', 'name', 'eid').get(); return res.json({ l: (await Promise.all([q('umzSeat'), q('umzSelf')])).flatMap(s => s.docs.map(d => d.data())) }); }
       if (b.op === 'add') return res.json(await add(db, tok.uid, b.eid, b.list));
-      if (b.op === 'assign') { if (own && b.par !== tok.uid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für deine eigene Familie' }); return res.json(await assign(db, b.g, b.uid, b.par, b.kid)); }
+      if (b.op === 'assign') { if (own && b.par !== tok.uid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für deine eigene Familie' }); const r = await assign(db, b.g, b.uid, b.par, b.kid);
+        // Mitglied übernimmt jemanden von einer Liste: Der Super-Admin schaut, ob es stimmt
+        if (own && r.n && !SUPER_UIDS.includes(tok.uid)) await push(SUPER_UIDS, { title: '👪 Kind von Umzugsliste übernommen', body: r.pn + ' hat „' + r.was + '“ als Kind „' + b.kid + '“ eingetragen (' + r.n + (r.n === 1 ? ' Termin' : ' Termine') + '). Stimmt das?', go: 'admin:fam:' + tok.uid, tag: 'kid:' + b.g }).catch(e => console.warn('Kind-Push', e));
+        return res.json({ n: r.n }); }
       res.status(400).json({ error: 'Unbekannte Aktion' });
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('umzListe', e); res.status(500).json({ error: 'Fehlgeschlagen' }); }
   })
