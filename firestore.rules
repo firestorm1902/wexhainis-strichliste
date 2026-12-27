@@ -326,7 +326,32 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if signedIn() || id in ['groups', 'contact', 'privacy', 'theme', 'texts', 'applinks', 'demo', 'guests'];
       allow write: if isSuper() || (id == 'backup' && isAdmin()) || (id == 'packlist' && adminCan('days')) || (id == 'kasse' && isCash() && kasseCfgOk(request.resource.data)) || (id == 'party' && isAdmin()
-        && get(/databases/$(database)/documents/config/features).data.get('partyOk', false) == true);
+        && get(/databases/$(database)/documents/config/features).data.get('partyOk', false) == true)
+        || (id == 'appsmusik' && musMgr() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['wish']) && request.resource.data.wish is bool);
+    }
+
+    // Musik in WexApps: Fernbedienung und Musikwünsche. config/appsmusik = { cid, u: [bis zu 5], wish }; cid und u nur Super-Admin
+    function musCfg() { return get(/databases/$(database)/documents/config/appsmusik).data; }
+    function musOn()  { return isSuper() || (isActive() && profile().get('appsBlock', false) != true); }
+    function musMgr() { return isSuper() || (isActive() && profile().get('minor', false) != true && request.auth.uid in musCfg().get('u', [])); }
+    function musNew(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'n', 's', 'a', 't', 'v', 'st']) && d.uid == request.auth.uid && id.matches('.*_[0-2]') && id[0:id.size() - 2] == d.uid
+        && d.n == profile().get('name', '') && d.s is string && d.s.size() > 0 && d.s.size() <= 80 && d.a is string && d.a.size() <= 60
+        && d.t is number && d.v == [request.auth.uid] && d.st == 'open';
+    }
+    // höchstens 3 Wünsche je Mitglied (Kennung {uid}_0 bis _2), eine Stimme je Mitglied
+    match /musicWish/{id} {
+      allow read: if musOn() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if musOn() && musCfg().get('wish', false) == true && musNew(id);
+      allow update: if (musMgr() && resource.data.st == 'open' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'by', 'dt'])
+          && request.resource.data.st == 'done' && request.resource.data.by == request.auth.uid && request.resource.data.dt is number)
+        || (musOn() && musCfg().get('wish', false) == true && resource.data.uid == request.auth.uid && resource.data.st == 'done' && musNew(id))
+        || (musOn() && musCfg().get('wish', false) == true && resource.data.uid != request.auth.uid && resource.data.st == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v'])
+          && ((!(request.auth.uid in resource.data.v) && request.resource.data.v == resource.data.v.concat([request.auth.uid]))
+            || (request.auth.uid in resource.data.v && request.resource.data.v == resource.data.v.removeAll([request.auth.uid]))));
+      allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || musMgr();
     }
 
     match /dused/{id} {

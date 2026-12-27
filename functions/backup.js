@@ -22,7 +22,7 @@ const APPS = {
   umzug: { n: 'WexUmzug', pre: 'wexumzug', unit: 'Einträge', cols: ['umzuege', 'umzBus', 'umzSeat', 'umzSelf', 'umzNo', 'umzWait', 'umzcfg'], cfg: /^umz/ },
   shop: { n: 'WexShop', pre: 'wexshop', unit: 'Einträge', cols: ['shopItems', 'shopImg', 'shopStock', 'shopWant', 'shopOrders', 'shopPays', 'shopInv', 'shopNotes', 'shopNr', 'shopcfg'], cfg: /^shop/ },
   chat: { n: 'We(x) Chat', pre: 'wexchat', unit: 'Einträge', cols: ['chatcfg'], cfg: /^chat/, chats: true },
-  apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen'], extra: ['avatars', 'msgs'], cfg: /^(apps|applinks|intro)/ },
+  apps: { n: 'WexApps', pre: 'wexapps', unit: 'Einträge', cols: ['appsseen', 'musicWish'], extra: ['avatars', 'msgs'], cfg: /^(apps|applinks|intro)/ },
   rest: { n: 'Weitere', pre: 'wexweitere', unit: 'Einträge', cols: null }
 };
 // Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
@@ -39,7 +39,7 @@ const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cash
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
   'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
   'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait msgShots pubnames ' +
-  'shopItems shopImg shopStock shopWant shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen tfShare').split(' '));
+  'shopItems shopImg shopStock shopWant shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen musicWish tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
 
 const out = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(out) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, out(x)]))) : v;

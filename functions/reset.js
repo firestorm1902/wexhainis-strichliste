@@ -83,6 +83,7 @@ const RESET = {
   ] },
   apps: { n: 'WexApps & Gemeinsames', note: 'Das hier gilt für alle Apps gleichzeitig.', parts: [
     { k: 'inbox', t: 'Posteingang (Kontakt & Feedback)', d: 'Nachrichten, Ideen und Fehlermeldungen aus allen Apps samt Antworten. Screenshots stehen nicht im Backup.', cols: ['msgs', 'msgShots'], extra: ['msgs'], old: { msgShots: 'in:msgs:id', msgs: 't' } },
+    { k: 'mus', t: 'Musikwünsche', d: 'Alle Wünsche und Stimmen. Die Einstellungen zur Musik bleiben.', cols: ['musicWish'], old: { musicWish: 't' } },
     { k: 'av', t: 'Profilbilder', d: 'Alle Profilbilder in allen Apps.', cols: ['avatars'], extra: ['avatars'] },
     { k: 'push', t: 'Push-Verlauf', d: 'Liste der verschickten Benachrichtigungen. Die Geräte bleiben angemeldet.', cols: ['pushLog'], nobk: 1 },
     { k: 'seen', t: 'Zuletzt online und Versionen', d: 'Füllt sich von selbst wieder, sobald jemand eine App öffnet.', cols: ['appsseen', 'slseen', 'stdseen', 'umzseen', 'chatseen', 'shopseen'], nobk: 1 }
