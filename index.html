@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.176.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.176.5'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -16231,6 +16231,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.176.5', d: '2026-12-27', i: [['m', 'Nachrichten vom neuen Vereinsshop (WexShop) öffnen beim Antippen direkt die passende Bestellung.']] },
   { v: '2.176.4', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Der Hinweis zum Bezahlen passt sich an, z. B. wenn nichts offen ist oder deine Begleichung schon beantragt ist.']] },
   { v: '2.176.3', d: '2026-12-27', i: [['m', '„Korrektur beantragen“: Ein Hinweis erklärt, dass der Antrag nur für falsche oder fehlende Buchungen gedacht ist, nicht zum Bezahlen.']] },
   { v: '2.176.2', d: '2026-12-26', i: [['m', 'Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps. „Meine Strichliste“ heißt weiter so.']] },

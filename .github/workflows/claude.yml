@@ -39,7 +39,7 @@ jobs:
       - name: Andere Wex-Repos zum Lesen holen
         run: |
           mkdir -p /tmp/wex-repos && cd /tmp/wex-repos
-          for r in strichliste stundentracker umzug chat apps admin; do
+          for r in strichliste stundentracker umzug chat shop apps admin; do
             [ "wexhainis-$r" = "${GITHUB_REPOSITORY#*/}" ] || git clone -q --depth 1 "https://github.com/${GITHUB_REPOSITORY_OWNER}/wexhainis-$r.git" || echo "wexhainis-$r nicht geladen"
           done
       - uses: anthropics/claude-code-action@v1
