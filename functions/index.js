@@ -523,9 +523,9 @@ exports.pushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'bcmsg/{id}'
   let uids;
   if (b.to === 'list') uids = (b.uids || []).filter(Boolean);
   else if (b.to === 'staff') uids = await activeUids(u => u.role === 'admin' || u.role === 'vorstand');
-  else uids = await activeUids();
+  else uids = (await db.collection('users').get()).docs.filter(d => { const u = d.data(); return !u.blocked && !u.deleted && !u.pending && ((!u.slBlock && !u.slGone) || (u.apps === true && !u.appsBlock)); }).map(d => d.id);
   uids = uids.filter(u => u !== b.by);
-  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (await names.pub(b.by, b.byName) || 'der Verwaltung')), body: cut(b.text, 160), go: '', tag: 'bc:' + event.params.id });
+  await pushTo(uids, { title: cut(b.title, 60) || ('Nachricht von ' + (await names.pub(b.by, b.byName) || 'der Verwaltung')), body: cut(b.text, 160), go: 'bc', tag: 'bc:' + event.params.id });
 });
 
 // 11. + 12. „Nicht stören“ vorbei → Sammel-Push mit dem, was in der Pause nicht zugestellt wurde (einmal pro Handy, danach gelöscht)

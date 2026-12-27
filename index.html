@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.178.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.179.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9870,7 +9870,7 @@ function renderBusBox() {
       '<span>' + (loc ? '📍 Standort geteilt um ' + fmtTime(loc.t) + ' Uhr (±' + Math.round(loc.acc) + ' m). ' + (loc.acc > 150 ? '<b>⚠️ Ungenau – kurz ans Fenster oder nach draußen, damit andere dich finden.</b> ' : '') : busLead.err ? '⚠️ ' + esc(busLead.err) + ' ' : '📍 Standort wird ermittelt … ') + 'Lass die App offen, solange eingecheckt wird – die anderen werden über die Nähe zu deinem Handy erkannt.</span>' +
       '<b style="margin-top:4px">' + L.length + ' eingecheckt</b>' +
       (L.length ? '<div class="buslist">' + L.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(busN(x.uid, x.name)) + '</span><small>' + esc(howTxt(x)) + '</small><button class="b sm" data-busrm="' + esc(x.id) + '" aria-label="entfernen">✕</button></div>').join('') + '</div>' : '') +
-      '<div style="margin-top:4px"><small>Ohne Handy dabei? Registrierte Person suchen:</small>' + busPickHTML('lb') + '</div></div>';
+      '<div style="margin-top:4px"><small>Ohne Handy dabei? Person suchen' + (S.isAdmin ? ', auch ohne Konto' : '') + ':</small>' + busPickHTML('lb') + '</div></div>';
   }
   const myAge = S.myBus ? Date.now() - S.myBus.t : 0;
   if (S.myBus && myAge < BUS_NOTE_MS) {
@@ -9899,10 +9899,10 @@ $('busBox').addEventListener('click', e => {
   const pk = e.target.closest('[data-pick]');
   if (pk && pk.dataset.pickfor === 'lb') {
     const d = S.activeDay, lead = myLeadBus(d), uid = pk.dataset.pick, R = (d && d.bus && d.bus.roster) || {};
-    const nm = R[uid] || (S.isAdmin && busEligible((S.users || {})[uid]) ? uname(uid) : '');
+    const nm = R[uid] || (S.isAdmin && busEligible((S.users || {})[uid]) ? uname(uid) : '') || (busOhne(new Set()).find(x => x.uid === uid) || {}).name;
     if (!d || !lead || !nm) return;
     fire(F.setDoc(dref('checkins', d.id + '_' + uid), { uid, name: nm, day: d.id, bus: lead, t: Date.now(), how: 'leader', by: S.user.uid, byName: S.me || '' }), 'Check-in');
-    busCostWrite(d, uid, nm, 'checkin', lead, true);
+    if (!isOhne(uid)) busCostWrite(d, uid, nm, 'checkin', lead, true);
     logEv('person', 'Bus-Leiter trägt ' + nm + ' als im ' + busName(d, lead) + ' ein', d.id); toast(nm + ' eingetragen');
     $('lbFind').value = ''; busPickFill('lb');
   }
@@ -9929,18 +9929,28 @@ function busCands(pre) {
     const d = S.activeDay, R = (d && d.bus && d.bus.roster) || {}, inU = new Set((S.activeBus || []).map(x => x.uid));
     const M = Object.assign({}, R); // Admins dürfen jedes freigeschaltete Mitglied eintragen, auch wer erst nach dem Start dazukam
     if (S.isAdmin) Object.keys(S.users || {}).forEach(k => { if (busEligible(S.users[k])) M[k] = M[k] || uname(k); });
-    return Object.keys(M).filter(k => !inU.has(k)).map(k => ({ uid: k, name: M[k] }));
+    return Object.keys(M).filter(k => !inU.has(k)).map(k => ({ uid: k, name: M[k] })).concat(busOhne(inU));
   }
   const inU = new Set((S.dayBus || []).map(x => x.uid));
-  return Object.keys(S.users || {}).filter(k => busEligible(S.users[k]) && !inU.has(k)).map(k => ({ uid: k, name: uname(k) }));
+  return Object.keys(S.users || {}).filter(k => busEligible(S.users[k]) && !inU.has(k)).map(k => ({ uid: k, name: uname(k) })).concat(busOhne(inU));
 }
+/* Personen ohne Konto (nur Admins): g_… = Name aus einer eingelesenen Umzugsliste, k_… = Kind ohne Konto (Server: umzListe, op buspers).
+   Nur Check-in, keine Buskosten: Es gibt kein Konto, das zahlt. Bekommt die Person später ein Konto, zieht der Check-in mit um (assign). */
+let busG = { l: [], t: 0, on: false };
+const isOhne = uid => /^[gk]_/.test(uid || ''), busGN = x => x.name + (x.pn ? ' (Kind von ' + x.pn + ')' : ''), busOhne = inU => S.isAdmin ? busG.l.filter(x => !inU.has(x.uid)).map(x => ({ uid: x.uid, name: busGN(x), ohne: true })) : [];
+async function busGLoad(pre) {
+  if (!S.isAdmin || busG.on || window.__DEMO || Date.now() - busG.t < 120000) return; busG.on = true;
+  try { const r = await fetch(FAM_URL.replace('strichlisteFamilie', 'umzListe'), { method: 'POST', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'buspers' }) }); if (!r.ok) throw new Error('Server ' + r.status); busG.l = (await r.json()).l || []; busG.t = Date.now(); busPickFill(pre); } catch (e) { console.warn('Personen ohne Konto', e); }
+  busG.on = false;
+}
+document.addEventListener('focusin', e => { const m = /^(ab|lb)Find$/.exec(e.target.id || ''); if (m) busGLoad(m[1]); });
 const normName = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function busPickFill(pre) {
   const box = $(pre + 'Res'), inp = $(pre + 'Find'); if (!box || !inp) return;
   const q = normName(inp.value.trim());
   if (!q) { box.innerHTML = ''; return; }
   const L = busCands(pre).filter(x => normName(x.name).split(/\s+/).some(w => w.startsWith(q)) || (q.length >= 3 && normName(x.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, 8);
-  box.innerHTML = L.length ? L.map(x => '<button type="button" class="pickrow" data-pick="' + esc(x.uid) + '" data-pickfor="' + pre + '">' + avatarHTML(x.uid, busN(x.uid, x.name), 26) + '<span>' + esc(busN(x.uid, x.name)) + '</span><b>+ eintragen</b></button>').join('')
+  box.innerHTML = L.length ? L.map(x => '<button type="button" class="pickrow" data-pick="' + esc(x.uid) + '" data-pickfor="' + pre + '">' + avatarHTML(x.uid, busN(x.uid, x.name), 26) + '<span>' + esc(busN(x.uid, x.name)) + (x.ohne ? '<br><small>ohne Konto</small>' : '') + '</span><b>+ eintragen</b></button>').join('')
     : '<div class="empty" style="padding:6px 0">' + busWhyNot(pre, q) + '</div>';
 }
 // Warum taucht jemand nicht auf? (Admins sehen alle Personen, Bus-Leiter nur die Liste)
@@ -9953,7 +9963,7 @@ function busWhyNot(pre, q) {
     const why = goneSL(u) || u.deleted ? 'Konto gelöscht' : u.pending ? 'noch nicht freigeschaltet (Aufgaben → Neue Anmeldungen)' : u.blocked || u.slBlock ? 'gesperrt' : '';
     if (why) out.push(esc(uname(k)) + ': ' + why); });
   if (out.length) return out.slice(0, 4).join('<br>');
-  return 'Niemand gefunden. Angeboten werden registrierte, freigeschaltete, nicht gesperrte Mitglieder, die noch nicht eingecheckt sind.' + (pre === 'lb' && !S.isAdmin ? ' Wer sich erst nach dem Start registriert hat, kommt dazu, sobald ein Admin die App offen hat.' : '');
+  return 'Niemand gefunden. Angeboten werden registrierte, freigeschaltete, nicht gesperrte Mitglieder' + (S.isAdmin ? ' und Personen ohne Konto (Umzugslisten, Kinder)' : '') + ', die noch nicht eingecheckt sind.' + (pre === 'lb' && !S.isAdmin ? ' Wer sich erst nach dem Start registriert hat, kommt dazu, sobald ein Admin die App offen hat.' : '');
 }
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'lbFind') busPickFill('lb'); if (t.id === 'abFind') busPickFill('ab');
   if (t.id === 'pFind') { persQ = t.value.trim().toLowerCase(); document.querySelectorAll('#adminBody details[data-pn]').forEach(d => { d.hidden = !!persQ && !d.dataset.pn.includes(persQ); }); }
@@ -10074,7 +10084,7 @@ function busSection(day) {
         G.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(x.name || uname(x.uid)) + '</span><small>' + esc(howTxt(x)) + '</small>' + (S.isAdmin ? '<button class="b sm" data-act="busDel" data-id="' + esc(x.id) + '" aria-label="entfernen">✕</button>' : '') + '</div>').join(''); }).join('')
     : '<div class="empty" style="padding:6px 0">Noch niemand eingecheckt.</div>';
   if (booked.length) h += '<div class="note bad" style="margin-top:8px"><b>Haben heute gebucht, aber nicht eingecheckt:</b> ' + booked.map(u => esc(uname(u))).join(', ') + '</div>';
-  if (S.isAdmin) h += '<div style="margin-top:10px"><small>Ohne Handy dabei? Registrierte Person suchen' + (buses.length > 1 ? ' – eintragen in ' : '') + '</small>' +
+  if (S.isAdmin) h += '<div style="margin-top:10px"><small>Ohne Handy dabei? Person suchen, auch ohne Konto' + (buses.length > 1 ? ' – eintragen in ' : '') + '</small>' +
     (buses.length > 1 ? '<select id="busAddBus" style="margin-left:6px">' + buses.map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') + '</select>' : '') + busPickHTML('ab') + '</div>';
   return h + '</section>';
 }
@@ -15389,11 +15399,11 @@ adminBody.addEventListener('click', async e => {
     logEv('tag', 'beendet den Bus-Check-in (' + (S.dayBus || []).length + ' eingecheckt)', day.id); toast('Check-in beendet');
   }
   else if (a === 'busAdd' && day) {
-    const uid = id; if (!uid || !busEligible(S.users[uid])) { toast('Nur registrierte, nicht gesperrte Mitglieder'); return; }
+    const uid = id, nm = isOhne(uid) ? (busOhne(new Set()).find(x => x.uid === uid) || {}).name : uid && busEligible(S.users[uid]) ? uname(uid) : ''; if (!nm) { toast('Nur registrierte, nicht gesperrte Mitglieder'); return; }
     const bsel = $('busAddBus'), bus = bsel ? bsel.value : (busList(day)[0] || {}).id;
-    fire(F.setDoc(dref('checkins', day.id + '_' + uid), Object.assign({ uid, name: uname(uid), day: day.id, t: Date.now(), how: 'admin', by: S.user.uid, byName: S.me || '' }, bus ? { bus } : {})), 'Check-in');
-    busCostWrite(day, uid, uname(uid), 'checkin', bus, true);
-    logEv('person', 'trägt ' + uname(uid) + ' als im Bus ein', day.id); toast(uname(uid) + ' eingetragen');
+    fire(F.setDoc(dref('checkins', day.id + '_' + uid), Object.assign({ uid, name: nm, day: day.id, t: Date.now(), how: 'admin', by: S.user.uid, byName: S.me || '' }, bus ? { bus } : {})), 'Check-in');
+    if (!isOhne(uid)) busCostWrite(day, uid, nm, 'checkin', bus, true);
+    logEv('person', 'trägt ' + nm + ' als im Bus ein', day.id); toast(nm + ' eingetragen');
     if ($('abFind')) { $('abFind').value = ''; busPickFill('ab'); }
   }
   else if (a === 'busDel' && id) {
@@ -15735,9 +15745,6 @@ adminBody.addEventListener('click', async e => {
     const own = allRules().filter(r => !DEFAULT_RULES.some(x => x.id === r.id));
     saveRules(JSON.parse(JSON.stringify(DEFAULT_RULES)).concat(own), []); logEv('egg', 'holt die Standard-Easter-Eggs zurück (' + own.length + ' eigene bleiben)');
   }
-  else if (a === 'bcSend' && S.isSuper) bcSend();
-  else if (a === 'bcPreview' && id) bcShow(id);
-  else if (a === 'bcStop' && S.isSuper && id) { const b = S.bcMsgs[id]; if (b && await ask('Nachricht an ' + bcToTxt(b) + ' zurückziehen? Wer sie noch nicht gelesen hat, bekommt sie dann nicht mehr.', { ok: 'Zurückziehen', danger: true })) { fire(F.deleteDoc(dref('bcmsg', id)), 'Nachricht zurückziehen'); (S.bcRead || []).filter(x => x.bc === id).forEach(x => F.deleteDoc(dref('bcread', id + '_' + x.uid)).catch(() => {})); logEv('system', 'zieht die Nachricht an ' + bcToTxt(b) + ' zurück'); delete S.bcMsgs[id]; renderAdmin(); } }
 });
 /* ---------- Vollständiges Backup ----------
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
@@ -15871,27 +15878,21 @@ function renderVersion() {
 /* ---------- Nachrichten vom Super-Admin: an alle, an Admins und Vorstand oder an einzelne Mitglieder ----------
    bcmsg/{id} = { title, text, to: 'all' | 'staff' | 'list', uids: [...] (nur bei 'list'), until (ms, 0 = bis zum Zurückziehen), t, by, byName }.
    Die Regeln lassen jeden nur Nachrichten lesen, die für ihn sind. Erscheint einmal groß im Vordergrund, bis „Gelesen“.
-   Lesebestätigungen: bcread/{id_uid} – nur der Super-Admin sieht sie. Alte Einzelnachricht config/broadcast (v2.2.0) wird übernommen. */
+   Lesebestätigungen: bcread/{id_uid} – nur der Super-Admin sieht sie, und zwar in WexApps. Alte Einzelnachricht config/broadcast (v2.2.0) wird übernommen. */
 const BC_DUR = [[1, '1 Tag'], [3, '3 Tage'], [7, '7 Tage'], [30, '30 Tage'], [0, 'bis ich sie zurückziehe']];
 const bcActive = b => !!(b && b.id && b.text && (!b.until || Date.now() < b.until));
 const bcSeenList = () => { try { return JSON.parse(localStorage.getItem('strichliste_bcseen') || '[]'); } catch (e) { return []; } };
-const bcToTxt = b => b.to === 'staff' ? 'Admins und Vorstand' : b.to === 'list' ? (b.uids || []).map(u => uname(u)).join(', ') : 'alle Mitglieder';
 S.bcMsgs = {};
 function bcListen() {
   const uid = S.user && S.user.uid, key = uid ? uid + (S.isSuper ? 's' : S.isAdmin || S.isBoard ? 'a' : 'm') : '';
   if (bcListen.key === key) return; bcListen.key = key;
-  ['bcAll', 'bcStaff', 'bcMine', 'bcSuper', 'bcRead', 'cfgBc'].forEach(stop); S.bcMsgs = {}; S.bcRead = [];
+  ['bcAll', 'bcStaff', 'bcMine', 'cfgBc'].forEach(stop); S.bcMsgs = {};
   if (!uid) return;
-  const put = tag => snap => { Object.keys(S.bcMsgs).forEach(k => { if (S.bcMsgs[k]._q === tag) delete S.bcMsgs[k]; }); snap.docs.forEach(d => { S.bcMsgs[d.id] = Object.assign({ id: d.id, _q: tag }, d.data()); }); bcShow(); bcBadge(); if (extraTab === 'konto') renderExtra(); if (S.isSuper) renderAdmin(); };
+  const put = tag => snap => { Object.keys(S.bcMsgs).forEach(k => { if (S.bcMsgs[k]._q === tag) delete S.bcMsgs[k]; }); snap.docs.forEach(d => { S.bcMsgs[d.id] = Object.assign({ id: d.id, _q: tag }, d.data()); }); bcShow(); bcBadge(); if (extraTab === 'konto') renderExtra(); };
   const err = n => e => console.warn(n, e);
-  if (S.isSuper) {
-    unsub.bcSuper = F.onSnapshot(col('bcmsg'), put('s'), err('bcmsg'));
-    unsub.bcRead = F.onSnapshot(col('bcread'), snap => { S.bcRead = snap.docs.map(d => d.data()); renderAdmin(); }, err('bcread'));
-  } else {
-    unsub.bcAll = F.onSnapshot(F.query(col('bcmsg'), F.where('to', '==', 'all')), put('a'), err('bcmsg'));
-    if (S.isAdmin || S.isBoard) unsub.bcStaff = F.onSnapshot(F.query(col('bcmsg'), F.where('to', '==', 'staff')), put('st'), err('bcmsg'));
-    unsub.bcMine = F.onSnapshot(F.query(col('bcmsg'), F.where('uids', 'array-contains', uid)), put('me'), err('bcmsg'));
-  }
+  unsub.bcAll = F.onSnapshot(F.query(col('bcmsg'), F.where('to', '==', 'all')), put('a'), err('bcmsg'));
+  if (S.isSuper || S.isAdmin || S.isBoard) unsub.bcStaff = F.onSnapshot(F.query(col('bcmsg'), F.where('to', '==', 'staff')), put('st'), err('bcmsg'));
+  unsub.bcMine = F.onSnapshot(F.query(col('bcmsg'), F.where('uids', 'array-contains', uid)), put('me'), err('bcmsg'));
   // Übergang: Nachricht aus v2.2.0 (config/broadcast) anzeigen; der Super-Admin übernimmt sie in die neue Liste
   unsub.cfgBc = F.onSnapshot(dref('config', 'broadcast'), snap => {
     const b = snap.exists() ? snap.data() : null;
@@ -15903,7 +15904,10 @@ function bcListen() {
 const bcList = () => Object.values(S.bcMsgs || {}).filter(bcActive).sort((a, b) => a.t - b.t);
 // für mich bestimmt? (der Super-Admin liest alle, sieht aber nur die, die auch an ihn gehen)
 const bcForMe = b => bcActive(b) && S.user && b.by !== S.user.uid && (b.to === 'all' || (b.to === 'staff' && (S.isAdmin || S.isBoard)) || (b.to === 'list' && (b.uids || []).includes(S.user.uid)));
+const bcHub = () => { try { return !!window.WEX_EMBED && window.parent.wexBcHub === true; } catch (e) { return false; } };
+addEventListener('storage', e => { if (e.key === 'strichliste_bcseen' && S.user) { bcShow(); bcBadge(); } });   // in WexApps gelesen
 function bcShow(force) {
+  if (!force && bcHub()) return;   // eingebettet: WexApps zeigt die Nachricht über allen Apps
   const ov = $('bcOv');
   const b = force ? (S.bcMsgs || {})[force] : bcList().find(x => bcForMe(x) && !bcSeenList().includes(x.id));
   if (!b) { if (ov && !ov.dataset.force) ov.remove(); return; }
@@ -15946,48 +15950,9 @@ function bcMarkRead(id) {
   bcBadge(); if (extraTab === 'konto') renderExtra();
 }
 document.addEventListener('click', e => { const m = e.target.closest('[data-bcmark]'); if (!m) return; const ov = $('bcOv'); if (ov && ov.dataset.id === m.dataset.bcmark) ov.remove(); bcMarkRead(m.dataset.bcmark); setTimeout(bcShow, 300); });
-let bcDraft = { title: '', text: '', to: 'all', dur: 3, uids: [] };
-function bcAudience(b) {
-  if (b.to === 'list') return (b.uids || []).length;
-  return Object.keys(S.users || {}).filter(k => { const u = S.users[k]; return !goneSL(u) && !u.pending && !u.slBlock && !u.blocked && k !== b.by && (b.to !== 'staff' || u.role === 'admin' || u.role === 'vorstand'); }).length;
-}
-function bcSection() {
-  const L = bcList(), R = S.bcRead || [];
-  let h = '<section><h2>Nachricht an alle</h2>';
-  if (L.length) h += '<h3 class="sub3" style="margin-top:0">Aktuelle Nachrichten (' + L.length + ')</h3>' + L.slice().reverse().map(b => {
-    const r = R.filter(x => x.bc === b.id).sort((x, y) => x.t - y.t), aud = bcAudience(b);
-    const unread = b.to === 'list' ? (b.uids || []).filter(u => !r.some(x => x.uid === u)) : [];
-    return '<details class="pc bcitem"><summary><span><b>' + esc(b.title || b.text.slice(0, 40) + (b.text.length > 40 ? '…' : '')) + '</b><br><small>an ' + esc(bcToTxt(b)) + ' · ' + new Date(b.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + '</small></span><small>gelesen ' + r.length + '/' + aud + '</small></summary>' +
-      '<div class="bctext">' + esc(b.text) + '</div><small style="color:var(--mu)">' + (b.until ? 'sichtbar bis ' + new Date(b.until).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'bis zum Zurückziehen') + '</small>' +
-      (r.length ? r.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(x.name || uname(x.uid)) + '</span><small>' + esc(fmtDate(isoOf(new Date(x.t)))) + '</small></div>').join('') : '<div class="empty" style="padding:4px 0">Noch niemand gelesen.</div>') +
-      (unread.length ? '<div style="font-size:.82rem;color:var(--mu)">Noch nicht gelesen: ' + unread.map(u => esc(uname(u))).join(', ') + '</div>' : '') +
-      '<div class="row"><button class="b sm" data-act="bcPreview" data-id="' + esc(b.id) + '">Vorschau</button><button class="b sm dng" data-act="bcStop" data-id="' + esc(b.id) + '">Zurückziehen</button></div></details>';
-  }).join('') + '<h3 class="sub3" style="margin-top:12px">Neue Nachricht</h3>';
-  else h += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Erscheint bei den Empfängern groß im Vordergrund, sobald sie die Getränke-App öffnen – bis sie „Gelesen“ tippen. Du siehst, wer gelesen hat.</div>';
-  const to = bcDraft.to;
-  h += '<div class="grid2"><label class="f full">An<select id="bcTo"><option value="all"' + (to === 'all' ? ' selected' : '') + '>alle Mitglieder</option><option value="staff"' + (to === 'staff' ? ' selected' : '') + '>nur Admins und Vorstand</option><option value="list"' + (to === 'list' ? ' selected' : '') + '>einzelne Mitglieder …</option></select></label>' +
-    (to === 'list' ? '<div class="full"><div class="bcchips">' + (bcDraft.uids.length ? bcDraft.uids.map(u => '<button type="button" class="chip" data-bcrm="' + esc(u) + '" aria-label="' + esc(uname(u)) + ' entfernen">' + avatarHTML(u, uname(u), 20) + esc(uname(u)) + ' ✕</button>').join('') : '<small style="color:var(--mu)">Noch niemand gewählt.</small>') + '</div>' +
-      '<div class="buspick"><input id="bmFind" placeholder="🔎 Name suchen und antippen …" autocomplete="off" enterkeyhint="search"><div id="bmRes" class="pickres"></div></div></div>' : '') +
-    '<label class="f full">Überschrift (optional)<input id="bcTitle" maxlength="60" value="' + esc(bcDraft.title) + '" placeholder="z. B. Abfahrt morgen"></label>' +
-    '<label class="f full">Nachricht<textarea id="bcText" maxlength="500" rows="4" placeholder="z. B. Der Bus fährt morgen schon um 7:30 Uhr am Marktplatz.">' + esc(bcDraft.text) + '</textarea></label>' +
-    '<label class="f full">Sichtbar<select id="bcDur">' + BC_DUR.map(([d, l]) => '<option value="' + d + '"' + (d === bcDraft.dur ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
-    '<div class="full row" style="margin-top:0"><button class="b pri" data-act="bcSend">📢 Senden</button></div></div>';
-  return h + '</section>';
-}
-// Personensuche für einzelne Empfänger (freigeschaltete, nicht gesperrte Mitglieder)
-function bmFill() {
-  const box = $('bmRes'), inp = $('bmFind'); if (!box || !inp) return;
-  const q = normName(inp.value.trim()); if (!q) { box.innerHTML = ''; return; }
-  const L = Object.keys(S.users || {}).filter(k => { const u = S.users[k]; return !goneSL(u) && !u.pending && k !== S.user.uid && !bcDraft.uids.includes(k); }).map(k => ({ uid: k, name: uname(k) }))
-    .filter(x => normName(x.name).split(/\s+/).some(w => w.startsWith(q)) || (q.length >= 3 && normName(x.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, 8);
-  box.innerHTML = L.length ? L.map(x => '<button type="button" class="pickrow" data-bmadd="' + esc(x.uid) + '">' + avatarHTML(x.uid, x.name, 26) + '<span>' + esc(x.name) + (S.users[x.uid].slBlock || S.users[x.uid].blocked ? ' <small>(gesperrt)</small>' : '') + '</span><b>+ hinzufügen</b></button>').join('') : '<div class="empty" style="padding:6px 0">Niemand gefunden.</div>';
-}
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'bcTitle') bcDraft.title = t.value; if (t.id === 'bcText') bcDraft.text = t.value; if (t.id === 'bmFind') bmFill(); });
-document.addEventListener('change', e => { const t = e.target; if (t.id === 'bcTo') { bcDraft.to = t.value; renderAdmin(); } if (t.id === 'bcDur') bcDraft.dur = +t.value; });
-document.addEventListener('click', e => {
-  const a = e.target.closest('[data-bmadd]'); if (a) { if (!bcDraft.uids.includes(a.dataset.bmadd)) bcDraft.uids.push(a.dataset.bmadd); renderAdmin(); setTimeout(() => { const f = $('bmFind'); if (f) f.focus({ preventScroll: true }); }, 0); return; }
-  const r = e.target.closest('[data-bcrm]'); if (r) { bcDraft.uids = bcDraft.uids.filter(u => u !== r.dataset.bcrm); renderAdmin(); }
-});
+// Super-Admin: Verwaltung („Nachricht an alle“ senden, wer hat gelesen, zurückziehen) liegt in WexApps auf der Startseite (bcAdm in wexhainis-apps)
+const bcSection = () => '<section><h2>Nachricht an alle</h2><p style="margin:0 0 8px">Senden, sehen wer gelesen hat und zurückziehen: Das geht jetzt auf der Startseite von WexApps.</p><button class="b pri" data-bcgo>In WexApps öffnen</button></section>';
+document.addEventListener('click', e => { if (e.target.closest('[data-bcgo]') && !(window.wexAcctGo && wexAcctGo('bc'))) location.href = '/wexhainis-apps/#bc'; });
 // Vorstand: Nachricht an alle Mitglieder direkt vom Hauptbildschirm (nur „an alle“, Regeln: bcmsg create für Rolle Vorstand)
 let bcBoardDraft = { title: '', text: '', dur: 3 };
 async function bcBoard() {
@@ -16008,21 +15973,6 @@ async function bcBoard() {
   bcBoardDraft = { title: '', text: '', dur: d.dur }; toast('Nachricht gesendet');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-bcboard]')) bcBoard(); });
-async function bcSend() {
-  // was im Formular steht, zählt (nicht ein evtl. veralteter Zwischenstand)
-  if ($('bcTo')) bcDraft.to = $('bcTo').value; if ($('bcText')) bcDraft.text = $('bcText').value; if ($('bcTitle')) bcDraft.title = $('bcTitle').value; if ($('bcDur')) bcDraft.dur = +$('bcDur').value;
-  const text = bcDraft.text.trim(), title = bcDraft.title.trim(), to = bcDraft.to, uids = to === 'list' ? bcDraft.uids.slice() : [];
-  if (!text) { toast('Bitte eine Nachricht eingeben'); return; }
-  if (to === 'list' && !uids.length) { toast('Bitte mindestens ein Mitglied wählen'); return; }
-  const toTxt = bcToTxt({ to, uids });
-  if (!await ask('An ' + toTxt + ' senden?\n\n' + (title ? title + '\n' : '') + text, { title: '📢 Nachricht senden', ok: 'Senden', danger: false, note: 'Erscheint groß im Vordergrund, bis „Gelesen“ getippt wird.' })) return;
-  const now = Date.now(), id = 'bc' + now.toString(36), v = { title, text, to, uids, until: bcDraft.dur ? now + bcDraft.dur * 864e5 : 0, t: now, by: S.user.uid, byName: S.me || '', byRole: acctRole() };
-  S.bcMsgs[id] = Object.assign({ id, _q: 's' }, v);
-  fire(F.setDoc(dref('bcmsg', id), v), 'Nachricht senden'); logEv('system', 'sendet eine Nachricht an ' + toTxt + ': ' + (title ? title + ' – ' : '') + text.slice(0, 180));
-  bcDraft = { title: '', text: '', to: 'all', dur: 3, uids: [] }; ['bcTitle', 'bcText'].forEach(i => { if ($(i)) $(i).value = ''; }); if ($('bcTo')) $('bcTo').value = 'all'; if ($('bcDur')) $('bcDur').value = '3';
-  toast('Nachricht gesendet'); renderAdmin();
-}
-
 /* ---------- Links zu anderen Apps (Super-Admin legt fest; auf der Anmeldeseite und/oder der Startseite) ----------
    config/applinks = { login: bool, home: bool, title, items: [{ name, desc, url, img, soon }] }  – soon: „Coming soon“, nicht antippbar, Link optional  – img: kleines Bild als data-URL oder https-Link.
    Vor der Anmeldung lesbar (Regeln: config 'applinks' öffentlich), ändern nur der Super-Admin. */
@@ -16103,7 +16053,7 @@ const TD_ALL = { k: 'all', t: 'Admin-Bereich', d: 'Alles, was im Admin-Bereich e
 const TD_FREE = ['[data-admtab]', '[data-admgo]', '[data-admall]', '[data-admord]', '[data-admmini]', '[data-admmore]', '[data-admq]', '#admQ', '#admQRes *',
   '[data-flowsec]', '[data-sel=day]', '[data-usage]', '[data-seen]', '[data-tdoff]', '[data-tdother]', '[data-chkm]', '[data-lgt]', '#lgP', '[data-shop]', '#shTrips', '#shBase', '#shBuf',
   '#xlFrom', '#xlTo', '[data-bhist]', '[data-bhgo]', '[data-snd]', '[data-askgo]', '[data-lg=log]', '[data-lg=logMore]', '[data-wz]', '[data-wzdef]', '[data-wztodo]',
-  ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'bcPreview', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
+  ...['anwLoad', 'anwPer', 'anwXl', 'backup', 'busShow', 'csvAll', 'csvDay', 'csvPers', 'missCheck', 'overview', 'pickDay', 'undoAllPer', 'xlAll', 'xlDay', 'xlGo', 'xlMonth', 'notifyPerm', 'dsExport'].map(a => '[data-act=' + a + ']')].join(',');
 const TD_WRITE = 'input,select,textarea,button,[data-act],[data-al],[data-lg],[data-chk],[data-chkset],[data-rq],[data-askrm],[data-x],[data-p],[data-er],[data-gr],[data-feat],[data-featu],[data-fpa],[data-fpx],[data-fpclr],[data-fpq],[data-set]';
 const tdLocks = () => { const l = S.features && S.features.tdLock; return Array.isArray(l) ? l : TD_DEFAULT; };
 const tdOn = () => !!(S.td && S.td.until > Date.now() && (S.isAdmin || S.isSuper));
@@ -16241,6 +16191,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.179.0', d: '2026-12-27', i: [['a', 'Bus-Check-in: Die Suche zeigt jetzt auch Personen ohne Konto: Namen aus eingelesenen Umzugslisten und Kinder ohne Konto. Buskosten werden für sie nicht gebucht.'], ['s', '„Nachricht an alle“ sendest und verwaltest du jetzt auf der Startseite von WexApps.']] },
   { v: '2.178.0', d: '2026-12-27', i: [['m', 'Kind ohne Handy: Steht dein Kind schon auf einer Umzugsliste des Vereins, findest du es über die Suche. Seine Anmeldungen gehören dann schon zu deiner Familie.']] },
   { v: '2.177.0', d: '2026-12-27', i: [['m', 'Wer WexApps nutzt, verwaltet seine Familie jetzt dort auf der Startseite. In Getränke fällt der Punkt „Familie“ dann weg. Ohne WexApps bleibt er hier unter „Konto“.'], ['a', 'Der Verein kann Personen direkt einer Familie zuordnen. Beide bekommen dann eine Nachricht.']] },
   { v: '2.176.5', d: '2026-12-27', i: [['m', 'Nachrichten vom neuen Vereinsshop (WexShop) öffnen beim Antippen direkt die passende Bestellung.']] },

@@ -471,6 +471,7 @@ service cloud.firestore {
     }
     match /bcread/{id} {
       allow read, delete: if isSuper();
+      allow get: if signedIn() && (resource == null ? id.matches('.*_' + request.auth.uid) : resource.data.uid == request.auth.uid);   // schon auf einem anderen Gerät gelesen?
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['bc', 'uid', 'name', 't'])
         && request.resource.data.bc is string && id == request.resource.data.bc + '_' + request.auth.uid;
