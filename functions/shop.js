@@ -5,7 +5,7 @@
    shopItems/{id} { name, desc, cat, price, vl, vars [{ k, n, p? }], img, on, until, sort, t }   shopImg/{id} große Bilder
    shopStock/{id} { s: { Variante: Anzahl } }  Variante „_“ = ohne Auswahl; fehlt der Eintrag = auf Bestellung (kein Limit)
    shopOrders/{S-JJJJ-0001}  st: neu → ok → ready → done, x = storniert. sum, paid, due (= es ist noch Geld offen), h = Verlauf
-   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
+   shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, entsteht beim Bestätigen, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
    shopNr/main    laufende Nummern { o: { Jahr: n }, r: { Jahr: n } }                   shopNotes/{Nr.}  interner Kommentar (nie an Mitglieder)
    shopWant/{uid_Artikel_Variante} { uid, i, v, t }  „Bescheid geben, wenn wieder da“: legt das Mitglied an (nur bei Bestand 0), der Server löscht sie beim Benachrichtigen
    Push-Ziele (go): sh:o:Nr. (Mitglied), sh:adm:Nr. (Shop-Admin), sh:i:Artikel (Artikel öffnen) */
@@ -89,7 +89,14 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     if (!['neu', 'ok', 'ready', 'done'].includes(b.st)) throw err(400, 'Unbekannter Stand');
     const { ref, o } = await need(tx, b.nr); if (o.st === 'x') throw err(409, 'Die Bestellung ist storniert.');
     const txt = str(b.txt, 200), same = o.st === b.st; if (same && !txt) return { nr: o.nr, o, same: true };
-    const up = { st: b.st, h: hist(o, b.st, who, txt ? { x: txt } : {}) }; if (b.st === 'ready') up.rdy = txt; tx.update(ref, up); return { nr: o.nr, o: Object.assign({}, o, up) };
+    const up = { st: b.st, h: hist(o, b.st, who, txt ? { x: txt } : {}) }; if (b.st === 'ready') up.rdy = txt;
+    // Bestätigen erstellt die Rechnung gleich mit. Fehlen Name und Anschrift, wird trotzdem bestätigt (noinv) und die Rechnung später von Hand erstellt
+    let inv = '', noinv = false;
+    if (o.st === 'neu' && b.st !== 'neu' && !o.inv && ct(o.sum) > 0) {
+      const cs = await tx.get(cfgRef()), c = cs.exists ? cs.data() : {};
+      if (str(c.name, 80) && str(c.addr, 300)) { const now = Date.now(), nr = await nextNr(tx, 'r', 'SR', 'shopInv', now); nr.save(); tx.create(nr.ref, invRec(c, o, who, now, nr)); inv = up.inv = nr.nr; } else noinv = true;
+    }
+    tx.update(ref, up); return { nr: o.nr, o: Object.assign({}, o, up), inv, noinv };
   });
 
   const pay = (who, b) => db.runTransaction(async tx => {
@@ -142,7 +149,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     if (r.dup || r.same || !o) return;
     if (op === 'order') return A('🛍️ Neue Bestellung', o.name + ' · ' + cnt(o) + ' · ' + fmt(o.sum) + ' (' + nr + ')');
     if (op === 'cancel') return r.mine ? A('🛍️ Bestellung storniert', o.name + ' hat ' + nr + ' storniert.' + (o.paid > 0 ? ' Rückzahlung: ' + fmt(o.paid) : '')) : M('🛍️ Bestellung storniert', nr + ': ' + String(o.xr || '').replace(/[.\s]*$/, '.') + (o.paid > 0 ? ' Du bekommst ' + fmt(o.paid) + ' zurück.' : ''));
-    if (op === 'status') { if (o.st === 'ok') return M('🛍️ Bestellung bestätigt', nr + ' ist bestätigt. Du bekommst eine Nachricht, sobald du sie abholen kannst.'); if (o.st === 'ready') return M('📦 Abholbereit', nr + ': ' + (o.rdy || o.place || 'Deine Bestellung liegt bereit.')); return; }
+    if (op === 'status') { if (o.st === 'ok') return M('🛍️ Bestellung bestätigt', nr + ' ist bestätigt.' + (r.inv ? ' Deine Rechnung ' + r.inv + ' über ' + fmt(o.sum) + ' ist da.' : '') + ' Du bekommst eine Nachricht, sobald du sie abholen kannst.'); if (o.st === 'ready') return M('📦 Abholbereit', nr + ': ' + (o.rdy || o.place || 'Deine Bestellung liegt bereit.')); return; }
     if (op === 'pay' && r.how === 'bank') return r.amt > 0 ? M('💶 Zahlung angekommen', fmt(r.amt) + ' für ' + nr + (openCt(o) > 0 ? '. Noch offen: ' + fmt(eu(openCt(o))) : '. Alles bezahlt, danke!')) : M('💶 Rückzahlung', fmt(-r.amt) + ' für ' + nr + ' wurden an dich überwiesen.');
     if (op === 'void') return M('💶 Zahlung storniert', fmt(r.amt) + ' für ' + nr + ': ' + r.why);
     if (op === 'told' && r.fresh) return A('💶 Überweisung gemeldet', o.name + ' · ' + fmt(eu(openCt(o))) + ' für ' + nr);
@@ -155,7 +162,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     const [u, c] = await Promise.all([col('users').doc(uid).get(), col('shopcfg').doc('main').get()]), x = u.exists ? u.data() : null, sup = SUPER_UIDS.includes(uid);
     if (!sup && (!there(x) || x.shop !== true)) throw err(403, 'Kein Zugang zum Shop');
     const who = { uid, name: str((x && x.name) || 'Super-Admin', 60), adm: sup || ((c.exists && c.data().admins) || []).includes(uid) }; if (f[1] && !who.adm) throw err(403, 'Nur für Shop-Admins'); if (f[1] === 2 && !sup) throw err(403, 'Das kann nur der Super-Admin.');
-    const r = await f[0](who, b); await tell(b.op, r, who); return { ok: true, nr: r.nr, inv: r.inv || '', dup: !!r.dup };
+    const r = await f[0](who, b); await tell(b.op, r, who); return { ok: true, nr: r.nr, inv: r.inv || '', noinv: !!r.noinv, dup: !!r.dup };
   }
   /* Wieder da: prüft die Vormerkungen (alle oder nur die eines Artikels). Wer dran ist, wird erst gelöscht und dann benachrichtigt:
      Bestand und Artikel ändern sich oft im selben Moment, so kommt trotzdem nur eine Nachricht. Ist der Artikel aus, abgelaufen oder der Shop zu, warten sie weiter. */
