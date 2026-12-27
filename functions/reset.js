@@ -61,7 +61,7 @@ const RESET = {
   ] },
   shop: { n: 'WexShop', parts: [
     { k: 'best', t: 'Bestellungen und Shop-Kasse', d: 'Bestellungen, Zahlungen, Rechnungen und interne Kommentare. Die Nummern laufen danach weiter, Artikel und Bestand bleiben.', cols: ['shopNotes', 'shopPays', 'shopInv', 'shopOrders'], old: { shopNotes: 'in:shopOrders:id', shopPays: 'in:shopOrders:nr', shopInv: 'in:shopOrders:ord', shopOrders: 'y:year' } },
-    { k: 'items', t: 'Artikel', d: 'alle Artikel mit Bildern und Bestand. Bestellungen bleiben.', cols: ['shopItems', 'shopImg', 'shopStock'] },
+    { k: 'items', t: 'Artikel', d: 'alle Artikel mit Bildern, Bestand und Vormerkungen. Bestellungen bleiben.', cols: ['shopWant', 'shopItems', 'shopImg', 'shopStock'] },
     { k: 'cfg', t: 'Einstellungen', d: 'Abholorte, Bankverbindung, Rechnungsangaben und Texte', del: ['shopcfg/shop'] },
     { k: 'adm', t: 'Shop-Admins', d: 'Danach verwaltest nur noch du den Shop.', empty: ['shopcfg/main'] }
   ], sets: [

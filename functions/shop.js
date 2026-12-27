@@ -7,8 +7,10 @@
    shopOrders/{S-JJJJ-0001}  st: neu → ok → ready → done, x = storniert. sum, paid, due (= es ist noch Geld offen), h = Verlauf
    shopPays/{id}  unveränderlich; Rückzahlung = negativer Betrag, Storno über void     shopInv/{SR-JJJJ-0001}  Rechnung, unveränderlich; entfernen kann sie nur der Super-Admin (op invDel, Merker invd an der Bestellung)
    shopNr/main    laufende Nummern { o: { Jahr: n }, r: { Jahr: n } }                   shopNotes/{Nr.}  interner Kommentar (nie an Mitglieder)
-   Push-Ziele (go): sh:o:Nr. (Mitglied), sh:adm:Nr. (Shop-Admin) */
+   shopWant/{uid_Artikel_Variante} { uid, i, v, t }  „Bescheid geben, wenn wieder da“: legt das Mitglied an (nur bei Bestand 0), der Server löscht sie beim Benachrichtigen
+   Push-Ziele (go): sh:o:Nr. (Mitglied), sh:adm:Nr. (Shop-Admin), sh:i:Artikel (Artikel öffnen) */
 const { onRequest } = require('firebase-functions/v2/https');
+const { onDocumentWritten } = require('./still');
 const err = (http, m) => Object.assign(new Error(m), { http });
 const ct = n => Math.round((+n || 0) * 100), eu = c => Math.round(c) / 100;
 const fmt = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
@@ -155,6 +157,28 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     const who = { uid, name: str((x && x.name) || 'Super-Admin', 60), adm: sup || ((c.exists && c.data().admins) || []).includes(uid) }; if (f[1] && !who.adm) throw err(403, 'Nur für Shop-Admins'); if (f[1] === 2 && !sup) throw err(403, 'Das kann nur der Super-Admin.');
     const r = await f[0](who, b); await tell(b.op, r, who); return { ok: true, nr: r.nr, inv: r.inv || '', dup: !!r.dup };
   }
+  /* Wieder da: prüft die Vormerkungen (alle oder nur die eines Artikels). Wer dran ist, wird erst gelöscht und dann benachrichtigt:
+     Bestand und Artikel ändern sich oft im selben Moment, so kommt trotzdem nur eine Nachricht. Ist der Artikel aus, abgelaufen oder der Shop zu, warten sie weiter. */
+  async function shWieder(id) {
+    const W = (await (id ? col('shopWant').where('i', '==', id) : col('shopWant')).get()).docs; if (!W.length) return 0;
+    const c = await cfgRef().get(), zu = c.exists && c.data().open === false, by = {}, today = dayOf(Date.now()); let n = 0; W.forEach(d => { const i = d.data().i; (by[i] = by[i] || []).push(d); });
+    for (const i of Object.keys(by)) {
+      const [it, st] = await Promise.all([col('shopItems').doc(i).get(), col('shopStock').doc(i).get()]), x = it.exists ? it.data() : null, s = (st.exists && st.data().s) || {}, vars = (x && x.vars) || [], hit = {};
+      for (const d of by[i]) {
+        const w = d.data(), va = vars.find(y => y.k === w.v);
+        if (!x || (vars.length ? !va : w.v !== '_')) { await d.ref.delete(); continue; }   // Artikel oder Größe gibt es nicht mehr
+        if (zu || x.on !== true || (x.until && x.until < today) || (typeof s[w.v] === 'number' && s[w.v] <= 0)) continue;
+        try { await d.ref.delete({ lastUpdateTime: d.updateTime }); } catch (e) { continue; }   // hat schon ein anderer Lauf übernommen oder wurde abbestellt
+        (hit[w.uid] = hit[w.uid] || []).push(va ? str(va.n, 30) : '');
+      }
+      for (const uid of Object.keys(hit)) {
+        const u = await col('users').doc(uid).get(); if (!SUPER_UIDS.includes(uid) && !(u.exists && there(u.data()) && u.data().shop === true)) continue;
+        const v = hit[uid].filter(Boolean).join(', '); n++; await send([uid], {}, '🔔 Wieder da: ' + str(x.name, 60) + (v ? ' (' + v + ')' : ''), 'Du kannst wieder bestellen, solange der Vorrat reicht.', 'i:' + i, 'w:' + i);
+      }
+    }
+    return n;
+  }
+  const shLeer = x => typeof x === 'number' && x <= 0, shDoc = s => s && s.exists ? s.data() : null;
   const ex = {};   // Schreibweise „ex.name = …“: nur so erkennt tools/geaendert.js die Funktion
   ex.shopApi = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5 }, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -165,5 +189,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
       res.json(await run(tok.uid, req.body && typeof req.body === 'object' ? req.body : {}));
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('shopApi', e); res.status(500).json({ error: 'Das hat nicht geklappt. Bitte versuche es noch einmal.' }); }
   });
-  return { ex, _test: { run } };
+  // Bei jeder Bestellung ändert sich der Bestand: weiter geht es nur, wenn etwas von 0 wieder verfügbar wurde
+  ex.shopWieder = onDocumentWritten({ region: REGION, document: 'shopStock/{id}' }, async ev => {
+    const a = (shDoc(ev.data.before) || {}).s || {}, b = (shDoc(ev.data.after) || {}).s || {}; if (Object.keys(a).some(k => shLeer(a[k]) && !shLeer(b[k]))) await shWieder(ev.params.id);
+  });
+  ex.shopWiederArtikel = onDocumentWritten({ region: REGION, document: 'shopItems/{id}' }, async ev => {   // wieder eingeschaltet, neuer Bestellschluss, Auswahl geändert, gelöscht
+    const k = x => x ? JSON.stringify([x.on, x.until || '', (x.vars || []).map(v => v.k)]) : ''; if (shDoc(ev.data.before) && k(shDoc(ev.data.before)) !== k(shDoc(ev.data.after))) await shWieder(ev.params.id);
+  });
+  ex.shopWiederAuf = onDocumentWritten({ region: REGION, document: 'shopcfg/shop' }, async ev => { const a = shDoc(ev.data.before), b = shDoc(ev.data.after); if (a && a.open === false && !(b && b.open === false)) await shWieder(); });
+  return { ex, _test: { run, shWieder } };
 };

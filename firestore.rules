@@ -1315,6 +1315,15 @@ service cloud.firestore {
       allow create, update: if shopAdm() && request.resource.data.keys().hasOnly(['s']) && request.resource.data.s is map && request.resource.data.s.size() <= 60;
       allow delete: if shopAdm();
     }
+    // „Bescheid geben, wenn wieder da“ (shopWant/{uid}_{Artikel}_{Auswahl}): nur für mich und nur, solange der Bestand 0 ist. Benachrichtigen und löschen macht der Server.
+    match /shopWant/{id} {
+      allow read: if shopAdm() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if shopOn() && request.resource.data.keys().hasOnly(['uid', 'i', 'v', 't']) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.i is string && request.resource.data.v is string && request.resource.data.t is number
+        && id == request.auth.uid + '_' + request.resource.data.i + '_' + request.resource.data.v
+        && get(/databases/$(database)/documents/shopStock/$(request.resource.data.i)).data.s.get(request.resource.data.v, 1) == 0;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
     match /shopOrders/{id} { allow read: if shopAdm() || (isActive() && resource.data.uid == request.auth.uid); allow write: if false; }
     match /shopPays/{id}   { allow read: if shopAdm() || (isActive() && resource.data.uid == request.auth.uid); allow write: if false; }
     match /shopInv/{id}    { allow read: if shopAdm() || (isActive() && resource.data.uid == request.auth.uid); allow write: if false; }
