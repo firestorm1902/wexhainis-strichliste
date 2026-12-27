@@ -1183,7 +1183,9 @@ service cloud.firestore {
     function umzSelfP(eid, uid) { return /databases/$(database)/documents/umzSelf/$(eid + '_' + uid); }
     function umzSeatP(eid, n) { return /databases/$(database)/documents/umzSeat/$(eid + '_' + string(n)); }
     function umzEvOk(d) {
-      return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't', 'wx', 'stops'])
+      return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't', 'wx', 'stops', 'map', 'link'])
+        && (!('map' in d) || (d.map is map && d.map.keys().hasOnly(['la', 'lo']) && d.map.la is number && d.map.la >= -90 && d.map.la <= 90 && d.map.lo is number && d.map.lo >= -180 && d.map.lo <= 180))
+        && (!('link' in d) || (d.link is string && d.link.size() <= 300 && d.link.matches('^https?://[^ <>"]+$')))
         && (!('stops' in d) || (d.stops is list && d.stops.size() <= 8 && d.stops.join('|').size() <= 500))
         && (!('wx' in d) || (d.wx is map && d.wx.keys().hasOnly(['n', 'r', 'la', 'lo']) && d.wx.n is string && d.wx.n.size() <= 60 && d.wx.get('r', '') is string && d.wx.get('r', '').size() <= 80 && d.wx.la is number && d.wx.lo is number))
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
@@ -1441,6 +1443,12 @@ service cloud.firestore {
         && e.get('h', '') is string && e.get('h', '').size() <= 40 && e.get('o', '') is string && e.get('o', '').size() <= 120
         && e.get('n', '') is string && e.get('n', '').size() <= 500 && e.get('k', '') in ['', 'umz', 'eins'] && e.get('id', '') is string && e.get('id', '').size() <= 80;
     }
+    // Link-Vorschau
+    function chatLpOk(l) {
+      return l is map && l.keys().hasOnly(['u', 't', 'd', 'i', 's']) && l.u is string && l.u.size() <= 1000
+        && l.get('t', '') is string && l.get('t', '').size() <= 300 && l.get('d', '') is string && l.get('d', '').size() <= 400
+        && l.get('i', '') is string && l.get('i', '').size() <= 1000 && l.get('s', '') is string && l.get('s', '').size() <= 100;
+    }
     function chatMsgOk(d) {
       return d.keys().hasOnly(['by', 'name', 't', 'kind', 'text', 'media', 'thumb', 'dur', 'reply', 'lat', 'lng', 'acc', 'until', 'lu', 'opts', 'multi', 'men', 'fwd', 'lp', 'sec', 'vid', 'st', 'ev'])
         && d.by == request.auth.uid && d.name == profile().get('name', '') && d.t == request.time
@@ -1456,9 +1464,7 @@ service cloud.firestore {
         && (d.kind == 'poll' || !('opts' in d || 'multi' in d))
         && (!('men' in d) || (d.men is list && d.men.size() <= 50))
         && (!('fwd' in d) || d.fwd == true)
-        && (!('lp' in d) || (d.lp is map && d.lp.keys().hasOnly(['u', 't', 'd', 'i', 's']) && d.lp.u is string && d.lp.u.size() <= 1000
-          && d.lp.get('t', '') is string && d.lp.get('t', '').size() <= 300 && d.lp.get('d', '') is string && d.lp.get('d', '').size() <= 400
-          && d.lp.get('i', '') is string && d.lp.get('i', '').size() <= 1000 && d.lp.get('s', '') is string && d.lp.get('s', '').size() <= 100))
+        && (!('lp' in d) || chatLpOk(d.lp))
         && (d.kind != 'loc' || (d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lng is number && d.lng >= -180 && d.lng <= 180 && d.acc is number && d.acc >= 0 && d.acc < 100000))
         && (d.kind == 'loc' || !('lat' in d || 'lng' in d || 'acc' in d || 'until' in d || 'lu' in d))
         && (!('until' in d) || (d.until is int && d.until > request.time.toMillis() && d.until <= request.time.toMillis() + 8 * 3600000 + 120000 && d.lu == request.time))
@@ -1584,6 +1590,10 @@ service cloud.firestore {
                 && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
                 && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
                 && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc < 100000)))
+          // Link-Vorschau nachreichen: eigene Textnachricht, einmal, in den ersten 10 Minuten
+          || (resource.data.by == request.auth.uid && resource.data.get('kind', '') == 'text' && resource.data.get('del', false) != true && !('lp' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lp']) && chatLpOk(request.resource.data.lp)
+            && request.time.toMillis() < resource.data.t.toMillis() + 600000)
           // Für alle löschen: eigene Nachricht oder Moderator
           || ((resource.data.by == request.auth.uid || chatMod())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men', 'fwd', 'lp', 'sec', 'op', 'vid', 'st', 'ev', 'rsv'])

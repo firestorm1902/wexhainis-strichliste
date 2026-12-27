@@ -37,8 +37,8 @@ function vevent(e, state, stamp) {
     L.push('DTSTART;TZID=Europe/Berlin:' + ymd(e.date) + 'T' + pad(t.s[0]) + pad(t.s[1]) + '00', 'DTEND;TZID=Europe/Berlin:' + ymd(end) + 'T' + pad(t.e[0] % 24) + pad(t.e[1]) + '00');
   } else L.push('DTSTART;VALUE=DATE:' + ymd(e.date), 'DTEND;VALUE=DATE:' + ymd(nextDay(e.date)));
   L.push('SUMMARY:' + esc('🐝 ' + e.title + (state ? ' (' + state + ')' : '')));
-  if (e.place) L.push('LOCATION:' + esc(e.place));
-  const d = [e.kind && 'Art: ' + e.kind, e.time && 'Zeit: ' + e.time, e.bus ? 'Bus' + (e.dep ? ': ' + e.dep : '') : 'Kein Bus', state && 'Ich: ' + state, e.closed && 'Anmeldung geschlossen', e.note, 'WexUmzug: ' + APP_URL].filter(Boolean);
+  if (e.place) L.push('LOCATION:' + esc(e.place)); if (e.map && Number.isFinite(e.map.la) && Number.isFinite(e.map.lo)) L.push('GEO:' + e.map.la + ';' + e.map.lo);
+  const d = [e.kind && 'Art: ' + e.kind, e.time && 'Zeit: ' + e.time, e.bus ? 'Bus' + (e.dep ? ': ' + e.dep : '') : 'Kein Bus', state && 'Ich: ' + state, e.closed && 'Anmeldung geschlossen', e.note, e.link && 'Link: ' + e.link, 'WexUmzug: ' + APP_URL].filter(Boolean);
   L.push('DESCRIPTION:' + esc(d.join('\n')), 'URL:' + APP_URL);
   if (e.t) L.push('LAST-MODIFIED:' + new Date(e.t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''));
   L.push('END:VEVENT');
