@@ -341,6 +341,17 @@ service cloud.firestore {
         && d.t is number && d.v == [request.auth.uid] && d.st == 'open';
     }
     // höchstens 3 Wünsche je Mitglied (Kennung {uid}_0 bis _2), eine Stimme je Mitglied
+    // Freischalten bei Spotify: E-Mail und Verbindungsstatus. okM (bei Spotify eingetragen) setzt nur der Super-Admin
+    match /musPriv/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isSuper() || (musMgr() && request.auth.uid == uid
+        && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['uid', 'mail', 't', 'st', 'stT'])
+        && request.resource.data.uid == uid && request.resource.data.t is number
+        && request.resource.data.get('mail', '') is string && request.resource.data.get('mail', '').size() <= 120
+        && request.resource.data.get('st', '') in ['', 'ok', 'reg', 'prem'] && request.resource.data.get('stT', 0) is number);
+      allow delete: if isSuper() || (signedIn() && request.auth.uid == uid);
+    }
+
     match /musicWish/{id} {
       allow read: if musOn() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if musOn() && musCfg().get('wish', false) == true && musNew(id);

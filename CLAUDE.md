@@ -113,6 +113,7 @@ Verwaltet wird die Familie in WexApps auf der Startseite (`famHome`/`famAct`); i
 - **Limit** (`lim`, Euro je Monat, nur Getränke) setzt der Zahler; es meldet nur (`limitFamilie`), sperrt nie. **Tages-Nachricht** an den Zahler nach dem Abschließen (`tagFamilie`), nur Gesamtbetrag.
 - **Kinder ohne Handy** (`famkids/{Mitglied}` = `{ k: [Namen], t }`): Buchung auf das eigene Konto mit `scans.kid` = Name. Nie Alkohol (App und Regeln). `kid`-Buchungen zählen nicht in Zähler, Bestenliste und Easter Eggs (`summarize`, `adjustCounters` nur ohne `kid`).
 - **Bus-Check-in ohne Konto:** Die Admin-Suche zeigt auch Namen aus Umzugslisten (`g_…`) und Kinder ohne Konto (`k_…`), geladen über `umzListe` (`op: 'buspers'`, nur Getränke-Admins). Nur Check-in, nie Buskosten. Bekommt die Person ein Konto, zieht der Check-in mit um (`busUmzug`).
+- **Buchung nachtragen ohne Konto** (`nbGet`, `nbKid`, `nbIs`): Kind = Buchung auf dem Elternkonto mit `kid` (kein Alkohol). Name aus einer Liste = eigene Buchung unter `g_…`, offen in der Kasse mit „(ohne Konto)“, keine Zahlungsaufforderung, keine Bestenliste (`cntScan`, `summarize`, `expectedDay`). Bekommt die Person ein Konto, ziehen Buchungen und Zahlungen um (`geldUmzug`).
 - Dieselbe Zuordnung steht an drei Stellen: `kaPayer` (Strichliste), `famPayer` (WexSuperAdmin), `famRoot` (`functions/familie.js`). Zusammen ändern.
 
 ## Zahlungen: zwei Daten

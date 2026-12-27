@@ -105,7 +105,7 @@ async function busPers(db) {
   const q = c => db.collection(c).where('uid', '>=', 'g_').where('uid', '<', 'g`').select('uid', 'name').get(), [a, b, k] = await Promise.all([q('umzSeat'), q('umzSelf'), db.collection('famkids').get()]), o = {};
   a.docs.concat(b.docs).forEach(d => { const x = d.data(); o[x.uid] = { uid: x.uid, name: String(x.name || '') }; });
   const par = k.docs.filter(d => (d.data().k || []).length), us = par.length ? await db.getAll(...par.map(d => db.collection('users').doc(d.id))) : [];
-  par.forEach((d, i) => { const u = us[i].data(); if (there(u)) d.data().k.forEach(n => { const id = kidId(d.id, n); o[id] = { uid: id, name: n, pn: String(u.name || '') }; }); });
+  par.forEach((d, i) => { const u = us[i].data(); if (there(u)) d.data().k.forEach(n => { const id = kidId(d.id, n); o[id] = { uid: id, name: n, par: d.id, pn: String(u.name || '') }; }); });
   return Object.values(o).filter(x => x.name);
 }
 async function assign(db, g, uid, par, kid) {
@@ -130,6 +130,14 @@ async function assign(db, g, uid, par, kid) {
 async function busUmzug(db, g, uid, name) {
   const C = db.collection('checkins'), [x, y] = await Promise.all([C.where('uid', '==', g).get(), C.where('uid', '==', uid).get()]), da = y.docs.map(d => d.data().day), wb = db.batch();
   x.docs.forEach(d => { const v = d.data(); wb.delete(d.ref); if (!da.includes(v.day)) wb.set(C.doc(v.day + '_' + uid), { ...v, uid, name }); }); if (x.size) await wb.commit();
+}
+// Nachgetragene Getränke und Zahlungen ziehen ebenso um (Kind: auf das Elternkonto). Die Tage werden neu gezählt, weil Buchungen ohne Konto nicht in der Bestenliste stehen
+async function geldUmzug(db, g, uid, name, kid) {
+  const q = c => db.collection(c).where('uid', '==', g).get(), [s, p] = await Promise.all([q('scans'), q('pays')]), nm = String(name || '').slice(0, 40), w = db.bulkWriter(), dirty = {};
+  s.docs.forEach(d => { dirty[d.data().day] = Date.now(); w.update(d.ref, Object.assign({ uid, who: nm }, kid ? { kid } : {})); });
+  p.docs.forEach(d => w.update(d.ref, { uid, name: nm }));
+  if (s.size) w.set(db.collection('meta').doc('state'), { dirty }, { merge: true });
+  await w.close();
 }
 module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
   umzListe: onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 3 }, async (req, res) => {
@@ -156,6 +164,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, W, push = async () => {} }) => ({
       if (b.op === 'add') return res.json(await add(db, tok.uid, b.eid, b.list));
       if (b.op === 'assign') { if (own && b.par !== tok.uid && !SUPER_UIDS.includes(tok.uid)) return res.status(403).json({ error: 'Nur für deine eigene Familie' }); const r = await assign(db, b.g, b.uid, b.par, b.kid);
         await busUmzug(db, b.g, b.kid ? kidId(b.par, b.kid) : b.uid, b.kid ? b.kid + ' (Kind von ' + r.pn + ')' : r.pn).catch(e => console.warn('Check-in-Umzug', e));
+        await geldUmzug(db, b.g, b.kid ? b.par : b.uid, r.pn, b.kid || '');
         // Mitglied übernimmt jemanden von einer Liste: Der Super-Admin schaut, ob es stimmt
         if (own && r.n && !SUPER_UIDS.includes(tok.uid)) await push(SUPER_UIDS, { title: '👪 Kind von Umzugsliste übernommen', body: r.pn + ' hat „' + r.was + '“ als Kind „' + b.kid + '“ eingetragen (' + r.n + (r.n === 1 ? ' Termin' : ' Termine') + '). Stimmt das?', go: 'admin:fam:' + tok.uid, tag: 'kid:' + b.g }).catch(e => console.warn('Kind-Push', e));
         return res.json({ n: r.n }); }

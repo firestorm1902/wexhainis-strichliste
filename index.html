@@ -4784,7 +4784,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.179.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.180.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5256,6 +5256,8 @@ function seaBoardId(dayId, dates) {
   return 'ss_' + season(new Date(dt + 'T12:00:00')).from;
 }
 // Easter-Egg-Zähler mitziehen, wenn Admins buchen oder stornieren
+// Buchung für ein Kind oder jemanden ohne Konto: keine Bestenliste, nur Bestand des Tages und „Tag hat sich geändert“
+function cntScan(s, d) { if (!s.kid && !isOhne(s.uid)) return adjustCounters(s.uid, s.day, s.p, d); if (s.day === S.active) usedInc(s.day, s.p, d); else markDirty(s.day); }
 function adjustCounters(uid, dayId, pid, d) {
   const cat = catOf(P(pid)), u = uid === (S.user && S.user.uid) ? (S.meDoc || {}) : (S.users[uid] || {});
   const nm = u.name || '', grp = u.grp || '';
@@ -6771,7 +6773,7 @@ function markDirty(dayId) { if (!S.isAdmin || !dayId) return; fire(F.setDoc(dref
 function summarize(scans) { // { uid: { n, all, beer, c_… } } – nur Buchungen seit dem letzten Zurücksetzen
   const u = {}, ep = epoch();
   scans.forEach(s => {
-    if ((s.t || 0) < ep || !s.uid || s.kid) return;   // kid: für ein Kind gebucht, zählt nicht in Bestenliste und Easter Eggs
+    if ((s.t || 0) < ep || !s.uid || s.kid || isOhne(s.uid)) return;   // für ein Kind oder jemanden ohne Konto gebucht: zählt nicht in Bestenliste und Easter Eggs
     const k = ckey(catOf(P(s.p))), m = u[s.uid] = u[s.uid] || { n: s.who || '', all: 0 };
     m.all++; if (k !== 'all') m[k] = (m[k] || 0) + 1;
     const lx = lbx(P(s.p)); if (lx.spezi) m.x_spezi = (m.x_spezi || 0) + 1; if (lx.wschorle) m.x_wschorle = (m.x_wschorle || 0) + 1;
@@ -6874,6 +6876,7 @@ async function recomputeCounters0(full) {
 function expectedDay(scans) {
   const gs = { all: 0 }, b = { g: {}, p: {} };
   scans.forEach(s => {
+    if (s.kid || isOhne(s.uid)) return;   // wie summarize()
     const c = catOf(P(s.p)), lx = lbx(P(s.p)); gs.all++; if (ckey(c) !== 'all') gs[ckey(c)] = (gs[ckey(c)] || 0) + 1;
     const u = S.users[s.uid] || {}, grp = u.grp || '';
     const pm = b.p[s.uid] = b.p[s.uid] || { n: u.name || s.who || '', g: grp, all: 0, beer: 0, na: 0 };
@@ -8420,6 +8423,8 @@ async function kasseLoad(force) {
     ds.docs.forEach(d => { const x = d.data(); days[d.id] = { date: x.date || '', place: x.place || '', dateEnd: x.dateEnd || '', busCost: +x.busCost || 0 }; });
     us.docs.forEach(d => { users[d.id] = d.data(); });
     sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + spr(x); cnt[x.uid] = (cnt[x.uid] || 0) + 1; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: pkOf(x) }); });
+    sc.docs.forEach(d => { const x = d.data(); if (isOhne(x.uid) && !users[x.uid]) users[x.uid] = { name: x.who || '', ohne: true }; });   // Personen ohne Konto: Name aus der Buchung
+    pa.docs.forEach(d => { const x = d.data(); if (isOhne(x.uid) && !users[x.uid]) users[x.uid] = { name: x.name || '', ohne: true }; });
     // Buskosten (pro Person und Tag einmal) zählen wie ein Posten „🚌 Bus“ zu den Kosten
     bus.forEach(x => { const a = +x.amt || 0; cost[x.uid] = (cost[x.uid] || 0) + a; (items[x.uid] = items[x.uid] || []).push({ day: x.day, p: '__bus@' + a }); });
     const allPays = pa.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.t - a.t);
@@ -8496,7 +8501,7 @@ function kasseRows() {
   Object.keys(K.users).forEach(k => { const u = K.users[k]; if (!goneSL(u) && !u.pending && !u.blocked && !u.slBlock) ids.add(k); });
   Object.keys(K.fam || {}).forEach(u => { const p = kaPayer(u); if (p) { ids.add(p); ids.add(u); } });
   return kaFam([...ids].map(uid => { const u = K.users[uid] || {}, c = Math.round((K.cost[uid] || 0) * 100) / 100, p = Math.round((paid[uid] || 0) * 100) / 100, b = Math.round((bon[uid] || 0) * 100) / 100;
-    return { uid, ids: [uid], name: u.name || '(Person)', nr: mnrN(u), dn: withNr(u.name || '(Person)', u), n: K.cnt[uid] || 0, cost: c, paid: p, bonus: b, open: Math.round((c - p - b) * 100) / 100, gone: goneSL(u) }; })
+    return { uid, ids: [uid], name: u.name || '(Person)', nr: mnrN(u), dn: withNr(u.name || '(Person)', u) + (u.ohne ? ' (ohne Konto)' : ''), n: K.cnt[uid] || 0, cost: c, paid: p, bonus: b, open: Math.round((c - p - b) * 100) / 100, gone: goneSL(u) }; })
     .filter(r => !r.gone || r.cost || r.paid || r.bonus)).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
 }
 // Was hat die Person getrunken, und was davon ist bezahlt? Zahlungen werden zuerst auf die ältesten Tage angerechnet.
@@ -8515,7 +8520,7 @@ function kasseDetail(r) {
   }).join('');
   const drinks = Object.keys(byP).sort((a, b) => byP[b] - byP[a]).map(p => '<div class="rw"><span></span><span>' + esc(pnl(p)) + '</span><small>' + byP[p] + '× · ' + money(byP[p] * price(p)) + '</small></div>').join('');
   const bl = (K.bus || []).filter(x => x.uid === r.uid).sort((a, b) => dd(a.day).localeCompare(dd(b.day)));
-  const busFree = kasseCanPay() ? Object.keys(K.days).filter(i => K.days[i].busCost > 0 && !(K.bus || []).some(x => x.id === i + '_' + r.uid)).sort((a, b) => dd(b).localeCompare(dd(a))).slice(0, 12) : [];
+  const busFree = kasseCanPay() && !isOhne(r.uid) ? Object.keys(K.days).filter(i => K.days[i].busCost > 0 && !(K.bus || []).some(x => x.id === i + '_' + r.uid)).sort((a, b) => dd(b).localeCompare(dd(a))).slice(0, 12) : [];
   const busAdd = busFree.length ? '<div class="rw"><span></span><span><select class="in" style="max-width:100%" aria-label="Tag für Buskosten">' + busFree.map(i => '<option value="' + esc(i) + '">' + esc(dd(i) ? fmtDate(dd(i)) : '?') + (K.days[i].place ? ' · ' + esc(K.days[i].place) : '') + ' · ' + money(K.days[i].busCost) + '</option>').join('') + '</select></span><small><button class="b sm" data-xa="kaBusPers" data-u="' + esc(r.uid) + '">🚌 Buchen</button></small></div>' : '';
   const busH = (bl.length || busAdd) ? '<h3 class="sub3" style="margin:10px 0 2px">🚌 Buskosten</h3>' + busAdd + bl.map(x => '<div class="rw"><span></span><span>' + esc(dd(x.day) ? fmtDate(dd(x.day)) : '?') + '<br><small>' + (x.how === 'drink' ? 'beim ersten Getränk' : 'Bus-Check-in') + '</small></span><small>' + money(x.amt) + (kasseCanPay() ? ' <button class="b sm" data-xa="kaBusDel" data-id="' + esc(x.id) + '" aria-label="Buskosten entfernen">✕</button>' : '') + '</small></div>').join('') : '';
   return '<div style="padding:0 14px 4px"><h3 class="sub3" style="margin:6px 0 2px">Getränke</h3>' + drinks + busH + '<h3 class="sub3" style="margin:10px 0 2px">Nach Tag</h3>' + days +
@@ -8554,7 +8559,7 @@ async function kasseBusAll(dayId) {
   const K = S.kasse, d = K.days[dayId] || {};
   const set = new Set(); Object.keys(K.items).forEach(uid => { if (K.items[uid].some(x => x.day === dayId && String(x.p).indexOf('__bus@') !== 0)) set.add(uid); });
   try { (await F.getDocs(F.query(col('checkins'), F.where('day', '==', dayId)))).docs.forEach(x => set.add(x.data().uid)); } catch (e) { console.warn('checkins', e); }
-  const uids = [...set].filter(uid => K.users[uid] && !goneSL(K.users[uid]) && !(K.bus || []).some(x => x.id === dayId + '_' + uid));
+  const uids = [...set].filter(uid => K.users[uid] && !isOhne(uid) && !goneSL(K.users[uid]) && !(K.bus || []).some(x => x.id === dayId + '_' + uid));
   if (!uids.length) { toast('Bei allen Personen mit Check-in oder Buchung sind die Buskosten schon gebucht'); return; }
   const names = uids.map(u => K.users[u].name || '(Person)').sort((a, b) => a.localeCompare(b, 'de'));
   if (!await ask('Buskosten ' + money(d.busCost) + ' am ' + (d.date ? fmtDate(d.date) : '?') + ' für ' + uids.length + ' Personen buchen (' + money(d.busCost * uids.length) + ' gesamt)? – ' + names.join(', '), { ok: 'Buchen' })) return;
@@ -8657,7 +8662,7 @@ function renderKasse() {
   h += R.filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
     const pl = kaPays(r), nmQ = (r.fam || [r]).map(x => x.name).join(' ').toLowerCase();
     return '<details class="pc" data-pn="' + esc(nmQ) + '"' + (!kaQ || nmQ.includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.dn) + '</b><br><small>' + (r.fam ? esc(kaFamTx(r)) + '<br>' : '') + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (pl.length && pl[0].byName ? '<br><small>✓ ' + (pl.length > 1 ? 'zuletzt ' : '') + 'gebucht von ' + esc(pl[0].byName) + payAtTx(pl[0]) + '</small>' : '') + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
-      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + (S.kasse.asks[r.uid].nr ? ', Nr. ' + esc(S.kasse.asks[r.uid].nr) : '') + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
+      ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 && !isOhne(r.uid) ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + (S.kasse.asks[r.uid].nr ? ', Nr. ' + esc(S.kasse.asks[r.uid].nr) : '') + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
       (r.fam ? r.fam.map((x, i) => '<details class="pc" style="margin:0 14px 8px" data-k="kf' + esc(x.uid) + '"><summary><span><b>' + esc(x.dn) + '</b><br><small>' + x.n + ' Getränke · Kosten ' + money(x.cost) + (i ? '' : ' · bezahlt für alle') + '</small></span><small>' + money(x.open) + '</small></summary>' + (kasseDetail(x) || '<div class="empty">Keine Buchungen.</div>') + (i && kasseCanPay() ? '<div class="row" style="margin:0;padding:4px 14px 12px"><button class="b sm" data-xa="kaFamDel" data-u="' + esc(x.uid) + '">Aus der Familie nehmen</button></div>' : '') + '</details>').join('') : kasseDetail(r)) + '<h3 class="sub3" style="margin:10px 14px 2px">Zahlungen (' + money(r.paid) + ')' + (r.bonus > 0.004 ? ' · Gutschriften (' + money(r.bonus) + ')' : '') + '</h3>' + (pl.length ? '' : '<div style="font-size:.82rem;color:var(--mu);padding:0 14px 4px">Noch keine Zahlung gebucht.</div>') +
       pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>gebucht von ' + esc(p.byName || '?') + payAtTx(p) + (p.fam ? ' · ' + (p.parts && p.parts.length > 1 ? 'aufgeteilt: ' + esc(p.parts.map(x => x.name + ' ' + money(x.amt)).join(', ')) : 'Familienzahlung') : '') + (p.note ? ' · ' + esc(p.note) : '') + '</small>' + payNoteHTML(p) + '<span class="pbtn">' + payNoteBtn(p) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</span></span><small>' + money(p.amt) + '</small></div>').join('') + payMerge((S.kasse.stornos || []).filter(p => r.ids.includes(p.uid))).map(stornoRow).join('') + '</details>';
   }).join('');
@@ -8998,8 +9003,8 @@ async function kasseAsk(uid) {
 /* Zahlungsaufforderung an alle mit offenem Betrag: jede Person bekommt ihren eigenen offenen Betrag */
 async function kasseAskAll() {
   if (!kasseCanPay()) return;
-  const all = kasseRows().filter(r => r.open > 0.004 && r.uid !== S.user.uid);
-  if (!all.length) { toast('Niemand hat etwas offen'); return; }
+  const all = kasseRows().filter(r => r.open > 0.004 && r.uid !== S.user.uid && !isOhne(r.uid));
+  if (!all.length) { toast('Niemand mit Konto hat etwas offen'); return; }
   const asks = S.kasse.asks || {}, fresh = all.filter(r => !asks[r.uid]), sum = L => money(L.reduce((a, r) => a + r.open, 0));
   const ch = await dlgShow({ title: 'Zahlung von allen anfordern', msg: (all.length === 1 ? '1 Person hat ' : all.length + ' Personen haben ') + sum(all) + ' offen. Jede Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen.', list: all.slice().sort((a, b) => b.open - a.open).map(r => [r.name, money(r.open), asks[r.uid] ? 'hat schon eine Aufforderung' : '']), choices: [['new', 'Nur ohne Aufforderung (' + fresh.length + ')'], ['all', 'An alle (' + all.length + '), bestehende ersetzen']], choice: fresh.length ? 'new' : 'all', ok: 'Senden' });
   if (!ch) return;
@@ -9936,10 +9941,13 @@ function busCands(pre) {
 }
 /* Personen ohne Konto (nur Admins): g_… = Name aus einer eingelesenen Umzugsliste, k_… = Kind ohne Konto (Server: umzListe, op buspers).
    Nur Check-in, keine Buskosten: Es gibt kein Konto, das zahlt. Bekommt die Person später ein Konto, zieht der Check-in mit um (assign). */
-let busG = { l: [], t: 0, on: false };
+let busG = { l: [], t: 0, on: false, try: 0 };
+// Buchung nachtragen: Kind = Buchung auf dem Elternkonto (kid), Name aus einer Umzugsliste = eigene Buchung unter g_… (offen in der Kasse)
+const nbGet = (u = nbSel) => busG.l.find(x => x.uid === u), nbKid = u => { const x = nbGet(u); return x && x.pn ? x : null; }, nbName = (u = nbSel) => !u ? '' : isOhne(u) ? (nbGet(u) ? busGN(nbGet(u)) : '') : S.users[u] ? uname(u) : '';
+const nbIs = s => { const k = nbKid(); return k ? s.uid === k.par && s.kid === k.name : s.uid === nbSel; }, nbOpen = () => /^nb/.test((document.activeElement || {}).id || '');
 const isOhne = uid => /^[gk]_/.test(uid || ''), busGN = x => x.name + (x.pn ? ' (Kind von ' + x.pn + ')' : ''), busOhne = inU => S.isAdmin ? busG.l.filter(x => !inU.has(x.uid)).map(x => ({ uid: x.uid, name: busGN(x), ohne: true })) : [];
 async function busGLoad(pre) {
-  if (!S.isAdmin || busG.on || window.__DEMO || Date.now() - busG.t < 120000) return; busG.on = true;
+  if (!S.isAdmin || busG.on || window.__DEMO || Date.now() - busG.t < 120000) return; busG.on = true; busG.try = Date.now();
   try { const r = await fetch(FAM_URL.replace('strichlisteFamilie', 'umzListe'), { method: 'POST', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'buspers' }) }); if (!r.ok) throw new Error('Server ' + r.status); busG.l = (await r.json()).l || []; busG.t = Date.now(); busPickFill(pre); } catch (e) { console.warn('Personen ohne Konto', e); }
   busG.on = false;
 }
@@ -10083,7 +10091,7 @@ function busSection(day) {
       return (g.name ? '<h3 class="sub3" style="margin-top:8px">' + esc(g.name) + ' (' + G.length + ')</h3>' : '<div style="margin-top:8px"></div>') +
         G.map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(x.name || uname(x.uid)) + '</span><small>' + esc(howTxt(x)) + '</small>' + (S.isAdmin ? '<button class="b sm" data-act="busDel" data-id="' + esc(x.id) + '" aria-label="entfernen">✕</button>' : '') + '</div>').join(''); }).join('')
     : '<div class="empty" style="padding:6px 0">Noch niemand eingecheckt.</div>';
-  if (booked.length) h += '<div class="note bad" style="margin-top:8px"><b>Haben heute gebucht, aber nicht eingecheckt:</b> ' + booked.map(u => esc(uname(u))).join(', ') + '</div>';
+  if (booked.length) h += '<div class="note bad" style="margin-top:8px"><b>Haben heute gebucht, aber nicht eingecheckt:</b> ' + booked.map(u => esc(isOhne(u) ? (S.dayScans.find(x => x.uid === u) || {}).who || '(Person)' : uname(u))).join(', ') + '</div>';
   if (S.isAdmin) h += '<div style="margin-top:10px"><small>Ohne Handy dabei? Person suchen, auch ohne Konto' + (buses.length > 1 ? ' – eintragen in ' : '') + '</small>' +
     (buses.length > 1 ? '<select id="busAddBus" style="margin-left:6px">' + buses.map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') + '</select>' : '') + busPickHTML('ab') + '</div>';
   return h + '</section>';
@@ -10855,19 +10863,22 @@ function renderAdmin() {
     }
 
     const people = Object.keys(S.users).filter(uid => !goneSL(S.users[uid])).map(uid => ({ uid, name: S.users[uid].name || '' })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    const ohne = busOhne(new Set()).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     if (people.length && S.products.length && !RO) {
+      if (S.isAdmin && Date.now() - busG.t > 6e5 && !busG.on && Date.now() - busG.try > 120000) busGLoad('ab').then(() => { if (busG.l.length && !nbOpen()) renderAdmin(); });
       const dd = selDayObj(), dShort = dd ? fmtDate(dd.date).replace(/^\S+ /, '').replace(/\d{4}$/, '') : '';
       h += '<section><h2>Buchung nachtragen</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Für jemanden, der vergessen hat zu scannen – auch für frühere Tage.</div><div class="grid2">' +
         '<label class="f full">Nachtragen auf Tag<select data-sel="day">' + S.days.map(d => '<option value="' + d.id + '"' + (d.id === S.selDay ? ' selected' : '') + '>' + esc(dayLabel(d)) + (d.id === S.active && !d.closed ? ' (freigegeben)' : '') + (d.closed ? ' (abgeschlossen)' : '') + '</option>').join('') + '</select></label>' +
         (dd && dd.closed ? '<div class="full" style="font-size:.8rem;color:var(--amb)">Der Tag ist abgeschlossen – der Nachtrag zählt trotzdem für ihn und ändert seinen Abgleich.</div>' : dd && dd.id !== S.active ? '<div class="full" style="font-size:.8rem;color:var(--mu)">Nicht der gerade freigegebene Tag.</div>' : '') +
-        '<label class="f full">Person<select id="nbWho"><option value="">Wählen …</option>' + people.map(x => '<option value="' + x.uid + '">' + esc(x.name) + '</option>').join('') + '</select></label>' +
+        '<label class="f full">Person<select id="nbWho"><option value="">Wählen …</option>' + people.map(x => '<option value="' + x.uid + '">' + esc(x.name) + '</option>').join('') + (ohne.length ? '<optgroup label="Ohne Konto">' + ohne.map(x => '<option value="' + esc(x.uid) + '">' + esc(x.name) + '</option>').join('') + '</optgroup>' : '') + '</select></label>' +
+        '<div class="full" id="nbHint" style="font-size:.8rem;color:var(--mu)">' + (!nbSel || !isOhne(nbSel) || !nbName() ? '' : nbKid() ? 'Wird auf das Konto von ' + esc(nbKid().pn) + ' gebucht. Alkohol geht nicht.' : 'Kein Konto: Der Betrag steht in der Kasse unter diesem Namen, bis er bezahlt ist. Bekommt die Person ein Konto, zieht er dorthin um.') + '</div>' +
         '<label class="f">Getränk<select id="nbP"><option value="">Wählen …</option>' + S.products.map(x => '<option value="' + x.id + '">' + esc(x.name + offTag(x)) + '</option>').join('') + '</select></label>' +
         '<label class="f">Anzahl' + stepper('nbN', 1, { max: 100 }) + '</label>' +
         '<div class="full"><button class="b pri" data-act="addBooking">Nachtragen</button></div></div>';
-      if (nbSel && S.users[nbSel]) {
-        const ps = scans.filter(x => x.uid === nbSel), byP = {};
+      if (nbName()) {
+        const ps = scans.filter(nbIs), byP = {};
         ps.forEach(x => { byP[x.p] = (byP[x.p] || 0) + 1; });
-        h += '<h2 style="margin-top:14px;font-size:1.05rem">Am ' + esc(dShort) + ' gebucht von ' + esc(uname(nbSel)) + ' (' + ps.length + ')</h2>' +
+        h += '<h2 style="margin-top:14px;font-size:1.05rem">Am ' + esc(dShort) + ' gebucht von ' + esc(nbName()) + ' (' + ps.length + ')</h2>' +
           (ps.length ? Object.keys(byP).sort((x, y) => pname(x).localeCompare(pname(y), 'de')).map(pid => '<div class="rw"><span></span><span>' + esc(pname(pid)) + '</span><small>' + byP[pid] + '×</small><button class="b sm dng" data-act="nbMinus" data-id="' + pid + '">−1 stornieren</button></div>').join('') +
             '<details class="pc" data-k="nbList"><summary><b>Einzelne Buchungen</b><small>' + ps.length + '</small></summary>' +
             ps.slice().reverse().map(x => '<div class="rw"><span>' + fmtTime(x.t) + '</span><span>' + esc(pname(x.p)) + '</span><small>' + (x.src === 'nachgetragen' ? 'nachgetragen' : x.src === 'manuell' ? 'ohne Scan' : 'Scan') + '</small><button class="b sm" data-act="storno" data-id="' + x.id + '">Stornieren</button></div>').join('') + '</details>'
@@ -10994,7 +11005,8 @@ function renderAdmin() {
   if (RO) readOnly(box);
   adminNav(box, navX);
   if (tdOn()) { const n = document.createElement('div'); n.className = 'note tdnote'; n.innerHTML = '🍻 <b>TooDruck-Modus</b> bis ' + tdUntilTxt(S.td.until) + ': Ausgegraute Bereiche sind gesperrt.' + (S.isSuper ? ' <button class="b sm" data-tdoff>Freischalten</button>' : ''); box.prepend(n); }
-  if (soft) { domPatch(el, box); tdApply(); if (admQ && $('admQ')) admFindFill(); } else tdApplySoon();
+  const nb = soft ? ['nbWho', 'nbP', 'nbN'].filter($).map(i => [i, $(i).value]) : [];   // Abgleichen darf die Auswahl unter „Buchung nachtragen“ nicht leeren
+  if (soft) { domPatch(el, box); nb.forEach(([i, v]) => { const x = $(i); if (x && x.value !== v) { x.value = v; if (x.selectedIndex === -1) x.selectedIndex = 0; } }); tdApply(); if (admQ && $('admQ')) admFindFill(); } else tdApplySoon();
   if (Math.abs(window.scrollY - y0) > 1) window.scrollTo({ top: y0, behavior: 'instant' });
 }
 /* ---------- Bedarfsprognose (Teil des Lagers) ---------- */
@@ -15517,21 +15529,24 @@ adminBody.addEventListener('click', async e => {
     const uid = $('nbWho').value, pid = $('nbP').value, n = Math.min(100, parseInt($('nbN').value) || 0);
     if (!uid || !pid || n < 1) { toast('Person, Getränk und Anzahl wählen'); return; }
     if ((S.users[uid] || {}).minor && u18Blocked(P(pid))) { toast('Jugendschutz: ' + pname(pid) + ' ist für ' + uname(uid) + ' gesperrt'); return; }
-    const name = (S.users[uid] || {}).name || '';
+    const oh = isOhne(uid), k = oh && nbKid(uid), name = oh ? nbName(uid) : (S.users[uid] || {}).name || '', who = k ? { uid: k.par, kid: k.name, who: k.pn } : { uid, who: name };
+    if (!name || (k && !k.par)) { toast('Bitte die Person neu wählen'); return; }
+    if (k && u18Blocked(P(pid))) { toast('Jugendschutz: Für Kinder geht kein Alkohol'); return; }
+    if (oh && !k && u18Blocked(P(pid)) && !await ask(pname(pid) + ' enthält Alkohol. Ist ' + name + ' volljährig?', { title: 'Jugendschutz', ok: 'Ja, nachtragen' })) return;
     const b2 = F.writeBatch(db);
-    for (let i = 0; i < n; i++) b2.set(dref('scans', newId('scans')), { uid, day: day.id, p: pid, src: 'nachgetragen', t: Date.now() + i, at: F.serverTimestamp(), who: name });
+    for (let i = 0; i < n; i++) b2.set(dref('scans', newId('scans')), Object.assign({ day: day.id, p: pid, src: 'nachgetragen', t: Date.now() + i, at: F.serverTimestamp() }, who));
     fire(b2.commit(), 'Nachtragen'); toast(n + '× ' + (P(pid) || {}).name + ' für ' + name + ' nachgetragen (' + dayLabel(day) + ')');
-    adjustCounters(uid, day.id, pid, n);
+    cntScan(Object.assign({ day: day.id, p: pid }, who), n);
     logEv('buchung', 'trägt nach: ' + n + '× ' + pname(pid) + ' für ' + name, day.id);
     nbSel = uid;
   }
   else if (a === 'nbMinus' && day) {
-    const list = S.dayScans.filter(s => s.uid === nbSel && s.p === id).sort((x, y) => y.t - x.t);
+    const list = S.dayScans.filter(s => nbIs(s) && s.p === id).sort((x, y) => y.t - x.t);
     if (!list.length) return;
     const sc = list[0];
-    fire(F.deleteDoc(dref('scans', sc.id)), 'Stornieren'); if (!sc.kid) adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]);
-    toast('1× ' + pname(id) + ' für ' + uname(nbSel) + ' storniert');
-    logEv('buchung', 'storniert 1× ' + pname(id) + ' von ' + uname(nbSel) + ' (' + fmtTime(sc.t) + ')', day.id);
+    fire(F.deleteDoc(dref('scans', sc.id)), 'Stornieren'); cntScan(sc, -1); eggsRevoke(sc.uid, sc.day, [sc.id]);
+    toast('1× ' + pname(id) + ' für ' + nbName() + ' storniert');
+    logEv('buchung', 'storniert 1× ' + pname(id) + ' von ' + nbName() + ' (' + fmtTime(sc.t) + ')', day.id);
   }
   else if (a === 'block' || a === 'unblock') {
     const u = S.users[id]; if (!u) return;
@@ -15577,7 +15592,7 @@ adminBody.addEventListener('click', async e => {
     const sc = S.dayScans.find(x => x.id === id);
     if (!await ask('Buchung stornieren' + (sc ? ': ' + pname(sc.p) + ' von ' + nameOf(sc) : '') + '?', { title: 'Stornieren', ok: 'Stornieren', danger: true })) return;
     fire(F.deleteDoc(dref('scans', id)), 'Stornieren'); toast('Buchung storniert');
-    if (sc) { if (!sc.kid) adjustCounters(sc.uid, sc.day, sc.p, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
+    if (sc) { cntScan(sc, -1); eggsRevoke(sc.uid, sc.day, [sc.id]); logEv('buchung', 'storniert ' + pname(sc.p) + ' von ' + nameOf(sc) + ' (' + fmtTime(sc.t) + ')', sc.day); }
   }
   else if (a === 'discardDay' && day) {
     if (!dayDiscardable(day)) { toast('Dieser Tag lässt sich nicht mehr verwerfen'); return; }
@@ -16191,6 +16206,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.180.0', d: '2026-12-27', i: [['a', '„Buchung nachtragen“ geht jetzt auch für Personen ohne Konto. Bei Kindern ohne Konto läuft es wie gewohnt auf das Elternkonto (kein Alkohol). Bei Namen aus Umzugslisten steht der Betrag in der Kasse unter dem Namen, bis er bezahlt ist oder die Person ein Konto bekommt.'], ['f', 'Am laufenden Tag zählten Buchungen für Kinder beim automatischen Prüfen in der Bestenliste mit.']] },
   { v: '2.179.0', d: '2026-12-27', i: [['a', 'Bus-Check-in: Die Suche zeigt jetzt auch Personen ohne Konto: Namen aus eingelesenen Umzugslisten und Kinder ohne Konto. Buskosten werden für sie nicht gebucht.'], ['s', '„Nachricht an alle“ sendest und verwaltest du jetzt auf der Startseite von WexApps.']] },
   { v: '2.178.0', d: '2026-12-27', i: [['m', 'Kind ohne Handy: Steht dein Kind schon auf einer Umzugsliste des Vereins, findest du es über die Suche. Seine Anmeldungen gehören dann schon zu deiner Familie.']] },
   { v: '2.177.0', d: '2026-12-27', i: [['m', 'Wer WexApps nutzt, verwaltet seine Familie jetzt dort auf der Startseite. In Getränke fällt der Punkt „Familie“ dann weg. Ohne WexApps bleibt er hier unter „Konto“.'], ['a', 'Der Verein kann Personen direkt einer Familie zuordnen. Beide bekommen dann eine Nachricht.']] },
