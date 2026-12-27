@@ -178,7 +178,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
     }
     return n;
   }
-  const shLeer = x => typeof x === 'number' && x <= 0, shDoc = s => s && s.exists ? s.data() : null;
+  const shDoc = s => s && s.exists ? s.data() : null;
   const ex = {};   // Schreibweise „ex.name = …“: nur so erkennt tools/geaendert.js die Funktion
   ex.shopApi = onRequest({ region: REGION, cors: true, invoker: 'public', maxInstances: 5 }, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -189,13 +189,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, pushTo }) => {
       res.json(await run(tok.uid, req.body && typeof req.body === 'object' ? req.body : {}));
     } catch (e) { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error('shopApi', e); res.status(500).json({ error: 'Das hat nicht geklappt. Bitte versuche es noch einmal.' }); }
   });
-  // Bei jeder Bestellung ändert sich der Bestand: weiter geht es nur, wenn etwas von 0 wieder verfügbar wurde
+  // Bei jeder Änderung des Bestands nachsehen (nicht nur von 0 auf mehr): so holt die nächste Änderung auch eine verpasste Vormerkung nach
   ex.shopWieder = onDocumentWritten({ region: REGION, document: 'shopStock/{id}' }, async ev => {
-    const a = (shDoc(ev.data.before) || {}).s || {}, b = (shDoc(ev.data.after) || {}).s || {}; if (Object.keys(a).some(k => shLeer(a[k]) && !shLeer(b[k]))) await shWieder(ev.params.id);
+    const n = await shWieder(ev.params.id); if (n) console.log('Shop: wieder da', ev.params.id, n);
   });
   ex.shopWiederArtikel = onDocumentWritten({ region: REGION, document: 'shopItems/{id}' }, async ev => {   // wieder eingeschaltet, neuer Bestellschluss, Auswahl geändert, gelöscht
     const k = x => x ? JSON.stringify([x.on, x.until || '', (x.vars || []).map(v => v.k)]) : ''; if (shDoc(ev.data.before) && k(shDoc(ev.data.before)) !== k(shDoc(ev.data.after))) await shWieder(ev.params.id);
   });
   ex.shopWiederAuf = onDocumentWritten({ region: REGION, document: 'shopcfg/shop' }, async ev => { const a = shDoc(ev.data.before), b = shDoc(ev.data.after); if (a && a.open === false && !(b && b.open === false)) await shWieder(); });
-  return { ex, _test: { run, shWieder } };
+  return { ex, shWieder, _test: { run, shWieder } };
 };

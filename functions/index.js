@@ -57,7 +57,8 @@ Object.assign(exports, require('./umzliste')({ db, REGION, SUPER_UIDS, W: umzW }
 // Familie: Summen für den Zahler (strichlisteFamilie) und Push zu Einladungen (pushFamilie), eigene Datei
 Object.assign(exports, require('./familie')({ db, REGION, SUPER_UIDS, names, activeUids: (...a) => activeUids(...a), pushTo: (...a) => pushTo(...a) }));
 // WexShop: Bestellungen, Shop-Kasse, Rechnungen (shopApi, eigene Datei)
-Object.assign(exports, require('./shop')({ db, REGION, SUPER_UIDS, pushTo: (...a) => pushTo(...a) }).ex);
+const shopM = require('./shop')({ db, REGION, SUPER_UIDS, pushTo: (...a) => pushTo(...a) });
+Object.assign(exports, shopM.ex);
 // Homescreen-Widget des Super-Admins: eigene Getränke als JSON (strichlisteWidget, eigene Datei)
 Object.assign(exports, require('./widget')({ db, REGION, SUPER_UIDS }));
 // Fehlermeldungen an Claude geben: GitHub-Issue anlegen (claudeIssue, eigene Datei)
@@ -628,6 +629,7 @@ async function remindGroup(recips, items, title, go, tag, to) { // eine Sammel-P
   }));
 }
 exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 300, schedule: 'every day 10:00', timeZone: 'Europe/Berlin' }, async () => {
+  await shopM.shWieder().catch(e => console.warn('Shop: wieder da', e));   // einmal am Tag nachholen, was ein Auslöser verpasst hat
   const active = new Set(await activeUids()), open = c => db.collection(c).where('status', '==', 'open').get();
   const [asksP, payreq, reqs, asks, msgs, fam] = await Promise.all([db.collection('payask').get(), open('payreq'), open('reqs'), open('asks'), open('msgs'), db.collection('fam').where('st', '==', 'ok').get()]);
   const root = famRoot(fam.docs, active); // in einer Familie zahlt jemand anderes: keine Erinnerung an das Mitglied
