@@ -1184,8 +1184,8 @@ service cloud.firestore {
     function umzSeatP(eid, n) { return /databases/$(database)/documents/umzSeat/$(eid + '_' + string(n)); }
     function umzEvOk(d) {
       return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't', 'wx', 'stops', 'map', 'link', 'drv'])
-        // drv = Busfahrt ab Abfahrtsort (Minuten, km, k = wofür gerechnet)
-        && (!('drv' in d) || (d.drv is map && d.drv.keys().hasOnly(['min', 'km', 'k']) && d.drv.min is int && d.drv.min >= 0 && d.drv.min <= 3000 && d.drv.km is int && d.drv.km >= 0 && d.drv.km <= 5000 && d.drv.k is string && d.drv.k.size() <= 80))
+        // drv = Busfahrt ab Abfahrtsort (Minuten, km, k = wofür gerechnet, g = Strecke als Text)
+        && (!('drv' in d) || (d.drv is map && d.drv.keys().hasOnly(['min', 'km', 'k', 'g']) && d.drv.get('g', '') is string && d.drv.get('g', '').size() <= 4000 && d.drv.min is int && d.drv.min >= 0 && d.drv.min <= 3000 && d.drv.km is int && d.drv.km >= 0 && d.drv.km <= 5000 && d.drv.k is string && d.drv.k.size() <= 80))
         && (!('map' in d) || (d.map is map && d.map.keys().hasOnly(['la', 'lo']) && d.map.la is number && d.map.la >= -90 && d.map.la <= 90 && d.map.lo is number && d.map.lo >= -180 && d.map.lo <= 180))
         && (!('link' in d) || (d.link is string && d.link.size() <= 300 && d.link.matches('^https?://[^ <>"]+$')))
         && (!('stops' in d) || (d.stops is list && d.stops.size() <= 8 && d.stops.join('|').size() <= 500))
