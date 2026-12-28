@@ -76,6 +76,7 @@ module.exports.kasse = [
   async H => { console.log('   hl:', await hlOf(H)); await kRow(H, 'sophie'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(500); await dlgOk(H); },
   async H => { await kRow(H, 'tom'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(500); await H.p.locator('#dlg input:visible, #dlg textarea:visible').first().fill('Falsch gebucht'); await dlgOk(H); },
   async H => { console.log('   hl:', await hlOf(H));  const b = H.p.locator('[data-xa=kaPrOk]').filter({ visible: true }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await H.p.waitForTimeout(500); await dlgOk(H); },
+  async H => { console.log('   hl:', await hlOf(H)); await H.p.locator('#bonK [data-bon]').click(); await H.p.waitForTimeout(1500); console.log('   hl:', await hlOf(H), '| Foto:', await H.p.locator('[data-bonz] img').count()); await H.p.screenshot({ path: '/tmp/ueb_bon.png' }); await H.hlTap(); await H.p.waitForTimeout(500); await dlgOk(H); },
   async H => { await kRow(H, 'karl'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(600);  await dlgOk(H); const m = H.p.locator('#modal:visible'); if (await m.count()) { console.log('   Modal:', (await m.innerText()).slice(0, 200).replace(/\n/g, ' ')); } },
 ];
 module.exports.kasse.push(

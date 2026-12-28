@@ -1280,6 +1280,13 @@ html.nm .dsteps i.n{background:var(--wy)}
 .acct-panel{position:fixed;left:12px;right:12px;margin:0 auto;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:95;max-height:calc(100dvh - var(--nb,0px) - 36px - env(safe-area-inset-top,0px));box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.4)}
 
 /* Kasse (neues Menü): große Offen-Anzeige, Filter, Karten je Person */
+.bonl{margin-top:8px;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--white)}.bonr{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.bonr:first-child{border-top:0}.bonr>img,.bonr>i{width:42px;height:56px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:var(--line);display:grid;place-items:center;font-style:normal}.bonr>span{flex:1;min-width:0}.bonr>span b,.bonr small{display:block;overflow-wrap:anywhere}.bonr small{color:var(--mu);font-size:.84rem;line-height:1.35}.bonr .bonb{white-space:nowrap;font-size:1.02rem}
+.bonr small.bst,.bst{font-weight:700;color:var(--mu)}.bonr small.bst.open,.bst.open{color:var(--ink)}.bonr small.bst.open:before,.bst.open:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5c400;margin-right:6px}.bonr small.bst.paid,.bst.paid{color:var(--pet)}.bonr small.bst.no,.bst.no{color:var(--pen)}
+.bonk{margin:0 0 10px;border:1.5px solid var(--y);border-radius:14px;padding:12px}.bonh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 4px}.bonh>b{font:700 2rem/1.1 "Oswald","Arial Narrow",sans-serif}.bonf{display:flex;gap:8px;margin:8px 0}.bonf select{flex:1;min-width:0}.bonsum{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.9rem}
+.bonpics{display:grid;gap:10px;margin:12px 0}.bonpics>div{position:relative}.bonpics button[data-bonz]{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}.bonpics img{display:block;width:100%;border-radius:10px}.bonpics.sm{display:flex;align-items:center;gap:10px;margin:0 0 4px}.bonpics.sm img{width:78px;height:104px;object-fit:cover}.bonx{position:absolute;top:-6px;right:-10px;width:32px;height:32px;border-radius:50%;border:2px solid var(--white);background:#222;color:#fff;font:700 .9rem/1 sans-serif;cursor:pointer}
+.bonit{display:flex;gap:6px;align-items:center;margin-top:6px}.bonit input{min-width:0;flex:1}.bonit input[data-bi=p]{flex:0 0 78px;text-align:right}.bonit button{flex:0 0 40px;height:44px;border:0;background:none;color:var(--mu);font-size:1.05rem;cursor:pointer}
+.boni{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}.boni:first-child{border-top:0}.boni span:last-child{white-space:nowrap}
+.bonv{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.94);overflow:auto;-webkit-overflow-scrolling:touch}.bonv img{display:block;width:100%;max-width:900px;margin:0 auto;cursor:zoom-in}.bonv.big img{width:220%;max-width:none;cursor:zoom-out}.bonv>button{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#111;font:700 1.2rem/1 sans-serif;z-index:1;cursor:pointer}
 .khero{background:var(--white);border:1.5px solid var(--y);border-radius:16px;padding:14px 16px;margin:0 0 12px}
 .khero.ok{border-color:var(--pet)}
 .khero small{color:var(--mu);font-size:.85rem}
@@ -1560,6 +1567,8 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
 
 <input type="file" id="fileIn" accept="application/json,.json" hidden />
 <input type="file" id="avIn" accept="image/*" hidden />
+<input type="file" id="bonCam" accept="image/*" capture="environment" hidden />
+<input type="file" id="bonPic" accept="image/*" hidden />
 <input type="file" id="avCam" accept="image/*" capture="user" hidden />
 <div class="toast" id="toast" role="status"></div>
 <div class="drive" id="drive" hidden role="status" aria-live="polite">
@@ -4786,7 +4795,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.183.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.184.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5205,13 +5214,14 @@ async function refreshRole(u) {
   if (S.isAdmin && !unsub.asksAll) listenAdminAsks();
   if (S.isSuper && !unsub.inbox) listenInbox();
   if (S.isCash || S.isSuper) listenCash(); else { stop('cashReqs'); S.cashReqs = []; }
+  listenBon();
   renderAcct();
   autoApproveSelf();
   if (!S.isAdmin && !S.isBoard) stopAdminListeners();
   renderAll();
 }
 function stopUserListeners() {
-  ['products', 'meta', 'activeDay', 'dused', 'mine', 'me', 'ustats', 'live', 'ueggs', 'cfg', 'cfgGroups', 'cfgFeat', 'cfgContact', 'cfgBest', 'cfgPriv', 'cfgCats', 'cfgParty', 'cfgTheme', 'cfgTitles', 'cfgBackup', 'cfgUndo', 'cfgSecs', 'cfgTexts', 'cfgDemo', 'cfgPack', 'cfgGuests', 'prefs', 'album', 'drv', 'myReqs', 'myMsgs', 'myAsks', 'myPayReqs', 'myPayAsk', 'famMe', 'famL', 'famPays', 'cashReqs'].forEach(stop); S.famMe = null; S.famL = []; S.famPays = null; S.famSum = null; S.payFor = null; S.myPayReqs = []; S.myPayAsk = []; S.cashReqs = []; S.myReqs = []; S.myMsgs = []; S.myAsks = []; renderAskBox();
+  ['products', 'meta', 'activeDay', 'dused', 'mine', 'me', 'ustats', 'live', 'ueggs', 'cfg', 'cfgGroups', 'cfgFeat', 'cfgContact', 'cfgBest', 'cfgPriv', 'cfgCats', 'cfgParty', 'cfgTheme', 'cfgTitles', 'cfgBackup', 'cfgUndo', 'cfgSecs', 'cfgTexts', 'cfgDemo', 'cfgPack', 'cfgGuests', 'prefs', 'album', 'drv', 'myReqs', 'myMsgs', 'myAsks', 'myPayReqs', 'myPayAsk', 'famMe', 'famL', 'famPays', 'cashReqs'].forEach(stop); bonStop(); S.famMe = null; S.famL = []; S.famPays = null; S.famSum = null; S.payFor = null; S.myPayReqs = []; S.myPayAsk = []; S.cashReqs = []; S.myReqs = []; S.myMsgs = []; S.myAsks = []; renderAskBox();
   Object.assign(S, { products: [], active: undefined, activeDay: null, activeLoaded: false, myScans: [], pending: 0, me: null, meDoc: null, meLoaded: false });
 }
 // Admins: Buchungen des aktiven Tages für die Bestandswarnung
@@ -5722,6 +5732,8 @@ function bellItems() {
     if (S.famMe && S.famMe.st === 'open') out.push({ key: 'fam:' + S.famMe.t, sec: 'Familie', go: 'fam', icon: '👪', t: famNm(S.famMe) + ' lädt dich in die Familie ein' });
     (S.myPayAsk || []).filter(payAskOpen).forEach(a => out.push({ key: 'mypa:' + a.id + ':' + a.t, sec: 'Begleichung', go: 'konto', icon: '📨', t: 'Zahlungsaufforderung von ' + (pubT(a.by, a.byName) || 'der Kasse') + ': ' + money(a.amt) }));
   }
+  if (bonCash()) BON.open.forEach(b => out.push({ key: 'bon:' + b.id + ':' + (b.sentAt || b.t), sec: 'Kassenzettel', go: 'bonk', icon: '🧾', t: 'Kassenzettel von ' + (b.name || '') + ': bitte ' + money(b.amt) + ' überweisen' }));
+  bonNews().forEach(b => out.push({ key: 'mybon:' + b.id + ':' + b.at, sec: 'Kassenzettel', go: 'bon', icon: b.st === 'paid' ? '✅' : '❌', t: 'Dein Kassenzettel über ' + money(b.amt) + ' wurde ' + (b.st === 'paid' ? bonSt(b) : 'abgelehnt' + (b.reason ? ': ' + b.reason : '')) }));
   if (S.isCash || S.isSuper) (S.cashReqs || []).forEach(r => out.push({ key: 'cpr:' + r.id, sec: 'Begleichung', go: 'kasse', icon: '💶', t: 'Begleichungsantrag von ' + (r.name || '') + ': ' + money(r.amt) + (r.full ? ' (gesamt)' : '') + (r.note ? ' – „' + String(r.note).slice(0, 60) + '“' : '') }));
   if (S.isAdmin) Object.keys(U).forEach(k => { const u = U[k]; if (goneSL(u)) return;
     if (u.pending === true && k !== S.user.uid) out.push({ key: 'reg:' + k, sec: 'Neue Anmeldungen', icon: '🆕', t: 'Neue Anmeldung: ' + (u.name || u.email || '') });
@@ -5783,6 +5795,8 @@ function bellHistHTML() {
 }
 // Meldungen für Mitglieder: dorthin springen, wo man sie liest
 function memGoto(go) {
+  if (go === 'bon') { bonSeenNow(); closeModal(); setView('scan'); setTimeout(() => { extraTab = 'konto'; kontoSub = 'bon'; renderExtra(); window.scrollTo(0, 0); }, 80); return; }
+  if (go === 'bonk') { closeModal(); setView('scan'); setTimeout(() => { extraTab = 'kasse'; kasseLoad(); renderExtra(); let n = 0; (function find() { const el = $('bonK'); if (el) { if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else if (++n < 30) setTimeout(find, 200); })(); }, 80); return; }
   closeModal(); setView('scan');
   if (go === 'upd') { softReload(); return; }
   setTimeout(() => {
@@ -7511,6 +7525,7 @@ $('extra').addEventListener('click', e => {
   if (a === 'kHub' || a === 'kCosts' || a === 'kPush' || a === 'kLook') { kontoSub = a === 'kHub' ? '' : { kCosts: 'costs', kPush: 'push', kLook: 'look' }[a]; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kNick') return wexNick();
   if (a === 'kMnr') mnrDialog(false);
+  if (a === 'kBon') { kontoSub = 'bon'; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kMus') { kontoSub = 'mus'; renderExtra(); window.scrollTo(0, 0); }
   if (a === 'kFam') { kontoSub = 'fam'; renderExtra(); loadMine(); window.scrollTo(0, 0); }
   if (/^fam/.test(a)) famAct(a, b.dataset.id, b.closest('.famr') || b);
@@ -8062,18 +8077,18 @@ function payBox(a) {
     (c.name ? '<details class="pbx-q" data-k="pq' + esc(a.id || '') + '"><summary>QR-Code zum Überweisen</summary><div data-pqr="' + esc(a.id || '') + '"><p>Wird erstellt …</p></div></details>' : '') + '</div>';
 }
 // GiroCode (EPC-QR, Fassung 002). Umlaute umschreiben: Dann ist der Text in jedem Zeichensatz gleich und jede Banking-App liest ihn richtig
-function payEpc(a, c) {
+function payEpc(a, c, z) {
   const t = (s, n) => String(s || '').replace(/[äöüÄÖÜß]/g, x => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[x]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const bic = String(c.bic || '').replace(/\s/g, '').toUpperCase();
-  return ['BCD', '002', '1', 'SCT', /^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic) ? bic : '', t(c.name, 70), String(c.iban).replace(/\s/g, '').toUpperCase(), 'EUR' + (+a.amt).toFixed(2), '', '', t(payZweck(a), 140)].join('\n');
+  return ['BCD', '002', '1', 'SCT', /^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic) ? bic : '', t(c.name, 70), String(c.iban).replace(/\s/g, '').toUpperCase(), 'EUR' + (+a.amt).toFixed(2), '', '', t(z || payZweck(a), 140)].join('\n');
 }
-async function payQrCanvas(a) {
-  const c = payCfgOf(); if (!await window.__zxLoad()) throw new Error('zxing');
-  const h = new Map([[ZXing.EncodeHintType.ERROR_CORRECTION, ZXing.QRCodeDecoderErrorCorrectionLevel.M], [ZXing.EncodeHintType.MARGIN, 0]]), m = new ZXing.QRCodeWriter().encode(payEpc(a, c), ZXing.BarcodeFormat.QR_CODE, 0, 0, h);
+async function payQrCanvas(a, c = payCfgOf(), z0 = payZweck(a)) {
+  if (!await window.__zxLoad()) throw new Error('zxing');
+  const h = new Map([[ZXing.EncodeHintType.ERROR_CORRECTION, ZXing.QRCodeDecoderErrorCorrectionLevel.M], [ZXing.EncodeHintType.MARGIN, 0]]), m = new ZXing.QRCodeWriter().encode(payEpc(a, c, z0), ZXing.BarcodeFormat.QR_CODE, 0, 0, h);
   const n = m.getWidth(), W = 720, z = Math.floor((W - 80) / n), o = Math.floor((W - z * n) / 2), cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W; cv.height = W + 96;
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.fillStyle = '#000';
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m.get(i, j)) x.fillRect(o + i * z, o + j * z, z, z);
-  x.textAlign = 'center'; x.font = '700 38px sans-serif'; x.fillText(eur(a.amt), W / 2, W + 16, W - 40); x.font = '28px sans-serif'; x.fillText(payZweck(a), W / 2, W + 62, W - 40);
+  x.textAlign = 'center'; x.font = '700 38px sans-serif'; x.fillText(eur(a.amt), W / 2, W + 16, W - 40); x.font = '28px sans-serif'; x.fillText(z0, W / 2, W + 62, W - 40);
   return cv;
 }
 document.addEventListener('toggle', async e => {
@@ -8269,12 +8284,12 @@ function kontoHub() {
   const c = pushChk, st = !c || c.busy ? '' : c.ok === true ? '<span class="kst ok">aktiv</span>' : c.ok === false ? '<span class="kst bad">aus</span>' : '';
   const grp = typeof gname === 'function' ? gname(myGroup()) : '';
   if (wexOneAcct()) return bcKontoHTML() + wexAcctCard() +   // in WexApps: nur, was zur Strichliste gehört
-    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Getränke-App', st)) + '</div>' +
+    '<div class="kg">' + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + bonHubRow() + famHubRow() + (wexHubRoute(S.meDoc) ? '' : kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen der Getränke-App', st)) + '</div>' +
     '<div class="kg">' + ($('eggPrefBtn') && !$('eggPrefBtn').hidden ? kRow('kEgg', 'egg', 'Easter Eggs', 'Überraschungen und Ton einstellen') : '') + (S.isSuper ? kRow('kWsp', 'egg', 'Wespen testen', 'Nur Super-Admin: jede Wespe und den Papierflieger einzeln zeigen') : '') +
     kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '</div>';
   return bcKontoHTML() +
     '<div class="kp"><span>' + avatarHTML(uid, nm, 56, true) + '</span><div class="kpt"><b>' + pubH(uid, nm) + '</b><small>' + esc(acctRole()) + (grp ? ' · ' + esc(grp) : '') + '</small><small>' + esc((S.user && S.user.email) || '') + '</small></div><button type="button" class="b sm" data-xa="kProfile">Bearbeiten</button></div>' +
-    '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + (wexNkOn() ? kRow('kNick', 'user', 'Spitzname', esc(wexNk(uid)) || 'noch keiner') : '') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + famHubRow() + musHubRow() + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
+    '<div class="kg">' + kRow('kMnr', 'user', 'Mitgliedsnummer', mnrOf() ? String(mnrOf()) : 'noch nicht eingetragen', mnrOf() ? '' : '<span class="kst bad">fehlt</span>') + (wexNkOn() ? kRow('kNick', 'user', 'Spitzname', esc(wexNk(uid)) || 'noch keiner') : '') + kRow('kCosts', 'cost', 'Kosten und Buchungen', season().label) + bonHubRow() + famHubRow() + musHubRow() + kRow('kPush', 'bell', 'Benachrichtigungen', 'Meldungen auch bei geschlossener App', st) + '</div>' +
     '<div class="kg">' + kRow('kLook', 'look', 'Darstellung', 'Menü, Ansicht, Hell oder Dunkel') + '</div>' +
     '<div class="kg">' + kRow('kPw', 'lock', 'Passwort ändern', '') + kRow('kHelp', 'help', 'Hilfe und Infos', 'Anleitung, Version, Neuerungen') + kRow('kPriv', 'shield', 'Datenschutz', 'Was die App speichert') + '<button type="button" class="kr" data-xa="kOut">' + kIc('out') + '<span class="kt"><b>Abmelden</b></span></button></div>';
 }
@@ -8298,6 +8313,8 @@ function renderKonto() {
   if (wexOneAcct() && (kontoSub === 'look' || kontoSub === 'fam' || kontoSub === 'pw' || (kontoSub === 'push' && wexHubRoute(S.meDoc)))) kontoSub = '';
   if (kontoSub === 'push') { if (!pushChk || (!pushChk.busy && Date.now() - pushChk.t > 30000)) pushCheck(); return kBack('Benachrichtigungen') + '<div id="pushChk2">' + pushCardHTML() + '</div>'; }
   if (kontoSub === 'mus' && !musCan()) kontoSub = '';
+  if (kontoSub === 'bon' && !bonMay()) kontoSub = '';
+  if (kontoSub === 'bon') return kBack('Kassenzettel') + '<div style="font-size:.88rem;color:var(--mu);margin:0 0 4px">' + BON_TX + '</div>' + bonBtns() + bonMineHTML();
   if (kontoSub === 'mus') return kontoMus();
   if (kontoSub === 'fam') return kontoFam();
   if (kontoSub === 'look') return kontoLook();
@@ -8676,7 +8693,7 @@ function renderKasse() {
   const filt = S.kasseFilt || 'all', nOpen = R.filter(r => r.open > 0.004).length, nPaid = R.filter(r => r.open <= 0.004).length;
   const pct = sumCost > 0.004 ? Math.min(100, Math.round(sumPaid / sumCost * 100)) : 0;
   let h = '<button type="button" class="fab ohonly" data-xa="kaFindGo" aria-label="Person suchen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Suchen</button><div class="khero' + (sumOpen > 0.004 ? '' : ' ok') + '"><small>Offen</small><b>' + money(sumOpen) + '</b><div class="kbar"><u style="width:' + pct + '%"></u></div><div class="kmeta"><span>Kosten ' + money(sumCost) + '</span><span>bezahlt ' + money(sumPaid) + ' · ' + pct + ' %</span></div></div>';
-  h += kassePrHTML();
+  h += kassePrHTML() + bonKasseHTML();
   const kadm = prSwitchHTML() + kasseCfgHTML() + kasseBusHTML();
   const mi = (x, l) => '<button type="button" class="kmi" data-xa="' + x + '">' + l + '</button>';
   h += '<div class="ktool">' + (R.length ? '<input id="kaFind" class="kfind" type="search" placeholder="Person oder Nummer suchen" value="' + esc(kaQ) + '" autocomplete="off" enterkeyhint="search">' : '<span style="flex:1"></span>') +
@@ -8695,6 +8712,197 @@ function renderKasse() {
       pl.map(p => '<div class="rw"><span></span><span>' + (p.kind === 'bonus' ? '🎁 Gutschrift · ' : '') + esc(fmtDate(isoOf(new Date(p.t)))) + '<br><small>gebucht von ' + esc(p.byName || '?') + payAtTx(p) + (p.fam ? ' · ' + (p.parts && p.parts.length > 1 ? 'aufgeteilt: ' + esc(p.parts.map(x => x.name + ' ' + money(x.amt)).join(', ')) : 'Familienzahlung') : '') + (p.note ? ' · ' + esc(p.note) : '') + '</small>' + payNoteHTML(p) + '<span class="pbtn">' + payNoteBtn(p) + (kasseCanPay() ? ' <button class="linkbtn" data-xa="kaDel" data-id="' + esc(p.id) + '">Stornieren</button>' : '') + (S.isSuper ? ' <button class="linkbtn" data-xa="kaPurge" data-id="' + esc(p.id) + '">Löschen</button>' : '') + '</span></span><small>' + money(p.amt) + '</small></div>').join('') + payMerge((S.kasse.stornos || []).filter(p => r.ids.includes(p.uid))).map(stornoRow).join('') + '</details>';
   }).join('');
   return h;
+}
+/* ---------- Kassenzettel (Auslagen für den Verein) ----------
+   kzettel/{id} = { uid, name, shop, date, amt, items: [{ n, p }], note, t, st, n (Fotos), th (Vorschau), sentAt } + { by, byName, at, reason, how } der Kasse.
+   st: new = nur gespeichert, open = die Kasse soll überweisen, paid, no = abgelehnt. Fotos: kzettelImg/{id}_{0…2}, Bezahldaten: paydata/{uid} (nur Person, Kasse, Super-Admin).
+   Hochladen: Getränke-Admins und Kasse (Konto → Kassenzettel; dasselbe unter Admin → Getränke und im Reiter Kasse). Lesen der Zettel: core/wex-bon.js, nur auf dem Gerät. Push, Erinnerung, Foto-Sicherung: functions/bon.js */
+const BON = { mine: [], open: [], all: null, pay: null, d: null, q: '', y: '', st: '', then: null };
+const BONST = { new: 'nur gespeichert', open: 'liegt bei der Kasse', paid: 'überwiesen', no: 'abgelehnt' }, BONHOW = { bank: 'überwiesen', paypal: 'per PayPal bezahlt', bar: 'bar ausgezahlt' };
+const bonMay = () => !!(S.isAdmin || S.isCash), bonCash = () => !!(S.isCash || S.isSuper), bonGet = id => [...BON.open, ...BON.mine, ...(BON.all || [])].find(b => b.id === id);
+const bonSt = b => b.st === 'paid' ? BONHOW[b.how] || 'überwiesen' : BONST[b.st] || '', bonPic = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s || '') ? s : '';
+const bonSeenKey = () => 'strichliste_bonseen:' + (S.user ? S.user.uid : ''), bonSeen = () => { try { return +localStorage.getItem(bonSeenKey()) || 0; } catch (e) { return 0; } }, bonSeenNow = () => { try { localStorage.setItem(bonSeenKey(), Date.now()); } catch (e) {} updateBadge(); };
+const bonNews = () => BON.mine.filter(b => (b.st === 'paid' || b.st === 'no') && b.by !== b.uid && (b.at || 0) > bonSeen());
+const bonFail = (what, err) => { console.error(what, err); toast((err && err.code === 'permission-denied' ? 'Keine Berechtigung: ' : 'Fehler: ') + what); };
+function bonDraw() { if (extraTab === 'kasse' || extraTab === 'konto') renderExtra(); renderAdmin(); updateBadge(); }
+function listenBon() {
+  if (!S.user || !bonMay()) return bonStop();
+  const uid = S.user.uid, rows = s => s.docs.map(d => Object.assign({ id: d.id }, d.data())), on = (k, ref, fn) => { if (!unsub[k]) unsub[k] = F.onSnapshot(ref, s => { fn(s); bonDraw(); }, err => { console.warn(k, err); delete unsub[k]; }); };
+  on('bonMine', F.query(col('kzettel'), F.where('uid', '==', uid)), s => { BON.mine = rows(s).sort((a, b) => b.t - a.t); });
+  on('bonPay', dref('paydata', uid), s => { BON.pay = s.exists() ? s.data() : null; });
+  if (bonCash()) on('bonOpen', F.query(col('kzettel'), F.where('st', '==', 'open')), s => { BON.open = rows(s).sort((a, b) => (a.sentAt || a.t) - (b.sentAt || b.t)); });
+}
+function bonStop() { ['bonMine', 'bonPay', 'bonOpen', 'bonAll'].forEach(stop); Object.assign(BON, { mine: [], open: [], all: null, pay: null }); }
+const bonRow = (b, who) => '<button type="button" class="bonr" data-bon="' + esc(b.id) + '">' + (bonPic(b.th) ? '<img src="' + b.th + '" alt="">' : '<i aria-hidden="true">🧾</i>') + '<span><b>' + esc(who ? b.name || '?' : b.shop || 'Kassenzettel') + '</b><small>' + (who && b.shop ? esc(b.shop) + ' · ' : '') + esc(fmtDate(b.date)) + (b.note ? ' · ' + esc(b.note) : '') + '</small><small class="bst ' + esc(b.st) + '">' + esc(bonSt(b)) + '</small></span><b class="bonb">' + money(b.amt) + '</b></button>';
+const bonBtns = () => '<div class="row" style="margin-top:8px"><button type="button" class="b pri grow" data-bona="new">🧾 Kassenzettel hochladen</button><button type="button" class="b" data-bona="pay">Meine Bezahldaten' + (bonPayOk(BON.pay) ? '' : ' ⚠️') + '</button></div>';
+const bonPayOk = p => !!(p && (p.iban || p.paypal));
+const bonMineHTML = () => BON.mine.length ? '<div class="bonl">' + BON.mine.slice(0, BON.more ? 500 : 6).map(b => bonRow(b)).join('') + '</div>' + (BON.mine.length > 6 && !BON.more ? '<div class="row"><button type="button" class="b sm" data-bona="more">Alle ' + BON.mine.length + ' zeigen</button></div>' : '') : '<div class="empty">Noch keine Kassenzettel.</div>';
+const BON_TX = 'Etwas für den Verein ausgelegt? Fotografiere den Kassenzettel. Die App liest ihn aus, und die Kasse überweist dir das Geld.';
+const bonHubRow = () => { if (!bonMay()) return ''; const n = BON.mine.filter(b => b.st === 'open').length; return kRow('kBon', 'cost', 'Kassenzettel', 'Auslagen für den Verein', bonNews().length ? '<span class="kst ok">neu</span>' : n ? '<span class="kst">' + n + ' offen</span>' : ''); };
+// Auch im Admin-Bereich → Getränke
+const bonSection = () => '<section><h2>Kassenzettel</h2><div style="font-size:.86rem;color:var(--mu)">' + BON_TX + '</div>' + bonBtns() + bonMineHTML() + '</section>';
+// Reiter Kasse: offene oben, darunter alle zum Aufklappen; der Kassenwart lädt hier auch eigene hoch
+function bonKasseHTML() {
+  if (!kasseSee()) return ''; const L = BON.open, sum = r2(L.reduce((a, b) => a + b.amt, 0)); let h = '';
+  if (bonCash() && L.length) h += '<section id="bonK" class="bonk"><h3 class="sub3" style="margin:0 0 6px">🧾 Kassenzettel zu überweisen (' + L.length + ') · ' + money(sum) + '</h3><div class="bonl">' + L.map(b => bonRow(b, 1)).join('') + '</div></section>';
+  return h + '<details class="pc" data-k="bonAll"' + (L.length ? '' : ' id="bonK"') + '><summary><span><b>🧾 Kassenzettel</b><br><small>' + (bonCash() ? 'Hochladen, ansehen, Excel' : 'Ansehen, Excel') + '</small></span></summary><div style="padding:4px 0 6px">' + (S.isCash ? bonBtns() : '') + bonAllHTML() + '</div></details>';
+}
+const bonYears = () => [...new Set((BON.all || []).map(b => String(b.date).slice(0, 4)))].sort().reverse();
+const bonHit = b => (!BON.y || String(b.date).startsWith(BON.y)) && (!BON.st || b.st === BON.st) && (!BON.q || [b.name, b.shop, b.note, eur(b.amt), fmtDate(b.date), ...(b.items || []).map(i => i.n)].join(' ').toLowerCase().includes(BON.q));
+function bonAllHTML() {
+  if (!BON.all) return waitH('kasse', 'Kassenzettel werden geladen …', true);
+  if (!BON.all.length) return '<div class="empty">Noch keine Kassenzettel.</div>';
+  const sel = (k, L) => '<select data-bonf="' + k + '" aria-label="' + (k === 'y' ? 'Jahr' : 'Status') + '">' + L.map(([v, t]) => '<option value="' + v + '"' + (BON[k] === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
+  return '<input type="search" class="kfind" data-bonf="q" placeholder="Name, Geschäft, Artikel, Betrag" value="' + esc(BON.q) + '" autocomplete="off" enterkeyhint="search" style="width:100%;box-sizing:border-box;margin:10px 0 0"><div class="bonf">' + sel('y', [['', 'Alle Jahre'], ...bonYears().map(y => [y, y])]) + sel('st', [['', 'Alle'], ['open', 'Bei der Kasse'], ['paid', 'Bezahlt'], ['no', 'Abgelehnt'], ['new', 'Nur gespeichert']]) + '</div><div data-bonlist>' + bonListHTML() + '</div>';
+}
+function bonListHTML() {
+  const L = BON.all.filter(bonHit), paid = r2(L.filter(b => b.st === 'paid').reduce((a, b) => a + b.amt, 0));
+  return '<div class="bonsum"><span>' + L.length + ' Kassenzettel · bezahlt <b>' + money(paid) + '</b></span><button type="button" class="b sm" data-bona="xls"' + (L.length ? '' : ' disabled') + '>📊 Excel</button></div>' + (L.length ? '<div class="bonl">' + L.map(b => bonRow(b, 1)).join('') + '</div>' : '<div class="empty">Nichts gefunden.</div>');
+}
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.open || !d.dataset || d.dataset.k !== 'bonAll' || unsub.bonAll) return;
+  unsub.bonAll = F.onSnapshot(col('kzettel'), s => { BON.all = s.docs.map(x => Object.assign({ id: x.id }, x.data())).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.t - a.t); if (extraTab === 'kasse') renderExtra(); }, err => { delete unsub.bonAll; bonFail('Kassenzettel laden', err); });
+}, true);
+document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.bonf; if (!f) return; BON[f] = f === 'q' ? e.target.value.trim().toLowerCase() : e.target.value; const l = document.querySelector('[data-bonlist]'); if (l) l.innerHTML = bonListHTML(); });
+function bonExcel() {
+  const H = t => ({ v: t, s: 1 }), D = i => ({ v: XL.date(i), s: 5 }), E = v => ({ v, s: 2 }), L = BON.all.filter(bonHit);
+  const a = [[H('Datum'), H('Geschäft'), H('Betrag'), H('Ausgelegt von'), H('Wofür'), H('Status'), H('Erledigt am'), H('Erledigt von'), H('Grund')], ...L.map(b => [D(b.date), b.shop, E(b.amt), b.name, b.note, bonSt(b), b.at && b.st !== 'new' ? D(isoOf(new Date(b.at))) : '', b.byName || '', b.reason || ''])];
+  const c = [[H('Datum'), H('Geschäft'), H('Artikel'), H('Preis'), H('Ausgelegt von')], ...L.flatMap(b => (b.items || []).map(i => [D(b.date), b.shop, i.n, E(i.p), b.name]))];
+  return xlsW(async bereit => { const x = XL.build([{ name: 'Kassenzettel', rows: a, widths: [12, 24, 12, 24, 34, 20, 12, 22, 30], freeze: 1, filter: 1 }, { name: 'Artikel', rows: c, widths: [12, 24, 40, 12, 24], freeze: 1, filter: 1 }]); await bereit(); downloadBlob('Kassenzettel_' + (BON.y || todayISO()) + '.xlsx', x); }).catch(xlsErr);
+}
+/* ----- ansehen ----- */
+async function bonShow(id) {
+  const b = bonGet(id); if (!b) return toast('Diesen Kassenzettel gibt es nicht mehr');
+  const me = b.uid === S.user.uid, cash = bonCash(), A = [], btn = (a, t, c) => A.push('<button type="button" class="b ' + (c || '') + '" data-bona="' + a + '" data-id="' + esc(id) + '">' + t + '</button>');
+  if (me && b.st !== 'open' && b.at) bonSeenNow();
+  if (cash && b.st === 'open') { btn('paid', 'Als bezahlt eintragen', 'pri grow'); btn('no', 'Ablehnen'); }
+  if (me && (b.st === 'new' || b.st === 'no')) { btn('send', b.st === 'no' ? 'Nochmal an die Kasse' : 'Kasse Bescheid geben', 'pri grow'); btn('edit', 'Ändern'); }
+  if (me && b.st === 'open') btn('back', 'Zurückziehen');
+  if (cash && b.st === 'paid') btn('undo', 'Doch nicht bezahlt');
+  if (S.isSuper || (me && b.st !== 'paid')) btn('del', 'Löschen', 'dng');
+  openModal('<h2>' + esc(b.shop || 'Kassenzettel') + '</h2><div class="bonh"><b>' + money(b.amt) + '</b><small class="bst ' + esc(b.st) + '">' + esc(bonSt(b)) + '</small></div><div style="font-size:.88rem;color:var(--mu)">Einkauf am ' + esc(fmtDate(b.date)) + ' · ausgelegt von ' + esc(b.name) + (b.note ? '<br>' + esc(b.note) : '') + (b.at && ['paid', 'no'].includes(b.st) ? '<br>' + esc(bonSt(b)) + ' am ' + esc(fmtDate(isoOf(new Date(b.at)))) + ' von ' + esc(b.byName || '?') : '') + '</div>' + (b.st === 'no' && b.reason ? '<div class="note" style="margin-top:8px">Grund: ' + esc(b.reason) + '</div>' : '') +
+    (cash && b.st === 'open' ? '<div data-bonpay><small style="color:var(--mu)">Bezahldaten werden geladen …</small></div>' : '') + '<div class="row" style="margin-top:12px">' + A.join('') + '</div>' +
+    '<div class="bonpics" data-bonpics>' + Array.from({ length: b.n || 1 }, (_, i) => '<div data-bp="' + i + '"><small>Foto wird geladen …</small></div>').join('') + '</div>' +
+    ((b.items || []).length ? '<details class="pc"' + (b.items.length < 9 ? ' open' : '') + '><summary><span><b>Artikel</b></span><small>' + b.items.length + '</small></summary><div style="padding:0 14px 10px">' + b.items.map(i => '<div class="boni"><span>' + esc(i.n) + '</span><span>' + money(i.p) + '</span></div>').join('') + '</div></details>' : ''));
+  for (let i = 0; i < (b.n || 1); i++) F.getDoc(dref('kzettelImg', id + '_' + i)).then(s => { const el = document.querySelector('[data-bp="' + i + '"]'), src = s.exists() && bonPic(s.data().img); if (el) el.innerHTML = src ? '<button type="button" data-bonz aria-label="Foto vergrößern"><img src="' + src + '" alt="Kassenzettel, Foto ' + (i + 1) + '"></button>' : '<small>Foto nicht gefunden.</small>'; }, err => { console.warn('Kassenzettel-Foto', err); const el = document.querySelector('[data-bp="' + i + '"]'); if (el) el.innerHTML = '<small>' + (navigator.onLine ? 'Foto nicht gefunden.' : 'Das Foto braucht Internet.') + '</small>'; });
+  if (cash && b.st === 'open') { let p = null; try { const s = await F.getDoc(dref('paydata', b.uid)); p = s.exists() ? s.data() : null; } catch (err) { console.warn('paydata', err); } const el = document.querySelector('[data-bonpay]'); if (el) el.outerHTML = bonPayBox(b, p); }
+}
+const bonZweck = b => ('Kassenzettel ' + (b.shop ? b.shop + ' ' : '') + String(b.date).split('-').reverse().join('.')).slice(0, 100);
+function bonPayBox(b, p) {
+  if (!p) return '<div class="note" style="margin-top:10px">' + esc(b.name) + ' hat keine Bezahldaten hinterlegt. Zahl den Betrag bar aus oder frag nach.</div>';
+  const ic = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></svg>';
+  const row = (k, v, cp, href) => v ? '<div class="pbx-r"><span><small>' + k + '</small><b>' + (href ? '<a href="' + esc(href) + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(v) + '</a>' : esc(v)) + '</b></span>' + (cp ? '<button type="button" data-pcopy="' + esc(cp) + '" data-pk="' + k + '" aria-label="' + k + ' kopieren">' + ic + '</button>' : '') + '</div>' : '';
+  const pp = p.paypal, me = pp && /^[A-Za-z0-9.-]{1,40}$/.test(pp) ? 'https://paypal.me/' + encodeURIComponent(pp) + '/' + (+b.amt).toFixed(2) + 'EUR' : '';
+  return '<div class="pbx" style="margin-top:10px">' + row('Empfänger', p.name, p.name) + (p.iban ? row('IBAN', ibanFmt(p.iban), p.iban) + row('BIC', p.bic, p.bic) : '') + row('PayPal', pp, pp, me) + row('Betrag', eur(b.amt), (+b.amt).toFixed(2).replace('.', ',')) + row('Verwendungszweck', bonZweck(b), bonZweck(b)) + row('Telefon', p.tel, '', 'tel:' + String(p.tel).replace(/[^\d+]/g, '')) + row('E-Mail', p.mail, '', 'mailto:' + p.mail) +
+    (p.iban && p.name ? '<details class="pbx-q" data-bonqr="' + esc(b.id) + '"><summary>QR-Code zum Überweisen</summary><div><p>Wird erstellt …</p></div></details>' : '') + '</div>';
+}
+document.addEventListener('toggle', async e => {
+  const d = e.target; if (!d.open || !d.dataset || !d.dataset.bonqr || d.dataset.ok) return; d.dataset.ok = '1'; const box = d.querySelector('div'), b = bonGet(d.dataset.bonqr);
+  try { const p = (await F.getDoc(dref('paydata', b.uid))).data(), cv = await payQrCanvas(b, p, bonZweck(b)); box.innerHTML = '<img alt="QR-Code mit den Überweisungsdaten" src="' + cv.toDataURL('image/png') + '"><p>Scanne den Code mit deiner Banking-App auf einem anderen Gerät. Auf demselben Handy kopierst du die Angaben oben einzeln.</p>'; }
+  catch (err) { console.warn('girocode', err); delete d.dataset.ok; box.innerHTML = '<p>Der QR-Code konnte nicht erstellt werden. Nutze die Angaben oben.</p>'; }
+}, true);
+async function bonSet(id, upd, what, done) {
+  const b = bonGet(id); if (!b) return false;
+  try { await F.updateDoc(dref('kzettel', id), upd); logEv('buchung', what + ': ' + (b.shop || 'Kassenzettel') + ' ' + money(b.amt) + ' von ' + b.name); toast(done); return true; } catch (err) { bonFail('Kassenzettel speichern', err); return false; }
+}
+const bonBy = () => ({ by: S.user.uid, byName: S.me || '', at: Date.now() }), bonNet = () => navigator.onLine || (toast('Dafür wird Internet benötigt'), false);
+async function bonAct(a, id, el) {
+  if (a === 'new') return bonNew(); if (a === 'pay') return bonPayForm(); if (a === 'xls') return bonExcel();
+  if (a === 'more') { BON.more = true; return bonDraw(); }
+  if (a === 'cam' || a === 'pic') { const i = $(a === 'cam' ? 'bonCam' : 'bonPic'); i.value = ''; return i.click(); }
+  if (a === 'add') { bonKeep(); BON.d.items.push({ n: '', p: '' }); bonForm(); const L = document.querySelectorAll('#bonItems input[data-bi=n]'); return L[L.length - 1].focus(); }
+  if (a === 'rmi') { bonKeep(); const r = el.closest('.bonit'); BON.d.items.splice(+el.dataset.i, 1); collapseRow(r); return setTimeout(bonForm, 420); }
+  if (a === 'rmp') { bonKeep(); BON.d.pics.splice(+el.dataset.i, 1); binDrop(el.closest('div')); return setTimeout(() => BON.d.pics.length ? bonForm() : bonNew(), 420); }
+  if (a === 'save' || a === 'tell') return bonSave(a === 'tell');
+  const b = bonGet(id); if (!b) return toast('Diesen Kassenzettel gibt es nicht mehr'); if (!bonNet()) return;
+  if (a === 'edit') { BON.d = { id, n: b.n, th: b.th, t: b.t, pics: [], shop: b.shop, date: b.date, amt: b.amt, note: b.note, items: (b.items || []).map(i => Object.assign({}, i)) }; return bonForm(); }
+  if (a === 'send') { if (!await bonPayAsk()) return; if (await bonPut(b, 'open')) closeModal(); return; }
+  if (a === 'back') { if (await bonSet(id, { st: 'new' }, 'zieht einen Kassenzettel zurück', 'Zurückgezogen. Du kannst ihn jetzt ändern oder löschen.')) bonShow(id); return; }
+  if (a === 'paid') {
+    const how = await dlgShow({ title: money(b.amt) + ' an ' + b.name, msg: 'Wie hast du bezahlt? ' + (b.uid === S.user.uid ? '' : b.name + ' bekommt eine Nachricht.'), choices: [['bank', 'Überweisung'], ['paypal', 'PayPal'], ['bar', 'Bar']], choice: 'bank', ok: 'Als bezahlt eintragen' });
+    if (how && await bonSet(id, Object.assign({ st: 'paid', how, reason: '' }, bonBy()), 'bezahlt einen Kassenzettel', 'Als bezahlt eingetragen')) closeModal(); return;
+  }
+  if (a === 'no') {
+    const v = await askText(b.name + ' sieht den Grund und kann den Kassenzettel korrigiert noch einmal schicken.', '', { title: 'Kassenzettel ablehnen', ok: 'Ablehnen', ph: 'Grund, z. B. Foto unleserlich' }); if (v == null) return;
+    if (!String(v).trim()) return toast('Bitte gib einen Grund an'); if (await bonSet(id, Object.assign({ st: 'no', reason: String(v).trim().slice(0, 200) }, bonBy()), 'lehnt einen Kassenzettel ab', 'Abgelehnt')) closeModal(); return;
+  }
+  if (a === 'undo') { if (await ask('Der Kassenzettel steht dann wieder unter „zu überweisen“, und ' + b.name + ' bekommt eine Nachricht.', { title: 'Doch nicht bezahlt?', ok: 'Zurücksetzen' }) && await bonSet(id, Object.assign({ st: 'open' }, bonBy()), 'setzt einen Kassenzettel auf offen', 'Wieder offen')) bonShow(id); return; }
+  if (a === 'del') {
+    if (!await ask('Kassenzettel über ' + money(b.amt) + ' mit Foto löschen?', { ok: 'Löschen', danger: true })) return;
+    const row = document.querySelector('.bonr[data-bon="' + CSS.escape(id) + '"]'); closeModal(); if (row) collapseRow(row); else binDrop();
+    try { const w = F.writeBatch(db); w.delete(dref('kzettel', id)); for (let i = 0; i < (b.n || 1); i++) w.delete(dref('kzettelImg', id + '_' + i)); await w.commit(); logEv('buchung', 'löscht einen Kassenzettel: ' + (b.shop || '') + ' ' + money(b.amt) + ' von ' + b.name); toast('Gelöscht'); } catch (err) { bonFail('Kassenzettel löschen', err); bonDraw(); }
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-bon],[data-bona],[data-bonz]'); if (!t || !S.user) return;
+  if ('bonz' in t.dataset) { const v = document.createElement('div'); v.className = 'bonv'; v.innerHTML = '<button type="button" aria-label="Schließen">✕</button>'; v.append(t.querySelector('img').cloneNode()); v.addEventListener('click', x => { if (x.target.tagName === 'IMG') v.classList.toggle('big'); else v.remove(); }); document.body.append(v); v.firstChild.focus(); return; }
+  if (t.dataset.bon) bonShow(t.dataset.bon); else bonAct(t.dataset.bona, t.dataset.id, t);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') { const v = document.querySelector('.bonv'); if (v) { e.stopPropagation(); v.remove(); } } }, true);
+/* ----- hochladen ----- */
+let bonJs = null; const bonLib = () => window.wexBon ? Promise.resolve() : bonJs = bonJs || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/wexhainis-stundentracker/core/wex-bon.js'; s.onload = ok; s.onerror = () => { bonJs = null; s.remove(); no(new Error('wex-bon.js')); }; document.head.append(s); });
+function bonNew() {
+  BON.d = { pics: [], text: '', shop: '', date: '', amt: '', note: '', items: [] };
+  openModal('<h2>🧾 Kassenzettel hochladen</h2><p style="font-size:.9rem;margin:0 0 12px">Leg den Zettel glatt und hell hin, am besten auf dunklen Grund, und fotografiere ihn ganz. Betrag, Geschäft, Datum und Artikel liest die App selbst aus. Das passiert nur auf deinem Handy.</p><div class="row"><button type="button" class="b pri grow" data-bona="cam">📷 Foto aufnehmen</button><button type="button" class="b grow" data-bona="pic">Bild auswählen</button></div>');
+}
+async function bonFile(f) {
+  if (!f || !BON.d) return; if (BON.d.pics.length) bonKeep();
+  const d = BON.d, w = waitBox('kasse', 'Kassenzettel wird gelesen …'); let bad = '';
+  try {
+    await bonLib(); const s = await wexBon.shrink(f); d.pics.push({ img: s.img, th: s.th });
+    try { const t = await wexBon.read(s.src, p => w.text('Kassenzettel wird gelesen … ' + Math.round(p * 100) + ' %')); d.text += '\n' + t; const r = wexBon.parse(d.text); d.sure = r.sure; if (!d.shop) d.shop = r.shop; if (!d.date) d.date = r.date; if (r.amt && (!d.amt || d.auto === d.amt)) d.amt = d.auto = r.amt; if (!d.edited) d.items = r.items; if (!r.amt) bad = 'Der Betrag war nicht lesbar. Bitte trag ihn selbst ein.'; }
+    catch (err) { console.warn('Kassenzettel lesen', err); bad = 'Der Text konnte nicht gelesen werden. Bitte trag die Angaben selbst ein.'; }
+  } catch (err) { console.error('Kassenzettel', err); bad = err && /Bild/.test(err.message) ? err.message : 'Das Foto konnte nicht verarbeitet werden'; }
+  finally { w.done(); }
+  if (BON.d === d && d.pics.length) bonForm(); if (bad) toast(bad, 6000);
+}
+['bonCam', 'bonPic'].forEach(k => $(k).addEventListener('change', e => bonFile(e.target.files && e.target.files[0])));
+function bonForm() {
+  const d = BON.d, inp = (k, l, v, x) => '<label class="f' + (x && x.full ? ' full' : '') + '">' + l + '<input id="bon_' + k + '" value="' + esc(v == null ? '' : v) + '" ' + ((x && x.a) || 'autocomplete="off"') + '></label>', nr = v => typeof v === 'number' ? v.toFixed(2).replace('.', ',') : v;
+  const sum = r2(d.items.reduce((a, i) => a + (typeof i.p === 'number' ? i.p : 0), 0)), fit = d.items.length && typeof d.amt === 'number' && Math.abs(sum - d.amt) < .005;
+  openModal('<h2>' + (d.id ? 'Kassenzettel ändern' : 'Stimmt alles?') + '</h2>' + (d.id ? '' : '<div class="bonpics sm">' + d.pics.map((p, i) => '<div><img src="' + p.img + '" alt="Foto ' + (i + 1) + '"><button type="button" class="bonx" data-bona="rmp" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' entfernen">✕</button></div>').join('') + (d.pics.length < 3 ? '<button type="button" class="b sm" data-bona="pic">＋ Foto</button>' : '') + '</div><div class="note' + (fit ? ' ok' : '') + '" style="margin:8px 0">' + (fit ? 'Automatisch gelesen: Die Artikel ergeben genau die Summe. Schau trotzdem kurz drüber.' : d.auto || d.items.length ? 'Automatisch gelesen. Bitte vergleiche den Betrag mit dem Kassenzettel.' : 'Bitte trag die Angaben vom Kassenzettel ein.') + '</div>') +
+    '<div class="grid2">' + inp('amt', 'Betrag in €', nr(d.amt), { a: 'inputmode="decimal" autocomplete="off" placeholder="0,00"' }) + inp('date', 'Datum', d.date || todayISO(), { a: 'type="date" max="' + todayISO() + '"' }) + inp('shop', 'Geschäft', d.shop, { full: 1, a: 'maxlength="60" autocomplete="off"' }) + inp('note', 'Wofür? (optional)', d.note, { full: 1, a: 'maxlength="300" autocomplete="off" placeholder="z. B. Getränke für den Umzug"' }) + '</div>' +
+    '<details class="pc" style="margin-top:10px"' + (BON.io ? ' open' : '') + ' id="bonItD"><summary><span><b>Artikel</b></span><small>' + (d.items.length ? d.items.length + ' · ' + money(sum) : 'keine') + '</small></summary><div style="padding:0 12px 12px" id="bonItems">' + d.items.map((i, k) => '<div class="bonit"><input data-bi="n" maxlength="60" value="' + esc(i.n) + '" aria-label="Artikel ' + (k + 1) + '"><input data-bi="p" inputmode="decimal" value="' + esc(nr(i.p)) + '" aria-label="Preis ' + (k + 1) + '"><button type="button" data-bona="rmi" data-i="' + k + '" aria-label="Artikel ' + (k + 1) + ' entfernen">✕</button></div>').join('') + (d.items.length < 60 ? '<button type="button" class="b sm" data-bona="add" style="margin-top:8px">＋ Artikel</button>' : '') + '</div></details>' +
+    '<div class="row" style="margin-top:14px"><button type="button" class="b pri grow" data-bona="tell">Kasse Bescheid geben</button><button type="button" class="b" data-bona="save">Nur speichern</button></div>');
+}
+// Eingaben aus dem Formular übernehmen
+function bonKeep() {
+  const d = BON.d, v = k => ($('bon_' + k) || {}).value; if (!$('bon_amt')) return; const a = v('amt').trim(), n = fnum(a); d.amt = isNaN(n) ? a : n; d.date = v('date'); d.shop = v('shop').trim(); d.note = v('note').trim();
+  d.items = [...document.querySelectorAll('#bonItems .bonit')].map(r => { const p = r.querySelector('[data-bi=p]').value.trim(), x = fnum(p); return { n: r.querySelector('[data-bi=n]').value.trim(), p: isNaN(x) ? p : x }; }); BON.io = $('bonItD').open; d.edited = true;
+}
+let bonBusy = false;
+async function bonSave(tell) {
+  if (bonBusy) return; bonKeep(); const d = BON.d;
+  if (!(typeof d.amt === 'number' && d.amt > 0 && d.amt <= 10000)) { toast('Bitte gib den Betrag ein'); return $('bon_amt').focus(); }
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || d.date > todayISO()) { toast('Bitte prüfe das Datum'); return $('bon_date').focus(); }
+  if (d.items.some(i => i.n && typeof i.p !== 'number')) { BON.io = true; $('bonItD').open = true; return toast('Bitte prüfe die Preise der Artikel'); }
+  const twin = BON.mine.find(b => b.id !== d.id && b.st !== 'no' && b.date === d.date && Math.abs(b.amt - d.amt) < .005);
+  if (twin && !await ask('Du hast schon einen Kassenzettel vom ' + fmtDate(twin.date) + ' über ' + money(twin.amt) + (twin.shop ? ' (' + twin.shop + ')' : '') + ' hochgeladen.', { title: 'Doppelt?', ok: 'Trotzdem speichern' })) return;
+  if (tell && !await bonPayAsk()) return; bonBusy = true;
+  try { const b = { id: d.id, n: d.id ? d.n : d.pics.length, th: d.id ? d.th : d.pics[0].th, t: d.t, shop: d.shop.slice(0, 60), date: d.date, amt: d.amt, note: d.note.slice(0, 300), items: d.items.filter(i => i.n).slice(0, 60) }; if (await bonPut(b, tell ? 'open' : 'new', d.id ? null : d.pics)) { BON.d = null; BON.io = false; closeModal(); } } finally { bonBusy = false; }
+}
+async function bonPut(b, st, pics) {
+  const id = b.id || newId('kzettel'), t = b.t || Date.now(), w = F.writeBatch(db), o = { uid: S.user.uid, name: S.me || '', shop: b.shop || '', date: b.date, amt: b.amt, items: b.items || [], note: b.note || '', t, st, n: b.n || 1, th: b.th || '' }; if (st === 'open') o.sentAt = Date.now();
+  w.set(dref('kzettel', id), o); (pics || []).forEach((p, i) => w.set(dref('kzettelImg', id + '_' + i), { uid: o.uid, z: id, img: p.img, t }));
+  const p = w.commit().then(() => true, err => { bonFail('Kassenzettel speichern', err); return false; }), ok = navigator.onLine ? await Promise.race([p, new Promise(r => setTimeout(() => r('wait'), 9000))]) : 'wait'; if (!ok) return false;
+  logEv('buchung', (st === 'open' ? 'gibt der Kasse einen Kassenzettel: ' : 'speichert einen Kassenzettel: ') + (o.shop || '') + ' ' + money(o.amt));
+  toast(ok === 'wait' ? 'Auf dem Handy gespeichert. Er geht raus, sobald du wieder Netz hast.' : st === 'open' ? 'Gespeichert. Die Kasse weiß Bescheid.' : 'Gespeichert. Die Kasse hat noch nichts bekommen.', 5000); return true;
+}
+/* ----- Kontakt- und Bezahldaten ----- */
+async function bonPayAsk() {
+  if (bonPayOk(BON.pay)) return true;
+  const r = await bonPayForm('Damit die Kasse dir das Geld geben kann, trag bitte einmal ein, wohin.'); if (!r) return false; if (bonPayOk(BON.pay)) return true;
+  return !!await ask('Ohne IBAN und PayPal kann dir die Kasse das Geld nur bar geben.', { title: 'Bar auszahlen lassen?', ok: 'Ja, bar' });
+}
+async function bonPayForm(msg) {
+  let v = Object.assign({ name: S.me || '', iban: '', bic: '', paypal: '', tel: '', mail: (S.user && S.user.email) || '' }, BON.pay || {}), first = true;
+  for (;;) {
+    if (!await dlgShow({ title: 'Meine Bezahldaten', msg: (first && msg) || 'Das sehen nur du, der Kassenwart und der Super-Admin.', ok: 'Speichern', note: first && msg ? 'Das sehen nur du, der Kassenwart und der Super-Admin.' : '', fields: [{ id: 'name', label: 'Kontoinhaber', val: v.name, max: 60 }, { id: 'iban', label: 'IBAN', val: ibanFmt(v.iban), max: 42, ph: 'DE00 0000 0000 0000 0000 00' }, { id: 'bic', label: 'BIC (optional)', val: v.bic, max: 11 }, { id: 'paypal', label: 'PayPal (optional)', val: v.paypal, max: 80, ph: 'Name aus paypal.me oder E-Mail' }, { id: 'tel', label: 'Telefon (optional)', val: v.tel, max: 30 }, { id: 'mail', label: 'E-Mail (optional)', val: v.mail, max: 80 }] })) return false;
+    const g = k => String(dlgVals[k] || '').trim(); v = { name: g('name').slice(0, 60), iban: g('iban').replace(/\s+/g, '').toUpperCase().slice(0, 34), bic: g('bic').replace(/\s+/g, '').toUpperCase().slice(0, 11), paypal: g('paypal').replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, '').replace(/[/?].*$/, '').slice(0, 80), tel: g('tel').slice(0, 30), mail: g('mail').slice(0, 80) }; first = false;
+    if (!v.name) { toast('Bitte gib den Kontoinhaber ein'); continue; } if (v.iban && !ibanOk(v.iban)) { toast('Die IBAN scheint nicht zu stimmen'); continue; }
+    if (v.mail && !/^\S+@\S+\.\S+$/.test(v.mail)) { toast('Die E-Mail-Adresse scheint nicht zu stimmen'); continue; }
+    try { const o = Object.assign({}, v, { t: Date.now() }), p = F.setDoc(dref('paydata', S.user.uid), o); BON.pay = o; if (navigator.onLine) await p; else p.catch(err => bonFail('Bezahldaten speichern', err)); toast('Bezahldaten gespeichert'); bonDraw(); return true; } catch (err) { BON.pay = null; bonFail('Bezahldaten speichern', err); return false; }
+  }
 }
 /* ---------- Rechnung pro Person (PDF + Text für WhatsApp) ---------- */
 const eur = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €';
@@ -10948,6 +11156,7 @@ function renderAdmin() {
     '<div style="font-size:.82rem;color:var(--mu);margin-top:8px">Gebinde als „Name Anzahl“, mehrere mit Semikolon, z. B. „Kasten 20; Kasten 24; Sixpack 6“.</div></section>';
 
   if (S.products.length) h += lagerSection();
+  if (S.isAdmin) h += bonSection();
   if (S.days.length) h += undoAllSection();
   if (S.days.length) h += anwSection();
   if (S.days.length > 1 && (!RO || boardSees('Zu wenig gebucht'))) h += missSection();
@@ -11291,6 +11500,10 @@ const RIGHTS = [
     ['Lagerbestand und Lagerverlauf sehen', '-', 'r', 'r', 'r', '', 'lager'],
     ['Lager buchen (Eingang, Entnahme, Inventur, Tag ab-/zurückbuchen), Mindestbestand', '-', '-', 'w', 'w', '', 'lager'],
     ['Lagerbewegungen nachträglich ändern oder löschen', '-', '-', '-', 'w', '']]],
+  ['Kassenzettel', [
+    ['Eigene Kassenzettel hochladen, ändern, löschen; eigene Bezahldaten', '-', '-', 'w', 'w', 'auch die Kasse'],
+    ['Alle Kassenzettel ansehen', '-', 'r', 'own', 'r', 'auch die Kasse'],
+    ['Als überwiesen eintragen oder ablehnen; Bezahldaten sehen', '-', '-', '-', 'w', 'und die Kasse']]],
   ['Personen', [
     ['Personenliste mit Name, E-Mail, Gruppe, Rolle sehen', 'own', 'r', 'r', 'r', 'Mitglieder sehen nur sich selbst', 'people'],
     ['Neue Anmeldungen freischalten oder ablehnen', '-', '-', 'w', 'w', '', 'people'],
@@ -14432,7 +14645,8 @@ function badgeCount() {
   n += (S.myReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > reqSeen()).length;
   n += (S.myAsks || []).filter(a => a.status === 'open').length;
   n += (S.myPayReqs || []).filter(r => r.status !== 'open' && (r.at || 0) > prSeen()).length + (S.myPayAsk || []).filter(payAskOpen).length + (S.famMe && S.famMe.st === 'open' ? 1 : 0);
-  if (S.isCash || S.isSuper) n += (S.cashReqs || []).length;
+  if (S.isCash || S.isSuper) n += (S.cashReqs || []).length + BON.open.length;
+  n += bonNews().length;
   if (S.isAdmin) n += (S.reqs || []).filter(r => r.status === 'open').length;
   if (S.isSuper) n += (S.inbox || []).filter(m => !m.read).length;
   return n;
@@ -14574,6 +14788,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
 /* Ziel einer angetippten Push-Nachricht (Liste der Ziele: functions/index.js über pushTo) */
 function pushGo(go) {
   const [k, sec, id] = go.split(':');
+  if (k === 'bon' || (k === 'kasse' && sec === 'bon')) return memGoto(k === 'bon' ? 'bon' : 'bonk');
   if (k !== 'admin') { const m = { konto: 'konto', kasse: 'kasse', fam: 'fam', myreq: 'req', mymsg: 'msg', myask: 'ask' }[k]; if (m) memGoto(m); return; }
   if (!S.isAdmin && !S.isBoard) return noAdminGo();
   if (sec === 'inbox' && S.isSuper && window.wexAdm) return wexAdm('inbox' + (id ? ':' + id : ''));
@@ -14610,7 +14825,7 @@ const TI = k => '<i class="ti"><svg viewBox="0 0 24 24" aria-hidden="true">' + G
 const ADM_TABS = [['todo', TI('inbox') + 'Aufgaben'], ['day', TI('cal') + 'Tag'], ['drinks', TI('beer') + 'Getränke'], ['stats', TI('chart') + 'Auswertung'], ['people', TI('users') + 'Personen'], ['set', TI('gear') + 'Einstellungen']];
 const TAB_OF = { 'Neue Anmeldungen': 'todo', 'Korrekturanträge': 'todo', 'Löschanträge': 'todo', 'Posteingang': 'todo',
   'Tag': 'day', 'Bus-Check-in': 'day', 'Zu viel gescannt': 'day', 'Mitnehmen und zurückzählen': 'day', 'Abgleich': 'day', 'Nach Person': 'day', 'Buchung nachtragen': 'day', 'Buchungen dieses Tages': 'day', 'Anstehende Easter Eggs': 'day',
-  'Getränke': 'drinks', 'Lager': 'drinks',
+  'Getränke': 'drinks', 'Lager': 'drinks', 'Kassenzettel': 'drinks',
   'Zurückgenommene Buchungen': 'stats', 'Firebase-Verbrauch': 'stats', 'Anwesenheit': 'stats', 'Zu wenig gebucht': 'stats', 'Alle Tage': 'stats', 'Saison-Übersicht': 'stats', 'Kasse': 'stats', 'Excel-Auswertung': 'stats', 'Historie': 'stats',
   'Personen': 'people', 'Rechte-Übersicht': 'people', 'TooDruck-Modus aktiv': 'people', 'Gruppen': 'people', 'Neu registriert': 'people', 'Datenschutz-Bestätigungen': 'people',
   'Einstellungen': 'set', 'Nachricht an alle': 'set', 'Links zu anderen Apps': 'set', 'Fasnets-Titel': 'set', 'Easter Eggs verwalten': 'set', 'Partymodus': 'set', 'Daten': 'set' };
@@ -15800,7 +16015,7 @@ adminBody.addEventListener('click', async e => {
    Sichert alle Daten, die sich nicht aus anderen neu berechnen lassen. Zähler und Bestenliste
    werden nach dem Import aus den Buchungen neu berechnet. Logins (Firebase Authentication) lassen sich nicht sichern. */
 const BACKUP_V = 4;
-const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['zahlnr', 'Nummern der Aufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['fam', 'Familien'], ['famkids', 'Kinder ohne Handy'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
+const BACKUP_COLS = [['products', 'Getränke'], ['days', 'Tage'], ['scans', 'Buchungen'], ['buscosts', 'Buskosten'], ['pays', 'Zahlungen (Kasse)'], ['paynotes', 'Interne Kommentare (Kasse)'], ['payreq', 'Begleichungsanträge'], ['payask', 'Zahlungsaufforderungen'], ['zahlnr', 'Nummern der Aufforderungen'], ['rechnungen', 'Rechnungen (Nummernkreis)'], ['belege', 'Zahlungsbelege (Nummernkreis)'], ['kzettel', 'Kassenzettel'], ['kzettelImg', 'Fotos der Kassenzettel'], ['paydata', 'Bezahldaten für Kassenzettel'], ['fam', 'Familien'], ['famkids', 'Kinder ohne Handy'], ['users', 'Personen'], ['config', 'Einstellungen'], ['reqs', 'Anträge'], ['msgs', 'Posteingang'], ['log', 'Historie'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'], ['stockmv', 'Lagerbewegungen'], ['bcmsg', 'Nachrichten an Mitglieder'], ['avatars', 'Profilbilder']];
 const bkCfg = () => Object.assign({ every: 30, t: 0 }, S.backupCfg || {});
 const bkAvPref = () => { try { return localStorage.getItem('strichliste_bkav') !== '0'; } catch (e) { return true; } };
 // Zeitstempel aus Firestore als { __ts: ms } speichern und beim Import zurückverwandeln
@@ -15849,7 +16064,7 @@ async function restoreBackup(d) {
 }
 /* Auswahl beim Import: welche Bereiche, und ob gleiche Einträge überschrieben oder nur fehlende ergänzt werden */
 const BK_OFF = ['users', 'avatars', 'log']; // standardmäßig aus: Personen gelten auch für die anderen Apps
-const BK_HINT = { users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', belege: 'Erstellte Zahlungsbelege mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', zahlnr: 'Laufende Nummern der Aufforderungen für den Verwendungszweck', paynotes: 'Nur für Kasse, Vorstand und Super-Admin sichtbar', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
+const BK_HINT = { paydata: 'Kontakt- und Bankdaten von Admins und Kasse', kzettelImg: 'gehören zu den Kassenzetteln', users: 'gilt auch für Stundentracker und WexSuperAdmin – überschreibt Rollen und Sperren mit dem alten Stand', scans: 'passt nur zusammen mit den Tagen und Getränken', rechnungen: 'Erstellte Rechnungen mit laufender Nummer', belege: 'Erstellte Zahlungsbelege mit laufender Nummer', payask: 'Zahlungsaufforderungen der Kasse an Mitglieder', zahlnr: 'Laufende Nummern der Aufforderungen für den Verwendungszweck', paynotes: 'Nur für Kasse, Vorstand und Super-Admin sichtbar', payreq: 'Anträge der Mitglieder auf Begleichung (offen, gebucht, abgelehnt)', pays: 'Zahlungen der Kasse; Kosten und offene Beträge ergeben sich aus Buchungen und Zahlungen', days: 'mit Einladen, Zählen und Bus-Einstellungen', config: 'Texte, Abschnitte, Gruppen, Easter Eggs, Titel, Kontakt …', log: 'wird nur ergänzt, nie überschrieben' };
 function bkPick(d) {
   return new Promise(res => {
     const C = BACKUP_COLS.filter(([c]) => d.data[c] && Object.keys(d.data[c]).length);
@@ -16241,6 +16456,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.184.0', d: '2026-12-28', i: [['a', 'Kassenzettel: Getränke-Admins und Kasse fotografieren einen Kassenzettel, die App liest Geschäft, Datum, Betrag und Artikel aus. Auf Wunsch bekommt die Kasse gleich Bescheid, was sie überweisen soll.'], ['a', 'Kasse: Kassenzettel mit Foto, Bankdaten und QR-Code zum Überweisen, als bezahlt eintragen oder ablehnen. Alle Kassenzettel bleiben gespeichert, mit Suche und Excel.'], ['a', '„Meine Bezahldaten“: IBAN, PayPal, Telefon und E-Mail hinterlegen, sichtbar nur für dich, Kasse und Super-Admin.'], ['s', 'Kassenzettel, Fotos und Bezahldaten sind Teil des Backups.']] },
   { v: '2.183.0', d: '2026-12-27', i: [['m', 'Bei jedem Excel-Export füllt jetzt eine Wespe die Tabelle, bis die Datei fertig ist.']] },
   { v: '2.182.0', d: '2026-12-27', i: [['a', 'Neuer Tag: Datum und Ziel lassen sich aus einem Termin in WexUmzug übernehmen.'], ['m', 'Musikwünsche stehen für Mitglieder ohne WexApps jetzt direkt auf der Hauptseite.']] },
   { v: '2.181.0', d: '2026-12-27', i: [['a', 'Musikwünsche: Wer WexApps nicht hat, wünscht sich jetzt unter „Mein Konto“ Lieder und stimmt für andere ab. Sichtbar, solange der Verein die Wünsche eingeschaltet hat.']] },

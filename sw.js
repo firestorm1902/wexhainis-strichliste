@@ -1,6 +1,6 @@
 /* Service Worker: hält die App offline startbar.
    Firestore selbst puffert Buchungen eigenständig (IndexedDB). */
-const VERSION = 'strichliste-v2.183.0';
+const VERSION = 'strichliste-v2.184.0';
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const CORE = [
   './',
@@ -10,6 +10,7 @@ const CORE = [
   '/wexhainis-stundentracker/core/wex-core.css',
   '/wexhainis-stundentracker/core/wex-base.js',
   '/wexhainis-stundentracker/core/wex-core.js',
+  '/wexhainis-stundentracker/core/wex-bon.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/badge-96.png',
