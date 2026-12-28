@@ -28,7 +28,7 @@ const APPS = {
 // Dateien von Strichliste und WexStunden: Sammlungen, nur ergänzte Sammlungen (add), Einstellungen (cfg)
 const OLD = {
   sl: { n: 'Getränke', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
-    cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
+    cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'kzettel', 'paydata', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
     cfg: id => !/^(std|umz|shop|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
   std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
     cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
@@ -37,7 +37,7 @@ const OLD = {
 // tfShare: geteilte Soundboards der eigenen App Tonfang (verschlüsselt, laufen nach 30 Tagen ab)
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
-  'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
+  'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege kzettel kzettelImg paydata fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
   'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait umzUndo msgShots pubnames ' +
   'shopItems shopImg shopStock shopWant shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen musicWish musPriv tfShare').split(' '));
 const SECRET = /token|secret|srv|held|receipt|rcpt|pushst|^push|^wid/i;   // nie in ein Backup
@@ -47,7 +47,7 @@ const inn = v => v && typeof v === 'object' ? (Array.isArray(v) ? v.map(inn) : t
 const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
 
-module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = require('./still').CACHE + 1500, bucket = () => getStorage().bucket() }) => {
+module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, bonImg = null, wait = require('./still').CACHE + 1500, bucket = () => getStorage().bucket() }) => {
   async function build(app, by, extra = []) {   // extra: nur beim Zurücksetzen (reset.js), z. B. Profilbilder
     const A = APPS[app], o = { v: 1, kind: 'wex-' + app, app: 'server', exported: new Date().toISOString(), by, data: {}, skipped: [] };
     const put = (p, docs, f) => { o.data[p] = {}; docs.forEach(d => { const x = f ? f(d.data()) : d.data(); if (x) o.data[p][d.id] = out(x); }); };
@@ -129,6 +129,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, wait = re
         if (mode === 'all' && o.meta && o.meta.eggs != null) st.eggs = inn(o.meta.eggs);
         await ref.set(st, { merge: true });
       }
+      if (k === 'sl' && bonImg) neu += await bonImg();   // Fotos zu den Kassenzetteln (backups/kassenzettel)
     });
     await bkLog('♻️ Backup ' + A.n + ' eingespielt: ' + file.slice(8) + ' · ' + neu + ' ergänzt' + (mode === 'all' ? ' · ' + upd + ' zurückgesetzt' : ''), uid);
     return { neu, upd };

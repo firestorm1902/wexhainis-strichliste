@@ -67,7 +67,7 @@ Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a
 let chatPushTo = async () => ({ gesendet: 0 });
 { const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks, names }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
-{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
+{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bonImg: () => bonM.loadImg(), bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
   saveOld: { sl: (...a) => saveBackup('vorher-', ...a), std: (...a) => hooks.stdSaveBackup('wexstunden-vorher-', ...a) } }); delete bk._test; Object.assign(exports, bk); }
 
 async function kasseUids() {
@@ -399,6 +399,10 @@ exports.pushNeuerAntrag = onDocumentCreated({ ...opt, document: 'payreq/{id}' },
   await pushTo(uids, { title: '💶 Antrag auf Begleichung', body: (r.name || 'Jemand') + ': ' + eur(r.amt), go: 'kasse', tag: 'req-new:' + event.params.id });
 });
 
+// Kassenzettel (bon.js)
+const bonM = require('./bon')({ db, opt, pushTo, kasseUids, eur, cut, remindDue, remindGroup });
+exports.pushKassenzettel = bonM.pushKassenzettel;
+
 // 2. + 3. Antwort auf Antrag bzw. Storno → Mitglied
 exports.pushAntragAntwort = onDocumentUpdated({ ...opt, document: 'payreq/{id}' }, async event => {
   const b = event.data.before.data(), a = event.data.after.data(); if (!b || !a || !a.uid) return;
@@ -656,6 +660,7 @@ exports.pushErinnerungen = onSchedule({ region: REGION, memory: '512MiB', timeou
   const kItems = [];
   for (const d of payreq.docs) { const r = d.data(); if (await remindDue('payreq_' + d.id, r.t, [2])) kItems.push({ uid: r.uid, text: 'Antrag auf Begleichung von ' + (r.name || 'Jemand') + ' ' + eur(r.amt) }); }
   sent.kasse = kItems.length;
+  sent.kassenzettel = await bonM.remind().catch(e => { console.warn('remind bon', e); return 0; });
   await remindGroup(await kasseUids(), kItems, n => '⏰ ' + plural(n, 'Antrag', 'Anträge') + ' auf Begleichung offen', 'kasse', 'remind-kasse', 'Kasse');
   // Korrekturanträge → Getränke-Admins und Super-Admin (gesammelt)
   const rItems = [];
@@ -682,10 +687,10 @@ exports.pushBackupErinnerung = onSchedule({ region: REGION, schedule: 'every day
 // 14. Automatisches Backup: jede Nacht um 3 Uhr, gleiche Datei wie der Backup-Knopf in der App (ohne Profilbilder),
 //     im Firebase Storage unter backups/. Die letzten 30 Dateien bleiben, ältere werden gelöscht. Einspielen: Datei herunterladen
 //     und in der App unter „Backup einspielen“ wählen. Voraussetzung: Firebase Storage ist aktiviert und seine Regeln sind gesperrt (Standard: kein Zugriff).
-const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'fam', 'famkids', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
+const BACKUP_COLS = ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'kzettel', 'paydata', 'fam', 'famkids', 'users', 'config', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg'];
 const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
 async function buildBackup(by) {
-  const out = { v: 4, app: 'server', exported: new Date().toISOString(), by, active: null, meta: {}, data: {}, skipped: ['Profilbilder (nicht gewählt)'] };
+  const out = { v: 4, app: 'server', exported: new Date().toISOString(), by, active: null, meta: {}, data: {}, skipped: ['Profilbilder (nicht gewählt)', 'Fotos der Kassenzettel (eigener Ordner backups/kassenzettel)'] };
   for (const c of BACKUP_COLS) {
     const snap = await db.collection(c).get(); out.data[c] = {};
     snap.docs.forEach(d => { out.data[c][d.id] = bkOut(d.data()); });
@@ -702,7 +707,7 @@ const kbTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + '
 // Datei speichern, ältere mit gleichem Präfix aufräumen (die letzten „keep“ bleiben), Erinnerung in der App zurücksetzen
 async function saveBackup(prefix, name, by, keep, uid) {
   try {
-    const { json, n } = await buildBackup(by), bucket = getStorage().bucket();
+    const { json, n } = await buildBackup(by), bucket = getStorage().bucket(); await bonM.saveImg();   // Fotos der Kassenzettel: jedes nur einmal
     await bucket.file('backups/' + prefix + name + '.json').save(json, { contentType: 'application/json' });
     const [files] = await bucket.getFiles({ prefix: 'backups/' + prefix });
     const old = files.map(f => f.name).sort().slice(0, -keep);

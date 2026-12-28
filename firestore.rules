@@ -924,6 +924,54 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // Kassenzettel (Auslagen für den Verein): kzettel/{id} = Angaben, kzettelImg/{id}_{Seite} = Foto, paydata/{uid} = Kontakt- und Bezahldaten der Person.
+    // Hochladen: Getränke-Admins und Kasse. st: new = nur gespeichert, open = die Kasse soll überweisen, paid = überwiesen, no = abgelehnt.
+    // Liegt der Zettel bei der Kasse (open), ist er für die Person gesperrt: erst zurückziehen, dann ändern. Überwiesenes löscht nur der Super-Admin.
+    function bonMe() { return isAdmin() || isCash(); }
+    function bonOk(d) {
+      return d.keys().hasOnly(['uid', 'name', 'shop', 'date', 'amt', 'items', 'note', 't', 'st', 'n', 'th', 'sentAt'])
+        && d.uid == request.auth.uid && d.name is string && d.name.size() <= 40 && d.st in ['new', 'open']
+        && d.shop is string && d.shop.size() <= 60 && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.amt is number && d.amt > 0 && d.amt <= 10000 && d.items is list && d.items.size() <= 60
+        && d.note is string && d.note.size() <= 300 && d.t is number && d.n is int && d.n >= 1 && d.n <= 3
+        && d.th is string && d.th.size() <= 12000 && (d.st == 'new' || d.sentAt is number);
+    }
+    function bonCashOk() {
+      let n = request.resource.data;
+      return n.diff(resource.data).affectedKeys().hasOnly(['st', 'by', 'byName', 'at', 'reason', 'how'])
+        && ((resource.data.st == 'open' && n.st in ['paid', 'no']) || (resource.data.st == 'paid' && n.st == 'open'))
+        && n.by == request.auth.uid && n.byName is string && n.byName.size() <= 40 && n.at is number
+        && n.get('reason', '') is string && n.get('reason', '').size() <= 200 && n.get('how', '') in ['', 'bank', 'paypal', 'bar'];
+    }
+    match /kzettel/{id} {
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSuper() || (bonMe() && bonOk(request.resource.data));
+      allow update: if isSuper() || (isCash() && bonCashOk())
+        || (bonMe() && resource.data.uid == request.auth.uid && ((resource.data.st in ['new', 'no'] && bonOk(request.resource.data))
+          || (resource.data.st == 'open' && request.resource.data.st == 'new' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'sentAt']))));
+      allow delete: if isSuper() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.st != 'paid');
+    }
+    match /kzettelImg/{id} {
+      allow read: if isSuper() || isBoard() || isCash() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSuper() || (bonMe() && request.resource.data.keys().hasOnly(['uid', 'z', 'img', 't']) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.z is string && id.matches('^' + request.resource.data.z + '_[0-2]$') && request.resource.data.t is number
+        && request.resource.data.img is string && request.resource.data.img.size() <= 900000 && request.resource.data.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+      allow update: if isSuper();
+      allow delete: if isSuper() || (signedIn() && resource == null) || (signedIn() && resource.data.uid == request.auth.uid
+        && (!exists(/databases/$(database)/documents/kzettel/$(resource.data.z)) || get(/databases/$(database)/documents/kzettel/$(resource.data.z)).data.st != 'paid'));
+    }
+    // Bankdaten: nur die Person selbst, die Kasse und der Super-Admin
+    match /paydata/{uid} {
+      allow read: if isSuper() || isCash() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isSuper() || (bonMe() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'iban', 'bic', 'paypal', 'tel', 'mail', 't'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60 && request.resource.data.iban is string && request.resource.data.iban.size() <= 34
+        && request.resource.data.bic is string && request.resource.data.bic.size() <= 11 && request.resource.data.paypal is string && request.resource.data.paypal.size() <= 80
+        && request.resource.data.tel is string && request.resource.data.tel.size() <= 30 && request.resource.data.mail is string && request.resource.data.mail.size() <= 80
+        && request.resource.data.t is number);
+      allow delete: if isSuper() || (signedIn() && request.auth.uid == uid);
+    }
+
     function invOk(d, id) {
       return d.keys().hasOnly(['nr', 'year', 'seq', 'uid', 'name', 'sum', 'open', 'pay', 'paid', 't', 'by', 'byName'])
         && d.nr == id && id.matches('^R-[0-9]{4}-[0-9]{4,}$')

@@ -100,6 +100,12 @@ Für Mitglieder heißt sie „Getränke“ (Listen, Kacheln, Spalten) bzw. „Ge
 
 - **Interner Kommentar der Kasse** (`paynotes/{Zahlungs-ID}`): sehen nur Kasse, Vorstand und Super-Admin. Nie in `pays`, `payreq`, Beleg, Rechnung, Historie oder Push schreiben, denn das kann das Mitglied lesen.
 
+## Kassenzettel (`kzettel`, `kzettelImg`, `paydata`)
+- Admins und Kasse laden Auslagen hoch, `st`: `new` (nur gespeichert) → `open` (Kasse soll zahlen) → `paid` / `no`. Beschreibung über `BON` in `index.html`. Solange ein Zettel bei der Kasse liegt, ist er gesperrt (erst zurückziehen). Bezahltes löscht nur der Super-Admin.
+- Lesen des Zettels nur mit `core/wex-bon.js` auf dem Gerät. Das Foto nie an einen Dienst von außen geben. Ergebnisse immer vom Menschen prüfen lassen.
+- `paydata/{uid}` (IBAN, PayPal, Telefon, E-Mail) sehen nur die Person, die Kasse und der Super-Admin, nicht der Vorstand. Nie in `kzettel`, Historie, Excel oder Push schreiben.
+- Backup: Angaben in der täglichen Datei, jedes Foto einmal unter `backups/kassenzettel/` (`functions/bon.js`: `saveImg`, `loadImg`). Fotos nie in die täglichen Dateien nehmen, sonst liegt jedes Bild 30-mal im Speicher.
+
 ## Zahlungsaufforderung mit Nummer (`payask`, `zahlnr`)
 - Jede Aufforderung nur über `askSend()` senden: Es speichert Nummer (`zahlnr/Z-JJJJ-0001`, nur Anlegen erlaubt) und `payask/{uid}` zusammen. `zahlnr` bleibt nach dem Bezahlen, damit die Kasse die Nummer vom Kontoauszug findet (`kaNrFind`).
 - Überweisungsdaten nur über `payBox()`, Verwendungszweck nur über `payZweck()`, GiroCode nur über `payEpc()` (Umlaute umgeschrieben). Mitglieder lesen `zahlnr` nie, ihre Nummer steht in `payask.nr`.
