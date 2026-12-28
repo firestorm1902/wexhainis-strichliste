@@ -1183,7 +1183,9 @@ service cloud.firestore {
     function umzSelfP(eid, uid) { return /databases/$(database)/documents/umzSelf/$(eid + '_' + uid); }
     function umzSeatP(eid, n) { return /databases/$(database)/documents/umzSeat/$(eid + '_' + string(n)); }
     function umzEvOk(d) {
-      return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't', 'wx', 'stops', 'map', 'link'])
+      return d.keys().hasOnly(['title', 'date', 'time', 'place', 'kind', 'bus', 'cap', 'dep', 'note', 'closed', 'by', 't', 'wx', 'stops', 'map', 'link', 'drv'])
+        // drv = Busfahrt ab Abfahrtsort (Minuten, km, k = wofür gerechnet)
+        && (!('drv' in d) || (d.drv is map && d.drv.keys().hasOnly(['min', 'km', 'k']) && d.drv.min is int && d.drv.min >= 0 && d.drv.min <= 3000 && d.drv.km is int && d.drv.km >= 0 && d.drv.km <= 5000 && d.drv.k is string && d.drv.k.size() <= 80))
         && (!('map' in d) || (d.map is map && d.map.keys().hasOnly(['la', 'lo']) && d.map.la is number && d.map.la >= -90 && d.map.la <= 90 && d.map.lo is number && d.map.lo >= -180 && d.map.lo <= 180))
         && (!('link' in d) || (d.link is string && d.link.size() <= 300 && d.link.matches('^https?://[^ <>"]+$')))
         && (!('stops' in d) || (d.stops is list && d.stops.size() <= 8 && d.stops.join('|').size() <= 500))
@@ -1215,6 +1217,9 @@ service cloud.firestore {
 
     match /umzcfg/{id} {
       allow read: if isSuper() || umzActive();
+      // umzcfg/bus = Abfahrtsort des Busses für die Fahrtzeit, setzen die Umzug-Admins
+      allow create, update: if id == 'bus' && umzAdmin() && request.resource.data.keys().hasOnly(['n', 'la', 'lo']) && request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 80
+        && request.resource.data.la is number && request.resource.data.la >= -90 && request.resource.data.la <= 90 && request.resource.data.lo is number && request.resource.data.lo >= -180 && request.resource.data.lo <= 180;
       allow write: if isSuper();
     }
     // umzCal/{uid}: geheimer Schlüssel (tok) für das persönliche Kalender-Abo. Die Server-Funktion umzKalender liest ihn
