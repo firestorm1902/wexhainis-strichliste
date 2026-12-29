@@ -1286,6 +1286,10 @@ html.nm .dsteps i.n{background:var(--wy)}
 .bonpics{display:grid;gap:10px;margin:12px 0}.bonpics>div{position:relative}.bonpics button[data-bonz]{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}.bonpics img{display:block;width:100%;border-radius:10px}.bonpics.sm{display:flex;align-items:center;gap:10px;margin:0 0 4px}.bonpics.sm img{width:78px;height:104px;object-fit:cover}.bonx{position:absolute;top:-6px;right:-10px;width:32px;height:32px;border-radius:50%;border:2px solid var(--white);background:#222;color:#fff;font:700 .9rem/1 sans-serif;cursor:pointer}
 .bonit{display:flex;gap:6px;align-items:center;margin-top:6px}.bonit input{min-width:0;flex:1}.bonit input[data-bi=p]{flex:0 0 78px;text-align:right}.bonit button{flex:0 0 40px;height:44px;border:0;background:none;color:var(--mu);font-size:1.05rem;cursor:pointer}
 .boni{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}.boni:first-child{border-top:0}.boni span:last-child{white-space:nowrap}
+.bonct{display:block;position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:10px;overflow:hidden}.bonct span{position:absolute;left:0;right:0;bottom:0;padding:4px 0;background:rgba(0,0,0,.72);color:#fff;font:600 .7rem/1.2 sans-serif;text-align:center}
+.boncr{position:fixed;inset:0;z-index:120;background:#0b0b0b;color:#fff;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}.boncr .bch{padding:0 16px 6px}.boncr .bch b{display:block;font-size:1.1rem}.boncr .bch small{color:#cfcfcf;font-size:.88rem}
+.boncr .bcs{flex:1;min-height:0;position:relative;display:grid;place-items:center}.bcw{position:relative}.bcw canvas,.bcw svg{position:absolute;inset:0;width:100%;height:100%;display:block}.bcp{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border:0;background:none;cursor:grab;touch-action:none}.bcp::after{content:'';position:absolute;inset:12px;border-radius:50%;background:#f5c400;border:3px solid #111;box-shadow:0 0 0 2px #fff}.bcp.k{z-index:0}.bcp:not(.k){z-index:1}.bcp.k::after{inset:17px;border-width:2px}.bcp.on::after{background:transparent}.bcp:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:50%}
+.bcl{position:absolute;top:0;width:120px;height:120px;border-radius:50%;border:3px solid #fff;z-index:2;pointer-events:none;background:#111}.boncr .bcf{padding:10px 16px 0;display:grid;gap:8px}.boncr .bcf>div{display:flex;gap:8px}.boncr .bcf>div .b{flex:1;min-width:0;padding-left:6px;padding-right:6px;background:#1d1d1d;color:#fff;border-color:#666}
 .bonv{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.94);overflow:auto;-webkit-overflow-scrolling:touch}.bonv img{display:block;width:100%;max-width:900px;margin:0 auto;cursor:zoom-in}.bonv.big img{width:220%;max-width:none;cursor:zoom-out}.bonv>button{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#111;font:700 1.2rem/1 sans-serif;z-index:1;cursor:pointer}
 .khero{background:var(--white);border:1.5px solid var(--y);border-radius:16px;padding:14px 16px;margin:0 0 12px}
 .khero.ok{border-color:var(--pet)}
@@ -1568,7 +1572,7 @@ html.wexpc .toast,html.wexpc .shtoast{bottom:24px}
 <input type="file" id="fileIn" accept="application/json,.json" hidden />
 <input type="file" id="avIn" accept="image/*" hidden />
 <input type="file" id="bonCam" accept="image/*" capture="environment" hidden />
-<input type="file" id="bonPic" accept="image/*" hidden />
+<input type="file" id="bonPic" accept="image/*" multiple hidden />
 <input type="file" id="avCam" accept="image/*" capture="user" hidden />
 <div class="toast" id="toast" role="status"></div>
 <div class="drive" id="drive" hidden role="status" aria-live="polite">
@@ -4795,7 +4799,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.184.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.185.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8812,7 +8816,10 @@ async function bonAct(a, id, el) {
   if (a === 'cam' || a === 'pic') { const i = $(a === 'cam' ? 'bonCam' : 'bonPic'); i.value = ''; return i.click(); }
   if (a === 'add') { bonKeep(); BON.d.items.push({ n: '', p: '' }); bonForm(); const L = document.querySelectorAll('#bonItems input[data-bi=n]'); return L[L.length - 1].focus(); }
   if (a === 'rmi') { bonKeep(); const r = el.closest('.bonit'); BON.d.items.splice(+el.dataset.i, 1); collapseRow(r); return setTimeout(bonForm, 420); }
-  if (a === 'rmp') { bonKeep(); BON.d.pics.splice(+el.dataset.i, 1); binDrop(el.closest('div')); return setTimeout(() => BON.d.pics.length ? bonForm() : bonNew(), 420); }
+  if (a === 'rmp') { bonKeep(); BON.d.pics.splice(+el.dataset.i, 1); binDrop(el.closest('div')); return setTimeout(() => { const d = BON.d; if (!d) return; if (d.parts && !d.read) return bonParts(); if (d.pics.length) bonRead(); else bonNew(); }, 420); }
+  if (a === 'parts') { BON.d.parts = true; return bonParts(); }
+  if (a === 'readall') return bonRead();
+  if (a === 'crop') return bonFile(null, +el.dataset.i);
   if (a === 'save' || a === 'tell') return bonSave(a === 'tell');
   const b = bonGet(id); if (!b) return toast('Diesen Kassenzettel gibt es nicht mehr'); if (!bonNet()) return;
   if (a === 'edit') { BON.d = { id, n: b.n, th: b.th, t: b.t, pics: [], shop: b.shop, date: b.date, amt: b.amt, note: b.note, items: (b.items || []).map(i => Object.assign({}, i)) }; return bonForm(); }
@@ -8843,24 +8850,72 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { const v = document.
 let bonJs = null; const bonLib = () => window.wexBon ? Promise.resolve() : bonJs = bonJs || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/wexhainis-stundentracker/core/wex-bon.js'; s.onload = ok; s.onerror = () => { bonJs = null; s.remove(); no(new Error('wex-bon.js')); }; document.head.append(s); });
 function bonNew() {
   BON.d = { pics: [], text: '', shop: '', date: '', amt: '', note: '', items: [] };
-  openModal('<h2>🧾 Kassenzettel hochladen</h2><p style="font-size:.9rem;margin:0 0 12px">Leg den Zettel glatt und hell hin, am besten auf dunklen Grund. Fotografiere ihn einzeln und so nah, dass er das Bild ausfüllt. Betrag, Geschäft, Datum und Artikel liest die App selbst aus. Das passiert nur auf deinem Handy.</p><div class="row"><button type="button" class="b pri grow" data-bona="cam">📷 Foto aufnehmen</button><button type="button" class="b grow" data-bona="pic">Bild auswählen</button></div>');
+  openModal('<h2>🧾 Kassenzettel hochladen</h2><p style="font-size:.9rem;margin:0 0 12px">Leg den Zettel glatt und hell hin, am besten auf dunklen Grund. Fotografiere ihn einzeln und so nah, dass er das Bild ausfüllt. Betrag, Geschäft, Datum und Artikel liest die App selbst aus. Das passiert nur auf deinem Handy.</p><div class="row"><button type="button" class="b pri grow" data-bona="cam">📷 Foto aufnehmen</button><button type="button" class="b grow" data-bona="pic">Bild auswählen</button></div><div class="row"><button type="button" class="b grow" data-bona="parts">Langer Zettel? In Teilen fotografieren</button></div>');
 }
-async function bonFile(f) {
-  if (!f || !BON.d) return; if (BON.d.pics.length) bonKeep();
-  const d = BON.d, w = waitBox('kasse', 'Kassenzettel wird gelesen …'); let bad = '';
+/* Zuschneiden: Vorschlag der App (wexBon.find), vier Ecken und vier Kanten zum Ziehen, Lupe unter dem Finger, Drehen. → { src, q } (q = null: ganzes Bild) oder null = abgebrochen */
+function bonCrop(src, q0, part) {
+  return new Promise(done => {
+    const v = document.createElement('div'); v.className = 'boncr'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Foto zuschneiden');
+    v.innerHTML = '<div class="bch"><b>Zuschneiden</b><small>Zieh die Punkte auf die Ecken des Kassenzettels.</small></div><div class="bcs"><div class="bcw"><canvas data-c></canvas><svg preserveAspectRatio="none" viewBox="0 0 1 1" aria-hidden="true"><path fill="rgba(0,0,0,.55)" fill-rule="evenodd"/><polygon fill="none" stroke="#f5c400" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>' + ['oben links', 'oben rechts', 'unten rechts', 'unten links'].map((t, i) => '<button type="button" class="bcp" data-p="' + i + '" aria-label="Ecke ' + t + ', mit Pfeiltasten verschieben"></button>').join('') + ['oben', 'rechts', 'unten', 'links'].map((t, i) => '<button type="button" class="bcp k" data-k="' + i + '" aria-label="Kante ' + t + ', mit Pfeiltasten verschieben"></button>').join('') + '</div><canvas class="bcl" width="240" height="240" hidden></canvas></div><div class="bcf"><button type="button" class="b pri" data-x="ok">Zuschneiden</button><div><button type="button" class="b" data-x="rot">Drehen</button><button type="button" class="b" data-x="all">Ganzes Bild</button><button type="button" class="b" data-x="no">Abbrechen</button></div></div>';
+    document.body.append(v); const $q = s => v.querySelector(s), box = $q('.bcw'), stage = $q('.bcs'), cv = $q('[data-c]'), lp = $q('.bcl'), P = [...v.querySelectorAll('.bcp')]; let q;
+    const cx = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), fine = n => [0, 1, 2, 3].every(i => cx(n[i], n[(i + 1) % 4], n[(i + 2) % 4]) > .0015 && Math.hypot((n[i][0] - n[(i + 1) % 4][0]) * src.width, (n[i][1] - n[(i + 1) % 4][1]) * src.height) > 40);
+    const mid = i => [(q[i][0] + q[(i + 1) % 4][0]) / 2, (q[i][1] + q[(i + 1) % 4][1]) / 2];
+    const paint = () => { const s = q.map(a => a.join(',')); $q('path').setAttribute('d', 'M0 0H1V1H0ZM' + s.join('L') + 'Z'); $q('polygon').setAttribute('points', s.join(' ')); P.forEach(b => { const a = 'p' in b.dataset ? q[+b.dataset.p] : mid(+b.dataset.k); b.style.left = a[0] * 100 + '%'; b.style.top = a[1] * 100 + '%'; }); };
+    const fit = () => { const z = Math.min((stage.clientWidth - 36) / src.width, (stage.clientHeight - 36) / src.height); box.style.width = src.width * z + 'px'; box.style.height = src.height * z + 'px'; };
+    const load = p => { const z = Math.min(1, 1400 / Math.max(src.width, src.height)); cv.width = src.width * z; cv.height = src.height * z; cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); if (!p) { try { if (part) p = wexBon.findPart(src); else { const f = wexBon.find(src)[0]; p = f ? f.q : null; } } catch (e) { console.warn('Kassenzettel suchen', e); } } q = (p || [[.06, .04], [.94, .04], [.94, .96], [.06, .96]]).map(a => a.map(x => Math.max(0, Math.min(1, x)))); if (!fine(q)) q = [[.06, .04], [.94, .04], [.94, .96], [.06, .96]]; fit(); paint(); };
+    // from = Ausgangslage; dx/dy als Anteil des Bildes. Bleibt immer im Bild und ein ordentliches Viereck
+    const move = (b, from, dx, dy) => { const I = 'p' in b.dataset ? [+b.dataset.p] : [+b.dataset.k, (+b.dataset.k + 1) % 4]; I.forEach(i => { dx = Math.max(-from[i][0], Math.min(1 - from[i][0], dx)); dy = Math.max(-from[i][1], Math.min(1 - from[i][1], dy)); }); const n = from.map((a, i) => I.includes(i) ? [a[0] + dx, a[1] + dy] : a); if (!fine(n)) return; q = n; paint(); };
+    const loupe = b => { const a = 'p' in b.dataset ? q[+b.dataset.p] : mid(+b.dataset.k), x = lp.getContext('2d'), k = box.clientWidth / src.width, w = 60 / k, X = a[0] * src.width, Y = a[1] * src.height, z = 240 / w; x.fillStyle = '#111'; x.fillRect(0, 0, 240, 240); x.drawImage(src, X - w / 2, Y - w / 2, w, w, 0, 0, 240, 240); x.strokeStyle = '#f5c400'; x.lineWidth = 5; x.beginPath(); q.forEach((c, i) => x[i ? 'lineTo' : 'moveTo']((c[0] * src.width - X) * z + 120, (c[1] * src.height - Y) * z + 120)); x.closePath(); x.stroke(); lp.hidden = false; lp.style[a[0] < .5 ? 'right' : 'left'] = '12px'; lp.style[a[0] < .5 ? 'left' : 'right'] = 'auto'; };
+    let g = null; box.addEventListener('pointerdown', e => { const b = e.target.closest('.bcp'); if (!b || g) return; e.preventDefault(); b.focus({ preventScroll: true }); g = { b, id: e.pointerId, x: e.clientX, y: e.clientY, q }; try { b.setPointerCapture(e.pointerId); } catch (err) {} b.classList.add('on'); loupe(b); });
+    box.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; move(g.b, g.q, (e.clientX - g.x) / box.clientWidth, (e.clientY - g.y) / box.clientHeight); loupe(g.b); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => box.addEventListener(t, e => { if (!g || e.pointerId !== g.id) return; g.b.classList.remove('on'); g = null; lp.hidden = true; }));
+    v.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    const end = r => { removeEventListener('resize', fit); removeEventListener('keydown', key, true); v.remove(); done(r); };
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); return end(null); } const b = e.target.closest && e.target.closest('.bcp'), s = e.shiftKey ? .03 : .006, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (b && d) { e.preventDefault(); move(b, q, d[0], d[1]); } if (e.key === 'Tab') { const B = [...v.querySelectorAll('button')], i = B.indexOf(document.activeElement); e.preventDefault(); B[(i + (e.shiftKey ? B.length - 1 : 1)) % B.length].focus(); } };
+    addEventListener('resize', fit); addEventListener('keydown', key, true);
+    v.querySelector('.bcf').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x) return; const a = x.dataset.x; if (a === 'rot') { src = wexBon.rot(src); turn++; return load(); } end(a === 'no' ? null : { src, q: a === 'ok' ? q : null, turn: turn % 4 }); });
+    let turn = 0; load(q0); $q('[data-x=ok]').focus({ preventScroll: true });
+  });
+}
+// F = neue Dateien; oder i = vorhandenes Foto noch einmal zuschneiden. Mehrere Fotos = Teile eines langen Zettels
+async function bonFile(F, i) {
+  if (!BON.d) return; const d = BON.d, old = i == null ? null : d.pics[i]; if (old) F = [old.f]; if (!F || !F.length) return; bonKeep(); let bad = '', cut = false;
+  const room = 3 - d.pics.length; if (!old && F.length > room) { bad = 'Es gehen höchstens 3 Fotos je Kassenzettel.'; F = F.slice(0, room); } if (F.length > 1) d.parts = true;
   try {
-    await bonLib(); const s = await wexBon.shrink(f); d.pics.push({ img: s.img, th: s.th });
-    try { const t = await wexBon.read(s.src, p => w.text('Kassenzettel wird gelesen … ' + Math.round(p * 100) + ' %')); d.text += '\n' + t; const r = wexBon.parse(d.text); d.sure = r.sure; d.small = !!wexBon.small && !r.sure; if (!d.shop) d.shop = r.shop; if (!d.date) d.date = r.date; if (r.amt && (!d.amt || d.auto === d.amt)) d.amt = d.auto = r.amt; if (!d.edited) d.items = r.items; if (!r.amt) bad = 'Der Betrag war nicht lesbar. Bitte trag ihn selbst ein.'; }
-    catch (err) { console.warn('Kassenzettel lesen', err); bad = 'Der Text konnte nicht gelesen werden. Bitte trag die Angaben selbst ein.'; }
+    await bonLib();
+    for (const f of F) {
+      let src = await wexBon.load(f); for (let k = 0; old && k < old.turn; k++) src = wexBon.rot(src);
+      const c = await bonCrop(src, old && old.q, d.parts || (!old && d.pics.length > 0)); if (BON.d !== d) return; if (!c) continue;
+      const s = c.q ? wexBon.crop(c.src, c.q) : wexBon.pack(c.src), pic = { img: s.img, th: s.th, w: s.w, src: s.src || c.src, f, q: c.q, turn: ((old ? old.turn : 0) + c.turn) % 4, text: null }; if (old) d.pics[i] = pic; else d.pics.push(pic); cut = true;
+    }
   } catch (err) { console.error('Kassenzettel', err); bad = err && /Bild/.test(err.message) ? err.message : 'Das Foto konnte nicht verarbeitet werden'; }
-  finally { w.done(); }
-  if (BON.d === d && d.pics.length) bonForm(); if (bad) toast(bad, 6000);
+  if (BON.d !== d) return; if (bad) toast(bad, 6000); if (!cut) return;
+  if (d.parts && !d.read) return bonParts(); return bonRead();
 }
-['bonCam', 'bonPic'].forEach(k => $(k).addEventListener('change', e => bonFile(e.target.files && e.target.files[0])));
+// Langer Zettel: erst alle Teile aufnehmen, dann zusammen auslesen
+function bonParts() {
+  const d = BON.d, n = d.pics.length;
+  openModal('<h2>' + (n ? 'Teil ' + n + ' ist drin' : 'Langer Kassenzettel') + '</h2><p style="font-size:.9rem;margin:0 0 12px">' + (n ? (n < 3 ? 'Fotografiere jetzt den nächsten Teil. Fang ein paar Zeilen weiter oben an, damit nichts fehlt. Doppelte Zeilen erkennt die App.' : 'Mehr als 3 Fotos gehen nicht.') : 'Fotografiere ihn in 2 oder 3 Teilen von oben nach unten, jeweils ganz nah. Die Teile sollen sich ein paar Zeilen überlappen. Karten- und TSE-Angaben unter der Summe kannst du weglassen.') + '</p>' +
+    (n ? '<div class="bonpics sm" style="margin-bottom:14px">' + bonPics(d) + '</div>' : '') + '<div class="row">' + (n < 3 ? '<button type="button" class="b grow' + (n < 2 ? ' pri' : '') + '" data-bona="cam">📷 Teil ' + (n + 1) + ' aufnehmen</button><button type="button" class="b grow" data-bona="pic">' + (n ? 'Bild' : 'Bilder') + ' auswählen</button>' : '') + (n ? '<button type="button" class="b grow' + (n > 1 ? ' pri' : '') + '" data-bona="readall">Fertig, auslesen</button>' : '') + '</div>');
+}
+const bonPics = d => d.pics.map((p, i) => '<div><button type="button" class="bonct" data-bona="crop" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' zuschneiden"><img src="' + p.img + '" alt=""><span>Zuschneiden</span></button><button type="button" class="bonx" data-bona="rmp" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' entfernen">✕</button></div>').join('');
+async function bonRead() {
+  const d = BON.d, N = d.pics.length, todo = d.pics.filter(p => p.text == null); d.read = true; let bad = '';
+  if (todo.length) {
+    const w = waitBox('kasse', 'Kassenzettel wird gelesen …'); await new Promise(r => setTimeout(r, 60));
+    try { let k = 0; for (const p of todo) { p.text = await wexBon.read(p.src, x => w.text((todo.length > 1 ? 'Teil ' + (k + 1) + ' von ' + todo.length : 'Kassenzettel') + ' wird gelesen … ' + Math.round(x * 100) + ' %'), !!p.q, N > 1); p.small = p.q ? p.w < 380 : !!wexBon.small; k++; } }
+    catch (err) { console.warn('Kassenzettel lesen', err); bad = 'Der Text konnte nicht gelesen werden. Bitte trag die Angaben selbst ein.'; todo.forEach(p => p.text = p.text || ''); }
+    finally { todo.forEach(p => { p.src = null; }); w.done(); }
+  }
+  if (BON.d !== d) return; const r = wexBon.parse(wexBon.join(d.pics.map(p => p.text || ''))), a = d.av || {}; d.sure = r.sure; d.notot = !r.tot; d.small = !r.sure && d.pics.some(p => p.small);
+  ['shop', 'date', 'amt'].forEach(k => { if (r[k] && (!d[k] || d[k] === a[k])) { d[k] = r[k]; a[k] = r[k]; } }); d.av = a; d.auto = a.amt; if (!d.edited) { d.items = r.items; d.ai = JSON.stringify(r.items); }
+  if (!bad && !d.amt) bad = N < 3 ? 'Der Betrag war nicht lesbar. Trag ihn selbst ein oder füge ein Foto mit der Summe hinzu.' : 'Der Betrag war nicht lesbar. Bitte trag ihn selbst ein.'; bonForm(); if (bad) toast(bad, 6000);
+}
+['bonCam', 'bonPic'].forEach(k => $(k).addEventListener('change', e => bonFile([...(e.target.files || [])])));
 function bonForm() {
   const d = BON.d, inp = (k, l, v, x) => '<label class="f' + (x && x.full ? ' full' : '') + '">' + l + '<input id="bon_' + k + '" value="' + esc(v == null ? '' : v) + '" ' + ((x && x.a) || 'autocomplete="off"') + '></label>', nr = v => typeof v === 'number' ? v.toFixed(2).replace('.', ',') : v;
-  const sum = r2(d.items.reduce((a, i) => a + (typeof i.p === 'number' ? i.p : 0), 0)), fit = d.items.length && typeof d.amt === 'number' && Math.abs(sum - d.amt) < .005;
-  openModal('<h2>' + (d.id ? 'Kassenzettel ändern' : 'Stimmt alles?') + '</h2>' + (d.id ? '' : '<div class="bonpics sm">' + d.pics.map((p, i) => '<div><img src="' + p.img + '" alt="Foto ' + (i + 1) + '"><button type="button" class="bonx" data-bona="rmp" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' entfernen">✕</button></div>').join('') + (d.pics.length < 3 ? '<button type="button" class="b sm" data-bona="pic">＋ Foto</button>' : '') + '</div><div class="note' + (fit ? ' ok' : '') + '" style="margin:8px 0">' + (fit ? 'Automatisch gelesen: Die Artikel ergeben genau die Summe. Schau trotzdem kurz drüber.' : d.small ? 'Der Zettel ist auf dem Foto sehr klein, die Artikel sind unsicher gelesen. Besser: ✕ am Foto tippen und näher fotografieren.' : d.auto || d.items.length ? 'Automatisch gelesen. Bitte vergleiche den Betrag mit dem Kassenzettel.' + (d.items.length && typeof d.amt === 'number' ? ' Die Artikel ergeben zusammen ' + money(sum) + ', da ist etwas falsch gelesen.' : '') : 'Bitte trag die Angaben vom Kassenzettel ein.') + '</div>') +
+  const sum = r2(d.items.reduce((a, i) => a + (typeof i.p === 'number' ? i.p : 0), 0)), calc = !!d.notot && d.amt === d.auto, fit = d.items.length && !calc && typeof d.amt === 'number' && Math.abs(sum - d.amt) < .005;
+  openModal('<h2>' + (d.id ? 'Kassenzettel ändern' : 'Stimmt alles?') + '</h2>' + (d.id ? '' : '<div class="bonpics sm">' + bonPics(d) + (d.pics.length < 3 ? '<button type="button" class="b sm" data-bona="pic">＋ Teil</button>' : '') + '</div><div class="note' + (fit ? ' ok' : '') + '" style="margin:8px 0">' + (fit ? 'Automatisch gelesen: Die Artikel ergeben genau die Summe. Schau trotzdem kurz drüber.' : calc && d.amt ? 'Die Summe war nicht lesbar. Der Betrag ist aus den gelesenen Artikeln zusammengerechnet, bitte prüfe ihn.' + (d.pics.length < 3 ? ' Du kannst auch noch ein Foto mit der Summe hinzufügen.' : '') : d.small ? 'Der Zettel ist auf dem Foto sehr klein, die Artikel sind unsicher gelesen. Besser: ✕ am Foto tippen und näher oder in Teilen fotografieren.' : d.auto || d.items.length ? 'Automatisch gelesen. Bitte vergleiche den Betrag mit dem Kassenzettel.' + (d.items.length && typeof d.amt === 'number' ? ' Die Artikel ergeben zusammen ' + money(sum) + ', da ist etwas falsch gelesen.' : '') : 'Bitte trag die Angaben vom Kassenzettel ein.') + '</div>') +
     '<div class="grid2">' + inp('amt', 'Betrag in €', nr(d.amt), { a: 'inputmode="decimal" autocomplete="off" placeholder="0,00"' }) + inp('date', 'Datum', d.date || todayISO(), { a: 'type="date" max="' + todayISO() + '"' }) + inp('shop', 'Geschäft', d.shop, { full: 1, a: 'maxlength="60" autocomplete="off"' }) + inp('note', 'Wofür? (optional)', d.note, { full: 1, a: 'maxlength="300" autocomplete="off" placeholder="z. B. Getränke für den Umzug"' }) + '</div>' +
     '<details class="pc" style="margin-top:10px"' + (BON.io ? ' open' : '') + ' id="bonItD"><summary><span><b>Artikel</b></span><small>' + (d.items.length ? d.items.length + ' · ' + money(sum) : 'keine') + '</small></summary><div style="padding:0 12px 12px" id="bonItems">' + d.items.map((i, k) => '<div class="bonit"><input data-bi="n" maxlength="60" value="' + esc(i.n) + '" aria-label="Artikel ' + (k + 1) + '"><input data-bi="p" inputmode="decimal" value="' + esc(nr(i.p)) + '" aria-label="Preis ' + (k + 1) + '"><button type="button" data-bona="rmi" data-i="' + k + '" aria-label="Artikel ' + (k + 1) + ' entfernen">✕</button></div>').join('') + (d.items.length < 60 ? '<button type="button" class="b sm" data-bona="add" style="margin-top:8px">＋ Artikel</button>' : '') + '</div></details>' +
     '<div class="row" style="margin-top:14px"><button type="button" class="b pri grow" data-bona="tell">Kasse Bescheid geben</button><button type="button" class="b" data-bona="save">Nur speichern</button></div>');
@@ -8868,7 +8923,7 @@ function bonForm() {
 // Eingaben aus dem Formular übernehmen
 function bonKeep() {
   const d = BON.d, v = k => ($('bon_' + k) || {}).value; if (!$('bon_amt')) return; const a = v('amt').trim(), n = fnum(a); d.amt = isNaN(n) ? a : n; d.date = v('date'); d.shop = v('shop').trim(); d.note = v('note').trim();
-  d.items = [...document.querySelectorAll('#bonItems .bonit')].map(r => { const p = r.querySelector('[data-bi=p]').value.trim(), x = fnum(p); return { n: r.querySelector('[data-bi=n]').value.trim(), p: isNaN(x) ? p : x }; }); BON.io = $('bonItD').open; d.edited = true;
+  d.items = [...document.querySelectorAll('#bonItems .bonit')].map(r => { const p = r.querySelector('[data-bi=p]').value.trim(), x = fnum(p); return { n: r.querySelector('[data-bi=n]').value.trim(), p: isNaN(x) ? p : x }; }); BON.io = $('bonItD').open; d.edited = JSON.stringify(d.items) !== d.ai;
 }
 let bonBusy = false;
 async function bonSave(tell) {
@@ -16456,6 +16511,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.185.0', d: '2026-12-29', i: [['a', 'Lange Kassenzettel: in 2 oder 3 Teilen ganz nah fotografieren. Die App setzt sie zusammen, doppelte Zeilen zählen nur einmal.'], ['a', 'Kassenzettel zuschneiden: Nach dem Fotografieren schlägt die App den Ausschnitt vor. Ecken und Kanten lassen sich verschieben, das Bild lässt sich drehen. Über das kleine Foto kannst du den Ausschnitt später noch ändern.']] },
   { v: '2.184.2', d: '2026-12-29', i: [['m', 'Kassenzettel: Die App sucht den Zettel im Foto, schneidet ihn aus und zieht ihn gerade. Blasser Druck und Zettel vom Getränkemarkt mit Menge, Einzelpreis und Pfand werden richtig gelesen.'], ['m', 'Ist der Zettel zu klein fotografiert oder passen die Artikel nicht zur Summe, sagt die App das.']] },
   { v: '2.184.1', d: '2026-12-29', i: [['m', 'Kassenzettel: Schiefe Fotos und solche auf gemusterten Decken werden besser gelesen. Mengen wie „2 × 1,19“ stehen jetzt beim richtigen Artikel, und die Summe auf ALDI-Kassenzetteln wird erkannt.']] },
   { v: '2.184.0', d: '2026-12-28', i: [['a', 'Kassenzettel: Getränke-Admins und Kasse fotografieren einen Kassenzettel, die App liest Geschäft, Datum, Betrag und Artikel aus. Auf Wunsch bekommt die Kasse gleich Bescheid, was sie überweisen soll.'], ['a', 'Kasse: Kassenzettel mit Foto, Bankdaten und QR-Code zum Überweisen, als bezahlt eintragen oder ablehnen. Alle Kassenzettel bleiben gespeichert, mit Suche und Excel.'], ['a', '„Meine Bezahldaten“: IBAN, PayPal, Telefon und E-Mail hinterlegen, sichtbar nur für dich, Kasse und Super-Admin.'], ['s', 'Kassenzettel, Fotos und Bezahldaten sind Teil des Backups.']] },
