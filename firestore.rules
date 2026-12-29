@@ -1620,6 +1620,12 @@ service cloud.firestore {
             && !(request.auth.uid in resource.data.get('op', {}))
             && request.resource.data.op.diff(resource.data.get('op', {})).affectedKeys().hasOnly([request.auth.uid])
             && request.resource.data.op[request.auth.uid] == request.time)
+          // Snap wiederholt: eigener Zeitpunkt (rep.{uid}), nur nach dem Öffnen und nur einmal
+          || (resource.data.get('kind', '') == 'snap' && resource.data.by != request.auth.uid && resource.data.get('del', false) != true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rep'])
+            && request.auth.uid in resource.data.get('op', {}) && !(request.auth.uid in resource.data.get('rep', {}))
+            && request.resource.data.rep.diff(resource.data.get('rep', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.rep[request.auth.uid] == request.time)
           // Umfrage: eigene Stimme setzen oder entfernen (votes.{uid} = [Index…])
           || (resource.data.get('kind', '') == 'poll' && resource.data.get('closed', false) != true && resource.data.get('del', false) != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
@@ -1649,7 +1655,7 @@ service cloud.firestore {
             && request.time.toMillis() < resource.data.t.toMillis() + 600000)
           // Für alle löschen: eigene Nachricht oder Moderator
           || ((resource.data.by == request.auth.uid || chatMod())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men', 'fwd', 'lp', 'sec', 'op', 'vid', 'st', 'ev', 'rsv'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['del', 'text', 'media', 'thumb', 'reply', 're', 'dur', 'lat', 'lng', 'acc', 'until', 'lu', 'end', 'opts', 'multi', 'votes', 'closed', 'men', 'fwd', 'lp', 'sec', 'op', 'rep', 'vid', 'st', 'ev', 'rsv'])
             && request.resource.data.del == true && request.resource.data.text == ''
             && !('media' in request.resource.data) && !('thumb' in request.resource.data) && !('lat' in request.resource.data)));
         allow delete: if false;
