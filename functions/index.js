@@ -67,7 +67,7 @@ Object.assign(exports, require('./claude')({ db, REGION, SUPER_UIDS, push: (...a
 let chatPushTo = async () => ({ gesendet: 0 });
 { const ch = require('./chat')({ db, REGION, SUPER_UIDS, hub, hooks, names }); chatPushTo = ch._test.pushTo; delete ch._test; Object.assign(exports, ch); }
 // Backups für WexUmzug, We(x) Chat, WexApps und künftige Apps
-{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bonImg: () => bonM.loadImg(), bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
+{ const bk = require('./backup')({ db, REGION, SUPER_UIDS, bonImg: () => bonM.loadImg(), names: () => names.sync(), bkLog: (...a) => bkLog(...a), push: (...a) => pushSuper(...a),
   saveOld: { sl: (...a) => saveBackup('vorher-', ...a), std: (...a) => hooks.stdSaveBackup('wexstunden-vorher-', ...a) } }); delete bk._test; Object.assign(exports, bk); }
 
 async function kasseUids() {
