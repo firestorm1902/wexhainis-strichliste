@@ -13,7 +13,7 @@
     6. Rechnung Pflichtstunden (stdinv)        → das Mitglied
     7. Neuer Einsatz mit offener Anmeldung     → alle freigegebenen Mitglieder
     8. Nachmeldung / abgegebene Schicht       → Planer (Super-Admin, Stunden-Admins, Vorstand)
-    9. Nachricht an alle (stdbc)               → alle freigegebenen Mitglieder
+    9. Nachricht an alle (stdbc)               → alle freigegebenen Mitglieder; an Ausgewählte (stdbcu, uids) → nur diese
    10. Wochenübersicht (config/stdweekly { on, day }) → Super-Admin, um 18 Uhr am gewählten Wochentag
    Backup (ab App 1.23.0, wie in der Strichliste) – Dateien im Firebase Storage unter backups/wexstunden-…:
    11. Automatisch jede Nacht um 3:30 Uhr (wexstunden-backup-DATUM.json, die letzten 30 bleiben)
@@ -185,10 +185,12 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
     await pushTo((await plannerUids()).filter(u => u !== a.uid), { title: (ab.length ? '🔄 ' : '🙋 ') + cut(ed.title, 50), body: cut(cut(a.name, 40) + ' ' + parts.join('; '), 160), go: 'eins:' + a.eid + ':plan', tag: 'std-late:' + event.params.id });
   });
   // 9. Nachricht an alle
-  ex.stdPushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'stdbc/{id}' }, async event => {
+  const bcPush = async event => {
     const b = event.data && event.data.data(); if (!b || !b.text || (b.until && Date.now() > b.until)) return;
-    await pushTo((await stdUids()).filter(u => u !== b.by), { title: '📣 ' + (cut(b.title, 60) || 'Nachricht von ' + cut(await names.pub(b.by, b.byName), 40)), body: cut(b.text, 160), go: 'bc', tag: 'std-bc:' + event.params.id });
-  });
+    await pushTo((await stdUids()).filter(u => u !== b.by && (!b.uids || b.uids.includes(u))), { title: '📣 ' + (cut(b.title, 60) || 'Nachricht von ' + cut(await names.pub(b.by, b.byName), 40)), body: cut(b.text, 160), go: 'bc', tag: 'std-bc:' + event.params.id });
+  };
+  ex.stdPushNachrichtAnAlle = onDocumentCreated({ ...opt, document: 'stdbc/{id}' }, bcPush);
+  ex.stdPushNachrichtAuswahl = onDocumentCreated({ ...opt, document: 'stdbcu/{id}' }, bcPush);
   // 10. Wochenübersicht → Super-Admin (täglich 18 Uhr prüfen, ob heute der gewählte Wochentag ist)
   const WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   ex.stdPushWochenuebersicht = onSchedule({ region: REGION, memory: '512MiB', timeoutSeconds: 300, schedule: 'every day 18:00', timeZone: 'Europe/Berlin' }, async () => {
@@ -214,7 +216,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
   });
 
   // ---- Backup ----
-  const BACKUP_COLS = ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'users'];
+  const BACKUP_COLS = ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcu', 'stdbcread', 'stdlog', 'users'];
   const bkOut = v => v && typeof v === 'object' ? (typeof v.toMillis === 'function' ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkOut) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkOut(x)]))) : v;
   async function buildBackup(by) {
     const out = { v: 4, kind: 'wexstunden', app: 'server', exported: new Date().toISOString(), by, data: {}, skipped: [] };

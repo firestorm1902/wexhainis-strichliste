@@ -32,13 +32,13 @@ const OLD = {
     cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'kzettel', 'paydata', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
     cfg: id => !/^(std|umz|shop|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
   std: { n: 'Stundentracker', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
-    cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
+    cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcu', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
 };
 // Alle bekannten Sammlungen: in einem anderen Backup enthalten oder bewusst nicht gesichert (Kennungen, Schlüssel, Zwischenstände, Spiele).
 // tfShare: geteilte Soundboards der eigenen App Tonfang (verschlüsselt, laufen nach 30 Tagen ab)
 const KNOWN = new Set(('products days meta admincheck supercheck boardcheck cashcheck users gstats ustats live ueggs avatars gboard album drv config dused undos asks stockmv prefs ' +
   'buscode busloc busgeo checkins dsum bcmsg bcread slseen log msgs srv reqs stunden stdcfg stdseen stdmsgs stdsoll stdrem stdinv einsaetze einsatzBoard einsatzMeld stdPushTokens ' +
-  'stdPushHeld pushLog pushResend stdbc stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege kzettel kzettelImg paydata fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
+  'stdPushHeld pushLog pushResend stdbc stdbcu stdbcread stdlog pays paynotes payreq payask zahlnr rechnungen belege kzettel kzettelImg paydata fam famkids buscosts pushTokens shiplobby shipgames racescores gamescores mpgames scans umzcfg umzCal ' +
   'slWidget umzuege umzSeat umzBus appsseen umzseen chats chatMedia chatState chatBlocks chatInv chatDir chatcfg chatseen chatSched chatPres chatReports chatStory chatStoryMedia chatStoryViews chatPushTokens appsPushTokens umzSelf umzNo umzWait umzUndo msgShots pubnames ' +
   'shopItems shopImg shopStock shopWant shopOrders shopPays shopInv shopNotes shopNr shopcfg shopseen musicWish musPriv tfShare').split(' '));
 // Auswahl beim Einspielen: k Kürzel, t Name, d Hinweis, c Sammlungen ('msgs*' = Nachrichten in Kanälen), off = nicht vorausgewählt
@@ -52,7 +52,7 @@ const PARTS = {
     ['msgs', 'Posteingang'], ['bcmsg', 'Nachrichten an Mitglieder'], ['album', 'Sammelalben'], ['ueggs', 'Easter-Egg-Verläufe'], ['drv', 'Fahrer-Markierungen'], ['undos', 'Rückgängig-Protokoll'], ['asks', 'Rückfragen'], ['checkins', 'Bus-Check-ins'],
     ['stockmv', 'Lagerbewegungen'], ['log', 'Historie', 'wird nur ergänzt, nie überschrieben', true], PEOPLE]),
   std: one([['stunden', 'Arbeitsstunden'], ['stdsoll', 'Persönliche Pflichtstunden'], ['stdinv', 'Rechnungen (Pflichtstunden)'], ['stdrem', 'Erinnerungen'], ['einsaetze', 'Einsätze'], ['einsatzBoard', 'Einsatz-Übersichten', 'gehören zu den Einsätzen'],
-    ['einsatzMeld', 'Einsatz-Meldungen', 'gehören zu den Einsätzen'], ['stdmsgs', 'Nachrichten an Stunden-Admins'], ['stdbc', 'Nachrichten an alle'], ['stdbcread', 'Lesebestätigungen'], ['stdcfg', 'Einstellungen und Kontakte'],
+    ['einsatzMeld', 'Einsatz-Meldungen', 'gehören zu den Einsätzen'], ['stdmsgs', 'Nachrichten an Stunden-Admins'], ['stdbc', 'Nachrichten an alle'], ['stdbcu', 'Nachrichten an ausgewählte Mitglieder'], ['stdbcread', 'Lesebestätigungen'], ['stdcfg', 'Einstellungen und Kontakte'],
     ['config', 'App-Schalter', 'Einsätze und Wochenübersicht'], ['stdlog', 'Protokoll', 'wird nur ergänzt, nie überschrieben', true], PEOPLE]),
   umzug: [{ k: 'umz', t: 'Umzüge', d: 'Termine mit Bussen und Buskosten', c: ['umzuege'] }, { k: 'seat', t: 'Busplätze und Warteliste', d: 'passt nur zusammen mit den Umzügen', c: ['umzSeat', 'umzBus', 'umzWait'] },
     { k: 'self', t: 'Selbstfahrer', d: 'passt nur zusammen mit den Umzügen', c: ['umzSelf'] }, { k: 'no', t: 'Absagen', d: 'passt nur zusammen mit den Umzügen', c: ['umzNo'] }, { k: 'cfg', t: 'Einstellungen', d: 'auch wer Umzug-Admin ist', c: ['umzcfg', 'config'] }],

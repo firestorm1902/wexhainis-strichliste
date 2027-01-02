@@ -738,7 +738,7 @@ service cloud.firestore {
     match /pushResend/{id} { allow read, write: if false; }
     // Nachricht an alle: Super-Admin und Vorstand (sr = 'vorstand') schreiben, alle Freigegebenen lesen
     function stdBcOk(d) {
-      return d.keys().hasOnly(['title', 'text', 'until', 't', 'by', 'byName', 'byRole'])
+      return d.keys().hasOnly(['title', 'text', 'until', 't', 'by', 'byName', 'byRole', 'uids'])
         && d.by == request.auth.uid && d.byName == profile().get('name', '')
         && d.byRole in ['Super-Admin', 'Vorstand']
         && d.get('title', '') is string && d.get('title', '').size() <= 60
@@ -749,7 +749,17 @@ service cloud.firestore {
     match /stdbc/{id} {
       allow read: if isSuper() || stdActive();
       // Super-Admin ohne Prüfung: auch Einspielen eines Backups (ab 1.23.0)
-      allow create: if isSuper() || (isStdBoard() && stdBcOk(request.resource.data) && request.resource.data.until > request.time.toMillis());
+      allow create: if isSuper() || (isStdBoard() && stdBcOk(request.resource.data) && !('uids' in request.resource.data) && request.resource.data.until > request.time.toMillis());
+      allow update: if (isSuper() || (isStdBoard() && resource.data.by == request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['until'])
+        && request.resource.data.until is number && request.resource.data.until <= resource.data.until;
+      allow delete: if isSuper() || (isStdBoard() && resource.data.by == request.auth.uid);
+    }
+    // Nachricht an ausgewählte Mitglieder (wie stdbc, dazu uids): lesen dürfen nur Empfänger, Absender und Super-Admin
+    match /stdbcu/{id} {
+      allow read: if isSuper() || (stdActive() && request.auth.uid in resource.data.uids) || (isStdBoard() && resource.data.by == request.auth.uid);
+      allow create: if isSuper() || (isStdBoard() && stdBcOk(request.resource.data) && request.resource.data.until > request.time.toMillis()
+        && request.resource.data.get('uids', null) is list && request.resource.data.uids.size() >= 1 && request.resource.data.uids.size() <= 500);
       allow update: if (isSuper() || (isStdBoard() && resource.data.by == request.auth.uid))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['until'])
         && request.resource.data.until is number && request.resource.data.until <= resource.data.until;

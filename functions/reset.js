@@ -8,7 +8,7 @@
      empty     Dokumente, die leer bleiben müssen (Regeln lesen sie)     del  einzelne Dokumente
      needs     gehört immer mit dazu          chat  [Art, 'clear'|'delete'] (chat.js wipe)   fn  Sonderfall
      old       { Sammlung: Feld } für „nur Einträge vor einem Datum“ (before): 't' = Zeitpunkt in ms, 'd:Feld' = Datum JJJJ-MM-TT, 'y:Feld' = Jahr
-               (nur ganz vergangene), 'in:Sammlung:Feld' = gehört zu einem dort gelöschten Eintrag (Feld 'id' = gleiche Kennung).
+               (nur ganz vergangene), 'in:Sammlung:Feld' = gehört zu einem dort gelöschten Eintrag, mehrere Sammlungen mit + (Feld 'id' = gleiche Kennung).
                Fehlt old, geht der Teil nur komplett (all = Begründung dafür). Chats leeren kann es immer.
      warn      { k, t } Hinweis t, solange der Teil k nicht mit angehakt ist
    sets: fertige Vorschläge { t, d, parts, before? } mit before 'year' (1. Januar), 'today' oder 'y1' (vor einem Jahr)
@@ -45,7 +45,7 @@ const RESET = {
     { k: 'eins', t: 'Einsätze', d: 'mit Anmeldungen, Einteilung und Nachmeldungen. Schon gutgeschriebene Stunden bleiben.', cols: ['einsaetze', 'einsatzBoard', 'einsatzMeld'], old: { einsatzBoard: 'in:einsaetze:id', einsatzMeld: 'in:einsaetze:eid', einsaetze: 'd:date' } },
     { k: 'inv', t: 'Rechnungen und Erinnerungen', d: 'zu fehlenden Pflichtstunden', cols: ['stdinv', 'stdrem'], old: { stdinv: 'y:year', stdrem: 'y:year' } },
     { k: 'soll', t: 'Persönliche Pflichtstunden', d: 'Danach gilt für alle wieder der allgemeine Wert.', cols: ['stdsoll'], old: { stdsoll: 'y:year' } },
-    { k: 'msgs', t: 'Nachrichten', d: 'Nachrichten an die Stunden-Admins und an Mitglieder mit Lesebestätigungen', cols: ['stdmsgs', 'stdbc', 'stdbcread'], old: { stdmsgs: 't', stdbcread: 'in:stdbc:bc', stdbc: 't' } },
+    { k: 'msgs', t: 'Nachrichten', d: 'Nachrichten an die Stunden-Admins und an Mitglieder mit Lesebestätigungen', cols: ['stdmsgs', 'stdbc', 'stdbcu', 'stdbcread'], old: { stdmsgs: 't', stdbcread: 'in:stdbc+stdbcu:bc', stdbc: 't', stdbcu: 't' } },
     { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Pflichtstunden, Betrag je Stunde, Absender und Bankdaten der Rechnungen, Einsatzverwaltung und Wochenübersicht', del: ['stdcfg/main'], cfg: ['stdfeat', 'stdweekly'] },
     { k: 'log', t: 'Protokoll', d: 'alle Änderungen im Stundentracker', cols: ['stdlog'], old: { stdlog: 't' } }
   ], sets: [
@@ -123,7 +123,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, save, saveOld, still, stamp }
       if (k === 't') return q('t', B.ms);
       if (k === 'd') return (await q(a, B.d));
       if (k === 'y') return (await Promise.all([q(a, B.y), q(a, String(B.y))])).flat();   // Jahr steht als Zahl oder Text
-      const ids = new Set((await olds(a, B, memo)).map(r => r.id)); if (!ids.size) return [];
+      const ids = new Set((await Promise.all(a.split('+').map(x => olds(x, B, memo)))).flat().map(r => r.id)); if (!ids.size) return [];
       return (await (f === 'id' ? col.select() : col.select(f)).get()).docs.filter(d => ids.has(f === 'id' ? d.id : d.get(f))).map(d => d.ref);
     })();
   }
