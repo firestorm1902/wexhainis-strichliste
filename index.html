@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.188.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.189.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8495,10 +8495,10 @@ async function kasseLoad(force) {
 }
 const kasseCanPay = () => !!(S.isCash || S.isSuper); // Getränke-Admins haben keinen Zugriff auf die Kasse
 const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
-// Sortierung der Personen in der Kasse, merkt sich das Gerät: '' = höchster offener Betrag zuerst, az / za = nach Nachname (letztes Wort, ohne Zusatz in Klammern), dann Vorname
-const KASORT = [['', 'Offener Betrag'], ['az', 'Nachname A bis Z'], ['za', 'Nachname Z bis A']], kaSort = () => { try { const v = localStorage.getItem('strichliste_kasort'); return KASORT.some(x => x[0] === v) ? v : ''; } catch (e) { return S.kaSort || ''; } };
+// Sortierung der Personen in der Kasse, merkt sich das Gerät: '' = höchster offener Betrag zuerst, az / za = nach Nachname (letztes Wort, ohne Zusatz in Klammern), dann Vorname, vaz / vza = umgekehrt
+const KASORT = [['', 'Offener Betrag'], ['az', 'Nachname A bis Z'], ['za', 'Nachname Z bis A'], ['vaz', 'Vorname A bis Z'], ['vza', 'Vorname Z bis A']], kaSort = () => { try { const v = localStorage.getItem('strichliste_kasort'); return KASORT.some(x => x[0] === v) ? v : ''; } catch (e) { return S.kaSort || ''; } };
 const kaLast = n => { const w = String(n || '').replace(/\([^)]*\)/g, ' ').trim().split(/\s+/); return [w[w.length - 1], w.slice(0, -1).join(' ')]; };
-const kaSorted = (L, k = kaSort()) => { const c = (a, b) => a.localeCompare(b, 'de', { numeric: true }); return k ? L.map(r => [kaLast(r.name), r]).sort(([a], [b]) => (k === 'za' ? -1 : 1) * (c(a[0], b[0]) || c(a[1], b[1]))).map(x => x[1]) : L; };
+const kaSorted = (L, k = kaSort()) => { const c = (a, b) => a.localeCompare(b, 'de', { numeric: true }); return k ? L.map(r => { const n = kaLast(r.name); return [k[0] === 'v' ? [n[1] || n[0], n[1] ? n[0] : ''] : n, r]; }).sort(([a], [b]) => (k.endsWith('za') ? -1 : 1) * (c(a[0], b[0]) || c(a[1], b[1]))).map(x => x[1]) : L; };
 let kaQ = '', kaNrV = null, kaNrT = 0;   // kaNrV = Suche nach einer Zahlungsnummer: { nr, st: 'load' | 'none' | 'err' | 'ok', d }
 // Nummer aus der Eingabe lesen, auch aus einem ganzen Verwendungszweck vom Kontoauszug und mit Leerzeichen dazwischen. Nur Ziffern = Nummer aus diesem Jahr
 function kaNrOf(q) {
@@ -16547,6 +16547,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.189.0', d: '2027-01-02', i: [['a', 'Kasse: Die Personen lassen sich jetzt auch nach Vorname sortieren, A bis Z oder Z bis A.']] },
   { v: '2.188.1', d: '2027-01-02', i: [['m', 'Begleichung beantragen: Im Kommentarfeld steht jetzt als Beispiel „bar bezahlt oder überwiesen“.']] },
   { v: '2.188.0', d: '2027-01-02', i: [['a', 'Kasse: Bei „An alle auffordern“ und der Sammelmail kannst du jetzt einzelne Personen abwählen.']] },
   { v: '2.187.0', d: '2027-01-02', i: [['m', 'Die untere Leiste zeigt beim Öffnen gleich alle deine Reiter und nicht erst, wenn alles geladen ist.'], ['a', 'Einstellungen: Angelegte Saisons lassen sich bearbeiten (Name, Start und Ende).']] },
