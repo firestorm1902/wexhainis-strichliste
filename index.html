@@ -4805,7 +4805,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.190.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.190.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9302,7 +9302,7 @@ async function askText2(r, n) {
 async function textPreview(o) {
   const d = o.val || { text: o.std, subj: o.subj };
   const p = dlgShow({ title: o.title, msg: o.text, ok: o.ok, cancel: o.cancel, danger: false, html: '<div class="askpv">' + (o.subj != null ? '<label for="dlgF_subj">Betreff</label><input id="dlgF_subj" maxlength="120" autocomplete="off" value="' + esc(d.subj) + '">' : '') +
-    '<label for="dlgF_msg">Text (antippen zum Ändern)</label><textarea id="dlgF_msg" maxlength="1500" rows="12">' + esc(d.text) + '</textarea><button type="button" class="linkbtn" id="askStd">Standardtext einsetzen</button></div>' });
+    '<label for="dlgF_msg">Text (antippen zum Ändern)</label><textarea id="dlgF_msg" maxlength="2000" rows="12">' + esc(d.text) + '</textarea><button type="button" class="linkbtn" id="askStd">Standardtext einsetzen</button></div>' });
   const ta = $('dlgF_msg'), su = $('dlgF_subj'), st = $('askStd'), okB = $('dlgOk'), u = () => { st.hidden = ta.value.trim() === o.std.trim(); };
   ta.oninput = u; st.onclick = () => { ta.value = o.std; u(); ta.focus(); }; u(); okB.focus({ preventScroll: true });
   const ok = await p === true;
@@ -9371,8 +9371,10 @@ async function kasseMailAll() {
   const was = ids; ids = await wexPickList({ title: 'Sammelmail', text: 'Alle Gewählten stehen im BCC, niemand sieht die anderen. Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''),
     items: withMail.map(r => ({ k: r.uid, n: r.name, v: money(r.open), s: K[r.uid].email, off: !!was && !was.includes(r.uid) })), ok: n => 'Weiter (' + n + ')' });
   if (!ids) return; to = withMail.filter(r => ids.includes(r.uid));
-  pv = await textPreview({ title: 'Vorschau der Mail', text: 'Alle bekommen denselben Text.', ok: 'Mail öffnen (' + to.length + ')', cancel: 'Zurück', std: L.join('\n'), subj: 'Offene Getränke – Wexhainer', val: pv });
+  pv = await textPreview({ title: 'Vorschau der Mail', text: 'Alle bekommen denselben Text. Er wird beim Öffnen auch kopiert: Fehlen in deiner Mail-App die Absätze, lösche dort den Text und füge ihn neu ein.', ok: 'Mail öffnen (' + to.length + ')', cancel: 'Zurück', std: L.join('\n'), subj: 'Offene Getränke – Wexhainer', val: pv });
   } while (!pv.ok);
+  // Manche Mail-Apps verwerfen die Zeilenumbrüche aus dem Link: Text zusätzlich in die Zwischenablage
+  try { await navigator.clipboard.writeText(pv.text); toast('Text kopiert – bei fehlenden Absätzen in der Mail neu einfügen'); } catch (e) { console.warn('Mailtext kopieren', e); }
   location.href = 'mailto:?bcc=' + encodeURIComponent(to.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent(pv.subj) + '&body=' + encodeURIComponent(pv.text.replace(/\r?\n/g, '\r\n'));
   logEv('buchung', 'Sammelmail an ' + to.length + (to.length === 1 ? ' Person' : ' Personen') + ' vorbereitet');
 }
@@ -16595,6 +16597,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.190.2', d: '2027-01-02', i: [['b', 'Sammelmail: Der Text wird beim Öffnen auch kopiert. Verschluckt deine Mail-App die Absätze, fügst du ihn dort einfach neu ein.']] },
   { v: '2.190.1', d: '2027-01-02', i: [['b', 'Am PC sitzen der Tagesmodus, einzelne Admin-Bereiche und die Fußzeile jetzt in der Mitte.']] },
   { v: '2.190.0', d: '2027-01-02', i: [['a', 'Kasse: Vor dem Senden einer Zahlungsaufforderung siehst du jetzt eine Vorschau und kannst den Text ändern, bei allen und bei einzelnen Personen.'], ['a', 'Sammelmail und WhatsApp-Text: ebenfalls mit Vorschau und änderbarem Text, bei der Mail auch der Betreff.'], ['m', 'Begleichung beantragen: Du kannst jetzt auch angeben, wann du bezahlt hast. Die Kasse sieht das Datum beim Antrag und beim Buchen.']] },
   { v: '2.189.0', d: '2027-01-02', i: [['a', 'Kasse: Die Personen lassen sich jetzt auch nach Vorname sortieren, A bis Z oder Z bis A.']] },
