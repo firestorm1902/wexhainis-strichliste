@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.186.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.187.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5076,7 +5076,7 @@ function startUserListeners() {
   listenMyReqs(); listenMyMsgs(); listenMyAsks(); listenPay();
   stop('cfgWeekly'); unsub.cfgWeekly = F.onSnapshot(dref('config', 'weekly'), snap => { S.weekly = snap.exists() ? snap.data() : null; if (S.isSuper) renderAdmin(); }, err => console.warn('weekly', err));
   stop('cfgSeasons'); unsub.cfgSeasons = F.onSnapshot(dref('config', 'seasons'), snap => { const _sb = S.board && S.board.sid; S.seasons = snap.exists() ? snap.data() : null; if (_sb && !bestSeason && _sb !== season().from) { S.board = null; setTimeout(loadBoard, 0); } try { localStorage.setItem('strichliste_seasons', JSON.stringify(S.seasons)); } catch (e) {} renderAll(); if (extraTab) renderExtra(); if (S.isAdmin) renderAdmin(); }, err => console.warn('seasons', err));
-  unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (extraTab && !canSee(extraTab) && extraTab !== 'konto' && extraTab !== 'kasse') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => console.warn('features', err));
+  unsub.cfgFeat = F.onSnapshot(dref('config', 'features'), snap => { S.features = snap.exists() ? snap.data() : {}; if (snap.exists() || !snap.metadata.fromCache) S.featL = true; if (tabsDone() && extraTab && !canSee(extraTab) && extraTab !== 'konto' && extraTab !== 'kasse') extraTab = ''; renderAll(); renderExtra(); renderHist(); }, err => { S.featL = true; console.warn('features', err); renderExtra(); });
   stop('cfgTheme'); unsub.cfgTheme = F.onSnapshot(dref('config', 'theme'), snap => { S.theme = snap.exists() ? snap.data() : null; setThemeCfg(S.theme); if (S.isSuper) renderAdmin(); }, err => console.warn('theme', err));
   unsub.cfgContact = F.onSnapshot(dref('config', 'contact'), snap => { pubCachePut('contact', snap.exists() ? snap.data() : null); S.contact = snap.exists() ? snap.data() : null; renderAll(); }, err => console.warn('contact', err));
   stop('cfgParty'); unsub.cfgParty = F.onSnapshot(dref('config', 'party'), snap => { S.party = snap.exists() ? snap.data() : null; renderParty(); if (S.isAdmin) renderAdmin(); }, err => console.warn('party', err));
@@ -5224,6 +5224,7 @@ async function refreshRole(u) {
   autoApproveSelf();
   if (!S.isAdmin && !S.isBoard) stopAdminListeners();
   renderAll();
+  if (extraTab === 'kasse' && !S.kasse && kasseSee()) kasseLoad();   // Kasse schon beim Laden angetippt
 }
 function stopUserListeners() {
   ['products', 'meta', 'activeDay', 'dused', 'mine', 'me', 'ustats', 'live', 'ueggs', 'cfg', 'cfgGroups', 'cfgFeat', 'cfgContact', 'cfgBest', 'cfgPriv', 'cfgCats', 'cfgParty', 'cfgTheme', 'cfgTitles', 'cfgBackup', 'cfgUndo', 'cfgSecs', 'cfgTexts', 'cfgDemo', 'cfgPack', 'cfgGuests', 'prefs', 'album', 'drv', 'myReqs', 'myMsgs', 'myAsks', 'myPayReqs', 'myPayAsk', 'famMe', 'famL', 'famPays', 'cashReqs'].forEach(stop); bonStop(); S.famMe = null; S.famL = []; S.famPays = null; S.famSum = null; S.payFor = null; S.myPayReqs = []; S.myPayAsk = []; S.cashReqs = []; S.myReqs = []; S.myMsgs = []; S.myAsks = []; renderAskBox();
@@ -7481,7 +7482,7 @@ function sbarSync() {
   }
   { const one = wexOneAcct(), set = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };   // in WexApps heißt der Reiter „Mehr“
     set(bar.querySelector('[data-s=konto] > span:last-child'), one ? 'Mehr' : SB_LBL.konto); if (one) set($('extraTabs').querySelector('[data-x=konto]'), 'Mehr'); }
-  const adm = !$('v-admin').hidden, on = menuNew() && (!$('extraSec').hidden || adm);
+  const adm = !$('v-admin').hidden, on = menuNew() && (!$('extraSec').hidden || adm || (!bar.hidden && !!S.user && (!S.activeLoaded || !S.meLoaded)));   // beim Verbinden stehen lassen, sonst verschwindet sie kurz
   bar.hidden = !on; H.classList.toggle('xt', !!extraTab && !adm);
   if (SB_DISC.includes(extraTab)) sbLastDisc = extraTab;
   const vis = x => { const t = $('extraTabs').querySelector('[data-x=' + x + ']'); return !!t && !t.hidden; };
@@ -7672,14 +7673,18 @@ document.addEventListener('click', e => { if (e.target.closest('#tallyH, #tallyS
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#tallyH, #tallySec .tltot')) { e.preventDefault(); memGoto('konto'); } });
 function renderExtra() { if (S.user || musListen.u) musHome(); keepUI(() => { renderExtra0(); sbarSync(); renderTally(); }); }
 let lastXSig = '';
+/* Reiter: bis Rechte und Freigaben geladen sind, gelten die vom letzten Mal (WexBase wexTabMem) – sonst wächst die Leiste beim Laden */
+const tabsDone = () => !!(S.adminChecked && S.featL);
+const tabsNow = () => (window.wexTabMem || ((a, u, o) => o))('sl', S.user && S.user.uid, { admin: !!(S.isAdmin || S.isBoard), kasse: kasseSee(), best: canSee('best'), album: canSee('album'), wrap: canSee('wrap') }, tabsDone());
 function renderExtra0() {
   const sec = $('extraSec');
   const ok = S.user && S.me && !isPending() && !(S.meDoc && (S.meDoc.blocked || S.meDoc.slBlock || S.meDoc.deleted));
   sec.hidden = !ok; if (!ok) return;
   if ($('bcBoardRow')) $('bcBoardRow').hidden = !S.isBoard; // Vorstand: Nachricht an alle direkt vom Hauptbildschirm
-  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x === 'admin' ? !(S.isAdmin || S.isBoard) : b.dataset.x === 'kasse' ? !kasseSee() : b.dataset.x !== 'konto' && !canSee(b.dataset.x); });
+  const TN = tabsNow();
+  $('extraTabs').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.x !== 'konto' && !TN[b.dataset.x]; });
   if (extraTab === 'kasse' && S.adminChecked && !kasseSee()) extraTab = '';
-  if (extraTab && extraTab !== 'konto' && extraTab !== 'kasse' && !canSee(extraTab)) extraTab = '';
+  if (extraTab && extraTab !== 'konto' && extraTab !== 'kasse' && !TN[extraTab]) extraTab = '';
   if (extraTab) tabHintSeen(true);
   $('tabHint').hidden = tabHintSeen() || !$('extraTabs').querySelector('button:not([hidden])');
   $('wrapBanner').innerHTML = canSee('wrap') && wrapTime() && extraTab !== 'wrap' ? '<div class="note ok" style="margin-bottom:10px"><b>Die Fasnet isch rum!</b> Dein Saison-Rückblick ist da. <button class="b sm pri" data-wrap="1">Ansehen</button></div>' : '';
@@ -8465,6 +8470,7 @@ function pushHelpHTML() {
 /* ---------- Kasse (Rolle Kassenwart): Kosten, Zahlungen, offene Beträge ---------- */
 const fnum = v => { const n = parseFloat(String(v).replace(/\s/g, '').replace(/€/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 async function kasseLoad(force) {
+  if (!S.adminChecked && !kasseSee()) return renderExtra();   // Rechte noch nicht geprüft: refreshRole lädt danach
   if (S.kasseLoading || (!force && S.kasse && Date.now() - S.kasse.t < 60000)) return;
   const first = !S.kasse, t0 = Date.now(), uid0 = S.user && S.user.uid; S.kasseLoading = true; renderExtra();
   try {
@@ -8696,7 +8702,7 @@ async function kassePrNo(id) {
 const waitHold = t0 => window.wexHold ? wexHold(t0) : null;   // Mindestdauer der Lade-Wespe beim ersten Laden
 const waitH = (art, text, sm) => window.wexWait ? wexWait(art, text, sm) : '<div class="empty">' + text + '</div>', waitBox = (art, text) => window.wexWaitBox ? wexWaitBox(art, text) : (toast(text), { text() {}, done() {} });
 function renderKasse() {
-  if (!S.kasse && S.kasseLoading) return waitH('kasse', 'Kasse wird gezählt …');
+  if (!S.kasse && (S.kasseLoading || !S.adminChecked)) return waitH('kasse', 'Kasse wird gezählt …');
   if (!S.kasse) return '<div class="empty">Konnte nicht geladen werden.<div class="row"><button class="b sm" data-xa="kaRefresh">Nochmal laden</button></div></div>';
   const all = kasseRows(), R = S.kasseAll ? all : all.filter(r => r.cost || r.paid || r.bonus);
   const sumOpen = all.reduce((a, r) => a + Math.max(0, r.open), 0), sumPaid = all.reduce((a, r) => a + r.paid, 0), sumCost = all.reduce((a, r) => a + r.cost, 0);
@@ -9155,7 +9161,7 @@ async function kasseInvoice(uid, reqAmt) {
   if (!(r.cost > 0.004)) { toast('Keine Getränke: keine Rechnung möglich'); return; }
   const I = invoiceData(r, reqAmt);
   if (!I.days.length) { toast('Keine Positionen'); return; }
-  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, html: invoicePreviewHTML(I), msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open) + (I.pay ? ', zu zahlen laut Antrag: ' + eur(I.pay) : '')) + ' (' + I.days.length + (r.fam ? ' Posten' : I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter „Rechnungsangaben“ eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
+  const ch = await dlgShow({ title: 'Rechnung für ' + r.name, html: invoicePreviewHTML(I), msg: (I.paidMode ? 'Alles bezahlt – Rechnung über ' + eur(I.sum) : 'Offen: ' + eur(I.open) + (I.pay ? ', zu zahlen laut Antrag: ' + eur(I.pay) : '')) + ' (' + I.days.length + (r.fam ? ' Posten' : I.days.length === 1 ? ' Tag' : ' Tage') + ')' + (I.cfg.iban ? '' : ' – ohne IBAN, bitte unter Kasse verwalten → Rechnungsangaben eintragen.'), choices: [['pdf', '📄 PDF teilen (z. B. per WhatsApp)'], ['wa', '💬 Nur Text für WhatsApp'], ['copy', '📋 Text kopieren'], ['dl', '⬇️ PDF speichern']], choice: 'pdf', ok: 'Erstellen' });
   if (!ch) return;
   const nr = await invoiceNr(I); if (!nr) return; I.nr = nr;
   const fname = I.nr + '.pdf';
@@ -14371,7 +14377,7 @@ function dlgShow(o) {
     $('dlgBody').innerHTML = (o.title ? '<h3>' + esc(o.title) + '</h3>' : '') + '<p>' + esc(msg) + '</p>' + (o.html || '') + (o.list ? '<div class="dlg-list">' + o.list.map(([a, b, c]) => '<div><span>' + esc(a) + (c ? ' <small>' + esc(c) + '</small>' : '') + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' : '') + (o.warn ? '<div class="dlg-warn" role="note"><b>⚠️ ' + esc(o.warn.t) + '</b><span>' + esc(o.warn.s) + '</span></div>' : '') + (o.note ? '<small>' + esc(o.note) + '</small>' : '') +
       (o.input ? '<input id="dlgIn" maxlength="200" enterkeyhint="done"' + (o.pw ? ' type="password" autocomplete="current-password"' : '') + (o.num ? ' inputmode="numeric" autocomplete="one-time-code" style="font-size:1.6rem;letter-spacing:.15em;text-align:center"' : '') + ' value="' + esc(o.def || '') + '" placeholder="' + esc(o.ph || '') + '">' : '') +
       (o.date ? '<label class="dlg-date" style="display:block;margin:12px 0 4px;text-align:left;font-size:.85rem;opacity:.85">Eingegangen am (Datum auf dem Kontoauszug, optional)<input id="dlgDate" type="date" value="' + esc(todayISO()) + '" max="' + esc(todayISO()) + '" style="display:block;width:100%;margin-top:4px;font-size:1.05rem;padding:10px;box-sizing:border-box"></label>' : '') +
-      (o.fields ? o.fields.map(f => '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(f.label) + (f.type === 'area' ? '<textarea id="dlgF_' + f.id + '" maxlength="' + (f.max || 500) + '" rows="' + (f.rows || 4) + '" placeholder="' + esc(f.ph || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + esc(f.val || '') + '</textarea>' : f.type === 'select' ? '<select id="dlgF_' + f.id + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + f.opts.map(([v, l]) => '<option value="' + esc(String(v)) + '"' + (String(v) === String(f.val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' : '<input id="dlgF_' + f.id + '" maxlength="' + (f.max || 100) + '" placeholder="' + esc(f.ph || '') + '" value="' + esc(f.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">') + '</label>').join('') : '') +
+      (o.fields ? o.fields.map(f => '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(f.label) + (f.type === 'area' ? '<textarea id="dlgF_' + f.id + '" maxlength="' + (f.max || 500) + '" rows="' + (f.rows || 4) + '" placeholder="' + esc(f.ph || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + esc(f.val || '') + '</textarea>' : f.type === 'select' ? '<select id="dlgF_' + f.id + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">' + f.opts.map(([v, l]) => '<option value="' + esc(String(v)) + '"' + (String(v) === String(f.val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' : '<input id="dlgF_' + f.id + '"' + (f.type === 'date' ? ' type="date"' : '') + ' maxlength="' + (f.max || 100) + '" placeholder="' + esc(f.ph || '') + '" value="' + esc(f.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit">') + '</label>').join('') : '') +
       (o.choices ? '<div class="mode dlg-ch" style="display:flex">' + o.choices.map(([v, l]) => '<button type="button" data-dch="' + esc(v) + '" class="' + (String(o.choice) === String(v) ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '') +
       (o.cmt ? '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">' + esc(o.cmt.label) + '<input id="dlgF_cmt" maxlength="' + CMT_MAX + '" autocomplete="off" enterkeyhint="done" placeholder="' + esc(o.cmt.ph || '') + '" value="' + esc(o.cmt.val || '') + '" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:1.05rem"></label>' : '') +
       (o.intern ? '<label class="f full" style="display:block;text-align:left;margin:10px 0 0;font-size:.85rem">🔒 Interner Kommentar (optional)<input id="dlgF_intern" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="nur Kasse, Vorstand, Super-Admin" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:1.05rem"></label>' : '');
@@ -15315,7 +15321,7 @@ function seasonsEditor() {
   const L = (S.seasons && S.seasons.list || []).slice().sort((a, b) => b.from.localeCompare(a.from)), auto = (() => { const y = new Date().getFullYear(), s = season(); return s; })();
   return '<section><h2>Saisons</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Ohne eigene Saison gilt die Fasnet automatisch (11.11. bis Aschermittwoch). Eigene Saisons haben Vorrang. Sie bestimmen „Saison“ unter „Kosten und Buchungen“, im Rückblick, Anwesenheit und der Saison-Übersicht.</div>' +
     '<div class="note ok" style="margin-bottom:8px">Jetzt gilt: <b>' + esc(auto.label) + '</b> (' + esc(fmtDate(auto.from)) + ' bis ' + esc(fmtDate(auto.to)) + ')' + (auto.custom ? '' : ' – automatisch') + '</div>' +
-    (L.length ? L.map(x => '<div class="rw"><span></span><span><b>' + esc(x.name) + '</b><br><small>' + esc(fmtDate(x.from)) + ' bis ' + esc(fmtDate(x.to)) + '</small></span><button class="b sm dng" data-act="ssDel" data-id="' + esc(x.id) + '">Löschen</button></div>').join('') : '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Noch keine eigene Saison.</div>') +
+    (L.length ? L.map(x => '<div class="rw"><span></span><span><b>' + esc(x.name) + '</b><br><small>' + esc(fmtDate(x.from)) + ' bis ' + esc(fmtDate(x.to)) + '</small></span><span style="display:flex;flex-direction:column;gap:6px"><button class="b sm" data-act="ssEdit" data-id="' + esc(x.id) + '">Bearbeiten</button><button class="b sm dng" data-act="ssDel" data-id="' + esc(x.id) + '">Löschen</button></span></div>').join('') : '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Noch keine eigene Saison.</div>') +
     '<div class="grid2" style="margin-top:8px"><label class="f full">Name<input id="ssName" maxlength="40" placeholder="z. B. Fasnet 2026/27" autocomplete="off"></label><label class="f">Start<input type="date" id="ssFrom"></label><label class="f">Ende<input type="date" id="ssTo"></label><div class="full"><button class="b pri" data-act="ssAdd">Saison anlegen</button></div></div></section>';
 }
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -16025,6 +16031,24 @@ adminBody.addEventListener('click', async e => {
     if (!await ask(o.on ? 'Wochenübersicht jeden ' + WEEKDAYS[o.day] + ' um 18 Uhr an alle Mitglieder senden?' : 'Wochenübersicht ausschalten?', { title: 'Wochenübersicht', ok: 'Speichern' })) return; S.weekly = o;
     fire(F.setDoc(dref('config', 'weekly'), o), 'Wochenübersicht speichern'); logEv('system', o.on ? 'stellt die Wochenübersicht auf ' + WEEKDAYS[o.day] + ' 18 Uhr' : 'schaltet die Wochenübersicht aus'); toast(o.on ? 'Wochenübersicht: ' + WEEKDAYS[o.day] : 'Wochenübersicht aus'); renderAdmin();
   }
+  else if (a === 'ssEdit') {
+    if (!S.isSuper) return;
+    const list = () => (S.seasons && S.seasons.list || []), x = list().find(y => y.id === id); if (!x) return;
+    let v = { name: x.name, from: x.from, to: x.to }, msg = 'Die Buchungen bleiben, nur die Zuordnung zur Saison ändert sich.';
+    for (;;) {   // bei einem Fehler bleibt das Fenster mit den Eingaben offen
+      if (!await dlgShow({ title: 'Saison bearbeiten', msg, ok: 'Speichern', danger: false, fields: [{ id: 'name', label: 'Name', max: 40, val: v.name }, { id: 'from', label: 'Start', type: 'date', val: v.from }, { id: 'to', label: 'Ende', type: 'date', val: v.to }] })) return;
+      v = { name: (dlgVals.name || '').trim().slice(0, 40), from: dlgVals.from || '', to: dlgVals.to || '' };
+      const clash = list().find(y => y.id !== id && v.from <= y.to && v.to >= y.from);
+      msg = !v.name || !v.from || !v.to ? 'Bitte Name, Start und Ende eintragen.' : v.from > v.to ? 'Das Ende liegt vor dem Start.' : clash ? 'Überschneidet sich mit „' + clash.name + '“ (' + fmtDate(clash.from) + ' bis ' + fmtDate(clash.to) + ').' : '';
+      if (!msg) break;
+    }
+    const cur = list().find(y => y.id === id); if (!cur) { toast('Die Saison gibt es nicht mehr'); return; }
+    const moved = v.from !== cur.from || v.to !== cur.to; if (!moved && v.name === cur.name) return;
+    if (seasSel === cur.name) seasSel = v.name;
+    seasData = null;
+    seasonsSave(list().map(y => y.id === id ? Object.assign({}, y, v) : y), 'ändert Saison „' + cur.name + '“' + (v.name !== cur.name ? ' in „' + v.name + '“' : '') + ' (' + fmtDate(v.from) + ' bis ' + fmtDate(v.to) + ')');
+    toast('Saison geändert'); if (moved) seasonsApplied();   // nur neuer Name: Bestenliste muss nicht neu gerechnet werden
+  }
   else if (a === 'ssDel') {
     if (!S.isSuper) return;
     const L = (S.seasons && S.seasons.list || []), x = L.find(y => y.id === id); if (!x || !await ask('Saison „' + x.name + '“ löschen? Die Buchungen bleiben, es gilt wieder die automatische Saison.', { ok: 'Löschen', danger: true })) return;
@@ -16518,6 +16542,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.187.0', d: '2027-01-02', i: [['m', 'Die untere Leiste zeigt beim Öffnen gleich alle deine Reiter und nicht erst, wenn alles geladen ist.'], ['a', 'Einstellungen: Angelegte Saisons lassen sich bearbeiten (Name, Start und Ende).']] },
   { v: '2.186.4', d: '2027-01-02', i: [['m', 'Hinweise und Hilfetexte nennen jetzt überall den richtigen Weg im neuen Menü. Wo noch „WexStunden“ stand, heißt es jetzt „Stundentracker“.']] },
   { v: '2.186.3', d: '2027-01-02', i: [['m', 'Kasse: Der Excel-Export ist jetzt nach Nachnamen sortiert.']] },
   { v: '2.186.2', d: '2027-01-02', i: [['a', 'Kasse: WhatsApp-Text, Sammelmail und Zahlungsaufforderung nennen jetzt den richtigen Weg im neuen Menü. Der Link öffnet gleich „Kosten und Buchungen“.']] },
