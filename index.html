@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.188.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.188.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8179,7 +8179,7 @@ async function prNew() {
   const o = owe(); if (o && o.wait) { toast('Die Beträge deiner Familie sind noch nicht geladen – bitte mit Internet noch einmal'); return; }
   if (!o || !(o.open > 0.004)) { toast('Aktuell ist nichts offen'); return; }
   if ((S.myPayReqs || []).some(x => x.status === 'open')) { toast('Du hast schon einen offenen Antrag'); return; }
-  const cmt = { label: 'Kommentar für die Kasse (optional)', ph: 'z. B. per PayPal gesendet' };
+  const cmt = { label: 'Kommentar für die Kasse (optional)', ph: 'z. B. bar bezahlt oder überwiesen' };
   const ch = prFull()
     ? ((await ask((o.fam ? 'Deine Familie hat ' : 'Du hast ') + money(o.open) + ' offen. Möchtest du den gesamten offenen Betrag begleichen? Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', { title: 'Begleichung beantragen', ok: 'Beantragen', cmt })) ? 'full' : null)
     : await dlgShow({ title: 'Begleichung beantragen', msg: (o.fam ? 'Deine Familie hat ' : 'Du hast ') + money(o.open) + ' offen. Der Kassenwart bucht deine Zahlung, sobald er sie geprüft hat.', choices: [['full', 'Gesamten offenen Betrag (' + money(o.open) + ')'], ['amt', 'Anderen Betrag angeben']], choice: 'full', ok: 'Weiter', cmt });
@@ -16547,6 +16547,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.188.1', d: '2027-01-02', i: [['m', 'Begleichung beantragen: Im Kommentarfeld steht jetzt als Beispiel „bar bezahlt oder überwiesen“.']] },
   { v: '2.188.0', d: '2027-01-02', i: [['a', 'Kasse: Bei „An alle auffordern“ und der Sammelmail kannst du jetzt einzelne Personen abwählen.']] },
   { v: '2.187.0', d: '2027-01-02', i: [['m', 'Die untere Leiste zeigt beim Öffnen gleich alle deine Reiter und nicht erst, wenn alles geladen ist.'], ['a', 'Einstellungen: Angelegte Saisons lassen sich bearbeiten (Name, Start und Ende).']] },
   { v: '2.186.4', d: '2027-01-02', i: [['m', 'Hinweise und Hilfetexte nennen jetzt überall den richtigen Weg im neuen Menü. Wo noch „WexStunden“ stand, heißt es jetzt „Stundentracker“.']] },
