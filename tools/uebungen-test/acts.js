@@ -81,7 +81,7 @@ module.exports.kasse = [
 ];
 module.exports.kasse.push(
   async H => { await kRow(H, 'gerda'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(500); await dlgOk(H); },
-  async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(600); console.log('   Dialog:', await H.p.locator('#dlg:visible, #modal:visible').first().innerText().catch(() => '-').then(t => t.slice(0, 250).replace(/\n/g, ' '))); const o = H.p.getByText('Nur ohne Aufforderung'); if (await o.count()) await o.first().click(); await H.p.waitForTimeout(300); const s = H.p.locator('#dlg:visible button, #modal:visible button').filter({ hasText: 'Senden' }); if (await s.count()) await s.last().click(); await H.p.waitForTimeout(800); await dlgOk(H); },
+  async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); const w = H.p.locator('.wexpl'); await w.waitFor(); console.log('   Dialog:', (await w.innerText()).slice(0, 250).replace(/\n/g, ' ')); await H.p.screenshot({ path: '/tmp/ueb_alle.png' }); await w.locator('[data-ok]').click(); await H.p.waitForTimeout(900); },
   async H => { await H.act(); await H.p.waitForTimeout(1500); await kRow(H, 'max'); await H.p.waitForTimeout(500); },
   async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(800); await dlgOk(H); },
   async H => {},

@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.187.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.188.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -9310,12 +9310,15 @@ async function kasseAskAll() {
   const all = kasseRows().filter(r => r.open > 0.004 && r.uid !== S.user.uid && !isOhne(r.uid));
   if (!all.length) { toast('Niemand mit Konto hat etwas offen'); return; }
   const asks = S.kasse.asks || {}, fresh = all.filter(r => !asks[r.uid]), sum = L => money(L.reduce((a, r) => a + r.open, 0));
-  const ch = await dlgShow({ title: 'Zahlung von allen anfordern', msg: (all.length === 1 ? '1 Person hat ' : all.length + ' Personen haben ') + sum(all) + ' offen. Jede Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen.', list: all.slice().sort((a, b) => b.open - a.open).map(r => [r.name, money(r.open), asks[r.uid] ? 'hat schon eine Aufforderung' : '']), choices: [['new', 'Nur ohne Aufforderung (' + fresh.length + ')'], ['all', 'An alle (' + all.length + '), bestehende ersetzen']], choice: fresh.length ? 'new' : 'all', ok: 'Senden' });
-  if (!ch) return;
-  const L = ch === 'new' ? fresh : all; if (!L.length) { toast('Alle haben schon eine Aufforderung'); return; }
+  if (!window.wexPickList) { toast('Bitte die App einmal neu laden'); return; }
+  const by = all.slice().sort((a, b) => b.open - a.open), ids = await wexPickList({ title: 'Zahlung anfordern', text: 'Jede gewählte Person bekommt ein großes Pop-up mit ihrem eigenen Betrag und muss es als gelesen bestätigen. Wer schon eine Aufforderung hat, bekommt eine neue statt der alten.',
+    items: by.map(r => ({ k: r.uid, n: r.name, v: money(r.open), s: asks[r.uid] ? 'hat schon eine Aufforderung' : '', off: !!(fresh.length && asks[r.uid]) })),
+    sets: [['Alle', () => true]].concat(fresh.length && fresh.length < all.length ? [['Ohne Aufforderung', x => !asks[x.k]]] : [], [['Niemand', () => false]]),
+    info: P => 'zusammen ' + sum(all.filter(r => P.some(x => x.k === r.uid))), ok: n => 'Senden (' + n + ')' });
+  if (!ids) return; const L = all.filter(r => ids.includes(r.uid));
   let x; try { x = await askSend(L.map(r => ({ uid: r.uid, name: r.name, amt: r.open })), Date.now()); } catch (err) { console.error(err); toast(err && err.message === 'offline' ? 'Dafür wird Internet benötigt' : 'Nicht gesendet'); return; }
   if (x.err) console.error(x.err); const ok = x.done, bad = x.bad; renderExtra(); if (!ok) { toast('Nicht gesendet (Regeln veröffentlicht?)'); return; }
-  logEv('buchung', 'fordert ' + ok + ' Personen zur Zahlung auf (' + sum(L) + ')');
+  logEv('buchung', 'fordert ' + ok + (ok === 1 ? ' Person' : ' Personen') + ' zur Zahlung auf (' + sum(L) + ')');
   toast(ok + ' Aufforderung' + (ok === 1 ? '' : 'en') + ' gesendet' + (bad ? ', ' + bad + ' fehlgeschlagen (Regeln veröffentlicht?)' : ''));
 }
 // Sammelmail: ein Entwurf im Mail-Programm, alle Personen mit offenem Betrag im BCC (ohne persönlichen Betrag – den sehen sie in der App)
@@ -9324,13 +9327,15 @@ async function kasseMailAll() {
   const all = kasseRows().filter(r => r.open > 0.004 && r.uid !== S.user.uid), K = S.kasse.users;
   const withMail = all.filter(r => (K[r.uid] || {}).email), noMail = all.filter(r => !(K[r.uid] || {}).email);
   if (!withMail.length) { toast(all.length ? 'Bei niemandem ist eine E-Mail-Adresse bekannt' : 'Niemand hat etwas offen'); return; }
-  const ch = await dlgShow({ title: 'Sammelmail an alle Offenen', msg: withMail.length + ' Person' + (withMail.length === 1 ? '' : 'en') + ' mit offenem Betrag bekommen die Mail (alle im BCC, niemand sieht die anderen). Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''), list: withMail.map(r => [r.name, money(r.open), (K[r.uid] || {}).email]), ok: 'Mail öffnen' });
-  if (!ch) return;
+  if (!window.wexPickList) { toast('Bitte die App einmal neu laden'); return; }
+  const ids = await wexPickList({ title: 'Sammelmail', text: 'Alle Gewählten stehen im BCC, niemand sieht die anderen. Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''),
+    items: withMail.map(r => ({ k: r.uid, n: r.name, v: money(r.open), s: K[r.uid].email })), ok: n => 'Mail öffnen (' + n + ')' });
+  if (!ids) return; const to = withMail.filter(r => ids.includes(r.uid));
   const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke offen. Deinen persönlichen offenen Betrag siehst du über diesen Link oder in der App unter „Konto“ (in WexApps „Mehr“) → „Kosten und Buchungen“:', PAY_URL, ''];
   if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke und viele Grüße', S.me || '');
-  location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Wexhainer') + '&body=' + encodeURIComponent(L.join('\n'));
-  logEv('buchung', 'Sammelmail an ' + withMail.length + ' Personen vorbereitet');
+  location.href = 'mailto:?bcc=' + encodeURIComponent(to.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Wexhainer') + '&body=' + encodeURIComponent(L.join('\n'));
+  logEv('buchung', 'Sammelmail an ' + to.length + (to.length === 1 ? ' Person' : ' Personen') + ' vorbereitet');
 }
 // Text für die WhatsApp-Gruppe: allgemeiner Hinweis ohne Namen und ohne Einzelbeträge
 async function kasseWaAll() {
@@ -16542,6 +16547,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.188.0', d: '2027-01-02', i: [['a', 'Kasse: Bei „An alle auffordern“ und der Sammelmail kannst du jetzt einzelne Personen abwählen.']] },
   { v: '2.187.0', d: '2027-01-02', i: [['m', 'Die untere Leiste zeigt beim Öffnen gleich alle deine Reiter und nicht erst, wenn alles geladen ist.'], ['a', 'Einstellungen: Angelegte Saisons lassen sich bearbeiten (Name, Start und Ende).']] },
   { v: '2.186.4', d: '2027-01-02', i: [['m', 'Hinweise und Hilfetexte nennen jetzt überall den richtigen Weg im neuen Menü. Wo noch „WexStunden“ stand, heißt es jetzt „Stundentracker“.']] },
   { v: '2.186.3', d: '2027-01-02', i: [['m', 'Kasse: Der Excel-Export ist jetzt nach Nachnamen sortiert.']] },
