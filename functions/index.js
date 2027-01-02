@@ -796,7 +796,7 @@ exports.pushReceipt = onRequest({ region: REGION, cors: true, invoker: 'public',
     if (b.app === 'hub') { if (!['sl', 'std', 'ch', 'hub'].includes(b.a)) return res.status(400).json({ error: 'Ungültig' }); b.app = b.a; } // über WexApps: zählt für die App, um die es geht
     if (b.rid === 'open') { // App wurde geöffnet: offene Nachsende-Meldungen dieser Person in dieser App sind damit erledigt
       const og = Math.min(+b.g || Date.now(), Date.now() + 60000), q = await db.collection('pushResend').where('uid', '==', b.u).get();
-      await Promise.all(q.docs.filter(x => { const v = x.data(); return v.app === b.app && !v.done; }).map(x => x.ref.update({ done: true, why: 'geöffnet', opened: og })));
+      await Promise.all(q.docs.filter(x => { const v = x.data(); return v.app === b.app && !v.done; }).map(x => Promise.all([x.ref.update({ done: true, why: 'geöffnet', opened: og }), db.collection('pushLog').doc(x.id).update({ nx: null, nw: 'geöffnet' }).catch(() => {})])));   // auch im Verlauf, sonst steht dort weiter „nächstes …“
       return res.json({ ok: true });
     }
     const g = Math.min(+b.g || Date.now(), Date.now() + 60000), ts = +b.ts || 0, key = b.app + '_' + k, ref = db.collection('config').doc('pushtest'), d = (await ref.get()).data() || {};
