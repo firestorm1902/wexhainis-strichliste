@@ -40,14 +40,14 @@ const RESET = {
     { t: 'Nur Bestenlisten', d: 'Zähler, Bestenlisten und Easter Eggs beginnen von vorn. Alle Buchungen bleiben.', parts: ['stats'] },
     { t: 'Altes aufräumen', d: 'Lagerverlauf, Nachrichten und Historie, die älter als ein Jahr sind.', parts: ['stockmv', 'msgs', 'log'], before: 'y1' }
   ] },
-  std: { n: 'WexStunden', parts: [
+  std: { n: 'Stundentracker', parts: [
     { k: 'std', t: 'Stunden-Einträge', d: 'alle eingetragenen Stunden, auch bestätigte und offene', cols: ['stunden'], old: { stunden: 'd:datum' } },
     { k: 'eins', t: 'Einsätze', d: 'mit Anmeldungen, Einteilung und Nachmeldungen. Schon gutgeschriebene Stunden bleiben.', cols: ['einsaetze', 'einsatzBoard', 'einsatzMeld'], old: { einsatzBoard: 'in:einsaetze:id', einsatzMeld: 'in:einsaetze:eid', einsaetze: 'd:date' } },
     { k: 'inv', t: 'Rechnungen und Erinnerungen', d: 'zu fehlenden Pflichtstunden', cols: ['stdinv', 'stdrem'], old: { stdinv: 'y:year', stdrem: 'y:year' } },
     { k: 'soll', t: 'Persönliche Pflichtstunden', d: 'Danach gilt für alle wieder der allgemeine Wert.', cols: ['stdsoll'], old: { stdsoll: 'y:year' } },
     { k: 'msgs', t: 'Nachrichten', d: 'Nachrichten an die Stunden-Admins und an Mitglieder mit Lesebestätigungen', cols: ['stdmsgs', 'stdbc', 'stdbcread'], old: { stdmsgs: 't', stdbcread: 'in:stdbc:bc', stdbc: 't' } },
     { k: 'cfg', t: 'Einstellungen auf Standard', d: 'Pflichtstunden, Betrag je Stunde, Absender und Bankdaten der Rechnungen, Einsatzverwaltung und Wochenübersicht', del: ['stdcfg/main'], cfg: ['stdfeat', 'stdweekly'] },
-    { k: 'log', t: 'Protokoll', d: 'alle Änderungen in WexStunden', cols: ['stdlog'], old: { stdlog: 't' } }
+    { k: 'log', t: 'Protokoll', d: 'alle Änderungen im Stundentracker', cols: ['stdlog'], old: { stdlog: 't' } }
   ], sets: [
     { t: 'Vorjahre aufräumen', d: 'Stunden, Einsätze, Rechnungen, persönliche Pflichtstunden und Nachrichten aus vergangenen Jahren. Das laufende Jahr bleibt.', parts: ['std', 'eins', 'inv', 'soll', 'msgs'], before: 'year' },
     { t: 'Neu anfangen', d: 'Alle Stunden, Einsätze, Rechnungen und Nachrichten weg. Pflichtstunden, Einstellungen und Protokoll bleiben.', parts: ['std', 'eins', 'inv', 'msgs'] }

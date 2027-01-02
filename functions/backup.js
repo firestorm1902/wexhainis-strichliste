@@ -30,7 +30,7 @@ const OLD = {
   sl: { n: 'Getränke', re: /^backups\/(strichliste-backup|backup|tag|manuell|vorher)-[\w-]+\.json$/, ok: o => o.v === 4 && !o.kind, add: ['log'],
     cols: ['products', 'days', 'scans', 'buscosts', 'pays', 'paynotes', 'payreq', 'payask', 'zahlnr', 'rechnungen', 'belege', 'kzettel', 'paydata', 'fam', 'famkids', 'reqs', 'msgs', 'log', 'album', 'ueggs', 'drv', 'undos', 'asks', 'checkins', 'stockmv', 'bcmsg', 'config'],
     cfg: id => !/^(std|umz|shop|chat|apps|applinks$|intro$|privacy$|usage$|push|backup$|wexbackup$|app$)/.test(id) },
-  std: { n: 'WexStunden', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
+  std: { n: 'Stundentracker', re: /^backups\/wexstunden-(backup|einsatz|manuell|vorher)-[\w-]+\.json$/, ok: o => o.kind === 'wexstunden', add: ['stdlog'],
     cols: ['stunden', 'stdcfg', 'stdsoll', 'stdrem', 'stdinv', 'einsaetze', 'einsatzBoard', 'einsatzMeld', 'stdmsgs', 'stdbc', 'stdbcread', 'stdlog', 'config'], cfg: id => /^std/.test(id) && id !== 'stdbackup' && id !== 'stdapp' }
 };
 // Alle bekannten Sammlungen: in einem anderen Backup enthalten oder bewusst nicht gesichert (Kennungen, Schlüssel, Zwischenstände, Spiele).
@@ -90,7 +90,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog, push, saveOld = {}, bonImg = 
     const ok = [], bad = [];
     for (const a of Object.keys(APPS)) { try { const r = await save(a, 'backup', name, 'automatisch (Server)'); if (r) ok.push(APPS[a].n + ' ' + r.n); } catch (e) { bad.push(APPS[a].n); } }
     await push(SUPER_UIDS, bad.length
-      ? { title: '⚠️ Backup fehlgeschlagen: ' + bad.join(', '), body: 'Bitte in der Admin-App unter Protokoll prüfen.' + (ok.length ? ' Gesichert: ' + ok.join(' · ') : ''), go: 'admin:log', tag: 'wexbackup-fail' }
+      ? { title: '⚠️ Backup fehlgeschlagen: ' + bad.join(', '), body: 'Bitte in WexSuperAdmin unter Mehr → Protokoll prüfen.' + (ok.length ? ' Gesichert: ' + ok.join(' · ') : ''), go: 'admin:log', tag: 'wexbackup-fail' }
       : { title: '✅ Wex-Apps-Backup gesichert', body: ok.join(' · ') + ' Einträge', go: 'admin:backup', tag: 'wexbackup-ok' }).catch(e => console.warn('backup push', e));
     return { ok, bad };
   }

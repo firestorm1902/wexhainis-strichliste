@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.186.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.186.4'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5101,7 +5101,7 @@ function startUserListeners() {
   stop('cfgUndo'); unsub.cfgUndo = F.onSnapshot(dref('config', 'undo'), snap => { S.undoCfg = snap.exists() ? snap.data() : null; if (S.isSuper) renderAdmin(); }, err => console.warn('undo', err));
   stop('cfgBackup'); unsub.cfgBackup = F.onSnapshot(dref('config', 'backup'), snap => {
     S.backupCfg = snap.exists() ? snap.data() : null; renderAdmin();
-    try { const k = 'strichliste_bkremind_' + todayISO(); if (S.isAdmin && backupDue() && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); toast('Letztes Backup: ' + backupAgo() + ' – bitte sichern (Admin → Daten)'); } } catch (e) {}
+    try { const k = 'strichliste_bkremind_' + todayISO(); if (S.isAdmin && backupDue() && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); toast('Letztes Backup: ' + backupAgo() + ' – bitte sichern (Admin → Einstellungen → Daten)'); } } catch (e) {}
   }, err => console.warn('backup', err));
   stop('cfgTitles'); unsub.cfgTitles = F.onSnapshot(dref('config', 'titles'), snap => { S.titles = snap.exists() ? snap.data() : null; if (extraTab === 'wrap') renderExtra(); if (S.isSuper) renderAdmin(); }, err => console.warn('titles', err));
   unsub.cfgBest = F.onSnapshot(dref('config', 'best'), snap => { S.best = snap.exists() ? snap.data() : null; if (extraTab === 'best') renderExtra(); }, err => console.warn('best', err));
@@ -5968,7 +5968,7 @@ function vmApply() {
 function vmDialog() {
   const row = (k, ic, t, d) => '<label class="vmrow"><input type="checkbox" class="wsw" data-vm="' + k + '"' + (vmOn(k) ? ' checked' : '') + '><span><b>' + ic + ' ' + t + '</b><small>' + d + '</small></span></label>';
   openModal('<h2>👓 Ansicht</h2><p style="font-size:.9rem;color:var(--mu)">Gilt nur für dieses Handy. Beides lässt sich kombinieren und jederzeit hier wieder ausschalten.</p>' +
-    row('simple', '🟢', 'Einfache Ansicht', 'Nur das Wichtigste: großer Scan-Knopf, deine Getränke heute und Mein Konto. Bestenliste, Sammelalbum, Rückblick und Easter-Egg-Popups sind ausgeblendet.') +
+    row('simple', '🟢', 'Einfache Ansicht', 'Nur das Wichtigste: großer Scan-Knopf, deine Getränke heute und dein Konto. Bestenliste, Sammelalbum, Rückblick und Easter-Egg-Popups sind ausgeblendet.') +
     row('a11y', '♿', 'Barrierefreie Ansicht', 'Größere Schrift und Knöpfe, stärkere Kontraste und Rahmen, deutlich sichtbare Auswahl, keine Animationen und Bewegungen.') +
     '<div class="row"><button class="b pri" data-vmok style="width:100%">Fertig</button></div>');
 }
@@ -6671,7 +6671,7 @@ function eggPreview(day, scans) {
     '<div class="rw" style="align-items:flex-start"><span style="min-width:0;display:flex;gap:8px;align-items:flex-start">' + avatarHTML(x.uid, x.name, 32) + '<span><b>' + esc(x.name) + '</b><br><small>' + cval(x.m, 'bier') + ' Bier · ' + x.m.all + ' Getränke heute</small></span></span>' +
     '<span style="font-weight:400;font-size:.84rem;text-align:right">' + (parts.length ? parts.slice(0, 3).map((p, i) => i === 0 ? '<b>' + p.t + '</b>' : p.t).join('<br>') : 'nichts mehr offen') + '</span></div>').join('') : '<div class="empty">Heute hat noch niemand gebucht.</div>') +
     (idle ? '<div style="font-size:.82rem;color:var(--mu);margin-top:6px">' + idle + ' weitere Person' + (idle === 1 ? '' : 'en') + ' ohne Getränk heute' + (firstBeer ? ' – beim ersten ' + CAT_ONE[firstBeer.cat || 'all'] + ' kommt „' + esc(fill(pickText(firstBeer, 1).t, { n: 1 })) + '“' : '') + '.</div>' : '') +
-    '<div style="font-size:.8rem;color:var(--mu);margin-top:6px">Die Gesamtzahlen stammen aus den Zählern; nach Stornos oder Nachträgen unter „Daten“ neu berechnen.</div>';
+    '<div style="font-size:.8rem;color:var(--mu);margin-top:6px">Die Gesamtzahlen stammen aus den Zählern; nach Stornos oder Nachträgen unter Admin → Einstellungen → Daten neu berechnen.</div>';
   return h + '</section>';
 }
 
@@ -7376,7 +7376,7 @@ function ndNotice() {
   if (ndTry || window.__DEMO || wexOneAcct() || !S.user || !S.authReady) return; ndTry = true;
   try { if (localStorage.getItem('wex_nd_sl')) return; localStorage.setItem('wex_nd_sl', '1'); } catch (e) { return; }
   if (!menuNew()) return;
-  setTimeout(() => { if (!$('modal').hidden) return; openModal('<h2>Neues Design</h2><ul><li><b>Untere Leiste</b> mit Reitern statt der Leiste oben.</li><li><b>Konto</b> als eigener Reiter: Profil, Passwort, Benachrichtigungen, Darstellung.</li><li><b>Karten</b> statt breiter Tabellen, neue Kasse, Statusetiketten mit Punkt.</li><li><b>Einhandmodus</b>: wichtige Knöpfe schweben unten rechts oder links.</li></ul><p>Zurückstellen: <b>Konto → Darstellung → „Neues Menü unten“</b> ausschalten. Gilt auch für WexStunden und die Verwaltung.</p><div class="row"><button type="button" class="b pri grow" data-nd="ok">Verstanden</button><button type="button" class="b grow" data-nd="old">Altes Menü zurück</button></div>'); }, 1200);
+  setTimeout(() => { if (!$('modal').hidden) return; openModal('<h2>Neues Design</h2><ul><li><b>Untere Leiste</b> mit Reitern statt der Leiste oben.</li><li><b>Konto</b> als eigener Reiter: Profil, Passwort, Benachrichtigungen, Darstellung.</li><li><b>Karten</b> statt breiter Tabellen, neue Kasse, Statusetiketten mit Punkt.</li><li><b>Einhandmodus</b>: wichtige Knöpfe schweben unten rechts oder links.</li></ul><p>Zurückstellen: <b>Konto → Darstellung → „Neues Menü unten“</b> ausschalten. Gilt auch für den Stundentracker und die Verwaltung.</p><div class="row"><button type="button" class="b pri grow" data-nd="ok">Verstanden</button><button type="button" class="b grow" data-nd="old">Altes Menü zurück</button></div>'); }, 1200);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-nd]'); if (!b) return; if (b.dataset.nd === 'old') setMenu(false); closeModal(); });
 /* Schwebender Einhand-Knopf: Tippen = Einhandmodus an/aus, Halten = Bildschirm absenken, in die Tonne ziehen = ausblenden (bis zum Neuladen) */
@@ -7447,7 +7447,7 @@ addEventListener('storage', e => {
 addEventListener('wexav', e => { const d = e.detail || {}; if (!S.user || d.uid !== S.user.uid) return; setAvatarCache(d.uid, d.v); renderMe(); avatarsChanged(); });
 window.wexOutWarn = () => S.user && S.pending ? S.pending + ' Buchungen in der Getränke-App sind noch nicht gesendet und gehen beim Abmelden verloren.' : '';
 window.wexOut = () => pushUnregister();
-const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Getränke-App, WexStunden und Verwaltung.</div>';
+const menuSwitchHTML = () => '<h3 class="sub3" style="margin-top:14px">Menü</h3><div class="mode" style="display:flex"><button data-xa="menuNew" class="' + (menuNew() ? 'on' : '') + '">Neu (unten)</button><button data-xa="menuOld" class="' + (!menuNew() ? 'on' : '') + '">Klassisch (oben)</button></div><div style="font-size:.78rem;color:var(--mu);margin-top:6px">Gilt auf diesem Gerät für Getränke-App, Stundentracker und Verwaltung.</div>';
 const SB_ICON = {
   home: "<path d='M5 5v14M9.5 5v14M14 5v14M18.5 5v14M3 16L21 8'/>",
   disc: "<path d='M8 4h8v6a4 4 0 01-8 0zM8 6H5v1a3 3 0 003 3M16 6h3v1a3 3 0 01-3 3M12 14v4M9 20h6'/>",
@@ -7782,7 +7782,7 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeMo
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 $('extra').addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('[data-xa=badge]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); badgeInfo(b.dataset.id); } });
 /* ---------- Übungsmodus: die echte App mit Beispieldaten (Sandbox, nichts wird gespeichert) ---------- */
-const DEMO_TRACKS = [['member', '👤', 'Mitglied: Getränke buchen', 'Buchen, rückgängig, Mein Konto, ohne Netz, Korrektur'], ['membus', '🚌', 'Mitglied: Bus-Check-in', 'Per Standort oder Code einchecken'], ['admin', '🛠', 'Admin: ein kompletter Tag', 'Anlegen, einladen, freigeben, zählen, abschließen'], ['adminbus', '🚌', 'Admin: Bus-Check-in', 'Starten, QR-Code zeigen, eintragen, beenden'], ['lager', '📦', 'Admin: Lager', 'Wareneingang, Entnahme, Inventur'], ['kasse', '💶', 'Admin / Kassenwart: Kasse', 'Zahlungen buchen, alles bezahlt, Storno, Excel']];
+const DEMO_TRACKS = [['member', '👤', 'Mitglied: Getränke buchen', 'Buchen, rückgängig, Konto, ohne Netz, Korrektur'], ['membus', '🚌', 'Mitglied: Bus-Check-in', 'Per Standort oder Code einchecken'], ['admin', '🛠', 'Admin: ein kompletter Tag', 'Anlegen, einladen, freigeben, zählen, abschließen'], ['adminbus', '🚌', 'Admin: Bus-Check-in', 'Starten, QR-Code zeigen, eintragen, beenden'], ['lager', '📦', 'Admin: Lager', 'Wareneingang, Entnahme, Inventur'], ['kasse', '💶', 'Admin / Kassenwart: Kasse', 'Zahlungen buchen, alles bezahlt, Storno, Excel']];
 const demoOff = () => (S.demoCfg && Array.isArray(S.demoCfg.off)) ? S.demoCfg.off : [];
 const DEMO_ADM = ['admin', 'adminbus', 'lager', 'kasse'];
 // Admin-Übungen nur für angemeldete Admins; ausgeschaltete nur für den Super-Admin
@@ -7809,7 +7809,7 @@ $('helpBtn').addEventListener('click', () => {
     '<div class="note ok demonote" style="margin:10px 0"><b>🎓 Erst mal ausprobieren?</b> Im Übungsmodus spielst du alles an einem Beispiel durch – ohne dass etwas gespeichert wird.<div class="row" style="margin-top:8px"><button class="b sm go" data-tutor="pick">Übungsmodus starten</button></div></div>' +
     '<h3 class="sub3">1. Einmal anmelden</h3><p>Mit <b>Registrieren</b> legst du ein Konto mit deinem Vor- und Nachnamen, deiner E-Mail und einem Passwort an. Dein Name lässt sich danach nicht mehr ändern. Bevor du buchen kannst, muss ' + esc(contactName()) + ' dein Konto <b>freischalten</b>.</p>' +
     '<h3 class="sub3">2. Getränk buchen</h3><ul><li><b>Kamera starten</b> und den Barcode der Flasche in den gelben Rahmen halten – fertig.</li><li>Kein Barcode lesbar? In der Liste „Deine Getränke heute“ beim Getränk auf <b>+1</b> tippen.</li>' + (uc.on ? '<li>Vertippt? Die Meldung „… gebucht“ bleibt ' + uc.secs + ' Sekunden stehen (die Restzeit steht daneben) – dort auf <b>Rückgängig</b> tippen.</li><li>Dasselbe Getränk lässt sich erst wieder buchen, wenn diese Zeit abgelaufen ist (oder du Rückgängig getippt hast). Andere Getränke kannst du sofort buchen.</li>' : '<li>Vertippt? Über <b>„Korrektur beantragen“</b> stornieren lassen.</li><li>Dasselbe Getränk lässt sich erst nach ' + cooldownSecs() + ' Sekunden wieder buchen. Andere Getränke kannst du sofort buchen.</li>') + '</ul>' +
-    '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>Mein Konto</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Mitglieder</b>: Über den Personen-Knopf oben suchst du andere Mitglieder, siehst ihr Bild und schreibst ihnen, wenn ihr beide den Chat habt. Ganz unten im Fenster kannst du dich selbst ausblenden.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
+    '<h3 class="sub3">3. Was du sonst siehst</h3><ul><li><b>Deine Getränke heute</b> mit Strichen und dem Betrag.</li><li><b>' + (wexOneAcct() ? 'Mehr' : 'Konto') + ' → Kosten und Buchungen</b>: alle deine Getränke und Kosten der Saison, auch als Excel.</li><li><b>Ich fahre heute</b>: Die App fragt dann bei alkoholischen Getränken nach.</li><li><b>Mitglieder</b>: Über den Personen-Knopf oben suchst du andere Mitglieder, siehst ihr Bild und schreibst ihnen, wenn ihr beide den Chat habt. Ganz unten im Fenster kannst du dich selbst ausblenden.</li><li><b>Profilbild</b>: auf den runden Kreis tippen.</li><li><b>Hell / Nacht</b> oben rechts: Farbschema umschalten.</li></ul>' +
     '<h3 class="sub3">Ohne Netz?</h3><p>Kein Problem. Buchungen werden auf dem Handy gespeichert und gesendet, sobald wieder Netz da ist („offline · 3 warten“ oben). Dabei nicht abmelden.</p>' +
     '<h3 class="sub3">Als App installieren</h3><p>' + (window.__isStandalone ? 'Die Getränke-App ist auf diesem Gerät schon installiert. 👍' : 'Am bequemsten startest du die Getränke-App wie eine App vom Startbildschirm. <button class="linkbtn" id="installHelp" style="font-size:inherit">So geht’s</button>') + '</p>' +
     '<h3 class="sub3">Tipps</h3><ul><li>Passwort vergessen? Beim Anmelden „Passwort vergessen?“ tippen.</li><li>Neues Handy? Einfach mit derselben E-Mail anmelden – alles ist wieder da.</li></ul>' +
@@ -8310,8 +8310,8 @@ function kontoLook() {
     '<label class="kg" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px">' + wexFabSw() + '<span><b>Schwebende Knöpfe</b><small style="color:var(--mu);display:block;margin-top:2px">' + WEX_FAB_T + '</small></span></label>' +
     '<div class="klab">Einhandmodus</div><div class="kg" style="padding:12px 14px"><div class="mode" style="display:flex">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-xa="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><small style="color:var(--mu);display:block;margin-top:6px">Die wichtigste Aktion schwebt unten an der gewählten Seite, Menüs öffnen sich von unten. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small></div>' +
     '<div class="klab">Menü und Ansicht</div><div class="kg">' +
-    kSw('data-xa="menuTgl"', 'Neues Menü unten', 'Untere Leiste mit Symbolen. Aus: klassische Leiste oben. Gilt auch für WexStunden und Verwaltung.', menuNew()) +
-    kSw('data-vm="simple"', 'Einfache Ansicht', 'Nur das Wichtigste: Scan-Knopf, deine Getränke heute und Mein Konto.', vmOn('simple')) +
+    kSw('data-xa="menuTgl"', 'Neues Menü unten', 'Untere Leiste mit Symbolen. Aus: klassische Leiste oben. Gilt auch für den Stundentracker und die Verwaltung.', menuNew()) +
+    kSw('data-vm="simple"', 'Einfache Ansicht', 'Nur das Wichtigste: Scan-Knopf, deine Getränke heute und dein Konto.', vmOn('simple')) +
     kSw('data-vm="a11y"', 'Barrierefreie Ansicht', 'Größere Schrift und Knöpfe, stärkere Kontraste, keine Animationen.', vmOn('a11y')) + '</div>' + egg + wt +
     '<div style="font-size:.78rem;color:var(--mu)">Diese Einstellungen gelten nur für dieses Handy.</div>';
 }
@@ -9138,7 +9138,7 @@ function invoicePreviewHTML(I) {
     row('<b>' + (I.paidMode ? 'Offen (alles bezahlt)' : 'Offener Betrag') + '</b>', '<b>' + eur(I.open) + '</b>', 'font-size:14px;margin-top:4px') + (I.pay ? row('<b>Zu zahlen (Teilbetrag)</b>', '<b>' + eur(I.pay) + '</b>') + row('Restbetrag danach', eur(I.rest), 'color:' + g) : '') + '</div>';
   if (c.iban && !I.paidMode) h += '<div style="margin-top:12px"><b>' + (I.pay ? 'Bitte überweise den Teilbetrag' : 'Bitte überweise den offenen Betrag') + (I.due ? ' bis ' + esc(fmtDate(I.due)) : '') + ' auf:</b>' +
     [['Empfänger', c.name], ['IBAN', ibanFmt(c.iban)], ['BIC', c.bic], ['Bank', c.bank], ['Verwendungszweck', 'Getränke ' + I.r.name + (I.r.nr ? ' Nr. ' + I.r.nr : '') + ' ' + I.nr]].filter(x => x[1]).map(x => row('<span style="color:' + g + '">' + x[0] + '</span>', esc(x[1]))).join('') + '</div>';
-  else if (!c.iban && !I.paidMode) h += '<div style="margin-top:12px;color:#a33">Ohne IBAN – bitte unter „Rechnungsangaben“ eintragen.</div>';
+  else if (!c.iban && !I.paidMode) h += '<div style="margin-top:12px;color:#a33">Ohne IBAN – bitte unter Kasse → Kasse verwalten → Rechnungsangaben eintragen.</div>';
   if (c.note) h += '<div style="margin-top:12px;color:' + g + ';font-size:11.5px">' + esc(c.note).replace(/\n/g, '<br>') + '</div>';
   return h + '</div>';
 }
@@ -10178,7 +10178,7 @@ function renderBusBox() {
   }
   const myAge = S.myBus ? Date.now() - S.myBus.t : 0;
   if (S.myBus && myAge < BUS_NOTE_MS) {
-    h += '<div class="note ok" style="margin-top:10px">🚌 <b>Eingecheckt</b>' + (S.myBus.bus ? ' in ' + esc(busName(d, S.myBus.bus)) : '') + ' um ' + fmtTime(S.myBus.t) + ' Uhr.<br><small>Nachsehen kannst du das später unter „Mein Konto“.</small></div>';
+    h += '<div class="note ok" style="margin-top:10px">🚌 <b>Eingecheckt</b>' + (S.myBus.bus ? ' in ' + esc(busName(d, S.myBus.bus)) : '') + ' um ' + fmtTime(S.myBus.t) + ' Uhr.<br><small>Nachsehen kannst du das später unter „' + (wexOneAcct() ? 'Mehr' : 'Konto') + '“ → „Kosten und Buchungen“.</small></div>';
     clearTimeout(renderBusBox.hideT); renderBusBox.hideT = setTimeout(renderBusBox, BUS_NOTE_MS - myAge + 500);
   }
   else if (S.myBus) {}
@@ -11540,7 +11540,7 @@ const RIGHTS = [
   ['Buchen', [
     ['Getränke buchen (scannen, −/+)', 'own', 'own', 'own', 'own', 'Vorstand bucht wie ein Mitglied'],
     ['Eigene Buchung rückgängig (im Zeitfenster)', 'own', 'own', 'w', 'w', 'Zeitfenster stellt der Super-Admin ein'],
-    ['Buchungen aller sehen (Abgleich, Nach Person, Buchungen des Tages)', 'own', 'r', 'r', 'r', 'Mitglieder: nur eigene unter „Mein Konto“', 'bookings'],
+    ['Buchungen aller sehen (Abgleich, Nach Person, Buchungen des Tages)', 'own', 'r', 'r', 'r', 'Mitglieder: nur eigene unter „Konto“ → „Kosten und Buchungen“', 'bookings'],
     ['Buchungen anderer stornieren und nachtragen, Fehlendes nachbuchen', '-', '-', 'w', 'w', '', 'bookings'],
     ['Korrekturantrag stellen', 'own', 'own', 'own', 'own', ''],
     ['Korrekturanträge sehen und entscheiden', 'own', '-', 'w', 'w', 'Mitglieder sehen ihre eigenen Anträge', 'bookings'],
@@ -11724,7 +11724,7 @@ function settingsSection() {
     '<label class="f">bis<input type="time" id="thTo" value="' + esc(tc.to) + '"></label>' +
     '<label class="chk full"><input type="checkbox" class="wsw" id="thForce"' + (tc.force ? ' checked' : '') + '> Nachtmodus in dieser Zeit für alle erzwingen</label>' +
     '<div class="full row" style="margin-top:0"><button class="b pri sm" data-set="themeSave">Nachtmodus speichern</button><button class="b sm" data-set="themeReset">Standard (19–7 Uhr, nicht erzwingen)</button></div></div>';
-  gVis += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Standard: ausgeblendet. Gezählt wird trotzdem – beim Einschalten sind die Daten da. „Mein Konto“ sehen immer alle.</div>' +
+  gVis += '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Standard: ausgeblendet. Gezählt wird trotzdem – beim Einschalten sind die Daten da. Das „Konto“ sehen immer alle.</div>' +
     FEATURES.map(([f, label]) => {
       const fc = (S.features || {})[f] || {}, m = fc.mode || 'none', uids = fc.uids || [];
       return '<div class="feat"><label class="f">' + label + '<select data-feat="' + f + '">' + opt(FEAT_MODES, m) + '</select></label>' +
@@ -15313,7 +15313,7 @@ const XL = {
 /* ---------- Saisons festlegen (Super-Admin): config/seasons = { list: [{ id, name, from, to }] } ---------- */
 function seasonsEditor() {
   const L = (S.seasons && S.seasons.list || []).slice().sort((a, b) => b.from.localeCompare(a.from)), auto = (() => { const y = new Date().getFullYear(), s = season(); return s; })();
-  return '<section><h2>Saisons</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Ohne eigene Saison gilt die Fasnet automatisch (11.11. bis Aschermittwoch). Eigene Saisons haben Vorrang. Sie bestimmen „Saison“ in Mein Konto, Rückblick, Anwesenheit und der Saison-Übersicht.</div>' +
+  return '<section><h2>Saisons</h2><div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Ohne eigene Saison gilt die Fasnet automatisch (11.11. bis Aschermittwoch). Eigene Saisons haben Vorrang. Sie bestimmen „Saison“ unter „Kosten und Buchungen“, im Rückblick, Anwesenheit und der Saison-Übersicht.</div>' +
     '<div class="note ok" style="margin-bottom:8px">Jetzt gilt: <b>' + esc(auto.label) + '</b> (' + esc(fmtDate(auto.from)) + ' bis ' + esc(fmtDate(auto.to)) + ')' + (auto.custom ? '' : ' – automatisch') + '</div>' +
     (L.length ? L.map(x => '<div class="rw"><span></span><span><b>' + esc(x.name) + '</b><br><small>' + esc(fmtDate(x.from)) + ' bis ' + esc(fmtDate(x.to)) + '</small></span><button class="b sm dng" data-act="ssDel" data-id="' + esc(x.id) + '">Löschen</button></div>').join('') : '<div style="font-size:.82rem;color:var(--mu);margin-bottom:6px">Noch keine eigene Saison.</div>') +
     '<div class="grid2" style="margin-top:8px"><label class="f full">Name<input id="ssName" maxlength="40" placeholder="z. B. Fasnet 2026/27" autocomplete="off"></label><label class="f">Start<input type="date" id="ssFrom"></label><label class="f">Ende<input type="date" id="ssTo"></label><div class="full"><button class="b pri" data-act="ssAdd">Saison anlegen</button></div></div></section>';
@@ -16518,6 +16518,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.186.4', d: '2027-01-02', i: [['m', 'Hinweise und Hilfetexte nennen jetzt überall den richtigen Weg im neuen Menü. Wo noch „WexStunden“ stand, heißt es jetzt „Stundentracker“.']] },
   { v: '2.186.3', d: '2027-01-02', i: [['m', 'Kasse: Der Excel-Export ist jetzt nach Nachnamen sortiert.']] },
   { v: '2.186.2', d: '2027-01-02', i: [['a', 'Kasse: WhatsApp-Text, Sammelmail und Zahlungsaufforderung nennen jetzt den richtigen Weg im neuen Menü. Der Link öffnet gleich „Kosten und Buchungen“.']] },
   { v: '2.186.1', d: '2027-01-02', i: [['m', 'Kasse: Die Sortierung nach Name richtet sich jetzt nach dem Nachnamen.']] },

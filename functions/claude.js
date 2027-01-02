@@ -138,7 +138,7 @@ async function goLive(tok, c, viaAuto) {
   try { await gh(tok, 'POST', c.repo + '/merges', { base: 'main', head: sha, commit_message: 'Korrektur von Claude live gestellt (Issue #' + c.n + ')' }); }
   catch (e) {
     if (/^GitHub 409/.test(e.message)) return { redo: 'Der Branch `' + br + '` passt nicht mehr zu main, weil sich main inzwischen geändert hat. Bitte deine Korrektur auf dem aktuellen main neu aufsetzen und die Version entsprechend hochzählen.' };
-    if (/^GitHub 40[34]/.test(e.message)) throw new Error('Dem GitHub-Schlüssel fehlt das Recht „Contents: Read and write“ (Mehr → Claude & GitHub).');
+    if (/^GitHub 40[34]/.test(e.message)) throw new Error('Dem GitHub-Schlüssel fehlt das Recht „Contents: Read and write“ (Mehr → Einstellungen → Claude & GitHub).');
     throw e;
   }
   return { ok: true };
@@ -235,7 +235,7 @@ module.exports = ({ db, REGION, SUPER_UIDS = [], push = async () => {} }) => ({
     if (a.kind !== 'bug') return fail('Nur Fehlermeldungen.');
     if (!REPOS.includes(c.repo)) return fail('Unbekanntes Repo.');
     const s = await db.collection('srv').doc('gh').get(), tok = s.exists && s.data().tok;
-    if (!tok) return fail('Kein GitHub-Schlüssel hinterlegt (Admin-App → System → Claude & GitHub).');
+    if (!tok) return fail('Kein GitHub-Schlüssel hinterlegt (WexSuperAdmin → Mehr → Einstellungen → Claude & GitHub).');
     const first = String(a.text || '').replace(/\s+/g, ' ').trim().replace(/@/g, '@\u200b');
     const title = 'Fehlermeldung: ' + (first.length > 70 ? first.slice(0, 69) + '…' : first);
     try {

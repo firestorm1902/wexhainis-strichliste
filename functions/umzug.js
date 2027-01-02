@@ -50,7 +50,7 @@ module.exports = ({ db, REGION, SUPER_UIDS }) => ({
     const tok = String(req.query.t || '').toLowerCase(), mine = String(req.query.m || '') === 'meine';
     if (!/^[0-9a-f]{40}$/.test(tok)) { res.status(400).send('Ungültiger Link'); return; }
     const q = await db.collection('umzCal').where('tok', '==', tok).limit(1).get();
-    if (q.empty) { res.status(404).send('Dieser Kalender-Link gilt nicht mehr. In WexUmzug unter Konto einen neuen erstellen.'); return; }
+    if (q.empty) { res.status(404).send('Dieser Kalender-Link gilt nicht mehr. In WexUmzug unter Konto (in WexApps „Mehr“) einen neuen erstellen.'); return; }
     const uid = q.docs[0].id;
     const u = (await db.collection('users').doc(uid).get()).data() || {};
     const ok = SUPER_UIDS.includes(uid) || (u.umz === true && !u.blocked && !u.deleted && !u.pending);

@@ -849,7 +849,7 @@ exports.backupTokenNeu = onObjectFinalized(stOpt, ev => stripToken(ev.data).catc
 //     Geplant: alle 15 Minuten prüfen, ob eine Uhrzeit fällig ist (Fenster 20 Min., jeder Termin nur einmal, Stand in pushState/testpush).
 //     „Nicht stören“ gilt nicht. Ergebnis im Server-Protokoll („test push …“) und im Protokoll (log, Typ system).
 //     WexUmzug und die Admin-App haben keine eigenen Push-Geräte: ihre Meldungen laufen über Strichliste/WexApps.
-const TP_APP = { sl: 'WexGetränke', std: 'WexStunden', ch: 'We(x) Chat', hub: 'WexApps' };
+const TP_APP = { sl: 'WexGetränke', std: 'Stundentracker', ch: 'We(x) Chat', hub: 'WexApps' };
 const TP_GO = { sl: 'admin', std: 'adm:cfg', ch: '@adm', hub: '' };
 const tpSend = (a, uids, p) => a === 'std' ? (hooks.stdPushTo ? hooks.stdPushTo(uids, p) : null) : a === 'ch' ? chatPushTo(uids, p) : a === 'hub' ? hubPushTo(uids, p) : pushTo(uids, p);
 // Direkt an die in WexApps angemeldeten Geräte (appsPushTokens), unabhängig von der Weiterleitung – nur für Tests
@@ -944,7 +944,7 @@ exports.pushProbe = onSchedule({ region: REGION, schedule: '*/5 * * * *', timeZo
   }
   if (Object.keys(up).length) await ref.update(up).catch(e => console.warn('probe log', e));
   if (lostBy.sl.length) await lossWarn('Getränke', lostBy.sl);
-  if (lostBy.std.length) await lossWarn('WexStunden', lostBy.std);
+  if (lostBy.std.length) await lossWarn('Stundentracker', lostBy.std);
   if (lostBy.ch.length) await lossWarn('We(x) Chat', lostBy.ch);
   if (lostBy.hub.length) await lossWarn('WexApps', lostBy.hub);
 });

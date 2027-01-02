@@ -8,7 +8,7 @@
     1. Neuer Stunden-Eintrag (wartet)          → Stunden-Admins und Super-Admin
     2. Eintrag genehmigt / abgelehnt           → das Mitglied
     3. Nachricht an Stunden-Admin (stdmsgs)    → der Admin; Antwort → das Mitglied
-    4. Nachricht an den Super-Admin aus WexStunden (msgs, info „WexStunden …“) → Super-Admin; Antwort → das Mitglied
+    4. Nachricht an den Super-Admin aus dem Stundentracker (msgs, info „WexStunden …“) → Super-Admin; Antwort → das Mitglied
     5. Erinnerung / Einteilung (stdrem)        → das Mitglied
     6. Rechnung Pflichtstunden (stdinv)        → das Mitglied
     7. Neuer Einsatz mit offener Anmeldung     → alle freigegebenen Mitglieder
@@ -103,7 +103,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
     await pushStatWrite('std', agg);
     if (p.rid && hooks.plogWrite) await hooks.plogWrite('std', p, list, snaps, owner, tokens, held, exp, skip);
     if (p.rid && hooks.rcptExpect) await hooks.rcptExpect('std', p, exp);
-    if (lostSuper.length && !p.noLossWarn && hooks.lossWarn) await hooks.lossWarn('WexStunden', lostSuper);
+    if (lostSuper.length && !p.noLossWarn && hooks.lossWarn) await hooks.lossWarn('Stundentracker', lostSuper);
     if (again.length && !p.onlyKeys) { const r = await pushTo(again, Object.assign({}, p, { noHub: true })); st.gesendet += r.gesendet; st.ok += r.ok; } // WexApps-Kennung ungültig → über WexStunden
     return st;
   }
@@ -113,7 +113,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
   ex.stdPushTest = onDocumentCreated({ ...opt, document: 'log/{id}' }, async event => {
     const l = event.data && event.data.data(); if (!l || l.type !== 'pushtest' || !l.to || !SUPER_UIDS.includes(l.uid)) return;
     let res;
-    try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (WexStunden)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'std-test:' + event.params.id }); }
+    try { res = await pushTo([String(l.to)], { title: '🔔 Test-Push (Stundentracker)', body: 'Test vom Super-Admin – dieses Gerät erhält Pushes.', go: '', tag: 'std-test:' + event.params.id }); }
     catch (e) { res = { fehler: ['intern: ' + cut(e && e.message, 80)] }; }
     await event.data.ref.set({ res: { std: res || {} } }, { merge: true });
   });
@@ -210,7 +210,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
     const parts = ['Neu 7 Tage: ' + neu.size + ' Einträge, ' + nf(h) + ' h', 'Wartend: ' + wait.size];
     if (msgs.size) parts.push('Offene Nachrichten: ' + msgs.size);
     if (open.length) parts.push('Einsätze: ' + open.join(', '));
-    await pushTo(SUPER_UIDS, { title: '📊 WexStunden – Wochenübersicht', body: cut(parts.join(' · '), 240), go: 'adm:ok', tag: 'std-weekly' });
+    await pushTo(SUPER_UIDS, { title: '📊 Stundentracker – Wochenübersicht', body: cut(parts.join(' · '), 240), go: 'adm:ok', tag: 'std-weekly' });
   });
 
   // ---- Backup ----
@@ -238,13 +238,13 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
       await db.collection('config').doc('stdbackup').set({ t: Date.now(), by: 'server', byName: by, n, full: true }, { merge: true });
       console.log('WexStunden-Backup ok', prefix + name, n, 'Einträge');
       await bkLog('💾 Backup WexStunden erstellt – ' + by + ': ' + prefix + name + '.json · ' + n + ' Stunden-Einträge · ' + kbTxt(Buffer.byteLength(json)) + (old.length ? ' · ' + old.length + ' ältere gelöscht' : ''), uid);
-      await pushTo(SUPER_UIDS, { title: '✅ WexStunden-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' })
+      await pushTo(SUPER_UIDS, { title: '✅ Stundentracker-Backup gesichert', body: by + ' · ' + n + ' Stunden-Einträge', go: 'adm:cfg', tag: 'std-backup-ok' })
         .then(st => console.log('backup push WexStunden', JSON.stringify(st))).catch(e => console.warn('std backup push', e));
       return 'backups/' + prefix + name + '.json';
     } catch (e) {
       console.error('WexStunden-Backup fehlgeschlagen', prefix + name, e);
       await bkLog('⚠️ Backup WexStunden fehlgeschlagen – ' + by + ': ' + prefix + name + ' · ' + String(e && e.message || e).slice(0, 120), uid);
-      await pushTo(SUPER_UIDS, { title: '⚠️ WexStunden-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' })
+      await pushTo(SUPER_UIDS, { title: '⚠️ Stundentracker-Backup fehlgeschlagen', body: by + ' – bitte in den Server-Protokollen prüfen', go: 'adm:cfg', tag: 'std-backup-fail' })
         .then(st => console.log('backup push WexStunden', JSON.stringify(st))).catch(x => console.warn('std backup push', x));
       throw e;
     }
@@ -280,7 +280,7 @@ module.exports = ({ db, REGION, SUPER_UIDS, bkLog = async () => {}, hooks = {}, 
     const every = +c.every || 0, t = +c.t || 0;
     if (every <= 0 || Date.now() - t <= every * 864e5) return;
     const days = t ? Math.floor((Date.now() - t) / 864e5) : 0;
-    await pushTo(SUPER_UIDS, { title: 'Zeit für ein WexStunden-Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'adm:cfg', tag: 'std-backup-due' });
+    await pushTo(SUPER_UIDS, { title: 'Zeit für ein Stundentracker-Backup', body: t ? 'Das letzte Backup ist ' + days + (days === 1 ? ' Tag' : ' Tage') + ' her.' : 'Es gibt noch kein Backup.', go: 'adm:cfg', tag: 'std-backup-due' });
   });
 
   // „Nicht stören“ vorbei → Sammel-Push (einmal pro Handy, danach gelöscht)
