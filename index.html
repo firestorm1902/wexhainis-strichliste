@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.186.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.186.3'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8492,7 +8492,7 @@ const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
 // Sortierung der Personen in der Kasse, merkt sich das Gerät: '' = höchster offener Betrag zuerst, az / za = nach Nachname (letztes Wort, ohne Zusatz in Klammern), dann Vorname
 const KASORT = [['', 'Offener Betrag'], ['az', 'Nachname A bis Z'], ['za', 'Nachname Z bis A']], kaSort = () => { try { const v = localStorage.getItem('strichliste_kasort'); return KASORT.some(x => x[0] === v) ? v : ''; } catch (e) { return S.kaSort || ''; } };
 const kaLast = n => { const w = String(n || '').replace(/\([^)]*\)/g, ' ').trim().split(/\s+/); return [w[w.length - 1], w.slice(0, -1).join(' ')]; };
-const kaSorted = L => { const k = kaSort(), c = (a, b) => a.localeCompare(b, 'de', { numeric: true }); return k ? L.map(r => [kaLast(r.name), r]).sort(([a], [b]) => (k === 'za' ? -1 : 1) * (c(a[0], b[0]) || c(a[1], b[1]))).map(x => x[1]) : L; };
+const kaSorted = (L, k = kaSort()) => { const c = (a, b) => a.localeCompare(b, 'de', { numeric: true }); return k ? L.map(r => [kaLast(r.name), r]).sort(([a], [b]) => (k === 'za' ? -1 : 1) * (c(a[0], b[0]) || c(a[1], b[1]))).map(x => x[1]) : L; };
 let kaQ = '', kaNrV = null, kaNrT = 0;   // kaNrV = Suche nach einer Zahlungsnummer: { nr, st: 'load' | 'none' | 'err' | 'ok', d }
 // Nummer aus der Eingabe lesen, auch aus einem ganzen Verwendungszweck vom Kontoauszug und mit Leerzeichen dazwischen. Nur Ziffern = Nummer aus diesem Jahr
 function kaNrOf(q) {
@@ -9408,7 +9408,7 @@ async function kasseDelete(id) {
   Promise.all(PP.map(x => F.deleteDoc(dref('pays', x.id)))).then(() => logEv('buchung', 'Zahlung gelöscht: ' + money(p.amt) + ' von ' + p.name)).catch(err => { console.error('Löschen', err); toast('Löschen nicht möglich'); kasseLoad(true); });
 }
 function kasseSheets() {
-  const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kasseRows().filter(r => r.cost || r.paid || r.bonus);
+  const H = t => ({ v: t, s: 1 }), E = v => ({ v: Math.round(v * 100) / 100, s: 2 }), R = kaSorted(kasseRows().filter(r => r.cost || r.paid || r.bonus), 'az');   // Excel immer nach Nachname
   const rows = [[{ v: 'Kassenliste – Stand ' + fmtDate(todayISO()) + ' (alle Tage, Preis zum Zeitpunkt der Buchung)', s: 3 }], [], [H('Name'), H('Getränke'), H('Kosten'), H('Bezahlt'), H('Gutschrift'), H('Offen')]];
   R.forEach(r => { const i = rows.length + 1; rows.push([r.dn + (r.fam ? ' + Familie (' + r.fam.slice(1).map(x => x.name).join(', ') + ')' : ''), r.n, E(r.cost), E(r.paid), E(r.bonus || 0), { v: r.open, s: 2, f: 'C' + i + '-D' + i + '-E' + i }]); });
   const pr = [[H('Datum'), H('Name'), H('Betrag'), H('Gebucht von'), H('Notiz'), H('Intern (nicht weitergeben)')]], inn = p => (payNoteOf(p) || {}).text || '';
@@ -16518,6 +16518,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.186.3', d: '2027-01-02', i: [['m', 'Kasse: Der Excel-Export ist jetzt nach Nachnamen sortiert.']] },
   { v: '2.186.2', d: '2027-01-02', i: [['a', 'Kasse: WhatsApp-Text, Sammelmail und Zahlungsaufforderung nennen jetzt den richtigen Weg im neuen Menü. Der Link öffnet gleich „Kosten und Buchungen“.']] },
   { v: '2.186.1', d: '2027-01-02', i: [['m', 'Kasse: Die Sortierung nach Name richtet sich jetzt nach dem Nachnamen.']] },
   { v: '2.186.0', d: '2027-01-02', i: [['a', 'Kasse: Die Personen lassen sich jetzt auch nach Name sortieren, von A bis Z oder von Z bis A.']] },
