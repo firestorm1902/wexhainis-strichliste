@@ -1344,6 +1344,7 @@ html.nm.oh .admlist,html.nm.oh .admmenu{bottom:calc(var(--nb,0px) + 84px)}
 .kseg{display:flex;gap:6px;margin:0 0 10px}
 .kseg button{flex:1;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:8px 6px;font:inherit;font-weight:600;font-size:.88rem;cursor:pointer}
 .kseg button.on{background:var(--wy);border-color:var(--wy);color:#141414}
+.ksort{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:.9rem;color:var(--mu)}.ksort select{flex:1;min-width:0;width:auto;min-height:44px;margin:0;font-size:16px}
 .kseg em{font-style:normal;opacity:.7;font-weight:500}
 html.nm .kasse-w details.pc{background:var(--white);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px}
 .kamt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
@@ -4799,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.185.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.186.0'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -7511,6 +7512,7 @@ $('extraTabs').addEventListener('click', e => {
   renderExtra();
 });
 $('extra').addEventListener('change', e => {
+  if (e.target.id === 'kaSort') { S.kaSort = e.target.value; try { localStorage.setItem('strichliste_kasort', S.kaSort); } catch (er) {} renderExtra(); const s = $('kaSort'); if (s) s.focus({ preventScroll: true }); return; }
   const c = e.target.closest && e.target.closest('[data-vm]');
   if (c) { try { localStorage.setItem(VM_KEYS[c.dataset.vm], c.checked ? '1' : '0'); } catch (err) { } vmApply(); stickyCheck(); renderScan(); renderExtra(); toast((c.dataset.vm === 'simple' ? 'Einfache Ansicht ' : 'Barrierefreie Ansicht ') + (c.checked ? 'an' : 'aus')); return; }
   const sel = e.target.closest && e.target.closest('[data-bsea]'); if (!sel) return;
@@ -8487,6 +8489,9 @@ async function kasseLoad(force) {
 }
 const kasseCanPay = () => !!(S.isCash || S.isSuper); // Getränke-Admins haben keinen Zugriff auf die Kasse
 const kasseSee = () => !!(S.isCash || S.isSuper || S.isBoard);
+// Sortierung der Personen in der Kasse, merkt sich das Gerät: '' = höchster offener Betrag zuerst, az / za = nach angezeigtem Namen
+const KASORT = [['', 'Offener Betrag'], ['az', 'Name A bis Z'], ['za', 'Name Z bis A']], kaSort = () => { try { const v = localStorage.getItem('strichliste_kasort'); return KASORT.some(x => x[0] === v) ? v : ''; } catch (e) { return S.kaSort || ''; } };
+const kaSorted = L => { const k = kaSort(); return k ? L.slice().sort((a, b) => (k === 'za' ? -1 : 1) * a.name.localeCompare(b.name, 'de', { numeric: true })) : L; };
 let kaQ = '', kaNrV = null, kaNrT = 0;   // kaNrV = Suche nach einer Zahlungsnummer: { nr, st: 'load' | 'none' | 'err' | 'ok', d }
 // Nummer aus der Eingabe lesen, auch aus einem ganzen Verwendungszweck vom Kontoauszug und mit Leerzeichen dazwischen. Nur Ziffern = Nummer aus diesem Jahr
 function kaNrOf(q) {
@@ -8708,7 +8713,8 @@ function renderKasse() {
   if (kadm) h += '<details class="pc kadm" data-k="kaAdm"><summary><span><b>⚙️ Kasse verwalten</b><br><small>Begleichung, Rechnungsangaben, Buskosten</small></span></summary><div class="kadmin">' + kadm + '</div></details>';
   h += '<div style="font-size:.78rem;color:var(--mu);margin:4px 0 8px">Alle Tage, Preis zum Zeitpunkt der Buchung. Offen = Kosten − Zahlungen. Stand ' + fmtTime(S.kasse.t) + ' Uhr.</div>';
   if (!R.length) return h + '<div class="empty">Keine Personen mit Buchungen.</div>';
-  h += R.filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
+  h += '<label class="ksort">Sortieren nach<select id="kaSort">' + KASORT.map(([v, l]) => '<option value="' + v + '"' + (v === kaSort() ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
+  h += kaSorted(R).filter(r => filt === 'all' || (filt === 'open' ? r.open > 0.004 : r.open <= 0.004)).map(r => {
     const pl = kaPays(r), nmQ = (r.fam || [r]).map(x => x.name).join(' ').toLowerCase();
     return '<details class="pc" data-pn="' + esc(nmQ) + '"' + (!kaQ || nmQ.includes(kaQ) ? '' : ' hidden') + ' data-k="ka' + esc(r.uid) + '"><summary><span><b>' + esc(r.dn) + '</b><br><small>' + (r.fam ? esc(kaFamTx(r)) + '<br>' : '') + r.n + ' Getränke · Kosten ' + money(r.cost) + ' · bezahlt ' + money(r.paid) + (r.bonus > 0.004 ? ' · Gutschrift ' + money(r.bonus) : '') + '</small>' + (pl.length && pl[0].byName ? '<br><small>✓ ' + (pl.length > 1 ? 'zuletzt ' : '') + 'gebucht von ' + esc(pl[0].byName) + payAtTx(pl[0]) + '</small>' : '') + (r.cost > 0.004 ? '<i class="kbar sm"><u style="width:' + Math.min(100, Math.round((r.paid + (r.bonus || 0)) / r.cost * 100)) + '%"></u></i>' : '') + '</span><span class="kamt"><b>' + (r.open < -0.004 ? money(-r.open) : money(r.open)) + '</b><span class="tag ' + (r.open > 0.004 ? 'warn' : 'ok') + '">' + (r.open < -0.004 ? 'Guthaben' : r.open > 0.004 ? 'offen' : 'bezahlt') + '</span></span></summary>' +
       ((kasseCanPay() || r.cost > 0.004) ? '<div class="row" style="margin:0;padding:10px 14px 12px">' + (kasseCanPay() ? '<button class="b sm pri" data-xa="kaPay" data-u="' + esc(r.uid) + '">Zahlung buchen</button><button class="b sm" data-xa="kaBonus" data-u="' + esc(r.uid) + '">🎁 Gutschrift</button>' + (r.open > 0.004 ? '<button class="b sm" data-xa="kaAll" data-u="' + esc(r.uid) + '">✓ Alles bezahlt (' + money(r.open) + ')</button>' : '') : '') + (r.cost > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaInv" data-u="' + esc(r.uid) + '">🧾 Rechnung' + (r.open > 0.004 ? '' : ' (bezahlt)') + '</button>' : '') + (r.paid > 0.004 && kasseCanPay() ? '<button class="b sm" data-xa="kaRcpt" data-u="' + esc(r.uid) + '">🧾 Beleg (' + money(r.paid) + ')</button>' : '') + (kasseCanPay() && r.open > 0.004 && !isOhne(r.uid) ? '<button class="b sm" data-xa="kaAsk" data-u="' + esc(r.uid) + '">📨 ' + ((S.kasse.asks || {})[r.uid] ? 'Erneut auffordern' : 'Zahlung anfordern') + '</button>' : '') + (kasseCanPay() && (S.kasse.asks || {})[r.uid] ? '<button class="linkbtn" data-xa="kaAskDel" data-u="' + esc(r.uid) + '">Aufforderung zurückziehen</button>' : '') + ((S.kasse.asks || {})[r.uid] ? '<div style="width:100%;font-size:.78rem;color:var(--mu)">📨 Aufforderung vom ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].t)))) + ' über ' + money(S.kasse.asks[r.uid].amt) + (S.kasse.asks[r.uid].nr ? ', Nr. ' + esc(S.kasse.asks[r.uid].nr) : '') + ' (von ' + esc(S.kasse.asks[r.uid].byName || '?') + ') · ' + (S.kasse.asks[r.uid].readAt ? '✓ gelesen am ' + esc(fmtDate(isoOf(new Date(S.kasse.asks[r.uid].readAt)))) + ', ' + new Date(S.kasse.asks[r.uid].readAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht gelesen') + '</div>' : '') + '</div>' : '') +
@@ -16511,6 +16517,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.186.0', d: '2027-01-02', i: [['a', 'Kasse: Die Personen lassen sich jetzt auch nach Name sortieren, von A bis Z oder von Z bis A.']] },
   { v: '2.185.0', d: '2026-12-29', i: [['a', 'Lange Kassenzettel: in 2 oder 3 Teilen ganz nah fotografieren. Die App setzt sie zusammen, doppelte Zeilen zählen nur einmal.'], ['a', 'Kassenzettel zuschneiden: Nach dem Fotografieren schlägt die App den Ausschnitt vor. Ecken und Kanten lassen sich verschieben, das Bild lässt sich drehen. Über das kleine Foto kannst du den Ausschnitt später noch ändern.']] },
   { v: '2.184.2', d: '2026-12-29', i: [['m', 'Kassenzettel: Die App sucht den Zettel im Foto, schneidet ihn aus und zieht ihn gerade. Blasser Druck und Zettel vom Getränkemarkt mit Menge, Einzelpreis und Pfand werden richtig gelesen.'], ['m', 'Ist der Zettel zu klein fotografiert oder passen die Artikel nicht zur Summe, sagt die App das.']] },
   { v: '2.184.1', d: '2026-12-29', i: [['m', 'Kassenzettel: Schiefe Fotos und solche auf gemusterten Decken werden besser gelesen. Mengen wie „2 × 1,19“ stehen jetzt beim richtigen Artikel, und die Summe auf ALDI-Kassenzetteln wird erkannt.']] },
