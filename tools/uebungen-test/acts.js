@@ -81,7 +81,7 @@ module.exports.kasse = [
 ];
 module.exports.kasse.push(
   async H => { await kRow(H, 'gerda'); console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(500); await dlgOk(H); },
-  async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); const w = H.p.locator('.wexpl'); await w.waitFor(); console.log('   Dialog:', (await w.innerText()).slice(0, 250).replace(/\n/g, ' ')); await H.p.screenshot({ path: '/tmp/ueb_alle.png' }); await w.locator('[data-ok]').click(); await H.p.waitForTimeout(900); },
+  async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); const w = H.p.locator('.wexpl'); await w.waitFor(); console.log('   Dialog:', (await w.innerText()).slice(0, 250).replace(/\n/g, ' ')); await H.p.screenshot({ path: '/tmp/ueb_alle.png' }); await w.locator('[data-ok]').click(); await H.p.waitForTimeout(500); await H.p.screenshot({ path: '/tmp/ueb_vor.png' }); await dlgOk(H); await H.p.waitForTimeout(900); },
   async H => { await H.act(); await H.p.waitForTimeout(1500); await kRow(H, 'max'); await H.p.waitForTimeout(500); },
   async H => { console.log('   hl:', await hlOf(H)); await H.hlTap(); await H.p.waitForTimeout(800); await dlgOk(H); },
   async H => {},
