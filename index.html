@@ -4800,7 +4800,7 @@ const PUSH_VAPID = 'BFqUNbJQCfukqVMHkv-oUEIZM9eJTLNxw6nBfjCZlA1PvU0gT9z2OOXucGPe
 /* ========================================================= */
 
 // Versionsnummer der App – bei jeder Änderung zusammen mit VERSION in sw.js hochzählen
-const APP_VERSION = '2.186.1'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
+const APP_VERSION = '2.186.2'; // Muster Haupt.Neben.Fehler – vorher fortlaufend gezählt (bis 103)
 
 const $ = id => document.getElementById(id);
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6414,7 +6414,7 @@ function jingle(anim) {
 }
 // Popups müssen aktiv geschlossen werden
 $('eggClose').addEventListener('click', e => { e.stopPropagation(); nextEgg(); });
-const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, ''), PAY_URL = APP_URL + '?go=konto';   // PAY_URL öffnet gleich „Kosten und Buchungen“, auch nach der Weiterleitung zu WexApps
 const eggText = e => (e.kind === 'album' ? '🏅 Neues Abzeichen im Sammelalbum: ' : '🐝 ') + e.title + (e.sub ? '\n' + e.sub : '') + (e.group && e.name ? '\n(ausgelöst von ' + e.name + ')' : '') + '\n\nWexhainis Getränke-App – Dreh durch!\n' + APP_URL;
 $('eggShare').addEventListener('click', async e => {
   e.stopPropagation(); if (!curEgg) return;
@@ -8063,8 +8063,8 @@ function payAskPopup() {
   S.payPopId = a.id + ':' + a.t;
   const pb = payBox(a), bank = pb ? '<div class="pp-b"><div class="pp-s" style="margin:0 0 4px">Überweisen an</div>' + pb + '</div>' : '';
   $('payPopBody').innerHTML = '<div class="pp-i">📨</div><h2 id="payPopT">Zahlungsaufforderung</h2><div class="pp-s">von ' + esc(pubT(a.by, a.byName) || 'der Kasse') + ' · ' + esc(fmtDate(isoOf(new Date(a.t)))) + '</div><div class="pp-a">' + money(a.amt) + '</div>' +
-    '<p>Bitte begleiche deinen offenen Betrag für die Getränke.' + (a.note ? '<br>' + esc(a.note) : '') + '</p>' + bank + (prOn() ? '<p class="pp-s">Nach der Zahlung kannst du in „Mein Getränkekonto“ die Begleichung beantragen.</p>' : '') +
-    '<button type="button" class="b pri" data-pp="read">✓ Gelesen</button><button type="button" class="b" data-pp="konto">Gelesen und zum Getränkekonto</button>';
+    '<p>Bitte begleiche deinen offenen Betrag für die Getränke.' + (a.note ? '<br>' + esc(a.note) : '') + '</p>' + bank + (prOn() ? '<p class="pp-s">Nach der Zahlung kannst du unter „Kosten und Buchungen“ die Begleichung beantragen.</p>' : '') +
+    '<button type="button" class="b pri" data-pp="read">✓ Gelesen</button><button type="button" class="b" data-pp="konto">Gelesen und Kosten ansehen</button>';
   el.hidden = false; el.scrollTop = 0;
 }
 function payCfgNeed() {
@@ -9239,7 +9239,7 @@ async function kasseReceipt(uid) {
 function prSwitchHTML() {
   if (!S.isSuper) return '';
   const on = prOn();
-  return '<div class="reqbox" style="margin:0 0 10px"><span><b>💶 „Begleichung beantragen“ für Mitglieder: ' + (on ? 'an' : 'aus') + '</b><br><small>' + (on ? 'Mitglieder sehen den Knopf in „Mein Getränkekonto“.' : 'Der Knopf ist ausgeblendet. Bereits gestellte Anträge kann der Kassenwart weiter bearbeiten.') + '</small></span><button class="b sm' + (on ? '' : ' pri') + '" data-xa="prSwitch">' + (on ? 'Ausschalten' : 'Einschalten') + '</button></div>'
+  return '<div class="reqbox" style="margin:0 0 10px"><span><b>💶 „Begleichung beantragen“ für Mitglieder: ' + (on ? 'an' : 'aus') + '</b><br><small>' + (on ? 'Mitglieder sehen den Knopf unter „Kosten und Buchungen“.' : 'Der Knopf ist ausgeblendet. Bereits gestellte Anträge kann der Kassenwart weiter bearbeiten.') + '</small></span><button class="b sm' + (on ? '' : ' pri') + '" data-xa="prSwitch">' + (on ? 'Ausschalten' : 'Einschalten') + '</button></div>'
     + (on ? '<div class="reqbox" style="margin:0 0 10px"><span><b>Betrag beim Beantragen: ' + (prFull() ? 'nur gesamter offener Betrag' : 'gesamter Betrag oder eigener Betrag') + '</b><br><small>' + (prFull() ? 'Mitglieder können nur den kompletten offenen Betrag beantragen.' : 'Mitglieder wählen: kompletter offener Betrag oder ein eigener Betrag (höchstens der offene Betrag).') + '</small></span><button class="b sm" data-xa="prMode">' + (prFull() ? 'Eigenen Betrag erlauben' : 'Nur gesamten Betrag') + '</button></div>' : '');
 }
 function prMode() {
@@ -9288,7 +9288,7 @@ async function askSend(L, t) {
   }
   return { done, bad: rest.length, err };
 }
-/* Zahlungsaufforderung: die Person sieht sie in der Glocke und in Mein Getränkekonto (eine pro Person, neue ersetzt die alte) */
+/* Zahlungsaufforderung: die Person sieht sie in der Glocke und unter „Kosten und Buchungen“ (eine pro Person, neue ersetzt die alte) */
 async function kasseAsk(uid) {
   if (!kasseCanPay()) return;
   const r = kasseRows().find(x => x.uid === uid); if (!r || !(r.open > 0.004)) { toast('Nichts offen'); return; }
@@ -9320,7 +9320,7 @@ async function kasseMailAll() {
   if (!withMail.length) { toast(all.length ? 'Bei niemandem ist eine E-Mail-Adresse bekannt' : 'Niemand hat etwas offen'); return; }
   const ch = await dlgShow({ title: 'Sammelmail an alle Offenen', msg: withMail.length + ' Person' + (withMail.length === 1 ? '' : 'en') + ' mit offenem Betrag bekommen die Mail (alle im BCC, niemand sieht die anderen). Dein Mail-Programm öffnet einen Entwurf, den du noch absenden musst.' + (noMail.length ? ' Ohne bekannte E-Mail-Adresse: ' + noMail.map(r => r.name).join(', ') + '.' : ''), list: withMail.map(r => [r.name, money(r.open), (K[r.uid] || {}).email]), ok: 'Mail öffnen' });
   if (!ch) return;
-  const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke offen. Deinen persönlichen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
+  const c = S.kasseCfg || {}, L = ['Hallo zusammen,', '', 'es sind noch Getränke offen. Deinen persönlichen offenen Betrag siehst du über diesen Link oder in der App unter „Konto“ (in WexApps „Mehr“) → „Kosten und Buchungen“:', PAY_URL, ''];
   if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.bic) L.push('BIC: ' + c.bic); if (c.bank) L.push('Bank: ' + c.bank); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke und viele Grüße', S.me || '');
   location.href = 'mailto:?bcc=' + encodeURIComponent(withMail.map(r => K[r.uid].email).join(',')) + '&subject=' + encodeURIComponent('Offene Getränke – Wexhainer') + '&body=' + encodeURIComponent(L.join('\n'));
@@ -9331,7 +9331,7 @@ async function kasseWaAll() {
   if (!kasseCanPay()) return;
   const all = kasseRows().filter(r => r.open > 0.004), sum = all.reduce((a, r) => a + r.open, 0);
   if (!all.length) { toast('Niemand hat etwas offen'); return; }
-  const c = S.kasseCfg || {}, L = ['🍺 Getränke-App', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du in der App unter „Mein Getränkekonto“:', APP_URL, ''];
+  const c = S.kasseCfg || {}, L = ['🍺 Getränke-App', '', 'Es stehen noch Beträge aus (' + all.length + ' Person' + (all.length === 1 ? '' : 'en') + ', zusammen ' + money(sum) + '). Deinen offenen Betrag siehst du über diesen Link oder in der App unter „Konto“ (in WexApps „Mehr“) → „Kosten und Buchungen“:', PAY_URL, ''];
   if (c.iban) { L.push('Bitte überweisen an:', 'IBAN: ' + ibanFmt(c.iban)); if (c.name) L.push('Empfänger: ' + c.name); L.push('Verwendungszweck: Getränke + dein Name + deine Mitgliedsnummer', ''); }
   L.push('Danke! 🙏');
   const t = L.join('\n');
@@ -16518,6 +16518,7 @@ function usageSection() {
    Wer was sieht: Mitglied m · Vorstand m+b · Admin m+b+a · Super-Admin alles.
    Den Verlauf sieht nur der Super-Admin (Regel für alle Wex-Apps); die Rollen-Kennzeichen bleiben als Markierung. */
 const CHANGELOG = [
+  { v: '2.186.2', d: '2027-01-02', i: [['a', 'Kasse: WhatsApp-Text, Sammelmail und Zahlungsaufforderung nennen jetzt den richtigen Weg im neuen Menü. Der Link öffnet gleich „Kosten und Buchungen“.']] },
   { v: '2.186.1', d: '2027-01-02', i: [['m', 'Kasse: Die Sortierung nach Name richtet sich jetzt nach dem Nachnamen.']] },
   { v: '2.186.0', d: '2027-01-02', i: [['a', 'Kasse: Die Personen lassen sich jetzt auch nach Name sortieren, von A bis Z oder von Z bis A.']] },
   { v: '2.185.0', d: '2026-12-29', i: [['a', 'Lange Kassenzettel: in 2 oder 3 Teilen ganz nah fotografieren. Die App setzt sie zusammen, doppelte Zeilen zählen nur einmal.'], ['a', 'Kassenzettel zuschneiden: Nach dem Fotografieren schlägt die App den Ausschnitt vor. Ecken und Kanten lassen sich verschieben, das Bild lässt sich drehen. Über das kleine Foto kannst du den Ausschnitt später noch ändern.']] },
